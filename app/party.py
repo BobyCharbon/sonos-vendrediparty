@@ -332,8 +332,8 @@ class PartyStore:
         """Suppression du compte (app/account_data.forget_local) : plus rien de la soirée Musique ne reste au nom de son
         identifiant de joueur (rattaché par merge_guest) ni du compte (`account`, laissez-passer de l'événement) :
         fiche d'invité (prénom, adresses, jetons, révoqués), bannissement, messages à l'hôte, abonnements push et jetons
-        APNs, Live Activities, choix de notifications. Ses titres de la file restent pour la soirée, sans prénom, adresse
-        ni lien au compte. Renvoie le nombre d'éléments effacés ou rendus anonymes."""
+        APNs, Live Activities, choix de notifications, titres joués ou retirés. Ses titres encore dans la file restent pour la
+        soirée, sans prénom, adresse ni lien au compte. Renvoie le nombre d'éléments effacés ou rendus anonymes."""
         with GAMES_LOCK, self.lock:
             s = self.session
             n = 0
@@ -355,13 +355,18 @@ class PartyStore:
             s.messages = kept
             names, tracks = set(), set()
             gone = "supprime-" + secrets.token_hex(6)  # ses titres comptent encore ensemble (mode équitable), sans lien au compte
+            kept = []
             for r in s.requests:
                 if r.guest_id == guest_id:
                     names.add(r.guest_name)
                     tracks.add(r.track_id)
                     s.activities.pop(r.id, None)
-                    r.guest_id, r.guest_name, r.ip = gone, "—", ""
                     n += 1
+                    if r.status != "queued":
+                        continue  # déjà joué ou retiré : effacé
+                    r.guest_id, r.guest_name, r.ip = gone, "—", ""
+                kept.append(r)
+            s.requests = kept
             for p in s.played:
                 if p.get("track_id") in tracks and p.get("by") in names:
                     p["by"] = None

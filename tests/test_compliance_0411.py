@@ -182,6 +182,7 @@ def test_delete_route_erases_the_music_party_of_the_account(monkeypatch):
     s.register_guest("zz-phone-0001", "Léa", "203.0.113.7")
     s.link_token("zz-phone-0001", "jeton-de-lea")
     s.add({"id": "spotify:track:1", "title": "Titre", "artist": "Artiste", "image": ""}, "zz-phone-0001", "Léa", "203.0.113.7")
+    s.add({"id": "spotify:track:0", "title": "Déjà joué", "artist": "A", "image": ""}, "zz-phone-0001", "Léa", "203.0.113.7").status = "played"
     s.add_message("zz-phone-0001", "Léa", "Un mot de Léa à l'hôte")
     s.add_push("zz-phone-0001", {"endpoint": "https://apns/lea", "apns": {"token": "apns-lea", "environment": "production", "topic": "t"}},
                also=("host",))  # l'hôte dans l'app : même appareil
