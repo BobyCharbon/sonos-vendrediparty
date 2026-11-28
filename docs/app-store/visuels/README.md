@@ -25,6 +25,16 @@ unitaires ne compilent pas sans `E2E_HOOKS`) : `xcodebuild build … PARTY_SWIFT
 `xcodebuild test-without-building -xctestrun … -only-testing:PartyUITests/VisuelsAppStoreUITests/testCaptures` (étapes
 sans `ia`, `TEST_RUNNER_VISUELS_JS` vide). Passes d'un seul tenant, sauf 08 du Duo (seconde passe `chats` : cadrage de la
 liste sous « Nouveau message »).
+Restent, assumés : bas d'écran coupés par le défilement (6,9" 01, 03, 06 ; Duo 01, 02, 03, 09 : contenu qui continue sous
+l'indicateur d'accueil), « Tous les jeux » de 09 (6,9") sous l'indicateur d'accueil (le remonter couperait le titre
+« Méninges » en haut), fil de 04 clairsemé en 6,9" (raccourci pour le Duo), libellé d'accessibilité « … dans Google Maps »
+de l'icône de carte de 05 (invisible à l'écran), « Ajouter à mon agenda » au-dessus de la carte du sondage sur le Duo
+(calendrier abonné, pas l'app Agenda ; même cadrage qu'avant).
+
+Piège : après l'export du module contre la base de TEST (étape 1), `npm run build` sans `--clear` dans `web/events`
+reprend le cache de Metro et donne un `web/events/dist` branché sur la base de TEST : tous les tests navigateur (qui
+simulent la base de production) échouent. Refaire `npx expo export --platform web --output-dir dist --clear` puis
+`node scripts/postbuild.mjs`.
 
 ## Où les mettre dans App Store Connect
 
