@@ -1,4 +1,4 @@
-import Foundation
+import SwiftUI
 
 // MARK: - Discussions v2 : liste (chat_list), filtres, textes, personnes, recherche, relais iPhone
 
@@ -26,6 +26,31 @@ enum ChatFilter: String, CaseIterable, Identifiable {
         case .groups: return chat.kind == .group
         case .events: return chat.kind == .event
         }
+    }
+}
+
+/// Texte d'invite d'un champ (recherche des Discussions, message) : le complet s'il tient, sinon le court. Écran
+/// extérieur de l'iPhone Duo (barre verticale à droite) : « Personnes, groupes, événements, me… » tronqué (28.11).
+enum PromptFit {
+    /// `width` : largeur du champ ; `chrome` : ce qui n'est pas du texte (loupe, marges). 0 : pas encore mesuré.
+    static func text(_ full: String, short: String, width: CGFloat, chrome: CGFloat,
+                     font: UIFont = .preferredFont(forTextStyle: .body)) -> String {
+        guard width > 0 else { return full }
+        let need = ceil((full as NSString).size(withAttributes: [.font: font]).width) + chrome
+        return need <= width ? full : short
+    }
+}
+
+/// Largeur mesurée d'une vue (iOS 16 : pas d'onGeometryChange).
+struct MeasuredWidth: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}
+
+extension View {
+    func measureWidth(_ width: Binding<CGFloat>) -> some View {
+        background(GeometryReader { Color.clear.preference(key: MeasuredWidth.self, value: $0.size.width) })
+            .onPreferenceChange(MeasuredWidth.self) { width.wrappedValue = $0 }
     }
 }
 

@@ -262,6 +262,29 @@ def test_the_events_tab_never_keeps_the_settings_page_of_an_account_not_yet_acti
         pw.expect(settings).to_have_count(0)
     finally: context.close()
 
+
+def test_the_events_tab_brings_back_the_list_when_the_module_shows_settings_party_did_not_ask_for(browser, events_origin):
+    """Captures App Store du 28.11 (compte ACTIF, connexion par Réglages, Jeux, puis Événements) : l'onglet Événements
+    gardait la page Réglages du module. Party ne renvoyait le cadre sur « / » que si SA dernière demande était /account ;
+    une page que le module a ouverte de lui-même (intention gardée, rechargement) lui échappait. Il lit la page affichée."""
+    context=browser.new_context(viewport={'width':390,'height':844})
+    page=context.new_page();mock_services(page)
+    try:
+        page.goto(events_origin,wait_until='domcontentloaded')
+        page.get_by_role('button',name='Événements',exact=True).click()
+        frame=page.frame_locator('#eventsFrame');login(frame)
+        card=frame.get_by_text('Sortie de démonstration (test local)',exact=True)
+        pw.expect(card).to_be_visible(timeout=15000)
+        # Le module part sur ses Réglages sans que Party l'ait demandé (frameAt reste « / »).
+        page.evaluate("document.getElementById('eventsFrame').contentWindow.postMessage({type:'party-shell:navigate',path:'/account'},location.origin)")
+        logout=frame.get_by_role('button',name='Se déconnecter')
+        pw.expect(logout).to_be_visible(timeout=15000)
+        page.evaluate("document.querySelector('#tabs [data-tab=games]').click()")
+        page.evaluate("document.querySelector('#tabs [data-tab=events]').click()")
+        pw.expect(card).to_be_visible(timeout=15000)
+        pw.expect(logout).to_have_count(0)
+    finally: context.close()
+
 IPHONE='Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1'
 ANDROID='Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36'
 

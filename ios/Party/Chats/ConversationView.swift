@@ -22,6 +22,7 @@ struct ConversationView: View {
     @Environment(\.writeDirect) private var writeDirect
     @Environment(\.dismiss) private var dismiss
     @State private var text = ""
+    @State private var fieldWidth: CGFloat = 0  // largeur du texte du champ (invite raccourcie si étroit)
     @State private var replyTo: Conversation.Message?
     /// « Modifier » : le message dont le texte est dans le champ (15 min après l'envoi au plus).
     @State private var editing: Conversation.Message?
@@ -82,6 +83,8 @@ struct ConversationView: View {
     private var accent: Color { ConvNeon.lav }
     private static let end = "chat-end"
     private static let unreadID = "chat-unread-divider"
+    /// Marge sous le bandeau des épinglés (fondu du fil).
+    static let pinGap: CGFloat = 18
 
     /// Titre : message direct, « Nom du contact · pseudo » de l'autre personne ; groupe ou événement, son nom.
     private var title: String {
@@ -618,6 +621,18 @@ struct ConversationView: View {
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
             .scrollDismissesKeyboard(.interactively)
+            // Sous le bandeau des annonces / épinglés : une marge où le fil s'efface, jamais une bulle coupée net contre
+            // le bandeau (captures du Duo, 28.11).
+            .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: chat.pins.isEmpty ? 0 : Self.pinGap * 1.5) }
+            .mask(alignment: .top) {
+                VStack(spacing: 0) {
+                    if !chat.pins.isEmpty {
+                        Color.clear.frame(height: Self.pinGap / 2)
+                        LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: Self.pinGap)
+                    }
+                    Color.black
+                }
+            }
             // Bulle qui arrive (envoyée, reçue en direct) ou supprimée : la liste s'écarte en douceur
             // au lieu de sauter. Les relectures régulières sans nouveauté ne changent pas les identifiants : rien ne bouge.
             .motion(Motion.snappy, value: chat.messages.map(\.id))
@@ -951,8 +966,11 @@ struct ConversationView: View {
     }
 
     private func field(_ chat: Conversation, textOnly: Bool) -> some View {
-        let prompt = announcing ? "Écris ton annonce…" : textOnly ? "Ta demande de message" : chat.isDirect ? "Message" : "Message (@ pour citer)"
+        // Champ étroit (écran extérieur du Duo) : « Message » plutôt que « Message (@ pour cit… » (28.11).
+        let prompt = announcing ? "Écris ton annonce…" : textOnly ? "Ta demande de message" : chat.isDirect ? "Message"
+            : PromptFit.text("Message (@ pour citer)", short: "Message", width: fieldWidth, chrome: 4)
         return TextField("", text: $text, prompt: Text(prompt).foregroundColor(ConvNeon.t3), axis: .vertical)
+            .measureWidth($fieldWidth)
             .lineLimit(1...6)
             .focused($writing)
             .foregroundStyle(ConvNeon.t1)

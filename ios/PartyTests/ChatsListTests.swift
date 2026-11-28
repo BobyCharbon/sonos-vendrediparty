@@ -1,4 +1,4 @@
-import Foundation
+import UIKit
 import Testing
 @testable import Party
 
@@ -197,5 +197,17 @@ struct ChatsListTests {
         """)
         #expect(found.count == 1 && found[0].kind == .event && found[0].last == nil)
         #expect(ChatListText.subtitle(found[0]) == "Pas encore de message : écris le premier")
+    }
+
+    /// Écran extérieur de l'iPhone Duo (28.11) : invites tronquées « Personnes, groupes, événements, me… » et
+    /// « Message (@ pour cit… » ; sur un écran étroit, le texte court ; sur un 6,9", le complet.
+    @Test func promptsShortenWhenTheFieldIsNarrow() {
+        let font = UIFont.systemFont(ofSize: 17)
+        let search = "Personnes, groupes, événements, messages"
+        #expect(PromptFit.text(search, short: "Rechercher", width: 440, chrome: 76, font: font) == search)       // 6,9"
+        #expect(PromptFit.text(search, short: "Rechercher", width: 382, chrome: 76, font: font) == "Rechercher")  // Duo, barre à droite
+        #expect(PromptFit.text("Message (@ pour citer)", short: "Message", width: 160, chrome: 4, font: font) == "Message")
+        #expect(PromptFit.text("Message (@ pour citer)", short: "Message", width: 240, chrome: 4, font: font) == "Message (@ pour citer)")
+        #expect(PromptFit.text(search, short: "Rechercher", width: 0, chrome: 76, font: font) == search)  // pas encore mesuré
     }
 }

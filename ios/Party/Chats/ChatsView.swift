@@ -44,6 +44,7 @@ struct ChatsView: View {
     @State private var query = ""
     @State private var filter = ChatFilter.all
     @State private var collapsed = false
+    @State private var width: CGFloat = 0  // invite de la recherche raccourcie sur un écran étroit (Duo)
     @State private var topY: CGFloat?
     @State private var writing = false
     @State private var profile: ProfileTarget?
@@ -68,7 +69,10 @@ struct ChatsView: View {
                 .background(NeonNavigationBar())
                 .navigationTitle("Discussions")
                 .navigationBarTitleDisplayMode(.large)
-                .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Personnes, groupes, événements, messages")
+                .measureWidth($width)
+                // Champ = largeur - 2 × 16 ; loupe et marges du champ ≈ 44.
+                .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always),
+                            prompt: PromptFit.text("Personnes, groupes, événements, messages", short: "Rechercher", width: width, chrome: 32 + 44))
                 .toolbar {
                     ToolbarItemGroup(placement: .navigationBarTrailing) {
                         ChatsMoonMenu(store: store.pause)

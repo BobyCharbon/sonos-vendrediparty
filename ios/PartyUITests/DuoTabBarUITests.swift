@@ -240,4 +240,112 @@ final class DuoTabBarUITests: XCTestCase {
         XCTAssertTrue(firstTap, "Événements : la page Réglages du module est restée dans le cadre")
         wait(for: [expectation(for: gone, evaluatedWith: moduleSettings)], timeout: 5)
     }
+
+    /// Parcours de l'examinateur (captures du 28.11, 6,9") : app neuve, compte ACTIF, connexion par Réglages, puis Jeux,
+    /// puis Événements : l'onglet montrait encore la page Réglages du module, même 90 s plus tard. Il montre la liste.
+    /// TEST_RUNNER_PARTY_DUO_PHONE / _CODE (numéro de test d'un compte actif), TEST_RUNNER_PARTY_DUO_EXPECT (titre
+    /// d'un événement que ce compte voit, facultatif).
+    func testAfterSignInThenGamesTheEventsTabShowsTheList() throws {
+        let env = ProcessInfo.processInfo.environment
+        guard let phone = env["PARTY_DUO_PHONE"], let code = env["PARTY_DUO_CODE"] else {
+            throw XCTSkip("Recette réelle : TEST_RUNNER_PARTY_DUO_PHONE et TEST_RUNNER_PARTY_DUO_CODE")
+        }
+        let app = XCUIApplication()
+        app.launchEnvironment["PARTY_DEBUG_JS"] = "localStorage.setItem('vp_install_dismissed','1');"
+        app.launch()
+        let bar = env["PARTY_DUO_VERTICAL"] == "1" ? app.toolbars : app.tabBars
+        let settings = bar.buttons.matching(NSPredicate(format: "label IN {'Réglages', 'Se connecter'}")).firstMatch
+        XCTAssertTrue(settings.waitForExistence(timeout: 40), app.debugDescription)
+        settings.tap()
+        let entry = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Se connecter, '")).firstMatch
+        let row = entry.waitForExistence(timeout: 20) ? entry : app.cells.staticTexts["Se connecter"].firstMatch
+        XCTAssertTrue(row.exists, app.debugDescription)
+        row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        let field = app.textFields["login-phone"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "champ du numéro")
+        field.tap()
+        app.typeText(phone)
+        app.buttons["login-send"].tap()
+        let codeField = app.textFields["login-code"]
+        XCTAssertTrue(codeField.waitForExistence(timeout: 20), "champ du code")
+        codeField.tap()
+        app.typeText(code)
+        XCTAssertTrue(bar.buttons["Réglages"].waitForExistence(timeout: 30), "connecté : onglet « Réglages »")
+        // Pause après la connexion et dans Jeux (TEST_RUNNER_PARTY_DUO_PAUSE, secondes ; 0 par défaut : le module se
+        // recharge encore, comme le test des captures qui touchait aussitôt).
+        let pause = UInt32(env["PARTY_DUO_PAUSE"] ?? "0") ?? 0
+        sleep(pause)
+        bar.buttons["Jeux"].tap()
+        sleep(pause)
+        snapshot(app, "examinateur-1-jeux")
+        bar.buttons["Événements"].tap()
+        let moduleSettings = app.webViews.staticTexts["Réglages"]
+        sleep(12)
+        snapshot(app, "examinateur-2-evenements")
+        XCTAssertFalse(moduleSettings.exists, "Événements : la page Réglages du module est restée dans le cadre\n\(app.debugDescription)")
+        if let title = env["PARTY_DUO_EXPECT"] {
+            let card = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
+            XCTAssertTrue(card.waitForExistence(timeout: 60), "liste des événements\n\(app.debugDescription)")
+        }
+        snapshot(app, "examinateur-3-liste")
+    }
+
+    /// Recette du 28.11 (données de tools/appstore_visuels/demo_data.py, compte déjà connecté) : billet et « Signaler »
+    /// hors de la barre verticale du Duo ; Discussions (bas de la liste sous « Nouveau message », invite de la recherche) ;
+    /// discussion d'un événement (invite du champ, marge sous l'annonce épinglée). Captures jointes au résultat.
+    func testDemoSheetsAndChatsOnTheOuterScreen() throws {
+        let env = ProcessInfo.processInfo.environment
+        guard env["PARTY_DUO_DEMO"] == "1" else { throw XCTSkip("Recette : TEST_RUNNER_PARTY_DUO_DEMO=1") }
+        continueAfterFailure = true
+        let app = XCUIApplication()
+        app.launchEnvironment["PARTY_DEBUG_JS"] = "localStorage.setItem('vp_install_dismissed','1');"
+        app.launch()
+        let bar = env["PARTY_DUO_VERTICAL"] == "1" ? app.toolbars : app.tabBars
+        let any = { (p: String) in app.descendants(matching: .any).matching(NSPredicate(format: p)).firstMatch }
+        XCTAssertTrue(bar.buttons["Événements"].waitForExistence(timeout: 40))
+        bar.buttons["Événements"].tap()
+        let raclette = any("label BEGINSWITH 'Raclette chez Inès'")
+        XCTAssertTrue(raclette.waitForExistence(timeout: 60), "liste")
+        raclette.tap()
+        let show = app.buttons["Afficher ton billet à montrer à l’entrée"]
+        XCTAssertTrue(show.waitForExistence(timeout: 40), "billet sur la fiche\n\(app.debugDescription)")
+        show.tap()
+        sleep(3)
+        snapshot(app, "lot23-billet")
+        let barLeft = bar.buttons["Jeux"].frame.minX
+        for label in ["Fermer", "Nouveau QR (l’ancien ne marchera plus)", "Fermer la fenêtre"] {
+            let b = app.buttons[label].firstMatch
+            if b.exists { XCTAssertLessThanOrEqual(b.frame.maxX, barLeft, "« \(label) » sous la barre verticale") }
+        }
+        app.buttons["Fermer"].firstMatch.tap()
+        sleep(1)
+        let report = app.buttons["Signaler cet événement"]
+        for _ in 0..<8 where !report.isHittable { app.swipeUp(velocity: .slow) }
+        if report.exists {
+            report.tap()
+            sleep(2)
+            snapshot(app, "lot23-signaler")
+            let close = app.buttons["Fermer la fenêtre"].firstMatch
+            if close.exists {
+                XCTAssertLessThanOrEqual(close.frame.maxX, barLeft, "✕ de « Signaler » sous la barre verticale")
+                close.tap()
+            }
+        }
+        bar.buttons["Discussions"].tap()
+        sleep(4)
+        snapshot(app, "lot23-discussions")
+        for _ in 0..<6 { app.swipeUp() }
+        sleep(2)
+        snapshot(app, "lot23-discussions-bas")
+        for _ in 0..<6 { app.swipeDown() }
+        let party = any("label BEGINSWITH 'Anniversaire de'")
+        if party.waitForExistence(timeout: 10) {
+            party.tap()
+            sleep(4)
+            snapshot(app, "lot23-discussion-evenement")
+            app.swipeDown(velocity: .slow)
+            sleep(1)
+            snapshot(app, "lot23-discussion-evenement-remonte")
+        }
+    }
 }

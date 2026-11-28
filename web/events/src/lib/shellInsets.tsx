@@ -35,6 +35,14 @@ export function ShellSafeArea({ children }: { children: ReactNode }) {
       window.removeEventListener('resize', refresh);
     };
   }, [insets]);
+  // Feuilles et fenêtres (Modal) : rendues hors de cet arbre, elles ne lisent pas ce contexte. Les côtés passent par
+  // --shell-left / --shell-right, que la règle [aria-modal] d'app-shell (scripts/postbuild.mjs) réserve à TOUTES :
+  // barre d'onglets verticale de l'iPhone Duo (écran extérieur) et colonne de la barre d'état ; 0 sur les autres iPhone.
+  useEffect(() => {
+    const root = document.documentElement.style;
+    root.setProperty('--shell-left', `${insets?.left ?? 0}px`);
+    root.setProperty('--shell-right', `${insets?.right ?? 0}px`);
+  }, [insets?.left, insets?.right]);
   if (!insets) return <>{children}</>;
   return <SafeAreaInsetsContext.Provider value={insets}>{children}</SafeAreaInsetsContext.Provider>;
 }

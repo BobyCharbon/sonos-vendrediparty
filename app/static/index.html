@@ -586,7 +586,9 @@ function showTab(tab, eventTarget) {
   if (tab === "stats") showStats();
   if (tab === "notice") window.NoticeAdmin?.refresh();
   // Événements et Réglages partagent le même module (une seule connexion) : on change juste de page dedans.
-  if (tab === "events") frameRoute(eventTarget || (frameAt === "/account" || frameAt?.startsWith("/chats") ? "/" : null));
+  // Page des Réglages ou des Discussions : demandée par Party (frameAt) OU affichée par le module de lui-même (intention
+  // gardée, rechargement après la connexion) ; sinon l'onglet Événements la gardait (captures App Store du 28.11).
+  if (tab === "events") frameRoute(eventTarget || ([frameAt, frameShown()].some(notEventsPage) ? "/" : null));
   // Discussions de groupe (avis n°10) : mêmes connexion et module, page /chats.
   if (tab === "chats") frameRoute(eventTarget || "/chats");
   if (tab === "account" || under) frameRoute("/account");
@@ -661,6 +663,11 @@ window.PartySouvenirs = {
     try { $("eventsFrame").contentWindow.PartySouvenirs?.changed(eventId); } catch (e) { /* module pas encore chargé */ }
   },
 };
+// Page affichée dans le cadre (même origine), telle que le routeur du module l'a posée.
+function frameShown() {
+  try { return $("eventsFrame").contentWindow.location.pathname.replace(/^\/events(?=\/|$)/, "") || "/"; } catch { return null; }
+}
+const notEventsPage = (p) => p === "/account" || !!p?.startsWith("/settings") || !!p?.startsWith("/chats");
 function frameRoute(path) {
   const frame = $("eventsFrame");
   if (!path && frame.hasAttribute("src")) return;
