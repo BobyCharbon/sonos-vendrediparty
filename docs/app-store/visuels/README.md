@@ -12,9 +12,14 @@ Casino, Blackjack, Beer pong, Biskit, Purify, Pyramide, Je n'ai jamais, Qui de n
 Zicou, Agenda, Pronos, confettis, Souvenirs, couverture IA, « ✨ IA » de la fiche, prénom tapé librement dans un jeu
 (prénoms de la liste `PLAYER_NAMES` ou « Joueur N »), prix de l'app, logo Apple. Icône de l'app reprise telle quelle (`ios/Party/Assets.xcassets/AppIcon.appiconset/icon-1024.png`).
 
-Contrôle du 28.11 au soir : les 20 PNG ouverts en pleine résolution ; même passe refaite sur un build Release SANS
-`E2E_HOOKS` (référence) : écrans identiques, sauf 01 (sans `demo_only.js`, la liste montre aussi les sondages des
-recettes de la base de TEST) et 05 (fiche « Créer avec l'IA » figée, sans appel à l'IA). Passe Duo faite d'un seul
+Contrôle du 28.11 au soir : les 20 PNG ouverts (affichés à ~90 %, recadrages à 100 % des zones douteuses) ; même passe
+refaite sur un build Release SANS `E2E_HOOKS` (référence, 6,9" et Duo) : écrans identiques, sauf la liste 01 (sondages
+et événements des autres recettes de la base de TEST), la pastille de l'onglet Événements (voir `demo_only.js`) et 05
+(fiche « Créer avec l'IA » figée, sans appel à l'IA). Référence sans hooks, à la main (les tests unitaires ne compilent
+pas sans `E2E_HOOKS`) : `xcodebuild build … PARTY_SWIFT_CONDITIONS=` dans un autre dossier de build, `build-for-testing`
+avec `E2E_HOOKS`, puis dans le `.xctestrun` produit, `UITargetAppPath` remplacé par l'app sans hooks et
+`xcodebuild test-without-building -xctestrun … -only-testing:PartyUITests/VisuelsAppStoreUITests/testCaptures`
+(étapes sans `ia`, `TEST_RUNNER_VISUELS_JS` vide). Passe Duo faite d'un seul
 tenant ; en 6,9", 06 et 09 viennent d'une seconde passe (carte du sondage recadrée, classement Méninges réaliste).
 
 ## Où les mettre dans App Store Connect
@@ -96,7 +101,7 @@ Tout est dans `tools/appstore_visuels/` :
 |---|---|
 | `demo_assets.py` | Dessine les images de démonstration (photo de profil de Léa, couvertures d'événements, photo de groupe) : emoji sur dégradés, aucune photo de banque d'images. |
 | `demo_data.py` | Crée (`create`) puis efface (`clean`) les données de démonstration sur la base de **TEST** (jamais la prod) : 12 personnes inventées, 5 événements, 4 groupes, 4 messages privés, discussions de 2 événements, billet, pot commun (3 dépenses), une semaine de Méninges de Léa (21 parties envoyées par le serveur local `/api/brain/result`, puis redatées du 21 au 27.11 pour la série), calendrier « Vendredi Party » de Léa déjà lu une fois (la fiche ne propose donc pas « Autre agenda : Google, Outlook… »). `clean` vérifie qu'il ne reste rien (comptes, événements, groupes, pots, fichiers). Une seule transaction qui efface les notifications qu'elle crée : aucun vrai membre de la base de test n'est prévenu. |
-| `demo_only.js` | Injecté par `PARTY_DEBUG_JS` (build de recette `E2E_HOOKS` seulement, jamais l'App Store) : sur la liste, ne garde que les cartes des événements de démonstration et retire le bandeau des sondages des autres recettes (la base de TEST est partagée), et ramène les pastilles « Sondages » et de l'onglet Événements aux seuls événements de démonstration. Rien d'autre : les bulles « Tes groupes », la fiche, la salle de jeux et le reste sont tels que l'app les montre. Seuls 01 (liste filtrée) et 05 (fiche « Créer avec l'IA » figée par `ia_draft.json`) dépendent des hooks ; `HOOKS= captures.sh …` fait la même passe sur un build Release SANS `E2E_HOOKS`, pour comparer. |
+| `demo_only.js` | Injecté par `PARTY_DEBUG_JS` (build de recette `E2E_HOOKS` seulement, jamais l'App Store) : sur la liste, ne garde que les cartes des événements de démonstration et retire le bandeau des sondages des autres recettes (la base de TEST est partagée), et ramène les pastilles « Sondages » et de l'onglet Événements aux seuls événements de démonstration. Rien d'autre : les bulles « Tes groupes », la fiche, la salle de jeux et le reste sont tels que l'app les montre. La pastille de l'onglet Événements est réécrite sur TOUTES les captures où la barre d'onglets se voit (2 au lieu de 14 sur la base de TEST, à cause des événements des autres recettes) ; « Sondages » : 1 au lieu de 3. 05 dépend aussi des hooks (fiche « Créer avec l'IA » figée par `ia_draft.json`). |
 | `ia_draft.json` | Fiche figée de « Créer avec l'IA » (`PARTY_DEBUG_AI_EVENT`) : la vraie fenêtre de l'app, sans appel à l'IA. |
 | `captures.sh` | Lance `ios/PartyUITests/VisuelsAppStoreUITests.swift` (Release) sur un simulateur, app réinstallée à neuf : captures brutes, chacune avec son arbre d'accessibilité (`.txt`) ; le test échoue si un onglet Musique est à l'écran, si une marque de tiers (Google, Outlook) est sur la fiche ou si une conversation hors démo est dans la liste des Discussions. |
 | `apercu.sh` | Filme le simulateur pendant `testApercu` et produit l'aperçu 886 × 1920 (ffmpeg). |
