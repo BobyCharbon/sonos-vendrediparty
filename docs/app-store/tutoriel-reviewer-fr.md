@@ -170,7 +170,7 @@ où l'app est entrée, tout autre prénom (tapé sur le site, surnom de compte, 
 « Joueur N » pour toute la table. Chaque joueur coche d'abord « J'ai 18 ans ou plus et j'accepte les conditions
 d'utilisation » (lien vers les conditions), vérifiée par le serveur ; 🚩 « Signaler ce prénom » sur un autre joueur.
 **Plus tard · jouer seul à Méninges** : le joueur ne voit que Méninges ; connecté, ses résultats se comparent aux autres
-membres montrés « Joueur N » (jamais un surnom ; le sien reste à lui ; contrôle du 28.11) ;
+membres, montrés « Joueur N » dans le classement Méninges (contrôle du 28.11) ;
 **👥 Jouer avec les autres** rouvre « Comment tu t'appelles ? ».
 Sans compte : parties illimitées dans l'app. 📸 (salle ou Quiz, **sans**
 catégorie « 🍻 Alcool »)

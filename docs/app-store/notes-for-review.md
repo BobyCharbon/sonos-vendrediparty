@@ -374,7 +374,7 @@ Tab **Jeux**:
   to another player's name (☰ › Participants): "🚩 Signaler ce prénom" — shown as "Joueur N" to the table at once, sent
   to moderation.
   A player who taps **Plus tard · jouer seul à Méninges** only sees Méninges; a signed-in player's results are
-  compared with other members shown as "Joueur N" (never a nickname; the player keeps their own);
+  compared with other members shown as "Joueur N" in the Méninges ranking;
   **👥 Jouer avec les autres** brings the first-name screen back.
 - **Index of games (4.7.4)**: all games are first-party, written and hosted by the developer; there are no third-party
   mini apps or games. Universal link to the games: https://party.bobycharbon.ch/?tab=games (opens the **Jeux** tab of
