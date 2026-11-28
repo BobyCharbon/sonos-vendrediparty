@@ -9,6 +9,7 @@ Tout est écrit dans UNE transaction qui efface à la fin les notifications qu'e
 base de test n'est prévenu. `clean` retire tout (événements, groupes, discussions, photos, comptes).
 """
 import json
+import os
 import pathlib
 import sys
 import time
@@ -68,6 +69,8 @@ def upload(jwt: str, bucket: str, path: str, file: pathlib.Path, ctype: str):
     assert r.status_code in (200, 201) or "exists" in r.text, r.text  # déjà là : on le garde
 
 
+DEMO_TITLES = ("Anniversaire de Zoé · soirée disco", "Raclette chez Inès", "Soirée jeux de société", "Karaoké de décembre",
+               "Week-end au chalet")
 COVER_NAMES = ("disco", "raclette", "karaoke", "chalet", "jeux")
 
 
@@ -119,7 +122,7 @@ def create(assets: pathlib.Path):
               {end or 'null'}, {q(place)}, {q(addr)}, 'invited', false, '{{}}', true, {deadline});""")
 
     for k in ("e_disco", "e_raclette", "e_jeux", "e_karaoke", "e_chalet", "g_lucioles", "g_coloc", "g_foot", "g_chorale",
-              "d_hugo", "d_ines"):
+              "d_hugo", "d_ines", "d_tom", "d_camille"):
         ids[k] = sql("select gen_random_uuid() id")[0]["id"]
     event("e_disco", "Anniversaire de Zoé · soirée disco",
           "Ressors tes paillettes : Zoé fête ses 30 ans ! Piste de danse, gâteau à minuit et photomaton. Dress code : disco 🪩",
@@ -183,12 +186,14 @@ def create(assets: pathlib.Path):
         out.append(f"insert into group_messages (group_id, user_id, body) values ({P(g)}, {P(who)}, {q(body)});")
         # La base date le message à l'envoi : on lui redonne son heure (après l'insertion, comme une conversation passée).
         out.append(f"update group_messages set created_at = {local(day, hm)} where group_id = {P(g)} and body = {q(body)};")
-    for d, k in (("d_hugo", "hugo"), ("d_ines", "ines")):
+    for d, k in (("d_hugo", "hugo"), ("d_ines", "ines"), ("d_tom", "tom"), ("d_camille", "camille")):
         a, b = sorted([u["lea"], u[k]])
         out.append(f"insert into direct_chats (id, user_a, user_b, created_by, status) values ({P(d)}, {q(a)}, {q(b)}, {P(k)}, 'active');")
     for d, who, day, hm, body in (("d_hugo", "hugo", "2026-11-28", "09:25", "Tu passes me prendre samedi ? 🚗"),
                                   ("d_ines", "lea", "2026-11-27", "21:14", "Je ramène le fromage pour vendredi 🧀"),
-                                  ("d_ines", "ines", "2026-11-27", "21:16", "Parfait, merci ! 🙌")):
+                                  ("d_ines", "ines", "2026-11-27", "21:16", "Parfait, merci ! 🙌"),
+                                  ("d_tom", "tom", "2026-11-27", "17:50", "J'ai réservé les luges pour le chalet 🛷"),
+                                  ("d_camille", "camille", "2026-11-26", "22:10", "Tu me prêtes ta robe à paillettes ? ✨")):
         out.append(f"insert into direct_messages (chat_id, user_id, body) values ({P(d)}, {P(who)}, {q(body)});")
         out.append(f"update direct_messages set created_at = {local(day, hm)} where chat_id = {P(d)} and body = {q(body)};")
     for who, hm, body, ann in (("zoe", "07:40", "Rendez-vous à 20 h, entrée par la cour 🪩", True),
@@ -207,14 +212,16 @@ def create(assets: pathlib.Path):
     out.append("commit;")
     sql("\n".join(out))
     extras(ids, jwt, assets)
+    brain(jwt, ids)
+    agenda_read(jwt, ids)
     state = pathlib.Path(__file__).with_name(".demo-state.json")
     state.write_text(json.dumps({"ids": ids, "covers": covers}, indent=1))
     print(json.dumps({"ids": ids, "covers": covers}))
 
 
 # Pot commun du week-end au chalet : (titre, catégorie, montant en centimes, payé par).
-POT = [("Location du chalet", "lodging", 64000, "tom"), ("Courses du week-end", "food", 18640, "lea"),
-       ("Essence aller-retour", "transport", 7200, "hugo"), ("Luges et bonnets", "leisure", 9600, "ines")]
+# Trois dépenses aux titres courts : sur l'écran extérieur de l'iPhone Duo, tout tient au-dessus de « Ajouter une dépense ».
+POT = [("Chalet", "lodging", 64000, "tom"), ("Courses", "food", 18640, "lea"), ("Luges", "leisure", 9600, "lea")]
 
 
 def extras(ids: dict, jwt: str, assets: pathlib.Path):
@@ -232,6 +239,11 @@ def extras(ids: dict, jwt: str, assets: pathlib.Path):
            f"where event_id = {P('e_raclette')} and user_id = {P('lea')};"]
     chat = [("hugo", "08:20", "J'ai fini la playlist : 4 heures de disco 🕺"), ("lea", "08:26", "Le gâteau sera au chocolat 🎂"),
             ("chloe", "08:33", "Je prends des paillettes pour tout le monde ✨"), ("zoe", "08:41", "Vous êtes trop forts, j'ai hâte 🥹")]
+    # Discussion de la raclette (Léa y a répondu Présent) : la liste des Discussions ne montre que des conversations de démo.
+    for who, hm, body in (("ines", "19:58", "Le four est prêt, il ne manque plus que vous 🧀"),
+                          ("sarah", "20:05", "J'apporte les cornichons et les oignons !")):
+        out.append(f"insert into messages (event_id, user_id, body) values ({P('e_raclette')}, {P(who)}, {q(body)});")
+        out.append(f"update messages set created_at = {local('2026-11-27', hm)} where event_id = {P('e_raclette')} and body = {q(body)};")
     for who, hm, body in chat:
         out.append(f"insert into messages (event_id, user_id, body) values ({P('e_disco')}, {P(who)}, {q(body)});")
         out.append(f"update messages set created_at = {local('2026-11-28', hm)} where event_id = {P('e_disco')} and body = {q(body)};")
@@ -250,6 +262,75 @@ def extras(ids: dict, jwt: str, assets: pathlib.Path):
     sql("\n".join(out))
 
 
+SERVER = os.environ.get("VISUELS_SERVER", "http://127.0.0.1:8851")  # serveur Party local (base de TEST)
+
+# Parties de Méninges de Léa : (jeu, score, précision, temps de réaction moyen en ms, niveau, durée en s), une semaine
+# de jeu (7 jours d'affilée jusqu'à hier : série 🔥 7, Échauffement du jour encore à faire). Scores proches des médianes du
+# catalogue (app/brain.py), les six domaines joués.
+BRAIN = [
+    [("pareil", 24100, .92, 640, 3, 75), ("grille", 15800, .88, 0, 3, 80), ("encre", 21900, .9, 720, 2, 70)],
+    [("autoroute", 23400, .9, 610, 3, 80), ("syllabes", 20800, .86, 0, 2, 85), ("balance", 22600, .93, 830, 3, 70)],
+    [("motif", 22300, .91, 590, 3, 75), ("deux_avant", 19200, .84, 0, 3, 90), ("bascule", 21400, .89, 760, 3, 70)],
+    [("nuee", 21800, .88, 650, 2, 75), ("tresor", 13400, .9, 0, 3, 80), ("gouttes", 16100, .87, 0, 3, 75)],
+    [("aiguillage", 24800, .93, 600, 4, 80), ("intrus", 21300, .9, 680, 3, 70), ("courant", 20900, .86, 740, 2, 75)],
+    [("pareil", 26200, .94, 590, 4, 75), ("grille", 17300, .9, 0, 4, 85), ("syllabes", 23100, .9, 0, 3, 85)],
+    [("encre", 23800, .93, 690, 3, 70), ("autoroute", 25300, .92, 580, 4, 80), ("balance", 23900, .94, 790, 4, 70)],
+]
+
+
+def brain(jwt: str, ids: dict):
+    """Une semaine de Méninges : chaque partie passe par le serveur local (/api/brain/result, mêmes bornes que l'app),
+    puis la base la redate au jour joué (le serveur date à l'envoi, comme les messages plus haut)."""
+    for day, plays in enumerate(BRAIN):
+        for game, score, acc, rt, level, secs in plays:
+            r = httpx.post(f"{SERVER}/api/brain/result", timeout=30, json={
+                "token": jwt, "game": game, "score": score, "accuracy": acc, "avg_rt_ms": rt, "level": level,
+                "duration_ms": secs * 1000})
+            assert r.status_code == 200, r.text
+    lea = ids["lea"]
+    rows = sql(f"select id from brain_sessions where user_id = {q(lea)} order by played_at, id")
+    assert len(rows) == sum(len(p) for p in BRAIN), rows
+    i, out = 0, ["begin;"]
+    for day, plays in enumerate(BRAIN):  # du 21 au 27.11, en soirée (heure de Suisse)
+        for k in range(len(plays)):
+            at = local(f"2026-11-{21 + day:02d}", f"{19 + k}:{(7 * day + 11 * k) % 60:02d}")
+            out.append(f"update brain_sessions set played_at = {at} where id = {q(str(rows[i]['id']))};")
+            i += 1
+    sql("\n".join(out + ["commit;"]))
+    others(ids)
+
+
+# Les autres joueurs de démonstration (comptes sans téléphone) : leurs parties passent par la même fonction de la base que
+# l'app (brain_record, à leur nom), pour que « Plus chaud que … % des joueurs Party » de Léa soit réaliste (jamais 100 %).
+OTHERS = {"hugo": .8, "ines": 1.08, "tom": .7, "zoe": .97, "nathan": .62, "camille": .86, "yanis": 1.18, "chloe": .76,
+          "malik": .9}
+
+
+def others(ids: dict):
+    out = ["begin;"]
+    for n, (k, f) in enumerate(OTHERS.items()):
+        for game, score, acc, rt, level, secs in BRAIN[n % 7] + BRAIN[(n + 3) % 7]:
+            out.append(f"select set_config('request.jwt.claims', json_build_object('sub', {q(ids[k])}, 'role', 'authenticated')::text, true);")
+            out.append(f"select public.brain_record({q(game)}, {round(score * f)}, {acc}, {rt}, {level}, {secs * 1000});")
+        out.append(f"update brain_sessions set played_at = {local(f'2026-11-{22 + n % 5:02d}', '18:30')} + (random() * interval '3 hours') "
+                   f"where user_id = {q(ids[k])};")
+    sql("\n".join(out + ["commit;"]))
+
+
+def agenda_read(jwt: str, ids: dict):
+    """Léa a déjà abonné son Calendrier au calendrier « Vendredi Party » : son lien est lu une fois (comme le ferait
+    Calendrier), la fiche ne propose donc plus « Autre agenda… »."""
+    r = httpx.post(f"{URL}/rest/v1/rpc/calendar_feed_token", json={"e": ids["e_disco"], "add": False}, timeout=30,
+                   headers={"apikey": KEY, "Authorization": f"Bearer {jwt}"})
+    r.raise_for_status()
+    token = r.json()["token"]
+    r = httpx.get(f"{SERVER}/api/calendar-feed/{token}.ics", timeout=30)
+    assert r.status_code == 200 and "BEGIN:VCALENDAR" in r.text, r.text[:300]
+    r = httpx.post(f"{URL}/rest/v1/rpc/calendar_feed_token", json={"e": ids["e_disco"], "add": False}, timeout=30,
+                   headers={"apikey": KEY, "Authorization": f"Bearer {jwt}"})
+    assert r.json().get("subscribed") is True, r.text
+
+
 def read_state(ids: dict) -> str:
     """Léa a tout lu, sauf le dernier message des Lucioles et celui de Hugo (pastilles « non lu » modestes) ;
     la discussion de Membres Vendredi Party (messages des recettes de la base de TEST) est lue aussi."""
@@ -263,12 +344,16 @@ def read_state(ids: dict) -> str:
       insert into group_chat_settings (group_id, user_id, read_at) select id, {lea}, {read} from member_groups
         where system_key is not null on conflict (group_id, user_id) do update set read_at = excluded.read_at;
       insert into direct_chat_settings (chat_id, user_id, read_at) values ({q(ids['d_ines'])}, {lea}, {read}),
+        ({q(ids['d_tom'])}, {lea}, {read}), ({q(ids['d_camille'])}, {lea}, {read}),
         ({q(ids['d_hugo'])}, {lea}, {local('2026-11-28', '09:00')})
         on conflict (chat_id, user_id) do update set read_at = excluded.read_at;
       insert into chat_list_state (user_id, kind, chat_id, read_at) values ({lea}, 'direct', {q(ids['d_ines'])}, {read}),
+        ({lea}, 'direct', {q(ids['d_tom'])}, {read}), ({lea}, 'direct', {q(ids['d_camille'])}, {read}),
+        ({lea}, 'event', {q(ids['e_raclette'])}, {read}),
         ({lea}, 'direct', {q(ids['d_hugo'])}, {local('2026-11-28', '09:00')}), ({lea}, 'event', {q(ids['e_disco'])}, {read})
         on conflict (user_id, kind, chat_id) do update set read_at = excluded.read_at;
-      insert into event_chat_prefs (event_id, user_id, last_read_at) values ({q(ids['e_disco'])}, {lea}, {read})
+      insert into event_chat_prefs (event_id, user_id, last_read_at) values ({q(ids['e_disco'])}, {lea}, {read}),
+        ({q(ids['e_raclette'])}, {lea}, {read})
         on conflict (event_id, user_id) do update set last_read_at = excluded.last_read_at;"""
 
 
@@ -301,8 +386,15 @@ def clean():
       delete from auth.users where id in {demo};
       delete from notifications where created_at = now();
       commit;""")
-    left = sql(f"select count(*) n from auth.users where email like '%@{DOMAIN}' or phone = '{VIEWER_PHONE}'")
+    titles = ", ".join(q(t) for t in DEMO_TITLES)
+    left = sql(f"""select
+      (select count(*) from auth.users where email like '%@{DOMAIN}' or phone = '{VIEWER_PHONE}') comptes,
+      (select count(*) from events where title in ({titles})) evenements,
+      (select count(*) from member_groups where name in ('Les Lucioles', 'Coloc du 12', 'Foot du jeudi', 'Chorale du lundi')) groupes,
+      (select count(*) from tc_groups where name = 'Week-end au chalet') pots,
+      (select count(*) from storage.objects where name like '%/visuels-%') fichiers""")
     print("reste", left)
+    assert all(v == 0 for v in left[0].values()), left
 
 
 if __name__ == "__main__":

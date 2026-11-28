@@ -73,6 +73,10 @@ struct AIEventView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Fermer") { close() } }
+                // Écran étroit (écran extérieur de l'iPhone Duo) : le titre rétrécit un peu au lieu de finir en « Créer avec… ».
+                ToolbarItem(placement: .principal) {
+                    Text(editing == nil ? "Créer avec l'IA" : "Modifier avec l'IA").font(.headline).lineLimit(1).minimumScaleFactor(0.7)
+                }
                 if let created = store.created, created.isDraft {
                     ToolbarItem(placement: .primaryAction) {
                         Button("Ouvrir l'événement") { openEventNow(created) }.accessibilityIdentifier("ai-open-event-toolbar")

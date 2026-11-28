@@ -37,6 +37,13 @@ final class VisuelsAppStoreUITests: XCTestCase {
         }
     }
 
+    /// Élément à l'écran (une ligne de liste hors de l'écran existe aussi dans l'arbre).
+    private func onScreen(_ predicate: String) -> Bool {
+        let window = app.windows.firstMatch.frame
+        return app.descendants(matching: .any).matching(NSPredicate(format: predicate)).allElementsBoundByIndex
+            .contains { $0.exists && !$0.frame.isEmpty && window.intersects($0.frame) }
+    }
+
     private func any(_ predicate: String) -> XCUIElement {
         app.descendants(matching: .any).matching(NSPredicate(format: predicate)).firstMatch
     }
@@ -75,7 +82,10 @@ final class VisuelsAppStoreUITests: XCTestCase {
         let terms = app.switches.matching(NSPredicate(format: "label BEGINSWITH %@", "J'ai 18 ans")).firstMatch
         guard terms.waitForExistence(timeout: 10) else { return }
         shot("brut-jeux-prenom", wait: 1)
-        if (terms.value as? String) != "1" { terms.tap() }
+        // Toucher la case elle-même (à gauche) : au centre de la ligne, on touche le lien « conditions d'utilisation ».
+        if (terms.value as? String) != "1" { terms.coordinate(withNormalizedOffset: CGVector(dx: 0.07, dy: 0.3)).tap() }
+        sleep(1)
+        XCTAssertEqual(terms.value as? String, "1", "case des 18 ans cochée")
         sleep(1)
         app.switches["Léa"].tap()
         sleep(3)
@@ -91,9 +101,13 @@ final class VisuelsAppStoreUITests: XCTestCase {
 
     private func signIn() {
         tab("Réglages|Se connecter").tap()
-        sleep(2)
-        guard app.staticTexts["Se connecter"].exists else { return }
-        app.staticTexts["Se connecter"].firstMatch.tap()
+        // Ligne « Se connecter, Avec ton numéro… » (libellé combiné ; même geste que ParcoursExaminateurUITests) : jamais le
+        // texte de l'onglet du même nom.
+        let entry = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Se connecter, '")).firstMatch
+        let row = entry.waitForExistence(timeout: 20) ? entry : app.cells.staticTexts["Se connecter"].firstMatch
+        if !row.exists { shot("echec-reglages", wait: 0) }
+        XCTAssertTrue(row.exists, "« Se connecter » dans Réglages")
+        row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         let field = app.textFields["login-phone"]
         XCTAssertTrue(field.waitForExistence(timeout: 10), "champ du numéro")
         field.tap()
@@ -127,7 +141,11 @@ final class VisuelsAppStoreUITests: XCTestCase {
     func testCaptures() {
         launch()
         signIn()
-        let only = env["VISUELS_ONLY"] ?? "events,event,eventchat,poll,ticket,chats,chat,pot,ia,meninges,games"
+        // Puis l'app rouverte, comme Léa le lendemain (elle s'ouvre sur Événements). Sans cela, juste après la connexion
+        // par Réglages sur une app neuve, l'onglet Événements gardait la page Réglages du module (vu le 28.11, signalé).
+        app.terminate()
+        launch()
+        let only = env["VISUELS_ONLY"] ?? "events,event,eventchat,poll,ticket,chats,pot,ia,meninges,games"
         let steps = Set(only.split(separator: ",").map(String.init))
 
         if steps.contains("events") || steps.contains("event") {
@@ -143,6 +161,8 @@ final class VisuelsAppStoreUITests: XCTestCase {
                 // Bandeau « Ne rate rien de cet événement » (notifications de l’appareil éteintes) : accepté une fois.
                 allowNotifications(timeout: 3)
                 shot("brut-fiche", wait: 4)
+                // Marques de tiers : Léa a déjà abonné son Calendrier (demo_data.py), la fiche ne propose plus « Autre agenda… ».
+                XCTAssertFalse(onScreen("label CONTAINS 'Google' OR label CONTAINS 'Outlook'"), "marque de tiers sur la fiche")
                 app.swipeUp(velocity: .slow)
                 shot("brut-fiche-2")
                 app.swipeUp(velocity: .slow)
@@ -178,7 +198,10 @@ final class VisuelsAppStoreUITests: XCTestCase {
             XCTAssertTrue(any("label CONTAINS 'trop forts'").waitForExistence(timeout: 30), "discussion de l'événement")
             shot("brut-discussion-evenement", wait: 3)
             let close = app.buttons["event-chat-close"]
-            if close.exists { close.tap() } else { app.navigationBars.buttons.firstMatch.tap() }
+            // « ‹ Discussions » (BackButton : barre du haut, ou colonne de droite sur l'écran extérieur de l'iPhone Duo).
+            // Jamais le premier bouton de la barre au hasard : sur le Duo, c'était « Infos de la discussion ».
+            let back = app.buttons["BackButton"]
+            if close.exists { close.tap() } else if back.exists { back.tap() } else { app.navigationBars.buttons.firstMatch.tap() }
             sleep(2)
         }
 
@@ -191,7 +214,24 @@ final class VisuelsAppStoreUITests: XCTestCase {
         }
         if steps.contains("poll"), openEvent("Week-end au chalet", until: "Chalet des Mélèzes") {
             shot("brut-sondage", wait: 3)
-            app.swipeUp(velocity: .slow)
+            // La carte « Quelle date ? » posée juste sous la barre du haut (jamais une section coupée au-dessus) : glissé
+            // tenu, sans élan, de la carte jusqu'au haut de l'écran.
+            let card = any("label BEGINSWITH 'Quelle date'")
+            // Carte encore sous le bas de l'écran (écran court du Duo) : on la remonte d'abord. Jamais un glissé qui part du
+            // bord du bas (c'est le geste de l'écran d'accueil d'iOS).
+            for _ in 0..<3 where card.exists && card.frame.midY > app.windows.firstMatch.frame.height - 120 {
+                app.swipeUp(velocity: .slow)
+                sleep(1)
+            }
+            if card.exists {
+                let from = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: app.frame.midX, dy: card.frame.midY))
+                // Haut de la carte ≈ 20 pt au-dessus de son titre ; barre du haut ≈ 24 pt sous « Sourdine ».
+                let bar = any("label CONTAINS 'Sourdine'")
+                let goal = bar.exists ? bar.frame.maxY + 42 : 142
+                let to = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: app.frame.midX,
+                                                                                         dy: card.frame.midY - card.frame.minY + goal))
+                from.press(forDuration: 0.2, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.6)
+            } else { app.swipeUp(velocity: .slow) }
             shot("brut-sondage-2")
             backToList()
         }
@@ -212,7 +252,12 @@ final class VisuelsAppStoreUITests: XCTestCase {
             tab("Discussions").tap()
             allowNotifications(timeout: 6)
             XCTAssertTrue(any("label CONTAINS 'Les Lucioles'").waitForExistence(timeout: 30), "liste des discussions")
-            shot("brut-discussions", wait: 4)
+            // Liste remontée tout en haut (grand titre « Discussions »), comme à l'ouverture de l'onglet.
+            let mid = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
+            mid.press(forDuration: 0.1, thenDragTo: mid.withOffset(CGVector(dx: 0, dy: 160)), withVelocity: .slow, thenHoldForDuration: 0.2)
+            shot("brut-discussions", wait: 5)
+            // Seules des conversations de démonstration à l'écran (jamais le groupe partagé de la base de TEST).
+            XCTAssertFalse(onScreen("label CONTAINS 'Message supprimé' OR label == 'Discussion Vendredi Party'"), "conversation hors démo")
             if steps.contains("chat") {
                 any("label CONTAINS 'Les Lucioles'").tap()
                 XCTAssertTrue(any("label CONTAINS 'On répète la choré'").waitForExistence(timeout: 30), "conversation")
@@ -246,7 +291,7 @@ final class VisuelsAppStoreUITests: XCTestCase {
                 XCTAssertTrue(g.waitForExistence(timeout: 30), "pot commun")
                 shot("brut-pot-liste", wait: 3)
                 g.tap()
-                _ = any("label CONTAINS 'Location du chalet'").waitForExistence(timeout: 30)
+                _ = any("label CONTAINS 'Courses'").waitForExistence(timeout: 30)
                 shot("brut-pot", wait: 3)
             }
         }
@@ -277,7 +322,9 @@ final class VisuelsAppStoreUITests: XCTestCase {
             for _ in 0..<6 where go.exists && !go.isHittable { app.swipeUp(velocity: .slow) }
             if go.exists {
                 go.tap()
-                shot("brut-meninges", wait: 5)
+                // Accueil de Méninges chargé (« Chauffe en cours… » d'abord, plus long sur le Duo).
+                _ = any("label == 'Commencer'").waitForExistence(timeout: 40)
+                shot("brut-meninges", wait: 4)
                 let start = any("label == 'Commencer'")
                 if start.waitForExistence(timeout: 10) {
                     start.tap()
@@ -309,6 +356,15 @@ final class VisuelsAppStoreUITests: XCTestCase {
                 XCTAssertEqual(post("/api/games/\(room)", ["guest_id": gid, "name": name, "action": "join"]), 200, "\(name) rejoint")
                 XCTAssertEqual(post("/api/games/\(room)", ["guest_id": gid, "name": name, "action": "rvote", "target": vote]), 200,
                                "\(name) vote \(vote)")
+            }
+            // Écran court (écran extérieur de l'iPhone Duo) : le code et ses joueurs en haut, puis les jeux à voter ; jamais
+            // un titre de section coupé par le bas de l'écran.
+            let scan = any("label == 'Scannez pour rejoindre'")
+            if app.windows.firstMatch.frame.height < 800, scan.waitForExistence(timeout: 10) {
+                sleep(3)
+                let from = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: app.frame.midX * 0.5, dy: scan.frame.midY))
+                let to = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: app.frame.midX * 0.5, dy: 88))
+                from.press(forDuration: 0.2, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.6)
             }
             shot("brut-jeux", wait: 5)
             app.swipeUp(velocity: .slow)

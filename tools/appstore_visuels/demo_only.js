@@ -4,19 +4,13 @@
 (function () {
   var keep = ['Anniversaire de Zoé', 'Raclette chez Inès', 'Soirée jeux de société', 'Karaoké de décembre', 'Week-end au chalet'];
   var card = /, (date à définir|aujourd|demain|hier|lun|mar|mer|jeu|ven|sam|dim|\d)/i;
-  // Fiche : la ligne « Autre agenda : Google, Outlook… » (marques de tiers) n'apparaît pas sur une capture de l'App Store.
-  function noThirdParty(doc) {
-    doc.querySelectorAll('div,span').forEach(function (el) {
-      var t = (el.textContent || '').trim();
-      if (/^Autre (choix|agenda)\s*:\s*(Google|Outlook)/.test(t) && el.style.display !== 'none') el.style.display = 'none';
-    });
-  }
   function clean(doc) {
-    noThirdParty(doc);
     var path = doc.location.pathname.replace(/\/+$/, '');
     if (path !== '' && path !== '/events') return;  // la liste seulement (jamais la fiche)
     doc.querySelectorAll('[role="link"][aria-label]').forEach(function (a) {
       var label = a.getAttribute('aria-label') || '';
+      // Bulles « Tes groupes » jamais touchées (« Groupe Les Lucioles, 1 non lus » ressemble à une carte).
+      if (a.closest('[data-testid="group-bubbles"]')) return;
       if (!card.test(label) || keep.some(function (t) { return label.indexOf(t) === 0; })) return;
       var shell = a.parentElement && a.parentElement.parentElement;
       if (shell) shell.style.display = 'none';
