@@ -20,7 +20,7 @@ xcodegen >/dev/null
 TEST_RUNNER_VISUELS_DIR="$OUT" TEST_RUNNER_VISUELS_ONLY="$STEPS" \
 TEST_RUNNER_VISUELS_JS="$(cat "$HERE/demo_only.js")" \
 TEST_RUNNER_VISUELS_AI_DRAFT="$(cat "$HERE/ia_draft.json")" \
-TEST_RUNNER_VISUELS_AI_SAID="Soirée karaoké chez moi le samedi 12 décembre à 20 h, avenue de la Gare 21 à Sion. Chacun amène un dessert !" \
+TEST_RUNNER_VISUELS_AI_SAID="Soirée karaoké chez moi le samedi 9 janvier à 20 h, avenue de la Gare 21 à Sion. Chacun amène un dessert !" \
 TEST_RUNNER_VISUELS_SERVER="http://127.0.0.1:$PORT" \
 TEST_RUNNER_VISUELS_EVENTS_BADGE="${EVENTS_BADGE:-2}" \
 xcodebuild test -project Party.xcodeproj -scheme Party -configuration Release -destination "id=$UDID" \

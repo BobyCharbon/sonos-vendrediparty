@@ -8,12 +8,14 @@ Personnes inventées (aucune vraie personne) : la spectatrice « Léa » se conn
 Tout est écrit dans UNE transaction qui efface à la fin les notifications qu'elle a créées : aucun vrai membre de la
 base de test n'est prévenu. `clean` retire tout (événements, groupes, discussions, photos, comptes).
 """
+import datetime
 import json
 import os
 import pathlib
 import sys
 import time
 import urllib.request
+import zoneinfo
 
 import httpx
 
@@ -83,6 +85,17 @@ def cover_url(jwt: str, lea: str, assets: pathlib.Path, name: str) -> str:
     return f"{URL}/storage/v1{r.json()['signedURL']}"
 
 
+# Jour de la passe (heure de Suisse ; VISUELS_DAY=AAAA-MM-JJ pour le fixer) : messages d'« aujourd'hui », série de
+# Méninges jusqu'à hier. Toutes les captures d'une passe se font le même jour que `create`.
+TODAY = datetime.date.fromisoformat(os.environ.get("VISUELS_DAY") or
+                                    datetime.datetime.now(zoneinfo.ZoneInfo("Europe/Zurich")).date().isoformat())
+
+
+def jour(offset: int = 0) -> str:
+    """Jour de la passe + `offset` jours (AAAA-MM-JJ)."""
+    return (TODAY + datetime.timedelta(days=offset)).isoformat()
+
+
 def local(day: str, hm: str) -> str:
     """Heure de Suisse (novembre à mars : UTC+1) → horodatage SQL."""
     return f"timestamptz '{day} {hm}:00+01'"
@@ -135,7 +148,7 @@ def create(assets: pathlib.Path):
           local("2026-12-09", "19:00"), local("2026-12-09", "23:00"), "Le Comptoir à jeux", "Rue du Marché 14, 2000 Neuchâtel",
           "jeux", "hugo", "Activité")
     event("e_karaoke", "Karaoké de décembre", "Échauffe ta voix : salle privée réservée pour toute la bande 🎤",
-          local("2026-12-18", "20:30"), local("2026-12-18", "23:59"), "Studio Mélodie", "Avenue de la Gare 21, 1950 Sion",
+          local("2026-12-18", "20:30"), local("2026-12-18", "23:59"), "Studio Mélodie", "Rue du Rhône 12, 1950 Sion",
           "karaoke", "nathan", "Soirée")
     event("e_chalet", "Week-end au chalet", "Deux jours à la montagne : luge, fondue et soirées au coin du feu. Vote pour tes dates !",
           None, None, "Chalet des Mélèzes", "Route des Mayens 5, 1936 Verbier", "chalet", "tom", "Voyage", mode="poll",
@@ -154,9 +167,10 @@ def create(assets: pathlib.Path):
                                        ("Jus et softs", "camille"), ("Photomaton", None), ("Chips et biscuits salés", None)]):
         out.append(f"insert into bring_items (event_id, label, claimed_by, sort, added_by, quantity) values ({P('e_disco')}, "
                    f"{q(label)}, {P(who) if who else 'null'}, {i}, {P('zoe')}, null);")
-    for day, votes in (("2027-01-16", {"tom": "yes", "hugo": "yes", "ines": "if_needed", "zoe": "yes"}),
-                       ("2027-01-23", {"tom": "yes", "hugo": "no", "ines": "yes", "zoe": "yes", "nathan": "yes"}),
-                       ("2027-01-30", {"tom": "if_needed", "ines": "yes", "nathan": "no"})):
+    # Les 5 mêmes votants à chaque date (jamais Léa : sa pastille), le 23 nettement devant.
+    for day, votes in (("2027-01-16", {"tom": "yes", "hugo": "no", "ines": "if_needed", "zoe": "yes", "nathan": "no"}),
+                       ("2027-01-23", {"tom": "yes", "hugo": "yes", "ines": "yes", "zoe": "yes", "nathan": "if_needed"}),
+                       ("2027-01-30", {"tom": "if_needed", "hugo": "no", "ines": "yes", "zoe": "no", "nathan": "no"})):
         out.append(f"""with o as (insert into date_options (event_id, starts_at, ends_at, proposed_by) values ({P('e_chalet')},
               {local(day, '10:00')}, {local(day, '10:00')} + interval '2 days', {P('tom')}) returning id)
               insert into date_votes (option_id, user_id, vote) select o.id, v.u::uuid, v.vote::date_vote from o,
@@ -173,18 +187,18 @@ def create(assets: pathlib.Path):
         out.append(f"insert into member_groups (id, name, created_by, emoji, color) values ({P(g)}, {q(name)}, {P(by)}, {q(emoji)}, {q(color)});")
         for m in [by] + members:
             out.append(f"insert into member_group_members (group_id, user_id) values ({P(g)}, {P(m)}) on conflict do nothing;")
-    msgs = [("g_lucioles", "zoe", "2026-11-28", "08:02", "Coucou la bande ! 🎉 Samedi 12, c'est ma soirée disco : vous venez ?"),
-            ("g_lucioles", "hugo", "2026-11-28", "08:05", "Évidemment ! Je m'occupe de la playlist 🎶"),
-            ("g_lucioles", "ines", "2026-11-28", "08:07", "Je ramène des ballons et des guirlandes ✨"),
-            ("g_lucioles", "tom", "2026-11-28", "08:15", "Quelqu'un passe par Renens ? Il me reste 2 places dans la voiture 🚗"),
-            ("g_lucioles", "lea", "2026-11-28", "08:21", "Moi ! Et je fais le gâteau 🎂"),
-            ("g_lucioles", "zoe", "2026-11-28", "08:24", "Vous êtes les meilleurs 🥹"),
-            ("g_lucioles", "nathan", "2026-11-28", "08:30", "Dress code paillettes obligatoire 😎"),
-            ("g_lucioles", "chloe", "2026-11-28", "09:12", "J'ai déjà trouvé ma tenue 🪩"),
-            ("g_lucioles", "camille", "2026-11-28", "09:31", "Trop hâte ! On répète la choré vendredi ? 💃"),
-            ("g_coloc", "sarah", "2026-11-28", "09:05", "Qui a pris la dernière part de tarte ? 😇"),
-            ("g_foot", "malik", "2026-11-28", "08:48", "Ce soir 19 h au terrain du parc, on est 9 ⚽"),
-            ("g_chorale", "chloe", "2026-11-27", "19:40", "Répétition lundi : on attaque le nouveau morceau 🎶")]
+    msgs = [("g_lucioles", "zoe", jour(), "08:02", "Coucou la bande ! 🎉 Samedi 12, c'est ma soirée disco : vous venez ?"),
+            ("g_lucioles", "hugo", jour(), "08:05", "Évidemment ! Je m'occupe de la playlist 🎶"),
+            ("g_lucioles", "ines", jour(), "08:07", "Je ramène des ballons et des guirlandes ✨"),
+            ("g_lucioles", "tom", jour(), "08:15", "Quelqu'un passe par Renens ? Il me reste 2 places dans la voiture 🚗"),
+            ("g_lucioles", "lea", jour(), "08:21", "Moi ! Et je fais le gâteau 🎂"),
+            ("g_lucioles", "zoe", jour(), "08:24", "Vous êtes les meilleurs 🥹"),
+            ("g_lucioles", "nathan", jour(), "08:30", "Dress code paillettes obligatoire 😎"),
+            ("g_lucioles", "chloe", jour(), "09:12", "J'ai déjà trouvé ma tenue 🪩"),
+            ("g_lucioles", "camille", jour(), "09:31", "Trop hâte ! On répète la choré vendredi ? 💃"),
+            ("g_coloc", "sarah", jour(), "09:05", "Qui a pris la dernière part de tarte ? 😇"),
+            ("g_foot", "malik", jour(), "08:48", "Ce soir 19 h au terrain du parc, on est 9 ⚽"),
+            ("g_chorale", "chloe", jour(-1), "19:40", "Répétition lundi : on attaque le nouveau morceau 🎶")]
     for g, who, day, hm, body in msgs:
         out.append(f"insert into group_messages (group_id, user_id, body) values ({P(g)}, {P(who)}, {q(body)});")
         # La base date le message à l'envoi : on lui redonne son heure (après l'insertion, comme une conversation passée).
@@ -192,15 +206,15 @@ def create(assets: pathlib.Path):
     for d, k in (("d_hugo", "hugo"), ("d_ines", "ines")):
         a, b = sorted([u["lea"], u[k]])
         out.append(f"insert into direct_chats (id, user_a, user_b, created_by, status) values ({P(d)}, {q(a)}, {q(b)}, {P(k)}, 'active');")
-    for d, who, day, hm, body in (("d_hugo", "hugo", "2026-11-28", "09:25", "Tu passes me prendre samedi ? 🚗"),
-                                  ("d_ines", "lea", "2026-11-27", "21:14", "Je ramène le fromage pour vendredi 🧀"),
-                                  ("d_ines", "ines", "2026-11-27", "21:16", "Parfait, merci ! 🙌")):
+    for d, who, day, hm, body in (("d_hugo", "hugo", jour(), "09:25", "Tu passes me prendre samedi ? 🚗"),
+                                  ("d_ines", "lea", jour(-1), "21:14", "Je ramène le fromage pour vendredi 🧀"),
+                                  ("d_ines", "ines", jour(-1), "21:16", "Parfait, merci ! 🙌")):
         out.append(f"insert into direct_messages (chat_id, user_id, body) values ({P(d)}, {P(who)}, {q(body)});")
         out.append(f"update direct_messages set created_at = {local(day, hm)} where chat_id = {P(d)} and body = {q(body)};")
     # Fil court : toute la discussion tient sous le bandeau de l'annonce épinglée (aucune bulle coupée, même sur le Duo).
     for who, hm, body, ann in (("zoe", "07:40", "Rendez-vous à 20 h, entrée par la cour 🪩", True),):
         out.append(f"insert into messages (event_id, user_id, body, created_at, announcement, pinned) values ({P('e_disco')}, "
-                   f"{P(who)}, {q(body)}, {local('2026-11-28', hm)}, {str(ann).lower()}, {str(ann).lower()});")
+                   f"{P(who)}, {q(body)}, {local(jour(), hm)}, {str(ann).lower()}, {str(ann).lower()});")
     # La soirée disco et le karaoké sont des événements des Lucioles (page du groupe : « Prochains événements »).
     for e in ("e_disco", "e_karaoke"):
         out.append(f"insert into event_groups (event_id, group_id, status, announce) values ({P(e)}, {P('g_lucioles')}, 'approved', false);")
@@ -220,9 +234,13 @@ def create(assets: pathlib.Path):
     print(json.dumps({"ids": ids, "covers": covers}))
 
 
-# Pot commun du week-end au chalet : (titre, catégorie, montant en centimes, payé par).
-# Trois dépenses aux titres courts : sur l'écran extérieur de l'iPhone Duo, tout tient au-dessus de « Ajouter une dépense ».
-POT = [("Chalet", "lodging", 64000, "tom"), ("Courses", "food", 18640, "lea"), ("Luges", "leisure", 9600, "lea")]
+# Pot commun d'un week-end PASSÉ (« Week-end à Zinal », 21-22.11 ; jamais le week-end au chalet dont la date se vote
+# encore) : (titre, catégorie, montant en centimes, payé par, jour).
+# Trois dépenses aux titres courts, le même jour (un seul intertitre) : sur l'écran extérieur de l'iPhone Duo, tout tient
+# au-dessus de « Ajouter une dépense » (sur deux jours, « Courses » passait sous le bouton).
+POT_NAME = "Week-end à Zinal"
+POT = [("Chalet", "lodging", 64000, "tom", "2026-11-21"), ("Courses", "food", 18640, "lea", "2026-11-21"),
+       ("Luges", "leisure", 9600, "lea", "2026-11-21")]
 
 
 def extras(ids: dict, jwt: str, assets: pathlib.Path):
@@ -236,7 +254,7 @@ def extras(ids: dict, jwt: str, assets: pathlib.Path):
     out = ["begin;", f"update member_groups set photo_path = {q(photo)} where id = {P('g_lucioles')};",
            f"update events set tickets_enabled = true where id = {P('e_raclette')};",
            f"select private.ensure_ticket({P('e_raclette')}, {P('lea')});",
-           f"update event_tickets set issued_at = {local('2026-11-27', '20:15')}, issued_by = {P('ines')} "
+           f"update event_tickets set issued_at = {local(jour(-1), '20:15')}, issued_by = {P('ines')} "
            f"where event_id = {P('e_raclette')} and user_id = {P('lea')};"]
     chat = [("hugo", "08:20", "Playlist prête 🕺"), ("lea", "08:26", "Le gâteau sera au chocolat 🎂"),
             ("chloe", "08:33", "Paillettes pour tous ✨"), ("zoe", "08:41", "Trop forts, j'ai hâte 🥹")]
@@ -244,19 +262,19 @@ def extras(ids: dict, jwt: str, assets: pathlib.Path):
     for who, hm, body in (("ines", "19:58", "Le four est prêt, il ne manque plus que vous 🧀"),
                           ("sarah", "20:05", "J'apporte les cornichons et les oignons !")):
         out.append(f"insert into messages (event_id, user_id, body) values ({P('e_raclette')}, {P(who)}, {q(body)});")
-        out.append(f"update messages set created_at = {local('2026-11-27', hm)} where event_id = {P('e_raclette')} and body = {q(body)};")
+        out.append(f"update messages set created_at = {local(jour(-1), hm)} where event_id = {P('e_raclette')} and body = {q(body)};")
     for who, hm, body in chat:
         out.append(f"insert into messages (event_id, user_id, body) values ({P('e_disco')}, {P(who)}, {q(body)});")
-        out.append(f"update messages set created_at = {local('2026-11-28', hm)} where event_id = {P('e_disco')} and body = {q(body)};")
-    out.append(f"""with g as (insert into tc_groups (name, emoji, currency, created_by) values ('Week-end au chalet', '🏔️', 'CHF',
+        out.append(f"update messages set created_at = {local(jour(), hm)} where event_id = {P('e_disco')} and body = {q(body)};")
+    out.append(f"""with g as (insert into tc_groups (name, emoji, currency, created_by) values ({q(POT_NAME)}, '🏔️', 'CHF',
                  {P('tom')}) returning id)
                insert into tc_members (group_id, user_id, name) select g.id, m.u::uuid, m.n from g,
                (values {', '.join(f'({P(k)}, {q(PEOPLE[k][2])})' for k in ('lea', 'tom', 'hugo', 'ines', 'zoe'))}) m(u, n);""")
-    for title, cat, cents, by in POT:
-        out.append(f"""with g as (select id from tc_groups where created_by = {P('tom')} and name = 'Week-end au chalet'),
+    for title, cat, cents, by, spent in POT:
+        out.append(f"""with g as (select id from tc_groups where created_by = {P('tom')} and name = {q(POT_NAME)}),
                e as (insert into tc_expenses (group_id, title, amount_cents, paid_by, category, created_by, spent_on)
                  select g.id, {q(title)}, {cents}, (select id from tc_members where group_id = g.id and user_id = {P(by)}), {q(cat)},
-                 {P(by)}, date '2026-11-24' from g returning id, group_id)
+                 {P(by)}, date {q(spent)} from g returning id, group_id)
                insert into tc_shares (expense_id, member_id, weight, amount_cents)
                select e.id, m.id, 1, {cents} / 5 from e join tc_members m on m.group_id = e.group_id;""")
     out += ["delete from notifications where created_at = now();", "commit;"]
@@ -267,15 +285,16 @@ SERVER = os.environ.get("VISUELS_SERVER", "http://127.0.0.1:8851")  # serveur Pa
 
 # Parties de Méninges de Léa : (jeu, score, précision, temps de réaction moyen en ms, niveau, durée en s), une semaine
 # de jeu (7 jours d'affilée jusqu'à hier : série 🔥 7, Échauffement du jour encore à faire). Scores proches des médianes du
-# catalogue (app/brain.py), les six domaines joués.
+# catalogue (app/brain.py), les six domaines joués ; Vitesse en force, Flexibilité à travailler : le conseil de Méninges tient
+# sur 3 lignes en 6,9" (sur 2, « Tous les jeux » tombait sous l'indicateur d'accueil).
 BRAIN = [
-    [("pareil", 24100, .92, 640, 3, 75), ("grille", 15800, .88, 0, 3, 80), ("encre", 21900, .9, 720, 2, 70)],
+    [("pareil", 31300, .92, 640, 3, 75), ("grille", 15800, .88, 0, 3, 80), ("encre", 16400, .9, 720, 2, 70)],
     [("autoroute", 23400, .9, 610, 3, 80), ("syllabes", 20800, .86, 0, 2, 85), ("balance", 22600, .93, 830, 3, 70)],
-    [("motif", 22300, .91, 590, 3, 75), ("deux_avant", 19200, .84, 0, 3, 90), ("bascule", 21400, .89, 760, 3, 70)],
+    [("motif", 29000, .91, 590, 3, 75), ("deux_avant", 19200, .84, 0, 3, 90), ("bascule", 16000, .89, 760, 3, 70)],
     [("nuee", 21800, .88, 650, 2, 75), ("tresor", 13400, .9, 0, 3, 80), ("gouttes", 16100, .87, 0, 3, 75)],
-    [("aiguillage", 24800, .93, 600, 4, 80), ("intrus", 21300, .9, 680, 3, 70), ("courant", 20900, .86, 740, 2, 75)],
-    [("pareil", 26200, .94, 590, 4, 75), ("grille", 17300, .9, 0, 4, 85), ("syllabes", 23100, .9, 0, 3, 85)],
-    [("encre", 23800, .93, 690, 3, 70), ("autoroute", 25300, .92, 580, 4, 80), ("balance", 23900, .94, 790, 4, 70)],
+    [("aiguillage", 24800, .93, 600, 4, 80), ("intrus", 21300, .9, 680, 3, 70), ("courant", 15700, .86, 740, 2, 75)],
+    [("pareil", 34100, .94, 590, 4, 75), ("grille", 17300, .9, 0, 4, 85), ("syllabes", 23100, .9, 0, 3, 85)],
+    [("encre", 17800, .93, 690, 3, 70), ("autoroute", 25300, .92, 580, 4, 80), ("balance", 23900, .94, 790, 4, 70)],
 ]
 
 
@@ -292,9 +311,9 @@ def brain(jwt: str, ids: dict):
     rows = sql(f"select id from brain_sessions where user_id = {q(lea)} order by played_at, id")
     assert len(rows) == sum(len(p) for p in BRAIN), rows
     i, out = 0, ["begin;"]
-    for day, plays in enumerate(BRAIN):  # du 21 au 27.11, en soirée (heure de Suisse)
+    for day, plays in enumerate(BRAIN):  # les 7 jours avant la passe, en soirée (heure de Suisse)
         for k in range(len(plays)):
-            at = local(f"2026-11-{21 + day:02d}", f"{19 + k}:{(7 * day + 11 * k) % 60:02d}")
+            at = local(jour(day - 7), f"{19 + k}:{(7 * day + 11 * k) % 60:02d}")
             out.append(f"update brain_sessions set played_at = {at} where id = {q(str(rows[i]['id']))};")
             i += 1
     sql("\n".join(out + ["commit;"]))
@@ -313,7 +332,7 @@ def others(ids: dict):
         for game, score, acc, rt, level, secs in BRAIN[n % 7] + BRAIN[(n + 3) % 7]:
             out.append(f"select set_config('request.jwt.claims', json_build_object('sub', {q(ids[k])}, 'role', 'authenticated')::text, true);")
             out.append(f"select public.brain_record({q(game)}, {round(score * f)}, {acc}, {rt}, {level}, {secs * 1000});")
-        out.append(f"update brain_sessions set played_at = {local(f'2026-11-{22 + n % 5:02d}', '18:30')} + (random() * interval '3 hours') "
+        out.append(f"update brain_sessions set played_at = {local(jour(n % 5 - 6), '18:30')} + (random() * interval '3 hours') "
                    f"where user_id = {q(ids[k])};")
     sql("\n".join(out + ["commit;"]))
 
@@ -381,12 +400,15 @@ def pending_ids(jwt: str, lea: str) -> dict:
 
 
 def quiet(jwt: str | None = None, ids: dict | None = None):
-    """Pastille juste : Léa répond « Pas présent » à ce qui n'est pas de la démo, ses notifications hors démo lues."""
+    """Pastilles justes : état « lu » de Léa rejoué, « Pas présent » à ce qui n'est pas de la démo, notifications hors démo lues."""
     if ids is None:
         ids = json.loads(pathlib.Path(__file__).with_name(".demo-state.json").read_text())["ids"]
     if jwt is None:
         _, jwt = login(VIEWER_PHONE)
     lea, demo = ids["lea"], {ids[k] for k in ("e_disco", "e_raclette", "e_jeux", "e_karaoke", "e_chalet")}
+    # État « lu » rejoué : ouvrir une discussion (passe précédente) la marque lue à l'heure réelle, avant ses messages de
+    # démonstration si la passe se fait la nuit ; sans cela, les pastilles des Discussions la comptaient non lue.
+    sql("begin;" + read_state(ids) + "\ndelete from notifications where created_at = now(); commit;")
     for _ in range(3):
         others = {k: v for k, v in pending_ids(jwt, lea).items() if k not in demo}
         out = ["begin;"]
@@ -411,8 +433,8 @@ def quiet(jwt: str | None = None, ids: dict | None = None):
 def read_state(ids: dict) -> str:
     """Léa a tout lu, sauf le dernier message des Lucioles et celui de Hugo (pastilles « non lu » modestes) ;
     la discussion de Membres Vendredi Party (messages des recettes de la base de TEST) est lue aussi."""
-    lea, read = q(ids["lea"]), local("2026-11-28", "09:40")
-    lucioles = local("2026-11-28", "09:20")
+    lea, read = q(ids["lea"]), local(jour(), "09:40")
+    lucioles = local(jour(), "09:20")
     groups = [(q(ids["g_lucioles"]), lucioles)]
     rows = ", ".join(f"({g}, {lea}, {t})" for g, t in groups)
     return f"""
@@ -425,15 +447,40 @@ def read_state(ids: dict) -> str:
       insert into chat_list_state (user_id, kind, chat_id, archived_at) select {lea}, 'group', id, {read} from member_groups
         where system_key is not null on conflict (user_id, kind, chat_id) do update set archived_at = excluded.archived_at;
       insert into direct_chat_settings (chat_id, user_id, read_at) values ({q(ids['d_ines'])}, {lea}, {read}),
-        ({q(ids['d_hugo'])}, {lea}, {local('2026-11-28', '09:00')})
+        ({q(ids['d_hugo'])}, {lea}, {local(jour(), '09:00')})
         on conflict (chat_id, user_id) do update set read_at = excluded.read_at;
       insert into chat_list_state (user_id, kind, chat_id, read_at) values ({lea}, 'direct', {q(ids['d_ines'])}, {read}),
         ({lea}, 'event', {q(ids['e_raclette'])}, {read}),
-        ({lea}, 'direct', {q(ids['d_hugo'])}, {local('2026-11-28', '09:00')}), ({lea}, 'event', {q(ids['e_disco'])}, {read})
+        ({lea}, 'direct', {q(ids['d_hugo'])}, {local(jour(), '09:00')}), ({lea}, 'event', {q(ids['e_disco'])}, {read})
         on conflict (user_id, kind, chat_id) do update set read_at = excluded.read_at;
       insert into event_chat_prefs (event_id, user_id, last_read_at) values ({q(ids['e_disco'])}, {lea}, {read}),
         ({q(ids['e_raclette'])}, {lea}, {read})
         on conflict (event_id, user_id) do update set last_read_at = excluded.last_read_at;"""
+
+
+# Fil de la soirée disco plus long pour l'écran 6,9" (le Duo, plus court, est plein sans eux) : `chat-plus` les ajoute
+# après la passe du Duo, `chat-moins` les retire. Avant 08:20 (premier message du fil) et lus par Léa (09:40) : la liste des
+# Discussions (dernier message, non lus) ne change pas.
+CHAT_PLUS = [("camille", "08:06", "Qui a un costume disco à prêter ? 🕺"), ("nathan", "08:11", "Moi, j'en ai deux ! 😎")]
+CHAT_GONE = ["Je passe prendre Hugo et Chloé à 19 h 30 🚗"]  # essai du 29.11 (fil trop long) : retiré par chat-moins
+
+
+def chat_plus(add: bool):
+    ids = json.loads(pathlib.Path(__file__).with_name(".demo-state.json").read_text())["ids"]
+    P = lambda k: q(ids[k])  # noqa: E731
+    out = ["begin;"]
+    for body in CHAT_GONE + [b for _, _, b in CHAT_PLUS]:
+        out.append(f"delete from messages where event_id = {P('e_disco')} and body = {q(body)};")
+    for who, hm, body in CHAT_PLUS:
+        if not add:
+            continue
+        if add:
+            out.append(f"insert into messages (event_id, user_id, body, created_at) values ({P('e_disco')}, {P(who)}, {q(body)}, "
+                       f"{local(jour(), hm)});")
+            out.append(f"update messages set created_at = {local(jour(), hm)} where event_id = {P('e_disco')} and body = {q(body)};")
+    sql("\n".join(out + ["delete from notifications where created_at = now();", "commit;"]))
+    n = sql(f"select count(*) n from messages where event_id = {P('e_disco')}")[0]["n"]
+    print("messages de la soirée disco :", n)
 
 
 def fix():
@@ -476,7 +523,7 @@ def clean():
       (select count(*) from auth.users where email like '%@{DOMAIN}' or phone = '{VIEWER_PHONE}') comptes,
       (select count(*) from events where title in ({titles})) evenements,
       (select count(*) from member_groups where name in ('Les Lucioles', 'Coloc du 12', 'Foot du jeudi', 'Chorale du lundi')) groupes,
-      (select count(*) from tc_groups where name = 'Week-end au chalet') pots,
+      (select count(*) from tc_groups where name in ({q(POT_NAME)}, 'Week-end au chalet')) pots,
       (select count(*) from storage.objects where name like '%/visuels-%') fichiers{lea_left}""")
     print("reste", left)
     assert all(v == 0 for v in left[0].values()), left
@@ -487,6 +534,8 @@ if __name__ == "__main__":
         create(pathlib.Path(sys.argv[2]))
     elif sys.argv[1] == "quiet":
         quiet()
+    elif sys.argv[1] in ("chat-plus", "chat-moins"):
+        chat_plus(sys.argv[1] == "chat-plus")
     elif sys.argv[1] == "fix":
         fix()
     elif sys.argv[1] == "clean":

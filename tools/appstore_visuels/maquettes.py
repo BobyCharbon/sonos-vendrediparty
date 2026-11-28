@@ -35,7 +35,7 @@ SHOTS = [  # ordre d'affichage sur l'App Store (les 3 premières : résultats de
     ("06-sondage", "brut-sondage-2", "Fixe la date *avec ta bande*", "Chacun vote : oui, si besoin ou non", "#5BE3A6"),
     ("07-billet", "brut-billet", "Ton billet *dans ta poche*", "Ton code, scanné à l’entrée par l’organisateur", "#FF4F9A"),
     ("08-discussions", "brut-discussions", "Groupes, messages *et soirées*", "Toutes tes conversations au même endroit", "#B9A7FF"),
-    ("09-meninges", "brut-meninges", "Méninges, *ton jeu solo*", "Vitesse, mémoire, logique : 5 mini-jeux par jour", "#6CC7FF"),
+    ("09-meninges", "brut-meninges", "Méninges,<br>*ton jeu solo*", "Vitesse, mémoire, logique : 5 mini-jeux par jour", "#6CC7FF"),
     ("10-pot-commun", "brut-pot", "Les comptes *sans prise de tête*", "Pot commun : qui a payé quoi, qui doit combien", "#FFB347"),
 ]
 

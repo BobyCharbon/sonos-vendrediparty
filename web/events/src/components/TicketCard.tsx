@@ -98,7 +98,9 @@ export function TicketCard({ event, me, answerKey }: Props) {
     );
   }
 
-  const link = ticketLink(location.origin, event.id, ticket.token);
+  // EXPO_PUBLIC_QR_ORIGIN : seulement pour les visuels App Store (module construit en local, page servie par 127.0.0.1),
+  // pour que le QR montre l'adresse publique ; jamais posé ailleurs : l'adresse de la page.
+  const link = ticketLink(process.env.EXPO_PUBLIC_QR_ORIGIN || location.origin, event.id, ticket.token);
   const arrived = ticket.checked_in_at ? formatTime(ticket.checked_in_at) : null;
   const priced = ticket.price_chf != null && ticket.price_chf > 0;
   const payLine = ticket.paid ? '✓ Payé' : ticket.pay_pending ? (pay.mode === 'online' ? '✓ Payé en ligne' : 'Payé · en attente de confirmation') : `À payer : ${chf(ticket.price_chf ?? 0)}`;
