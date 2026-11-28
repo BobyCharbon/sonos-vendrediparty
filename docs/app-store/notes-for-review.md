@@ -570,9 +570,9 @@ New build, and our server, permanent for this version of the App Store app:
 - After a report ("Signaler"), the sheet gives our contact (support@vendrediparty.ch) for urgent cases; reports are
   handled within 24 hours.
 - Blocking someone also prevents being added by them as a co-organiser or noted present by them.
-- The privacy policy (27 November 2026) adds attendance noted by hand (people without an account: name seen only by the
-  organisers, others see numbers), the group link preview, when "Pot commun" payment details are shown, and what the AI
-  receives when it edits an event.
+- The privacy policy (28 November 2026) adds attendance noted by hand (people without an account: name seen only by the
+  organisers, others see numbers), the group link preview, when "Pot commun" payment details are shown, what the AI
+  receives when it edits an event, the optional message to the Music host, and that a Music party is kept 3 days at most.
 
 ### B8. Permissions (asked only when needed)
 
