@@ -1337,9 +1337,7 @@ class Reply(BaseModel):
 
 @app.post("/api/admin/messages/reply", dependencies=[Depends(require_admin)])
 def admin_reply(body: Reply):
-    text = body.text.strip()[:300]
-    if not text:
-        raise HTTPException(400, "Réponse vide")
+    text = clean_message(body.text, "Réponse vide")
     if store.reply(body.id, text) is None:
         raise HTTPException(404, "Message introuvable")
     return admin_state()
@@ -4245,8 +4243,12 @@ def brain_me(body: AccountToken, request: Request):
 
 @app.post("/api/brain/compare")
 def brain_compare(body: BrainCompare, request: Request):
-    """Classement Méninges entre amis (Température), percentile, et le profil d'un membre à comparer."""
-    return brain_account(request, lambda: brain.BrainStore(accounts).compare(body.token, body.target))
+    """Classement Méninges entre amis (Température), percentile, et le profil d'un membre à comparer.
+    App App Store : les autres membres du classement sont « Joueur N » (brain.store_board)."""
+    result = brain_account(request, lambda: brain.BrainStore(accounts).compare(body.token, body.target))
+    if store_app.is_store(request):
+        result["board"] = brain.store_board(result["board"])
+    return result
 
 
 @app.post("/api/brain/local")
@@ -5250,6 +5252,18 @@ def search(q: str):
 GUEST_ID_RE = re.compile(r"^[A-Za-z0-9-]{8,64}$")
 
 
+def clean_message(raw: str, empty: str) -> str:
+    """« Un mot à l'hôte » et sa réponse : filtre commun (type « message » : insulte masquée, le reste refusé ;
+    contrôle Apple du 28.11, 1.2)."""
+    text = raw.strip()[:300]
+    if not text:
+        raise HTTPException(400, empty)
+    try:
+        return require_clean(text, "message")
+    except ContentRefused as e:
+        raise HTTPException(400, str(e))
+
+
 def clean_name(raw: str) -> str:
     name = " ".join(unicodedata.normalize("NFKC", raw).split())[:30]  # Ｌéａ → Léa (contrôle Apple, tour 5)
     if not name:
@@ -5302,9 +5316,7 @@ def send_message(body: Message, request: Request):
     ip = client_ip(request)
     if msg := ban_message(body.guest_id, ip):
         raise HTTPException(403, msg)
-    text = body.text.strip()[:300]
-    if not text:
-        raise HTTPException(400, "Message vide")
+    text = clean_message(body.text, "Message vide")
     if time.time() - _last_message.get(body.guest_id, 0) < 15:
         raise HTTPException(429, "Attends quelques secondes avant d'envoyer un autre message")
     unread = sum(1 for m in store.session.messages if m["guest_id"] == body.guest_id and not m["read"])

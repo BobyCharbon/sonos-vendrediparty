@@ -33,21 +33,21 @@
 >    « Bloquer » masque aussitôt les messages et prévient les modérateurs ; aucun jeu à boire, aucune gorgée, aucun mode Hot / Mix
 >    ni bar dans l'app App Store (refus 1.4.3, 25.11, `app/store_app.py`) ; CGU « 18 ans et plus ». Si l'une manque en prod : corriger ce
 >    texte avant l'envoi (Apple compare les notes et l'app).
-> 8. Copier la **partie A** dans App Store Connect › App Review Information › **Notes** (3991 caractères, limite 4 000 ; 27.11 : contrôle Apple, tour 7) ET
+> 8. Copier la **partie A** dans App Store Connect › App Review Information › **Notes** (3969 caractères, limite 4 000 ; 28.11 : contrôle Apple à 5 angles, marge gardée) ET
 >    dans `ios/appstore/review-notes.txt` (même texte) (c'est ce fichier que `tools/appstore_submit.py` envoie ; la partie A garde tous
 >    les mots exigés par `tests/test_ios_app.py::test_review_notes_describe_every_big_feature_delivered_by_the_web`).
 > 9. Exporter la **partie B** en PDF (sans cet encadré) et la joindre dans App Review Information › **Attachment**.
 
 ---
 
-## PART A — Text for the "Notes" field (3,999 characters, limit 4,000)
+## PART A — Text for the "Notes" field (3,969 characters, limit 4,000)
 
 ```text
 ABOUT
 "Vendredi Party": free app by Ludovic Trombert, individual developer in France, for anyone organising real-world events, chats and party games. French, 18+. No ads, tracking or IAP. PDF guide attached.
 
 CHANGES SINCE THE 1.4.3 REJECTION (new build + server)
-Removed: every drinking-related game (Pyramide, Je n'ai jamais, Qui de nous ?, Roulette, Beer pong, Biskit, Purify Test), every drink option, Hot/Mix questions, the party bar, Casino and Blackjack. Not renamed; our server refuses them, even by code or QR.
+Removed: every drinking-related game (Pyramide, Je n'ai jamais, Qui de nous ?, Roulette, Beer pong, Biskit, Purify Test), every drink option, Hot/Mix questions, the bar, Casino and Blackjack. Not renamed; our server refuses them, even by code/QR.
 
 SIGN-IN
 Phone + 6-digit code. Demo "Apple-test": number and code in the sign-in fields, no SMS.
@@ -59,16 +59,16 @@ TRY IT
 4. Games > "Créer une salle" > Quiz, or Méninges.
 
 NATIVE (4.2)
-Tab bar, SwiftUI Settings, Discussions, Groups, event chat, "Ton avis", AI assistant, "Pot commun", "Mes amis dans Party". Push (switch per type), Wallet, QR scanner, Calendar, Contacts (optional, hashed), dictation. Share sheet > "Party !": event from a link.
+Tab bar, SwiftUI Settings, Discussions, Groups, event chat, "Ton avis", AI assistant, "Pot commun", "Mes amis dans Party". Push (switch per type), Wallet, QR scan, Calendar, Contacts (optional, hashed), dictation. Share sheet > "Party !": event from a link.
 
 WEB CONTENT (2.5.2)
-Events and Games tabs: our site in a WKWebView. Other sites: Safari. Games > Code: 4 digits = a game; 6 digits = a host's music party: a Music tab appears until you leave (Leave, party ended, new code); needs the host's Sonos; we run one on request; optional Live Activity for your song. Not in this version (would need a new review): Pronos, Agenda, companion, Souvenirs. Other code stays in the binary, never opened by this build (2.5.19): see B5.
+Events and Games: our site in a WKWebView. Other sites: Safari. Games > Code: 4 digits = a game; 6 digits = a host's music party: a Music tab appears until you leave (Leave, party ended, new code); needs the host's Sonos; we run one on request; optional Live Activity for your song. Not in this version (would need a new review): Pronos, Agenda, companion, Souvenirs. Other code in the binary is never opened by this build (2.5.19): see B5.
 
 EVENTS
 Links for one person or "Plusieurs"; guests make and stop own links. Not public: a guest's guest waits ("… attend ton accord"). Date poll. Calendar feed. Carpool (no money), QR ticket + Wallet: organiser options. Groups: "Inviter" > "Le lien du groupe" (WhatsApp, Copier, Autre, QR). Events need sign-in (nickname ≤ 12 characters); games need none. Updates live; tap a name to open the profile; each answer shows its time. Admins: "Nouveau compte", announcement or maintenance.
 
 PAYMENTS (3.1.3(e))
-Party never sells, holds or moves money. Events: organiser's own Revolut/Twint/IBAN, ticketing link (Safari) or on site. Once confirmed, guests get a QR entry ticket for the real event; nothing digital is sold or unlocked. "Pot commun": "Présent" at an event with a pot (or marked so) adds you; leave it in Settings; auto-added members' payment details stay hidden until they pick "Montrer mes moyens de paiement dans ce pot"; "Rembourser" shows them; "Signaler" on expenses and receipts.
+Party never sells, holds or moves money. Events: organiser's own Revolut/Twint/IBAN, ticketing link (Safari) or on site. Confirmed guests get a QR entry ticket for the real event; nothing digital is sold or unlocked. "Pot commun": "Présent" at an event with a pot (or marked so) adds you; leave it in Settings; auto-added members' payment details stay hidden until they pick "Montrer mes moyens de paiement dans ce pot"; "Rembourser" shows them; "Signaler" on expenses and receipts.
 
 DISCUSSIONS (1.2)
 Event chats: guests coming ("Présent"/"Peut-être") and organisers only. DMs only with a real link (shared group or event); others send a message request: one text, no photo/link/number: "Accepter / Supprimer / Bloquer / Signaler". "Demandes de message" in Settings. "Nouveau message": real links, search by name; 2+ people: private group, not read by admins. Terms first, word filter, "Signaler" on each message; "Bloquer": messages from a blocked person disappear at once, moderators alerted. Reports: ≤ 24 h. Demo "Apple-test 2" (+41 79 000 00 01, same code): sender side. Contact: support@vendrediparty.ch.
@@ -77,7 +77,7 @@ AI (5.1.2(i))
 "Avec l'IA", "Ton avis" and receipts go to Anthropic (Claude) only after "J'accepte" (withdraw in Settings).
 
 GAMES (18+)
-No drinking games: quizzes, card, word, 3D games; points only; first-party. No gambling, purchase, prize. Players first tick "J'ai 18 ans ou plus et j'accepte les conditions" (server-checked; "Plus tard": Méninges only); no typed text shown: names from a list or "Joueur N", answers picked; Tu me connais ?/Le Masque gone. Leave anytime; host bans.
+No drinking games: quiz, card, word, 3D games; points only; first-party. No gambling, purchase, prize. Players first tick "J'ai 18 ans ou plus et j'accepte les conditions" (server-checked; "Plus tard": Méninges only); no typed text shown: names from a list or "Joueur N", answers picked; Tu me connais ?/Le Masque gone. Leave anytime; host bans.
 
 DELETION
 Settings > "Gérer mon compte" > type SUPPRIMER > "Supprimer définitivement mon compte".
@@ -373,7 +373,8 @@ Tab **Jeux**:
   website players included. Any player can leave a game at any time; the host can remove and ban a player. Tap 🚩 next
   to another player's name (☰ › Participants): "🚩 Signaler ce prénom" — shown as "Joueur N" to the table at once, sent
   to moderation.
-  A player who taps **Plus tard · jouer seul à Méninges** only sees Méninges (nothing is shown to anyone);
+  A player who taps **Plus tard · jouer seul à Méninges** only sees Méninges; a signed-in player's results are
+  compared with other members shown as "Joueur N" (never a nickname; the player keeps their own);
   **👥 Jouer avec les autres** brings the first-name screen back.
 - **Index of games (4.7.4)**: all games are first-party, written and hosted by the developer; there are no third-party
   mini apps or games. Universal link to the games: https://party.bobycharbon.ch/?tab=games (opens the **Jeux** tab of
@@ -388,7 +389,9 @@ account), a guest opens **Jeux**, types the host's **6-digit** party code in **C
 so under the field) or scans the host's QR: a **Music** tab appears in the tab bar and the native Music screen opens. The
 tab goes away (back to Jeux) as soon as the guest is no longer in the party: "Quitter la soirée" at the bottom of the
 Music screen, the host ends the party or changes its code, the host removes the guest, or the app is relaunched after
-the party ended. Music is only meant for the people at the host's place, so it stays out of everyone else's way. Search a song ("Titre, artiste ou lien") and add it to the shared queue. Optional
+the party ended. Music is only meant for the people at the host's place, so it stays out of everyone else's way. Search a song ("Titre, artiste ou lien") and add it to the shared queue.
+**Un mot à l'hôte** ("Ton message"): an optional message to the host (word-filtered, like the host's reply); the host
+is the developer's own team and can ban a guest; other guests never see it. Optional
 Live Activity for your song: while one of your songs is queued, a countdown "Ton titre arrive" can show on the Lock
 Screen and in the Dynamic Island; it ends by itself once the song has played, and it can be turned off in the
 iPhone's Settings › Party (Live Activities). Without a running party there is nothing to join: Music needs a host
@@ -504,8 +507,8 @@ New build, and our server, permanent for this version of the App Store app:
   settings); Casino and Blackjack. The Music tab is not shown by default: it appears only after joining a host's music
   party from Jeux › Code (6 digits) and goes away once the guest leaves it (B4.15).
 - Nothing was renamed or converted: the removed games and options are simply absent from the app.
-- Remaining games use points only; their questions and words never mention alcohol, drunkenness or drugs, and texts
-  typed by players in a game of the app are refused if they do.
+- Remaining games use points only; their questions and words never mention alcohol, drunkenness or drugs, and no
+  text typed by players is shown in the games of the app.
 - Our server recognises the App Store app and refuses the removed games to all its users: creation, code, QR, game
   room and reading. Our public website is separate.
 - The demo event lists no alcohol and no longer asks you to order at a bar.

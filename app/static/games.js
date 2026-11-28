@@ -487,7 +487,7 @@ document.getElementById("gamesRoot").innerHTML = `
         <input type="checkbox" id="gTermsCheck" aria-describedby="gTermsNote">
         <span>J'ai 18 ans ou plus et j'accepte les <button type="button" class="g-terms-link" data-gterms="open">conditions d'utilisation</button> (tolérance zéro pour les contenus abusifs)</span>
       </label>
-      <p class="g-terms-note" id="gTermsNote" role="status">Ton prénom et ce que tu écris dans les jeux sont lus par les autres joueurs : coche la case pour jouer avec eux. Tu peux aussi revenir plus tard.</p>` : ""}
+      <p class="g-terms-note" id="gTermsNote" role="status">Ton prénom (choisi dans la liste) est vu par les autres joueurs : coche la case pour jouer avec eux. Tu peux aussi revenir plus tard.</p>` : ""}
       <form id="gNameForm" class="row">
         <input id="gNameInput" class="grow" type="text" aria-label="Ton prénom" spellcheck="false" maxlength="30" placeholder="Ton prénom" autocomplete="given-name" required> <!-- store-cut -->
         <button>OK</button> <!-- store-cut -->
@@ -3718,7 +3718,7 @@ $("gNameForm").addEventListener("submit", async (ev) => {
   if (!name) return;
   if (STORE && !gamesTermsOk()) {
     if (!$("gTermsCheck").checked) {
-      $("gTermsNote").textContent = "Pour jouer avec les autres, coche d'abord la case : ton prénom et tes réponses sont lus par toute la table.";
+      $("gTermsNote").textContent = "Pour jouer avec les autres, coche d'abord la case : ton prénom (choisi dans la liste) est vu par les autres joueurs.";
       $("gTermsBox").classList.add("warn");
       // La case au milieu de l'écran : un simple focus la laissait sous la barre d'onglets (recette iPhone du 28.11).
       $("gTermsCheck").focus({ preventScroll: true });

@@ -27,6 +27,7 @@ class FakeBase:
         self.sessions: dict[str, list] = {}
         self.calls: list[tuple[str, dict]] = []
         self.party = None   # moyenne des autres joueurs par domaine (migration 20261102220000)
+        self.board = None   # classement renvoyé par brain_compare (None : Bob puis moi)
 
     def handler(self, request: httpx.Request):
         uid = self.users.get(request.headers['Authorization'].removeprefix('Bearer '))
@@ -50,8 +51,8 @@ class FakeBase:
             return httpx.Response(200, json={'sessions': self.sessions.get(uid, []), 'percentile': 75, 'players': 5,
                                              'party': self.party})
         if path == '/rest/v1/rpc/brain_compare':
-            return httpx.Response(200, json={'board': [{'id': 'x', 'name': '<b>Bob</b>', 'temperature': 1200, 'me': False},
-                                                       {'id': 'y', 'name': uid, 'temperature': 900, 'me': True}],
+            return httpx.Response(200, json={'board': self.board or [{'id': 'x', 'name': '<b>Bob</b>', 'temperature': 1200, 'me': False},
+                                                                     {'id': 'y', 'name': uid, 'temperature': 900, 'me': True}],
                                              'rank': 2, 'players': 2, 'percentile': 0,
                                              'target': {**PROFILES[body['p_target']], 'id': body['p_target'], 'name': ' <b>Bob</b> '}
                                              if body.get('p_target') in PROFILES else None})
@@ -148,6 +149,28 @@ def test_compare_lists_friends_and_a_target(setup):
     assert ('/rest/v1/rpc/brain_my_stats', {}) in base.calls
     assert c.post('/api/brain/compare', json={'token': TOK_A, 'target': "x' or 1=1"}).status_code == 422
     assert c.post('/api/brain/compare', json={'token': TOK_A}).json()['target'] is None
+
+
+STORE_UA = 'Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 PartyApp-iOS/1.0.0 PartyStore'
+
+
+def test_the_brain_board_never_shows_another_members_nickname_to_the_store_app(setup):
+    """Contrôle Apple du 28.11 : dans l'app App Store (et la BETA), les autres membres du classement Méninges sont
+    « Joueur N » (stable dans la liste, sans leur identifiant) ; soi-même garde son nom ; le web garde les surnoms."""
+    c, base = setup
+    base.board = [{'id': 'z', 'name': 'Zorblax', 'temperature': 1500, 'me': False},
+                  {'id': 'm', 'name': 'Moi Même', 'temperature': 1200, 'me': True},
+                  {'id': 'k', 'name': 'Joueur 1', 'temperature': 900, 'me': False},
+                  {'id': 'q', 'name': 'Quokka', 'temperature': 800, 'me': False}]
+    for headers in ({'User-Agent': STORE_UA}, {'X-Party-Native': 'ios'}):
+        r = c.post('/api/brain/compare', json={'token': TOK_A}, headers=headers)
+        assert r.status_code == 200 and 'Zorblax' not in r.text and 'Quokka' not in r.text
+        board = r.json()['board']
+        assert [p['name'] for p in board] == ['Joueur 1', 'Moi Même', 'Joueur 2', 'Joueur 3']
+        assert [p['id'] for p in board if not p['me']] == ['joueur-1', 'joueur-2', 'joueur-3']   # jamais l'id du compte
+        assert board[1] == {'id': 'm', 'name': 'Moi Même', 'temperature': 1200, 'me': True}
+    web = c.post('/api/brain/compare', json={'token': TOK_A}).json()['board']
+    assert [p['name'] for p in web] == ['Zorblax', 'Moi Même', 'Joueur 1', 'Quokka']
 
 
 def test_compare_with_a_member_domain_by_domain(setup):

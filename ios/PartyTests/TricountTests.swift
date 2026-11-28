@@ -61,6 +61,15 @@ final class TricountTests: XCTestCase {
         XCTAssertTrue(Money.text(1250, "CHF", sign: true).hasPrefix("+"))
     }
 
+    /// Contrôle Apple du 28.11 : un lien de paiement n'est montré (et ouvert) que s'il est en https.
+    func testOnlyAnHttpsPaymentLinkIsShown() {
+        XCTAssertEqual(PaySheet.payURL("https://revolut.me/lea")?.absoluteString, "https://revolut.me/lea")
+        XCTAssertNil(PaySheet.payURL("http://revolut.me/lea"))
+        XCTAssertNil(PaySheet.payURL("javascript:alert(1)"))
+        XCTAssertNil(PaySheet.payURL("tel:0791234567"))
+        XCTAssertNil(PaySheet.payURL("revolut.me/lea"))
+    }
+
     func testSimpleExpenseIsPaidByMeForEveryone() throws {
         var d = TricountDraft(group: group())
         d.title = "Courses"

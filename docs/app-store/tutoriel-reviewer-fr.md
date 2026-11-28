@@ -169,7 +169,8 @@ civils parmi 6 mots proposés ; Pour ou contre : seulement les dilemmes de Party
 où l'app est entrée, tout autre prénom (tapé sur le site, surnom de compte, prénom changé en cours de partie) devient
 « Joueur N » pour toute la table. Chaque joueur coche d'abord « J'ai 18 ans ou plus et j'accepte les conditions
 d'utilisation » (lien vers les conditions), vérifiée par le serveur ; 🚩 « Signaler ce prénom » sur un autre joueur.
-**Plus tard · jouer seul à Méninges** : le joueur ne voit que Méninges (rien n'est montré à personne) ;
+**Plus tard · jouer seul à Méninges** : le joueur ne voit que Méninges ; connecté, ses résultats se comparent aux autres
+membres montrés « Joueur N » (jamais un surnom ; le sien reste à lui ; contrôle du 28.11) ;
 **👥 Jouer avec les autres** rouvre « Comment tu t'appelles ? ».
 Sans compte : parties illimitées dans l'app. 📸 (salle ou Quiz, **sans**
 catégorie « 🍻 Alcool »)
@@ -177,7 +178,9 @@ catégorie « 🍻 Alcool »)
 ## 7. Musique
 **Pas d'onglet Musique par défaut dans l'app App Store** (27.11). Pendant une soirée chez l'hôte : Jeux › **Code** › le code
 de la soirée à **6 chiffres** (ou le QR de l'hôte) : l'onglet **Musique** apparaît dans la barre et l'écran natif Musique
-s'ouvre › « Titre, artiste ou lien » › ajouter. L'onglet part (retour sur Jeux) dès qu'on n'est plus dans la soirée :
+s'ouvre › « Titre, artiste ou lien » › ajouter. **Un mot à l'hôte** (« Ton message ») : message facultatif à l'hôte,
+passé par le filtre de mots (sa réponse aussi) ; l'hôte est l'équipe de l'éditeur et peut bannir un invité ; les autres
+invités ne le voient jamais (28.11). L'onglet part (retour sur Jeux) dès qu'on n'est plus dans la soirée :
 « Quitter la soirée » en bas de l'écran Musique, soirée arrêtée ou code changé par l'hôte, invité retiré, app relancée
 après la soirée. Il faut une soirée en cours (enceintes et compte de musique de l'hôte) : aucune vidéo n'est jointe (26.11) ; les notes proposent à Apple de lancer une soirée sur demande (code donné seulement dans la réponse App Review). Activité en direct : elle EST dans le build App Store
 (PartyWidgets, `TrackLiveActivity`) ; contrôle Apple, tour 2 : on la DÉCRIT comme facultative (« optional Live Activity

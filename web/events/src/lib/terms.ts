@@ -86,9 +86,13 @@ const ALL_SECTIONS: { title: string; paragraphs: string[] }[] = [
 /**
  * App App Store (refus Apple 1.4.3, 25.11) : ni la section des Pronos (éteints dans cette version), ni les paragraphes du bar
  * (caché dans l'app) ; « Paiements et billets » garde son premier paragraphe. Le site garde le texte complet (même version).
+ * « Signaler » ne cite pas les jeux cachés dans l'app (Le Masque, Tu me connais ?, dilemmes proposés ; contrôle du 28.11).
  * Même filtre dans l'app iPhone (TermsView.swift, prochain build).
  */
+const GAMES_REPORT_ALL = 'sur les réponses écrites montrées à la table dans les jeux (Le Masque, Tu me connais ?, dilemmes proposés de Pour ou contre)';
+const GAMES_REPORT_STORE = 'sur le prénom de chaque joueur dans les jeux';
 export const TERMS_SECTIONS = storeApp
   ? ALL_SECTIONS.filter((s) => s.title !== 'Pronos et confettis')
       .map((s) => (s.title === 'Paiements, billets et bar' ? { title: 'Paiements et billets', paragraphs: s.paragraphs.slice(0, 1) } : s))
+      .map((s) => ({ ...s, paragraphs: s.paragraphs.map((p) => p.replace(GAMES_REPORT_ALL, GAMES_REPORT_STORE)) }))
   : ALL_SECTIONS;

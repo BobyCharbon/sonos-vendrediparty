@@ -607,6 +607,9 @@ def test_round_five_native_app_keeps_pronos_agenda_zicou_and_bar_off_whatever_th
     assert "#if E2E_HOOKS\n        return false\n        #else\n        return isStoreApp" in config
     pot = (_root() / "ios/Party/Tricount/TricountGroupView.swift").read_text(encoding="utf-8")
     assert 'Label("Rembourser", systemImage: "arrow.uturn.left")' in pot and '"creditcard"' not in pot
+    # Contrôle Apple du 28.11 : seul un lien https est montré et ouvert (PaySheet.payURL, TricountTests).
+    assert "} else if let url = Self.payURL(value) {" in pot and 'url.scheme?.lowercased() == "https"' in pot
+    assert "URL(string: value) {" not in pot
     # Apple TV (même fiche) : aucune ligne « Boit » / « Distribue » / gorgées dans l'app App Store.
     tv = (_root() / "ios/PartyTV/Outcome.swift").read_text(encoding="utf-8")
     assert "$0.kind != .drink && $0.kind != .give" in tv
@@ -1038,6 +1041,25 @@ def test_round_four_terms_sheet_shows_only_the_store_filtered_terms():
     assert "TermsView.sections" not in sheet and "TermsView.shown" in sheet
 
 
+GAMES_REPORT_ALL = "sur les réponses écrites montrées à la table dans les jeux (Le Masque, Tu me connais ?, dilemmes proposés de Pour ou contre)"
+GAMES_REPORT_STORE = "sur le prénom de chaque joueur dans les jeux"
+
+
+def test_store_terms_no_longer_name_the_games_hidden_in_the_app():
+    """Contrôle Apple du 28.11 : les CGU MONTRÉES par l'app (TermsView.shown, terms.ts storeApp) ne citent plus Le Masque,
+    Tu me connais ? ni les dilemmes proposés (cachés dans l'app) ; le site et la version des CGU ne changent pas."""
+    import re
+    ios = (_root() / "ios/Party/Settings/Moderation/TermsView.swift").read_text(encoding="utf-8")
+    web = (_root() / "web/events/src/lib/terms.ts").read_text(encoding="utf-8")
+    for src, quoted in ((ios, f'"{GAMES_REPORT_ALL}"'), (web, f"'{GAMES_REPORT_ALL}'")):
+        assert src.count(GAMES_REPORT_ALL) == 2, "texte complet (site) + constante du filtre de l'app"
+        assert quoted in src and GAMES_REPORT_STORE in src
+    assert re.search(r"guard AppConfig\.isStoreApp else \{ return sections \}.*replacingOccurrences\(of: gamesReportAll, "
+                     r"with: gamesReportStore\)", ios, re.S)
+    assert re.search(r"storeApp\s*\?.*\.replace\(GAMES_REPORT_ALL, GAMES_REPORT_STORE\)", web, re.S)
+    assert "TERMS_UPDATED = '25 novembre 2026'" in web and 'static let updated = "25 novembre 2026"' in ios
+
+
 def test_policy_and_terms_have_no_broken_accents():
     """Contrôle Apple, tour 5 (27.11) : « montrÃ© » dans la politique (web et iPhone). Aucun texte cassé à l'écran."""
     for path in ("web/events/src/app/privacy.tsx", "ios/Party/Settings/Account/SignInView.swift",
@@ -1152,3 +1174,23 @@ def test_the_pot_invitation_on_iphone_can_be_reported_and_b1_says_how_the_music_
     assert "🚩 Signaler cette invitation · Traité sous 24 h · \\(TermsView.supportEmail)" in join
     guide = (_root() / "docs/app-store/notes-for-review.md").read_text(encoding="utf-8")
     assert "no tab in the App Store app" not in guide and "it appears after the host's 6-digit code" in guide
+
+
+def test_review_notes_after_the_apple_control_of_28_11():
+    """Contrôle Apple du 28.11 : partie A avec de la marge (≤ 3 970) et compteurs du document exacts ; B7 sans « refused if
+    they do » (aucun texte tapé montré dans les jeux de l'app) ; Méninges : les autres membres en « Joueur N » ;
+    B4.15 décrit « Un mot à l'hôte » (filtré, hôte = l'équipe de l'éditeur, peut bannir)."""
+    import re
+    notes = (_root() / "ios/appstore/review-notes.txt").read_text(encoding="utf-8").strip()
+    guide = (_root() / "docs/app-store/notes-for-review.md").read_text(encoding="utf-8")
+    part_b = " ".join(guide.split("## PART B", 1)[1].split())
+    assert len(notes) <= 3970
+    assert re.search(r"field \(([\d,]+) characters, limit 4,000\)", guide)[1] == f"{len(notes):,}"
+    assert re.search(r"\*\*Notes\*\* \((\d+) caractères", guide)[1] == str(len(notes))
+    assert "refused if they do" not in guide and "no text typed by players is shown in the games of the app" in part_b
+    assert "nothing is shown to anyone" not in guide
+    assert 'compared with other members shown as "Joueur N"' in part_b
+    assert ("an optional message to the host (word-filtered, like the host's reply); the host is the developer's own team "
+            "and can ban a guest") in part_b
+    tuto = (_root() / "docs/app-store/tutoriel-reviewer-fr.md").read_text(encoding="utf-8")
+    assert "rien n'est montré à personne" not in tuto and "Un mot à l'hôte" in tuto

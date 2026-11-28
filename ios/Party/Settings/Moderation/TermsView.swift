@@ -55,12 +55,18 @@ struct TermsView: View {
         ]),
     ]
 
+    /// Jeux cachés dans l'app (Le Masque, Tu me connais ?, dilemmes proposés) : l'app ne les cite pas (contrôle du 28.11).
+    static let gamesReportAll = "sur les réponses écrites montrées à la table dans les jeux (Le Masque, Tu me connais ?, dilemmes proposés de Pour ou contre)"
+    static let gamesReportStore = "sur le prénom de chaque joueur dans les jeux"
+
     /// App App Store (refus Apple 1.4.3, 25.11) : ni Pronos (éteints dans cette version) ni bar (caché dans l'app) ;
-    /// « Paiements et billets » garde son premier paragraphe. Même filtre que le web (terms.ts, storeApp).
+    /// « Paiements et billets » garde son premier paragraphe ; « Signaler » sans les jeux cachés.
+    /// Même filtre que le web (terms.ts, storeApp).
     static var shown: [(String, [String])] {
         guard AppConfig.isStoreApp else { return sections }
         return sections.filter { $0.0 != "Pronos et confettis" }
             .map { $0.0 == "Paiements, billets et bar" ? ("Paiements et billets", Array($0.1.prefix(1))) : $0 }
+            .map { ($0.0, $0.1.map { $0.replacingOccurrences(of: gamesReportAll, with: gamesReportStore) }) }
     }
 
     var body: some View {

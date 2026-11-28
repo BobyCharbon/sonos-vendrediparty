@@ -405,7 +405,7 @@ struct PaySheet: View {
                             ForEach(links, id: \.key) { kind, value in
                                 if kind == "twint" {
                                     Button { UIPasteboard.general.string = value } label: { Label("Twint : \(value) (copier)", systemImage: "iphone") }
-                                } else if let url = URL(string: value) {
+                                } else if let url = Self.payURL(value) {
                                     Button { openURL(url) } label: { Label(Self.label(kind), systemImage: "arrow.up.right.square") }
                                 }
                             }
@@ -430,6 +430,12 @@ struct PaySheet: View {
         }
         .presentationDetents([.medium, .large])
         .tcTermsGate(store) { await store.settle(transfer) }
+    }
+
+    /// Lien de paiement ouvert seulement en https (le serveur le garantit déjà ; double sécurité, contrôle Apple du 28.11).
+    static func payURL(_ value: String) -> URL? {
+        guard let url = URL(string: value), url.scheme?.lowercased() == "https", url.host?.isEmpty == false else { return nil }
+        return url
     }
 
     static func label(_ kind: String) -> String {

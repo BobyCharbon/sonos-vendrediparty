@@ -242,6 +242,15 @@ def test_the_store_page_has_no_free_text_field_in_the_games():
     assert 'id="gNameInput" class="grow" type="text"' in web.get("/static/games.js").text
 
 
+def test_the_18_plus_box_says_only_the_name_from_the_list_is_seen():
+    """Contrôle Apple du 28.11 (2.3) : la case des 18 ans de l'app ne dit plus que « ce que tu écris » ou « tes réponses »
+    sont lus (rien de tapé n'est montré aux autres) : seul le prénom, choisi dans la liste, est vu."""
+    js = store_page()["games.js"]
+    assert "ce que tu écris" not in js and "tes réponses sont lus" not in js
+    assert "Ton prénom (choisi dans la liste) est vu par les autres joueurs : coche la case pour jouer avec eux." in js
+    assert "coche d'abord la case : ton prénom (choisi dans la liste) est vu par les autres joueurs." in js
+
+
 def test_the_store_page_picks_a_name_from_the_list():
     page = store_page()
     js, html = page["games.js"], page["index.html"]

@@ -207,7 +207,7 @@
       - [ ] captures 6,9" et Duo REFAITES sur le nouveau build App Store (barre à 4 onglets, 09 = Méninges ou la Salle
             de jeux, données fictives, aucune boisson) ; ancienne vidéo d'aperçu SUPPRIMÉE dans App Store Connect
             (aucune nouvelle vidéo) ; vérifier qu'aucune ancienne image ne reste en ligne ;
-      - [ ] guide PDF joint = celui du 27.11 (régénéré depuis la partie B, tour 5) ; notes recopiées (3977 caractères ; 3991 depuis le tour 7 du 27.11) ;
+      - [ ] guide PDF joint = celui du 27.11 (régénéré depuis la partie B, tour 5) ; notes recopiées (3977 caractères ; 3991 depuis le tour 7 du 27.11 ; 3969 depuis le contrôle du 28.11, marge gardée) ;
       - [ ] clé `storage_secret_key` AJOUTÉE par l'admin dans le coffre de prod (contrôle : `private.chat_files_gc_runs`) ;
       - [ ] dépôt GitHub `BobyCharbon/sonos-vendrediparty` passé en PRIVÉ (ou `GITHUB_REPO` sur un dépôt privé à part) ;
       - [ ] nouveau build iPhone : la politique native (`SignInView.swift`) est celle du 26.11, mot pour mot la page web.
