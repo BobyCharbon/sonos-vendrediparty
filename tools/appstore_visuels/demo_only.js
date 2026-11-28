@@ -1,5 +1,8 @@
-// Captures App Store : la base de TEST est partagée avec les recettes ; sur la liste des événements, on ne garde que les
-// cartes des événements de démonstration (demo_data.py) et on retire le bandeau des sondages des autres recettes.
+// Captures App Store : la base de TEST est partagée avec les recettes. Sur la liste des événements, on ne garde que les
+// cartes des événements de démonstration (demo_data.py). Seul masquage restant, indispensable : Léa répond « Pas présent »
+// aux événements des autres recettes (pastilles justes, demo_data.py quiet), mais une sortie où l'on a répondu reste
+// affichée dans « À venir » ; aucune donnée de Léa ne la retire sans toucher aux événements des autres.
+// Pastilles (onglet Événements, « Sondages ») et bandeau des sondages : jamais touchés, ils viennent des données.
 // Injecté par PARTY_DEBUG_JS (build de recette E2E_HOOKS seulement), jamais dans l'app de l'App Store.
 (function () {
   var keep = ['Anniversaire de Zoé', 'Raclette chez Inès', 'Soirée jeux de société', 'Karaoké de décembre', 'Week-end au chalet'];
@@ -15,23 +18,8 @@
       var shell = a.parentElement && a.parentElement.parentElement;
       if (shell) shell.style.display = 'none';
     });
-    var banner = doc.querySelector('[data-testid="poll-banner"]');
-    if (banner) banner.style.display = 'none';
-    // Pastille de « Sondages » : le seul sondage de démonstration (le week-end au chalet).
-    doc.querySelectorAll('[role="button"],[role="tab"],button').forEach(function (b) {
-      if (!/^Sondages\s*\d+$/.test((b.textContent || '').trim())) return;
-      b.querySelectorAll('*').forEach(function (el) {
-        if (!el.children.length && /^\d+$/.test(el.textContent.trim()) && el.textContent.trim() !== '1') el.textContent = '1';
-      });
-    });
-  }
-  // Pastille de l'onglet Événements : les réponses attendues des seuls événements de démonstration (jeux + sondage du chalet).
-  function badge() {
-    var b = document.querySelector('#tabs [data-tab="events"] .badge');
-    if (b && b.textContent.trim() && b.textContent.trim() !== '2') b.textContent = '2';
   }
   setInterval(function () {
-    badge();
     var frames = document.querySelectorAll('iframe');
     for (var i = 0; i < frames.length; i++) {
       try {

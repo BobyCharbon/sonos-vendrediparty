@@ -34,6 +34,11 @@ final class VisuelsAppStoreUITests: XCTestCase {
         try? app.debugDescription.write(to: dir.appendingPathComponent("\(name).txt"), atomically: true, encoding: .utf8)
         for bar in [app.tabBars, app.toolbars] {
             XCTAssertFalse(bar.buttons["Musique"].exists, "onglet Musique sur \(name)")
+            // Pastille de l'onglet Événements : celle des données (demo_data.py quiet), jamais réécrite par la page.
+            let events = bar.buttons["Événements"]
+            if let want = env["VISUELS_EVENTS_BADGE"], events.exists {
+                XCTAssertEqual(events.value as? String, "\(want) items", "pastille de l'onglet Événements sur \(name)")
+            }
         }
     }
 
@@ -104,6 +109,8 @@ final class VisuelsAppStoreUITests: XCTestCase {
         // Ligne « Se connecter, Avec ton numéro… » (libellé combiné ; même geste que ParcoursExaminateurUITests) : jamais le
         // texte de l'onglet du même nom.
         let entry = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Se connecter, '")).firstMatch
+        // Toucher trop tôt (app tout juste lancée) : l'onglet restait sur Événements ; un second toucher suffit.
+        if !entry.waitForExistence(timeout: 20) { tab("Réglages|Se connecter").tap() }
         let row = entry.waitForExistence(timeout: 20) ? entry : app.cells.staticTexts["Se connecter"].firstMatch
         if !row.exists { shot("echec-reglages", wait: 0) }
         XCTAssertTrue(row.exists, "« Se connecter » dans Réglages")
@@ -141,10 +148,6 @@ final class VisuelsAppStoreUITests: XCTestCase {
     func testCaptures() {
         launch()
         signIn()
-        // Puis l'app rouverte, comme Léa le lendemain (elle s'ouvre sur Événements). Sans cela, juste après la connexion
-        // par Réglages sur une app neuve, l'onglet Événements gardait la page Réglages du module (vu le 28.11, signalé).
-        app.terminate()
-        launch()
         let only = env["VISUELS_ONLY"] ?? "events,event,eventchat,poll,ticket,chats,pot,ia,meninges,games"
         let steps = Set(only.split(separator: ",").map(String.init))
 
@@ -156,7 +159,15 @@ final class VisuelsAppStoreUITests: XCTestCase {
             XCTAssertTrue(any("label BEGINSWITH 'Raclette chez Inès'").waitForExistence(timeout: 90), "liste des événements")
             shot("brut-evenements", wait: 8)
             if steps.contains("event") {
-                any("label BEGINSWITH 'Anniversaire de Zoé'").tap()
+                // Écran court (Duo) : la carte, sous le bandeau du sondage, peut finir sous le bas de l'écran ; on la remonte.
+                let disco = any("label BEGINSWITH 'Anniversaire de Zoé'")
+                for _ in 0..<3 where disco.exists && disco.frame.midY > app.windows.firstMatch.frame.height - 160 {
+                    let mid = app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.6))
+                    mid.press(forDuration: 0.1, thenDragTo: mid.withOffset(CGVector(dx: 0, dy: -250)), withVelocity: .slow,
+                              thenHoldForDuration: 0.3)
+                    sleep(1)
+                }
+                disco.tap()
                 XCTAssertTrue(any("label CONTAINS 'Rue de la Fabrique'").waitForExistence(timeout: 60), "fiche de l'événement")
                 // Bandeau « Ne rate rien de cet événement » (notifications de l’appareil éteintes) : accepté une fois.
                 allowNotifications(timeout: 3)
@@ -195,7 +206,7 @@ final class VisuelsAppStoreUITests: XCTestCase {
             let row = any("label CONTAINS 'Anniversaire de Zoé'")
             XCTAssertTrue(row.waitForExistence(timeout: 30), "discussion de l'événement dans la liste")
             row.tap()
-            XCTAssertTrue(any("label CONTAINS 'trop forts'").waitForExistence(timeout: 30), "discussion de l'événement")
+            XCTAssertTrue(any("label CONTAINS[c] 'trop forts'").waitForExistence(timeout: 30), "discussion de l'événement")
             shot("brut-discussion-evenement", wait: 3)
             let close = app.buttons["event-chat-close"]
             // « ‹ Discussions » (BackButton : barre du haut, ou colonne de droite sur l'écran extérieur de l'iPhone Duo).
@@ -255,6 +266,23 @@ final class VisuelsAppStoreUITests: XCTestCase {
             // Liste remontée tout en haut (grand titre « Discussions »), comme à l'ouverture de l'onglet.
             let mid = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
             mid.press(forDuration: 0.1, thenDragTo: mid.withOffset(CGVector(dx: 0, dy: 160)), withVelocity: .slow, thenHoldForDuration: 0.2)
+            // Écran court (écran extérieur de l'iPhone Duo) : la liste remontée juste assez pour que sa dernière ligne finisse
+            // au-dessus de « Nouveau message » (devenu rond en défilant) ; jamais un bouton par-dessus une conversation, et les
+            // filtres restent entiers sous la recherche (au bout de la liste, ils étaient coupés).
+            let fab = app.buttons["chats-new-message"]
+            if app.windows.firstMatch.frame.height < 800, fab.exists {
+                let rows = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'chat-row-'"))
+                    .allElementsBoundByIndex.filter { $0.exists && !$0.frame.isEmpty }
+                if let last = rows.max(by: { $0.frame.maxY < $1.frame.maxY }) {
+                    let dy = (fab.frame.minY - 4) - last.frame.maxY
+                    if dy < 0 {
+                        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.6))
+                        start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: dy - 10)), withVelocity: .slow,
+                                    thenHoldForDuration: 0.6)
+                        sleep(1)
+                    }
+                }
+            }
             shot("brut-discussions", wait: 5)
             // Seules des conversations de démonstration à l'écran (jamais le groupe partagé de la base de TEST).
             XCTAssertFalse(onScreen("label CONTAINS 'Message supprimé' OR label == 'Discussion Vendredi Party'"), "conversation hors démo")

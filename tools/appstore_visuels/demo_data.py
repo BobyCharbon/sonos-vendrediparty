@@ -122,7 +122,7 @@ def create(assets: pathlib.Path):
               {end or 'null'}, {q(place)}, {q(addr)}, 'invited', false, '{{}}', true, {deadline});""")
 
     for k in ("e_disco", "e_raclette", "e_jeux", "e_karaoke", "e_chalet", "g_lucioles", "g_coloc", "g_foot", "g_chorale",
-              "d_hugo", "d_ines", "d_tom", "d_camille"):
+              "d_hugo", "d_ines"):
         ids[k] = sql("select gen_random_uuid() id")[0]["id"]
     event("e_disco", "Anniversaire de Zoé · soirée disco",
           "Ressors tes paillettes : Zoé fête ses 30 ans ! Piste de danse, gâteau à minuit et photomaton. Dress code : disco 🪩",
@@ -163,9 +163,12 @@ def create(assets: pathlib.Path):
               (values {', '.join(f'({P(k)}, {q(v)})' for k, v in votes.items())}) v(u, vote);""")
     # Groupes (emoji et couleur de la liste fermée) et leurs messages.
     groups = {"g_lucioles": ("Les Lucioles", "🪩", "pink", "zoe", ["lea", "hugo", "ines", "tom", "nathan", "camille", "chloe"]),
-              "g_coloc": ("Coloc du 12", "🏡", "mint", "sarah", ["lea", "ines"]),
-              "g_foot": ("Foot du jeudi", "⚽", "sky", "malik", ["lea", "yanis", "jules", "tom", "nathan"]),
-              "g_chorale": ("Chorale du lundi", "🎤", "lavender", "chloe", ["lea", "camille", "sarah"])}
+              "g_coloc": ("Coloc du 12", "🏡", "mint", "sarah", ["ines"]),
+              "g_foot": ("Foot du jeudi", "⚽", "sky", "malik", ["yanis", "jules", "tom", "nathan"]),
+              "g_chorale": ("Chorale du lundi", "🎤", "lavender", "chloe", ["camille", "sarah"])}
+    # Léa n'est que dans un groupe à elle (Les Lucioles) en plus de Membres Vendredi Party : 4 bulles entières en haut
+    # d'Événements, même sur l'écran extérieur du Duo (« Tout voir » compris), et 5 conversations seulement dans Discussions
+    # (aucune sous « Nouveau message » en 6,9").
     for g, (name, emoji, color, by, members) in groups.items():
         out.append(f"insert into member_groups (id, name, created_by, emoji, color) values ({P(g)}, {q(name)}, {P(by)}, {q(emoji)}, {q(color)});")
         for m in [by] + members:
@@ -186,19 +189,16 @@ def create(assets: pathlib.Path):
         out.append(f"insert into group_messages (group_id, user_id, body) values ({P(g)}, {P(who)}, {q(body)});")
         # La base date le message à l'envoi : on lui redonne son heure (après l'insertion, comme une conversation passée).
         out.append(f"update group_messages set created_at = {local(day, hm)} where group_id = {P(g)} and body = {q(body)};")
-    for d, k in (("d_hugo", "hugo"), ("d_ines", "ines"), ("d_tom", "tom"), ("d_camille", "camille")):
+    for d, k in (("d_hugo", "hugo"), ("d_ines", "ines")):
         a, b = sorted([u["lea"], u[k]])
         out.append(f"insert into direct_chats (id, user_a, user_b, created_by, status) values ({P(d)}, {q(a)}, {q(b)}, {P(k)}, 'active');")
     for d, who, day, hm, body in (("d_hugo", "hugo", "2026-11-28", "09:25", "Tu passes me prendre samedi ? 🚗"),
                                   ("d_ines", "lea", "2026-11-27", "21:14", "Je ramène le fromage pour vendredi 🧀"),
-                                  ("d_ines", "ines", "2026-11-27", "21:16", "Parfait, merci ! 🙌"),
-                                  ("d_tom", "tom", "2026-11-27", "17:50", "J'ai réservé les luges pour le chalet 🛷"),
-                                  ("d_camille", "camille", "2026-11-26", "22:10", "Tu me prêtes ta robe à paillettes ? ✨")):
+                                  ("d_ines", "ines", "2026-11-27", "21:16", "Parfait, merci ! 🙌")):
         out.append(f"insert into direct_messages (chat_id, user_id, body) values ({P(d)}, {P(who)}, {q(body)});")
         out.append(f"update direct_messages set created_at = {local(day, hm)} where chat_id = {P(d)} and body = {q(body)};")
-    for who, hm, body, ann in (("zoe", "07:40", "Rendez-vous à 20 h, entrée par la cour 🪩", True),
-                               ("tom", "07:55", "Je peux prendre 2 personnes depuis Renens 🚗", False),
-                               ("ines", "08:10", "Qui s'occupe de la déco de la table ?", False)):
+    # Fil court : toute la discussion tient sous le bandeau de l'annonce épinglée (aucune bulle coupée, même sur le Duo).
+    for who, hm, body, ann in (("zoe", "07:40", "Rendez-vous à 20 h, entrée par la cour 🪩", True),):
         out.append(f"insert into messages (event_id, user_id, body, created_at, announcement, pinned) values ({P('e_disco')}, "
                    f"{P(who)}, {q(body)}, {local('2026-11-28', hm)}, {str(ann).lower()}, {str(ann).lower()});")
     # La soirée disco et le karaoké sont des événements des Lucioles (page du groupe : « Prochains événements »).
@@ -214,6 +214,7 @@ def create(assets: pathlib.Path):
     extras(ids, jwt, assets)
     brain(jwt, ids)
     agenda_read(jwt, ids)
+    quiet(jwt, ids)
     state = pathlib.Path(__file__).with_name(".demo-state.json")
     state.write_text(json.dumps({"ids": ids, "covers": covers}, indent=1))
     print(json.dumps({"ids": ids, "covers": covers}))
@@ -225,20 +226,20 @@ POT = [("Chalet", "lodging", 64000, "tom"), ("Courses", "food", 18640, "lea"), (
 
 
 def extras(ids: dict, jwt: str, assets: pathlib.Path):
-    """Billet QR (raclette), photo du groupe « Coloc du 12 » (gérée par Léa), discussion de la soirée disco, pot commun."""
+    """Billet QR (raclette), photo du groupe « Les Lucioles » (Léa l'a créé), discussion de la soirée disco, pot commun."""
     P = lambda k: q(ids[k])  # noqa: E731
     lea = ids["lea"]
-    sql(f"update member_groups set created_by = {P('lea')} where id = {P('g_coloc')};"
-        f"insert into member_group_members (group_id, user_id) values ({P('g_coloc')}, {P('sarah')}) on conflict do nothing;")
-    photo = f"{ids['g_coloc']}/visuels-coloc.jpg"
-    upload(jwt, "group-photos", photo, assets / "cover-coloc.jpg", "image/jpeg")
-    out = ["begin;", f"update member_groups set photo_path = {q(photo)} where id = {P('g_coloc')};",
+    sql(f"update member_groups set created_by = {P('lea')} where id = {P('g_lucioles')};"
+        f"insert into member_group_members (group_id, user_id) values ({P('g_lucioles')}, {P('zoe')}) on conflict do nothing;")
+    photo = f"{ids['g_lucioles']}/visuels-lucioles.jpg"
+    upload(jwt, "group-photos", photo, assets / "cover-disco.jpg", "image/jpeg")
+    out = ["begin;", f"update member_groups set photo_path = {q(photo)} where id = {P('g_lucioles')};",
            f"update events set tickets_enabled = true where id = {P('e_raclette')};",
            f"select private.ensure_ticket({P('e_raclette')}, {P('lea')});",
            f"update event_tickets set issued_at = {local('2026-11-27', '20:15')}, issued_by = {P('ines')} "
            f"where event_id = {P('e_raclette')} and user_id = {P('lea')};"]
-    chat = [("hugo", "08:20", "J'ai fini la playlist : 4 heures de disco 🕺"), ("lea", "08:26", "Le gâteau sera au chocolat 🎂"),
-            ("chloe", "08:33", "Je prends des paillettes pour tout le monde ✨"), ("zoe", "08:41", "Vous êtes trop forts, j'ai hâte 🥹")]
+    chat = [("hugo", "08:20", "Playlist prête 🕺"), ("lea", "08:26", "Le gâteau sera au chocolat 🎂"),
+            ("chloe", "08:33", "Paillettes pour tous ✨"), ("zoe", "08:41", "Trop forts, j'ai hâte 🥹")]
     # Discussion de la raclette (Léa y a répondu Présent) : la liste des Discussions ne montre que des conversations de démo.
     for who, hm, body in (("ines", "19:58", "Le four est prêt, il ne manque plus que vous 🧀"),
                           ("sarah", "20:05", "J'apporte les cornichons et les oignons !")):
@@ -331,24 +332,102 @@ def agenda_read(jwt: str, ids: dict):
     assert r.json().get("subscribed") is True, r.text
 
 
+# Pastille de l'onglet Événements (web/events/src/lib/pending.ts, tabBadgeCount) : événements visibles sans réponse de Léa
+# + notifications importantes non lues. Sur la base de TEST (partagée), les événements des autres recettes la gonflaient.
+# Léa y répond donc « Pas présent » (sondages : « Non » à chaque date) : « ne vient pas » ne prévient jamais l'organisateur
+# (flush_rsvp_digests ne garde que yes / maybe ; écrit par l'API SQL, auth.uid() est nul et notify_rsvp n'écrit même rien) ;
+# ses notifications hors démo sont marquées lues. Tout part avec son compte au nettoyage (cascade, vérifié par `clean`).
+# Reste attendu : la soirée jeux (pas encore répondu) et le sondage du chalet (pas encore voté).
+EXPECTED_PENDING = ("e_jeux", "e_chalet")
+LIST_SELECT = ("id,title,status,date_mode,starts_at,rsvp_deadline,poll_deadline,visibility,description,location_name,"
+               "location_address,event_groups(group_id),polls(question,poll_options(label)),bring_items(label),rsvps(user_id),"
+               "date_options(id,date_votes(user_id))")
+
+
+def store_hidden(e: dict, vip: str | None) -> bool:
+    """storeVisible (web/events/src/lib/storeEvents.ts) : l'app App Store cache un événement public « à boisson » où Léa
+    n'est pour rien. Il ne compte donc pas dans la pastille, et Léa n'y répond jamais (sa réponse le ferait apparaître)."""
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2]))
+    from app.store_app import DRINK_RE
+    public = e["visibility"] == "all" or any(g["group_id"] == vip for g in e.get("event_groups") or [])
+    texts = [e.get("title"), e.get("description"), e.get("location_name"), e.get("location_address")]
+    texts += [t for p in e.get("polls") or [] for t in [p["question"], *[o["label"] for o in p.get("poll_options") or []]]]
+    texts += [b["label"] for b in e.get("bring_items") or []]
+    return public and any(t and DRINK_RE.search(__import__("unicodedata").normalize("NFC", t)) for t in texts)
+
+
+def pending_ids(jwt: str, lea: str) -> dict:
+    """Même lecture que fetchEventList (RLS de Léa) et même règle que needsAnswer (data.ts)."""
+    r = httpx.get(f"{URL}/rest/v1/events", params={"select": LIST_SELECT}, timeout=60,
+                  headers={"apikey": KEY, "Authorization": f"Bearer {jwt}"})
+    r.raise_for_status()
+    vip = (sql("select id from member_groups where system_key = 'vip' limit 1") or [{"id": None}])[0]["id"]
+    now = time.time()
+    ts = lambda v: __import__("datetime").datetime.fromisoformat(v).timestamp() if v else None  # noqa: E731
+    out = {}
+    for e in r.json():
+        mine = any(x["user_id"] == lea for x in e["rsvps"])
+        if e["status"] != "published" or (e["rsvp_deadline"] and ts(e["rsvp_deadline"]) < now) or (not mine and store_hidden(e, vip)):
+            continue
+        if e["date_mode"] == "poll":
+            if e["poll_deadline"] and ts(e["poll_deadline"]) < now:
+                continue
+            opts = e["date_options"] or []
+            if opts and not any(v["user_id"] == lea for o in opts for v in o["date_votes"]):
+                out[e["id"]] = ("poll", e["title"], [o["id"] for o in opts])
+        elif e["starts_at"] and ts(e["starts_at"]) >= now - 6 * 3600 and not any(x["user_id"] == lea for x in e["rsvps"]):
+            out[e["id"]] = ("fixed", e["title"], [])
+    return out
+
+
+def quiet(jwt: str | None = None, ids: dict | None = None):
+    """Pastille juste : Léa répond « Pas présent » à ce qui n'est pas de la démo, ses notifications hors démo lues."""
+    if ids is None:
+        ids = json.loads(pathlib.Path(__file__).with_name(".demo-state.json").read_text())["ids"]
+    if jwt is None:
+        _, jwt = login(VIEWER_PHONE)
+    lea, demo = ids["lea"], {ids[k] for k in ("e_disco", "e_raclette", "e_jeux", "e_karaoke", "e_chalet")}
+    for _ in range(3):
+        others = {k: v for k, v in pending_ids(jwt, lea).items() if k not in demo}
+        out = ["begin;"]
+        for eid, (mode, _title, opts) in others.items():
+            # Une réponse refusée (complet, date limite…) ne bloque pas les autres.
+            stmt = (f"insert into date_votes (option_id, user_id, vote) select o::uuid, {q(lea)}, 'no' from "
+                    f"unnest(array[{', '.join(q(o) for o in opts)}]) o on conflict do nothing;" if mode == "poll" else
+                    f"insert into rsvps (event_id, user_id, status) values ({q(eid)}, {q(lea)}, 'no') on conflict do nothing;")
+            out.append(f"do $$ begin {stmt} exception when others then raise notice 'refus %', sqlerrm; end $$;")
+        out.append(f"update notifications set read_at = now() where user_id = {q(lea)} and read_at is null "
+                   f"and (event_id is null or event_id not in ({', '.join(q(e) for e in demo)}));")
+        out += ["delete from notifications where created_at = now() and read_at is null;", "commit;"]
+        sql("\n".join(out))
+        left = pending_ids(jwt, lea)
+        unread = sql(f"select count(*) n from notifications where user_id = {q(lea)} and read_at is null")[0]["n"]
+        if set(left) == {ids[k] for k in EXPECTED_PENDING} and not unread:
+            print("pastille", len(left), "(" + ", ".join(v[1] for v in left.values()) + ") ; réponses hors démo :", len(others))
+            return
+    raise SystemExit(f"pastille fausse : {[v[1] for v in left.values()]}, {unread} non lues")
+
+
 def read_state(ids: dict) -> str:
     """Léa a tout lu, sauf le dernier message des Lucioles et celui de Hugo (pastilles « non lu » modestes) ;
     la discussion de Membres Vendredi Party (messages des recettes de la base de TEST) est lue aussi."""
     lea, read = q(ids["lea"]), local("2026-11-28", "09:40")
     lucioles = local("2026-11-28", "09:20")
-    groups = [(q(ids[g]), read) for g in ("g_coloc", "g_foot", "g_chorale")] + [(q(ids["g_lucioles"]), lucioles)]
+    groups = [(q(ids["g_lucioles"]), lucioles)]
     rows = ", ".join(f"({g}, {lea}, {t})" for g, t in groups)
     return f"""
       insert into group_chat_settings (group_id, user_id, read_at) values {rows}
         on conflict (group_id, user_id) do update set read_at = excluded.read_at;
       insert into group_chat_settings (group_id, user_id, read_at) select id, {lea}, {read} from member_groups
         where system_key is not null on conflict (group_id, user_id) do update set read_at = excluded.read_at;
+      -- Et archivée (geste de Léa) : ses messages viennent des recettes de la base de TEST ; la liste garde ses 6
+      -- conversations de démonstration (« Archivées 1 » au-dessus).
+      insert into chat_list_state (user_id, kind, chat_id, archived_at) select {lea}, 'group', id, {read} from member_groups
+        where system_key is not null on conflict (user_id, kind, chat_id) do update set archived_at = excluded.archived_at;
       insert into direct_chat_settings (chat_id, user_id, read_at) values ({q(ids['d_ines'])}, {lea}, {read}),
-        ({q(ids['d_tom'])}, {lea}, {read}), ({q(ids['d_camille'])}, {lea}, {read}),
         ({q(ids['d_hugo'])}, {lea}, {local('2026-11-28', '09:00')})
         on conflict (chat_id, user_id) do update set read_at = excluded.read_at;
       insert into chat_list_state (user_id, kind, chat_id, read_at) values ({lea}, 'direct', {q(ids['d_ines'])}, {read}),
-        ({lea}, 'direct', {q(ids['d_tom'])}, {read}), ({lea}, 'direct', {q(ids['d_camille'])}, {read}),
         ({lea}, 'event', {q(ids['e_raclette'])}, {read}),
         ({lea}, 'direct', {q(ids['d_hugo'])}, {local('2026-11-28', '09:00')}), ({lea}, 'event', {q(ids['e_disco'])}, {read})
         on conflict (user_id, kind, chat_id) do update set read_at = excluded.read_at;
@@ -373,9 +452,10 @@ def clean():
         httpx.request("DELETE", f"{URL}/storage/v1/object/profile-photos", json={"prefixes": names}, timeout=60,
                       headers={"apikey": KEY, "Authorization": f"Bearer {jwt}"})
         state = pathlib.Path(__file__).with_name(".demo-state.json")
-        if state.exists():  # photo du groupe « Coloc du 12 » (Léa le gère)
-            gid = json.loads(state.read_text())["ids"]["g_coloc"]
-            httpx.request("DELETE", f"{URL}/storage/v1/object/group-photos", json={"prefixes": [f"{gid}/visuels-coloc.jpg"]},
+        if state.exists():  # photo du groupe « Les Lucioles » (Léa l'a créé)
+            gids = json.loads(state.read_text())["ids"]
+            httpx.request("DELETE", f"{URL}/storage/v1/object/group-photos", json={"prefixes": [
+                              f"{gids['g_lucioles']}/visuels-lucioles.jpg", f"{gids['g_coloc']}/visuels-coloc.jpg"]},
                           timeout=60, headers={"apikey": KEY, "Authorization": f"Bearer {jwt}"})
     sql(f"""begin;
       delete from events where created_by in {demo};
@@ -387,12 +467,17 @@ def clean():
       delete from notifications where created_at = now();
       commit;""")
     titles = ", ".join(q(t) for t in DEMO_TITLES)
+    # Réponses « Pas présent » et votes « Non » de Léa aux événements des autres recettes (quiet) : partis avec son compte.
+    lea_left = (f""",
+      (select count(*) from rsvps where user_id = {q(lea[0]['id'])}) reponses_lea,
+      (select count(*) from date_votes where user_id = {q(lea[0]['id'])}) votes_lea,
+      (select count(*) from notifications where user_id = {q(lea[0]['id'])}) notifications_lea""" if lea else "")
     left = sql(f"""select
       (select count(*) from auth.users where email like '%@{DOMAIN}' or phone = '{VIEWER_PHONE}') comptes,
       (select count(*) from events where title in ({titles})) evenements,
       (select count(*) from member_groups where name in ('Les Lucioles', 'Coloc du 12', 'Foot du jeudi', 'Chorale du lundi')) groupes,
       (select count(*) from tc_groups where name = 'Week-end au chalet') pots,
-      (select count(*) from storage.objects where name like '%/visuels-%') fichiers""")
+      (select count(*) from storage.objects where name like '%/visuels-%') fichiers{lea_left}""")
     print("reste", left)
     assert all(v == 0 for v in left[0].values()), left
 
@@ -400,6 +485,8 @@ def clean():
 if __name__ == "__main__":
     if sys.argv[1] == "create":
         create(pathlib.Path(sys.argv[2]))
+    elif sys.argv[1] == "quiet":
+        quiet()
     elif sys.argv[1] == "fix":
         fix()
     elif sys.argv[1] == "clean":
