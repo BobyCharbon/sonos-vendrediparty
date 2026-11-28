@@ -174,9 +174,9 @@ def absorb_local_feedback():
 
 def retention_chores() -> None:
     """Durées de conservation (politique de confidentialité) : journal d'administration 12 mois, journal des appels à
-    l'IA 12 mois, prénoms d'invités du classement général du Quiz 6 mois."""
+    l'IA 12 mois, prénoms d'invités du classement général du Quiz 6 mois, soirée Musique au plus 3 jours."""
     for name, chore in (("audit", journal.purge), ("ia", assistant.usage.purge), ("quiz", quiz.purge_guests),
-                        ("couvertures", lambda: covers.purge())):
+                        ("couvertures", lambda: covers.purge()), ("musique", lambda: store.purge_old())):
         try:
             if removed := chore():
                 log.info("Conservation : %s, %s entrées retirées", name, removed)
@@ -1376,7 +1376,7 @@ def end_game(code: str, by: str):
         if g["type"] == "room" and g.get("current"):
             store.session.games.pop(g["current"], None)
         _ended_games[code] = {"by": by, "host": g.get("host_name", ""), "game": games.GAMES.get(g["type"], ""), "at": time.time(),
-                              "room": g.get("room") if room else None}
+                              "room": g.get("room") if room else None, "type": g["type"]}
         save_games(code, (room or {}).get("code", ""), g.get("current") or "")
 
 
@@ -1397,13 +1397,23 @@ def prune_games():
         save_games(*old)
 
 
-def get_game(code: str) -> dict:
+def ended_view(ended: dict, request: Request | None) -> dict:
+    """« Partie terminée » : l'app App Store ne voit ni le prénom tapé de l'hôte ni le nom d'un jeu caché (contrôle Apple du 28.11)."""
+    shown = {k: v for k, v in ended.items() if k != "type"}
+    if request is not None and store_app.is_store(request):
+        shown.pop("host", None)
+        if ended.get("type") in store_app.HIDDEN_GAMES or ended.get("type") in store_app.TEXT_GAMES:
+            shown["game"] = ""
+    return shown
+
+
+def get_game(code: str, request: Request | None = None) -> dict:
     prune_games()
     g = store.session.games.get(code) if GAME_CODE_RE.match(code) else None
     if g is None:
         ended = _ended_games.get(code)
         if ended and time.time() - ended["at"] < 900:
-            raise HTTPException(404, {"message": "Partie terminée", "ended": ended})
+            raise HTTPException(404, {"message": "Partie terminée", "ended": ended_view(ended, request)})
         raise HTTPException(404, "Partie introuvable ou terminée")
     return g
 
@@ -2067,7 +2077,7 @@ def local_stores(owner: str = "") -> LocalStores:
     return LocalStores(purity_forget=purity.forget, quiz_forget=quiz.forget_player, usage_forget=assistant.usage.forget,
                        consent_forget=ai_consents.forget, gate_forget=guest_gate.forget,
                        feedback_forget=lambda gid: local_feedback.forget(gid, owner), activity_forget=activity_forgetter(pet_party_log),
-                       audit_forget=journal.forget, covers_forget=covers.forget_owner)
+                       audit_forget=journal.forget, covers_forget=covers.forget_owner, party_forget=store.forget_guest)
 
 
 QUIET_TIME = r"^([01]\d|2[0-3]):[0-5]\d(:00)?$"
@@ -3314,11 +3324,11 @@ class PrivacyPhone(MemberToken):
 
 
 @app.post("/api/account/card")
-def account_card(body: MemberCardIn):
+def account_card(body: MemberCardIn, request: Request):
     """Fiche profil d'un compte (Réglages, groupes, jeux…) : ce que les choix de la personne laissent voir."""
     guest = None
     if body.game and body.pid:
-        g = get_game(body.game)
+        g = get_game(body.game, request)
         real = games.gid_of(g, body.pid)
         ids = [real] + [a for a, o in (g.get("aliases") or {}).items() if o == real]
         guest = next((i for i in ids if accounts.is_linked(i)), None)
@@ -3763,7 +3773,7 @@ def game_state(code: str, request: Request, guest_id: str = "", name: str = ""):
 
 
 def read_game(code: str, request: Request, guest_id: str, name: str):
-    g = get_game(code)
+    g = get_game(code, request)
     check_store_access(request, g)
     game_presence(request, guest_id, name)
     guest_id = canonical_gid(g, guest_id)
@@ -3879,7 +3889,7 @@ def game_action(code: str, body: GameAction, request: Request):
 
 def perform_game_action(code: str, body: GameAction, request: Request):
     check_guest_id(body.guest_id)
-    g = get_game(code)
+    g = get_game(code, request)
     check_store_access(request, g)
     # Ses places (partie et salle) : la case des conditions y est notée, et lue avant tout texte libre.
     seats = [p for x in filter(None, (g, room_child(g) if g["type"] == "room" else room_of(g)))
@@ -4641,8 +4651,8 @@ def pet_certificate_page():
 
 
 @app.get("/qr/game/{code}.svg")
-def game_qr(code: str):
-    g = get_game(code)
+def game_qr(code: str, request: Request):
+    g = get_game(code, request)
     buf = io.BytesIO()
     segno.make(f"{guest_url()}?game={g['code']}", error="m").save(buf, kind="svg", scale=8, border=2, dark="#111", light="#fff")
     return Response(buf.getvalue(), media_type="image/svg+xml", headers={"Cache-Control": "no-cache"})
@@ -5146,8 +5156,12 @@ def feedback_seen(body: FeedbackSeen):
 
 @app.get("/api/admin/feedback/{fid}/prompt", dependencies=[Depends(require_admin)])
 def admin_feedback_prompt(fid: str):
-    """Le prompt tel qu'il partira à Claude (aperçu, ou à copier quand GitHub n'est pas configuré)."""
-    return {"prompt": feedback_prompt(feedback_item(fid))}
+    """Le prompt tel qu'il partira à Claude (aperçu, ou à copier quand GitHub n'est pas configuré) : même accord IA de
+    l'auteur que l'envoi (contrôle Apple du 28.11, A2 : sinon l'admin le collait lui-même dans Claude)."""
+    item = feedback_item(fid)
+    if not may_send_to_claude(item):
+        raise HTTPException(403, NO_AI_CONSENT)
+    return {"prompt": feedback_prompt(item)}
 
 
 def feedback_author_subject(body) -> str:
@@ -5156,6 +5170,10 @@ def feedback_author_subject(body) -> str:
         with contextlib.suppress(AccountError):
             return "acct:" + accounts._uid(body.token)
     return "guest:" + body.guest_id
+
+
+NO_AI_CONSENT = ("L'auteur de cet avis n'a pas accepté l'IA : il ne part pas chez Claude. "
+                 "Traite-le toi-même, ou recrée-le avec tes mots (avis de l'admin).")
 
 
 def may_send_to_claude(item: dict) -> bool:
@@ -5176,8 +5194,7 @@ def admin_feedback_to_claude(fid: str):
     """Confie le retour à Claude : issue GitHub « claude-fix » → correction commitée sur develop."""
     item = feedback_item(fid)
     if not may_send_to_claude(item):
-        raise HTTPException(403, "L'auteur de cet avis n'a pas accepté l'IA : il ne part pas chez Claude. "
-                                 "Traite-le toi-même, ou recrée-le avec tes mots (avis de l'admin).")
+        raise HTTPException(403, NO_AI_CONSENT)
     if item.get("claude", {}).get("state") == "pending":
         raise HTTPException(409, "Déjà confié à Claude : la correction est en cours")
     if len(item.get("note", "")) < MIN_CLAUDE_NOTE:
@@ -5809,11 +5826,11 @@ def tv_state():
 
 
 @app.get("/api/tv/game/{code}", dependencies=[Depends(require_admin)])
-def tv_game(code: str):
+def tv_game(code: str, request: Request):
     """App Apple TV : la partie vue en SPECTATEUR (aucun mot secret, aucune main cachée, aucun rôle avant la fin),
     rafraîchie chaque seconde par la télé. Mêmes avancées automatiques que pour les téléphones (fin d'une question…)."""
     with GAMES_LOCK:
-        g = get_game(code)
+        g = get_game(code, request)
         if not g.get("paused") and quiz.tick(g):
             g["updated_at"] = time.time()
             save_games(g["code"], g.get("room") or "")
@@ -6026,7 +6043,7 @@ SUPPORT_PAGE = """<!doctype html><html lang="fr"><head><meta charset="utf-8">
 padding:24px 16px;background:Canvas;color:CanvasText}h1{font-size:1.6rem}h2{font-size:1.1rem;margin-top:1.6em}a{color:#7c5cff}</style>
 </head><body><h1>Vendredi Party · Assistance</h1>
 <p>Une question, un problème, un contenu à signaler ? Écris-nous à <a href="mailto:support@vendrediparty.ch">support@vendrediparty.ch</a>,
-en français. Réponse en principe sous 48 heures.</p>
+en français. Signalement : traité sous 24 h ; autre question : réponse sous 48 h.</p>
 <p>Éditeur : Ludovic Trombert, développeur indépendant établi en France.</p>
 <h2>Se connecter</h2><p>Party se connecte avec ton numéro de téléphone et un code reçu par SMS, sans mot de passe. Tu ne reçois pas le code ?
 Vérifie le pays et le numéro, puis demande un nouveau code après une minute.</p>
@@ -6196,7 +6213,7 @@ def neon_frame(code: str, body: NeonInput, request: Request):
     """Small snapshots, no presence/disk write/event broadcast on each input frame."""
     check_guest_id(body.guest_id)
     with neon.LOCK:
-        g = get_game(code)
+        g = get_game(code, request)
         check_store_access(request, g)  # app App Store : partie refusée ou passée « store », prénoms réécrits (contrôle Apple, tour 5)
         body.guest_id = canonical_gid(g, body.guest_id)
         if g["type"] != "neon":
@@ -6228,7 +6245,7 @@ def island_frame(code: str, body: IslandInput, request: Request):
     """Authoritative small snapshots; disk writes only on phase transitions."""
     check_guest_id(body.guest_id)
     with island.LOCK:
-        g = get_game(code)
+        g = get_game(code, request)
         check_store_access(request, g)  # app App Store : partie refusée ou passée « store », prénoms réécrits (contrôle Apple, tour 5)
         body.guest_id = canonical_gid(g, body.guest_id)
         if g["type"] != "island":
@@ -6259,7 +6276,7 @@ class HeistInput(BaseModel):
 def heist_frame(code: str, body: HeistInput, request: Request):
     check_guest_id(body.guest_id)
     with heist.LOCK:
-        g = get_game(code)
+        g = get_game(code, request)
         check_store_access(request, g)  # app App Store : partie refusée ou passée « store », prénoms réécrits (contrôle Apple, tour 5)
         body.guest_id = canonical_gid(g, body.guest_id)
         if g["type"] != "heist":

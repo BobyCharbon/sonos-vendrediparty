@@ -36,7 +36,7 @@ def test_terms_say_adults_only_and_that_party_never_touches_money_on_web_and_iph
 def test_privacy_policy_and_manifest_cover_the_bar_and_voice_messages():
     for p in ("web/events/src/app/privacy.tsx", "ios/Party/Settings/Account/SignInView.swift"):
         text = (ROOT / p).read_text()
-        assert "Bar de la soirée, seulement si l" in text and "6 mois après sa fermeture" in text and "27 novembre 2026" in text
+        assert "Bar de la soirée, seulement si l" in text and "6 mois après sa fermeture" in text and "28 novembre 2026" in text
         # Éditeur établi en France (décision de l'admin du 25.11) : pas de représentant UE à désigner, autorité CNIL.
         assert "établi en France" in text and "01170 Segny, France" in text and "pas de représentant à désigner" in text
         assert "en Suisse, responsable du traitement" not in text and "Représentant dans l" not in text
@@ -48,3 +48,19 @@ def test_privacy_policy_and_manifest_cover_the_bar_and_voice_messages():
 def test_blocked_people_are_masked_in_group_chats_on_web_and_iphone():
     assert "hidden.has(m.user_id) ? masked(m) : m" in (ROOT / "web/events/src/components/GroupChat.tsx").read_text()
     assert '"body": BLOCKED_TEXT, "photo_path": None, "audio_path": None' in (ROOT / "app/group_chats.py").read_text()
+
+
+def test_the_shocking_reason_names_intimate_or_nonconsensual_photos_on_web_and_iphone():
+    """Contrôle Apple du 28.11 (contenus, Apple 1.2 « nonconsensual intimate imagery ») : l'aide du motif « Contenu
+    choquant » cite la photo intime ou prise sans accord, web et iPhone (ReportReason)."""
+    hint = "Haine, violence, contenu sexuel, photo intime ou prise sans accord"
+    assert f"label: 'Contenu choquant', hint: '{hint}'" in (ROOT / "web/events/src/lib/moderation.ts").read_text()
+    assert f'case .shocking: return "{hint}"' in (ROOT / "ios/Party/Settings/Moderation/ModerationModels.swift").read_text()
+
+
+def test_the_support_page_tells_24_hours_for_a_report_and_48_for_any_other_question():
+    from fastapi.testclient import TestClient
+    from app import main
+    text = TestClient(main.app).get("/support").text
+    assert "Signalement : traité sous 24 h ; autre question : réponse sous 48 h." in text
+    assert "Réponse en principe sous 48 heures" not in text

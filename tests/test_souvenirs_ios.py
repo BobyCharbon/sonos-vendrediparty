@@ -23,6 +23,15 @@ def test_camera_and_photos_texts_name_the_souvenirs():
         assert "Souvenirs" not in beta[key] and "Souvenirs" not in store[key]
 
 
+def test_the_camera_text_names_no_event_photo_since_the_app_takes_none():
+    """Contrôle Apple du 28.11 (A3) : dans l'app App Store, couverture et Souvenirs éteints, l'assistant IA ne prend que des
+    images choisies : la caméra ne prend aucune photo d'événement. Textes App Store et BETA identiques."""
+    from tests.test_compliance_1411 import targets, usage_texts
+    beta, store = usage_texts(targets()["Party"], "STORE_beta"), usage_texts(targets()["Party"])
+    assert beta["NSCameraUsageDescription"] == store["NSCameraUsageDescription"]
+    assert "événement" not in store["NSCameraUsageDescription"]
+
+
 def test_the_fake_camera_of_the_recette_never_reaches_the_app_store_build():
     """L'image de test qui remplace la caméra (simulateur) n'existe que dans DEBUG ou E2E_HOOKS."""
     src = (ROOT / "ios/Party/Souvenirs/SouvenirCamera.swift").read_text(encoding="utf-8")

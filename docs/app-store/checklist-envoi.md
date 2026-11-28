@@ -241,7 +241,7 @@
       - [ ] `20261127100000` en prod (co-organisateurs liés, aperçu d'un lien de groupe : B4.5, B7) ;
       - [ ] feuille « Signaler » : contact support@vendrediparty.ch et « 24 h » visibles (web : contact après l'envoi ;
             iPhone : « Traité sous 24 h · support@ », lot 6 iPhone d7d4fddf) ; sinon corriger B7 et régénérer le PDF ;
-      - [ ] politique de confidentialité du **27 novembre 2026** (web et nouveau build, mot pour mot) ; guide PDF du 27.11 joint ;
+      - [ ] politique de confidentialité du **28 novembre 2026** (web et nouveau build, mot pour mot) ; guide PDF du 27.11 joint ;
       - [ ] `docs/app-store/topo-version-apple-27-11.md` relu (commits depuis 03357b5c).
 - [ ] **Contrôle Apple, tour 7 (27.11, textes, lot 13C)** :
       - [ ] Musique : la partie A et B4.15 PROPOSENT à Apple de lancer une soirée sur demande (« we run one on request »,

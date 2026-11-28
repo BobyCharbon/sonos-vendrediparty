@@ -25,6 +25,7 @@ class LocalStores:
     activity_forget: Callable[[str], None]
     audit_forget: Callable[[str], int] = lambda gid: 0
     covers_forget: Callable[[str], int] = lambda uid: 0  # couvertures de ses événements (app/covers.py)
+    party_forget: Callable[[str, str], int] = lambda gid, uid: 0  # soirée Musique (session.json, app/party.py)
 
 
 def subjects(uid: str) -> set[str]:
@@ -46,6 +47,7 @@ def forget_local(stores: LocalStores, uid: str, gid: str, consent_keys: tuple[st
         "pet_party": lambda: stores.activity_forget(gid),
         "audit": lambda: stores.audit_forget(gid),
         "covers": lambda: stores.covers_forget(uid),
+        "party": lambda: stores.party_forget(gid, uid),
     }
     done: dict = {}
     for name, step in steps.items():

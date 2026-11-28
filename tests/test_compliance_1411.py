@@ -51,12 +51,16 @@ def targets() -> dict[str, dict]:
     return out
 
 
-def swift_of(target: dict) -> str:
+BETA_ONLY = re.compile(r"\A(?:\s*//[^\n]*\n)*\s*#if BETA\b")  # fichier entier sous #if BETA… : absent du binaire App Store
+
+
+def swift_of(target: dict, store: bool = False) -> str:
+    """store : sans les fichiers compilés seulement dans la BETA locale / les recettes (#if BETA || E2E_HOOKS en tête)."""
     files = []
     for src in target["sources"]:
         path = os.path.join("ios", src)
         files += [path] if path.endswith(".swift") else glob.glob(os.path.join(path, "**", "*.swift"), recursive=True)
-    return "\n".join(read(f) for f in files)
+    return "\n".join(t for t in map(read, files) if not (store and BETA_ONLY.match(t)))
 
 
 REQUIRED_REASON_APIS = {
@@ -76,7 +80,7 @@ MANIFESTS = {"Party": "ios/Party/PrivacyInfo.xcprivacy", "PartyShare": "ios/Part
 def test_each_target_declares_the_required_reason_apis_it_calls(name):
     target = targets()[name]
     assert target["sources"], name
-    code = swift_of(target)
+    code = swift_of(target, store=True)  # le manifeste est celui de l'app App Store (contrôle Apple du 28.11, A4)
     with open(MANIFESTS[name], "rb") as f:
         manifest = plistlib.load(f)
     assert manifest["NSPrivacyTracking"] is False and manifest["NSPrivacyTrackingDomains"] == []
@@ -90,14 +94,16 @@ def test_each_target_declares_the_required_reason_apis_it_calls(name):
         assert "suiteName" not in code
 
 
-def test_the_souvenirs_cache_file_dates_are_declared_with_reason_c617_1():
-    # SouvenirsStore.trim lit `.contentModificationDateKey` (fichiers du cache de l'app) : FileTimestamp, raison C617.1.
-    assert re.search(REQUIRED_REASON_APIS["NSPrivacyAccessedAPICategoryFileTimestamp"],
-                     read("ios/Party/Souvenirs/SouvenirsStore.swift"))
+def test_no_file_date_reason_is_declared_since_only_the_souvenirs_cache_reads_file_dates():
+    """Contrôle Apple du 28.11 (A4) : FileTimestamp (C617.1) n'était justifié que par le cache des Souvenirs
+    (SouvenirsStore.trim, `.contentModificationDateKey`), absents du binaire App Store : aucune raison en trop."""
+    pattern = REQUIRED_REASON_APIS["NSPrivacyAccessedAPICategoryFileTimestamp"]
+    souvenirs = read("ios/Party/Souvenirs/SouvenirsStore.swift")
+    assert re.search(pattern, souvenirs) and BETA_ONLY.match(souvenirs)
+    assert not re.search(pattern, swift_of(targets()["Party"], store=True))
     with open(MANIFESTS["Party"], "rb") as f:
-        declared = {e["NSPrivacyAccessedAPIType"]: e["NSPrivacyAccessedAPITypeReasons"]
-                    for e in plistlib.load(f)["NSPrivacyAccessedAPITypes"]}
-    assert declared["NSPrivacyAccessedAPICategoryFileTimestamp"] == ["C617.1"]
+        declared = {e["NSPrivacyAccessedAPIType"] for e in plistlib.load(f)["NSPrivacyAccessedAPITypes"]}
+    assert "NSPrivacyAccessedAPICategoryFileTimestamp" not in declared
 
 
 # Ce que le code appelle → le texte d'autorisation qu'iOS exige (sinon : refus en revue, ou l'app se ferme).
@@ -241,7 +247,7 @@ def test_privacy_policy_tells_the_data_added_since_november_9_and_the_eu_rules()
                   "RGPD", "Bases légales", "portabilité", "CNIL", "Autorité de protection des données", "CNPD",
                   "DSA", "point de contact unique", "Combien de temps", "support@vendrediparty.ch"):
         assert words in text, words
-    assert "27 novembre 2026" in read("web/events/src/app/privacy.tsx")  # éditeur établi en France (25.11)
+    assert "28 novembre 2026" in read("web/events/src/app/privacy.tsx")  # éditeur établi en France (25.11)
 
 
 def test_privacy_policy_tells_the_data_added_on_november_27():
@@ -254,6 +260,19 @@ def test_privacy_policy_tells_the_data_added_on_november_27():
                   "« Montrer mes moyens de paiement dans ce pot »", "pour modifier un événement",
                   "sondages, qui amène quoi, prix et infos de paiement", "le texte tapé"):
         assert words in text, words
+
+
+def test_privacy_policy_tells_the_music_messages_and_how_long_the_music_party_is_kept():
+    """Contrôle Apple du 28.11 (A1) : messages à l'hôte et durée de la soirée Musique (purge réelle : party.purge_old,
+    2 jours + tâche quotidienne), et la suppression du compte qui l'efface (party.forget_guest)."""
+    from app import party
+    text = " ".join(web_paragraphs())
+    for words in ("Un mot à l'hôte (Musique)", "n'est lu que par l'hôte de la soirée",
+                  "messages à l'hôte et ses réponses) : au plus 3 jours", "un blocage décidé par l'hôte",
+                  "ta place à la soirée Musique"):
+        assert words in text, words
+    assert party.MUSIC_KEEP + 86400 <= 3 * 86400
+    assert "28 novembre 2026" in read("web/events/src/app/privacy.tsx")
 
 
 # ── 4.8 et 3.1 ──

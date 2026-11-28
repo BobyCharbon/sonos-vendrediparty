@@ -39,7 +39,7 @@ settings:
 # Manifestes de confidentialité (PrivacyInfo.xcprivacy, exigés par Apple) : un par cible, dans son dossier (Party/,
 # PartyShare/, PartyWidgets/, PartyTV/), repris en ressource avec les sources. Aucun suivi publicitaire (tracking) ;
 # UserDefaults standard (raison CA92.1, pas de groupe d'apps : le partage passe par le trousseau) ; dates des fichiers
-# de l'app (FileTimestamp, raison C617.1 : cache des Souvenirs). Chaque API « à raison requise » compilée dans une cible
+# de l'app : aucune dans le binaire App Store (28.11 ; le cache des Souvenirs, BETA locale seulement, n'y est pas). Chaque API « à raison requise » compilée dans une cible
 # est déclarée dans SON manifeste (test_required_reason_apis_are_declared_by_each_target).
 targets:
   Party:
@@ -107,8 +107,8 @@ targets:
         # Variante d'après PARTY_BUNDLE_SUFFIX (comme AppConfig.isStoreApp) : "" → STORE, ".beta" → BETA (Debug et
         # archive TestFlight, qui passe PARTY_BUNDLE_SUFFIX=.beta). Textes d'autorisation par variante :
         PARTY_VARIANT: "STORE$(PARTY_BUNDLE_SUFFIX:c99extidentifier)"
-        PARTY_USAGE_CAMERA_STORE: "Pour scanner un QR code (code de la soirée ou d'un jeu, billet) ou un ticket du Pot commun, et prendre une photo de profil, d'événement, de groupe ou à envoyer dans une discussion."
-        PARTY_USAGE_CAMERA_STORE_beta: "Pour scanner un QR code (code de la soirée ou d'un jeu, billet) ou un ticket du Pot commun, et prendre une photo de profil, d'événement, de groupe ou à envoyer dans une discussion."
+        PARTY_USAGE_CAMERA_STORE: "Pour scanner un QR code (code de la soirée ou d'un jeu, billet) ou un ticket du Pot commun, et prendre une photo de profil, de groupe ou à envoyer dans une discussion."
+        PARTY_USAGE_CAMERA_STORE_beta: "Pour scanner un QR code (code de la soirée ou d'un jeu, billet) ou un ticket du Pot commun, et prendre une photo de profil, de groupe ou à envoyer dans une discussion."
         PARTY_USAGE_PHOTO_ADD_STORE: "Pour enregistrer dans tes photos une image que tu choisis de garder (photo d'un événement ou d'une discussion, billet QR)."
         PARTY_USAGE_PHOTO_ADD_STORE_beta: "Pour enregistrer dans tes photos une image que tu choisis de garder (photo d'un événement ou d'une discussion, billet QR)."
         PARTY_USAGE_CALENDAR_STORE: "Pour mettre les dates d'un sondage dans ton calendrier, puis retirer celles qui ne sont pas retenues. Party ne garde ni n'envoie rien d'autre ; rien ne quitte ton iPhone."

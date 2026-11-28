@@ -269,7 +269,11 @@ def test_a_feedback_goes_to_claude_only_with_its_author_ai_consent_and_never_wit
     note(admin, fid)
     refused = admin.post(f"/api/admin/feedback/{fid}/claude")
     assert refused.status_code == 403 and "pas accepté l'IA" in refused.json()["detail"] and not issues
+    # Contrôle Apple du 28.11 (A2) : le prompt à copier (pour le coller soi-même dans Claude) suit le même accord.
+    copied = admin.get(f"/api/admin/feedback/{fid}/prompt")
+    assert copied.status_code == 403 and "pas accepté l'IA" in copied.json()["detail"]
     main.ai_consents.set("guest:" + GUEST, True)
+    assert admin.get(f"/api/admin/feedback/{fid}/prompt").status_code == 200
     assert admin.post(f"/api/admin/feedback/{fid}/claude").status_code == 200
     assert "Léa" not in issues[1]["body"] and "Léa" not in issues[1]["title"]
     main.ai_consents.set("guest:" + GUEST, False)  # retrait de l'accord : plus rien ne part

@@ -17,6 +17,7 @@ PUSH_PER_GUEST = 3  # abonnements gardés par invité (ses appareils les plus r�
 # beaucoup, l'invité « jeux » vu le moins récemment laisse sa place (il revient à son prochain signe de vie).
 GUESTS_MAX = 300
 GUESTS_PER_IP = 120  # une soirée (~60 invités sur le même Wi-Fi, donc souvent la même adresse) y tient largement
+MUSIC_KEEP = 2 * 86400  # soirée Musique : 2 jours + tâche quotidienne = « au plus 3 jours » (politique de confidentialité)
 INACTIVE_AFTER = 3 * 3600  # un invité sans activité depuis 3 h est déconnecté  # les ajouts de l'hôte sont des demandes comme les autres, signées « Hôte »
 
 
@@ -326,6 +327,85 @@ class PartyStore:
         if old in self.last_seen:
             self.last_seen[new] = max(self.last_seen[old], self.last_seen.get(new, 0))
         return changed
+
+    def forget_guest(self, guest_id: str, account: str = "") -> int:
+        """Suppression du compte (app/account_data.forget_local) : plus rien de la soirée Musique ne reste au nom de son
+        identifiant de joueur (rattaché par merge_guest) ni du compte (`account`, laissez-passer de l'événement) :
+        fiche d'invité (prénom, adresses, jetons, révoqués), bannissement, messages à l'hôte, abonnements push et jetons
+        APNs, Live Activities, choix de notifications. Ses titres de la file restent pour la soirée, sans prénom, adresse
+        ni lien au compte. Renvoie le nombre d'éléments effacés ou rendus anonymes."""
+        with GAMES_LOCK, self.lock:
+            s = self.session
+            n = 0
+            g = s.guests.pop(guest_id, None)
+            if g is not None:
+                s.revoked = (s.revoked + g.get("tokens", []))[-500:]
+                n += 1
+            nonce = s.event_passes.pop(account, None) if account else None
+            if nonce:
+                s.revoked = (s.revoked + [nonce])[-500:]
+                n += 1
+            for sub in s.push.pop(guest_id, []):  # même appareil abonné aussi en hôte (add_push also=HOST_ID)
+                self.remove_push(sub["endpoint"], save=False)
+                n += 1
+            for d in (s.bans, s.activity_start_tokens, s.guest_notify):
+                n += d.pop(guest_id, None) is not None
+            kept = [m for m in s.messages if m.get("guest_id") != guest_id]
+            n += len(s.messages) - len(kept)
+            s.messages = kept
+            names, tracks = set(), set()
+            gone = "supprime-" + secrets.token_hex(6)  # ses titres comptent encore ensemble (mode équitable), sans lien au compte
+            for r in s.requests:
+                if r.guest_id == guest_id:
+                    names.add(r.guest_name)
+                    tracks.add(r.track_id)
+                    s.activities.pop(r.id, None)
+                    r.guest_id, r.guest_name, r.ip = gone, "—", ""
+                    n += 1
+            for p in s.played:
+                if p.get("track_id") in tracks and p.get("by") in names:
+                    p["by"] = None
+            self.last_seen.pop(guest_id, None)
+            if n:
+                self.save()
+            return n
+
+    def purge_old(self, now: float | None = None, keep: float = MUSIC_KEEP) -> int:
+        """Durée de conservation de la soirée Musique (politique de confidentialité : « au plus 3 jours » ; tâche du serveur
+        une fois par jour, donc 2 jours ici) : titres demandés (prénom, adresse IP), invités (prénom, adresses, jetons
+        révoqués), messages à l'hôte et ses réponses, titres joués. Un titre encore dans la file d'une soirée en cours
+        reste, sans prénom ni adresse. L'hôte (HOST_ID) et les blocages de l'hôte ne sont pas touchés."""
+        now = time.time() if now is None else now
+        cutoff = now - keep
+        with GAMES_LOCK, self.lock:
+            s = self.session
+            n = 0
+            for gid, g in list(s.guests.items()):
+                if gid != HOST_ID and max(g.get("active_at") or 0, g.get("joined_at") or 0, self.last_seen.get(gid, 0)) < cutoff:
+                    s.revoked = (s.revoked + g.get("tokens", []))[-500:]
+                    del s.guests[gid]
+                    self.last_seen.pop(gid, None)
+                    n += 1
+            kept = []
+            for r in s.requests:
+                if r.added_at >= cutoff:
+                    kept.append(r)
+                elif s.active and r.status == "queued":
+                    if r.guest_id != HOST_ID and (r.guest_name, r.ip) != ("—", ""):
+                        r.guest_name, r.ip = "—", ""
+                        n += 1
+                    kept.append(r)
+                else:
+                    s.activities.pop(r.id, None)
+                    n += 1
+            s.requests = kept
+            msgs = [m for m in s.messages if max(m.get("at") or 0, m.get("reply_at") or 0) >= cutoff]
+            played = [p for p in s.played if (p.get("at") or 0) >= cutoff]
+            n += len(s.messages) - len(msgs) + len(s.played) - len(played)
+            s.messages, s.played = msgs, played
+            if n:
+                self.save()
+            return n
 
     def kick(self, guest_id: str):
         """Déconnecte un invité : jetons révoqués, il disparaît de la liste jusqu'à ce qu'il ressaisisse le code."""

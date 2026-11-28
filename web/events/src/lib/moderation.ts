@@ -15,7 +15,7 @@ export type ReportTarget = { kind: ReportKind; id: string; label: string };
 
 export const REPORT_REASONS: { key: ReportReason; label: string; hint: string }[] = [
   { key: 'harassment', label: 'Harcèlement', hint: 'Insultes, menaces, moqueries répétées' },
-  { key: 'shocking', label: 'Contenu choquant', hint: 'Haine, violence, contenu sexuel' },
+  { key: 'shocking', label: 'Contenu choquant', hint: 'Haine, violence, contenu sexuel, photo intime ou prise sans accord' },
   { key: 'spam', label: 'Spam', hint: 'Messages en masse, publicité' },
   { key: 'scam', label: 'Arnaque ou vente', hint: 'Demande d’argent, vente d’objets du jeu' },
   { key: 'other', label: 'Autre', hint: 'Explique en quelques mots' },

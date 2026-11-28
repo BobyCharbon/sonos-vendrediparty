@@ -258,3 +258,36 @@ def test_the_store_page_picks_a_name_from_the_list():
     assert '<select class="grow" name="manualName"' in js and "namePickOptions()" in js
     assert 'data-name-pick="nameInput"' in html and "pickGameName()" in html
     assert "masque.js" not in html
+
+
+@pytest.mark.parametrize("kind", ["quiz", "beerpong", "neon"])
+def test_a_web_game_ended_before_the_app_came_shows_neither_the_host_name_nor_a_hidden_game(monkeypatch, kind):
+    """Contrôle Apple du 28.11 : le 404 « Partie terminée » d'une partie du web ne montre à l'app ni le prénom tapé de
+    l'hôte ni le nom d'un jeu caché (lecture, action, route 3D, QR)."""
+    monkeypatch.setattr(main, "_ended_games", {})
+    web, app = Reader(WEB_UA), Reader(STORE_UA)
+    r = web.post("/api/games", {"guest_id": "ze-host-0001", "name": SENT, "type": kind, "plays": True})
+    assert r.status_code == 200, r.text
+    code = r.json()["code"]
+    web.post(f"/api/games/{code}", body("ze-host-0001", "end", kind))
+    assert code not in main.store.session.games
+    title = games.GAMES[kind]
+    reads = [app.get(f"/api/games/{code}", guest_id="ze-app-0001"),
+             app.post(f"/api/games/{code}", body("ze-app-0001", "join", kind)),
+             app.get(f"/qr/game/{code}.svg")]
+    if kind == "neon":
+        reads.append(app.post(f"/api/games/{code}/neon", {"guest_id": "ze-app-0001"}))
+    for r in reads:
+        assert r.status_code == 404, r.text
+        ended = r.json()["detail"]["ended"]
+        assert SENT not in r.text and "host" not in ended
+        assert ended["game"] == ("" if kind in store_app.HIDDEN_GAMES else title)
+    # Témoin : le web garde le prénom de l'hôte et le nom du jeu.
+    w = web.get(f"/api/games/{code}", guest_id="ze-web-0001")
+    assert w.status_code == 404 and SENT in w.text and title in w.text
+
+
+def test_the_store_page_never_shows_the_host_name_of_an_ended_game():
+    js = store_page()["games.js"]
+    shown = js[js.index("function showGameEnded"):js.index("const gInflight")]
+    assert "info.host" not in shown and "par l'hôte" in shown

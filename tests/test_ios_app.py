@@ -132,6 +132,18 @@ def test_review_notes_describe_every_big_feature_delivered_by_the_web():
     assert not missing, missing
 
 
+def test_the_app_store_connect_sheet_gives_the_real_length_of_part_a():
+    """Contrôle Apple du 28.11 (fiche) : la ligne « Notes pour la revue » d'app-store-connect.md donne la vraie longueur de
+    la partie A (envoyée après .strip() par tools/appstore_submit.py)."""
+    from pathlib import Path
+    import re
+    root = Path(__file__).resolve().parents[1]
+    n = len((root / "ios/appstore/review-notes.txt").read_text(encoding="utf-8").strip())
+    line = next(l for l in (root / "ios/appstore/app-store-connect.md").read_text(encoding="utf-8").splitlines()
+                if "review-notes.txt" in l and "caractères" in l)
+    assert re.search(r"\((\d+) caractères", line).group(1) == str(n), line[:120]
+
+
 def test_workflows_run_on_the_admin_machines_and_testflight_never_on_develop():
     """Dépôt privé (24.11) : tous les jobs sur les runners auto-hébergés (Mac de l'admin pour Apple et Android, serveur
     pour Linux), jamais sur une machine GitHub payante. TestFlight ne part plus à chaque push sur develop."""

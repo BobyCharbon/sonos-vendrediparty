@@ -11,7 +11,7 @@ drapeaux de prod lus sur https://party.bobycharbon.ch/api/features : `compagnon:
 | Champ | Valeur |
 |---|---|
 | Nouveautés (What's New) | **Rien** : 1.0.0 est la première version, Apple n'affiche pas ce champ. |
-| Notes pour la revue (App Review Information › Notes) | Copier `ios/appstore/review-notes.txt` (3977 caractères, limite 4 000 ; à jour au 27.11.2026 (contrôle Apple, tour 5 : Pour ou contre sur les dilemmes de Party, « Plus tard » = Méninges seul, moyens de paiement des membres ajoutés d'office, numéro d'Apple-test 2) ; tour 3 : billet de démo à se remettre soi-même par « Remettre à tous les présents » ; tour 2 : « Mes amis dans Party », Activité en direct facultative de la Musique, Souvenirs dans « Not in this version », moyens de paiement du Pot commun cachés par défaut et « Signaler ») ; avant : 19.11.2026 : Discussions v2, groupes et discussion d'événement natifs (réservée à Présent / Peut-être) ; « Not in this version » : Pronos, Agenda, compagnon, Souvenirs, jamais ouverts par ce build). |
+| Notes pour la revue (App Review Information › Notes) | Copier `ios/appstore/review-notes.txt` (3969 caractères, limite 4 000 ; à jour au 28.11.2026 (contrôle Apple du 28.11 à 5 angles, marge gardée ; 27.11, tour 5 : Pour ou contre sur les dilemmes de Party, « Plus tard » = Méninges seul, moyens de paiement des membres ajoutés d'office, numéro d'Apple-test 2) ; tour 3 : billet de démo à se remettre soi-même par « Remettre à tous les présents » ; tour 2 : « Mes amis dans Party », Activité en direct facultative de la Musique, Souvenirs dans « Not in this version », moyens de paiement du Pot commun cachés par défaut et « Signaler ») ; avant : 19.11.2026 : Discussions v2, groupes et discussion d'événement natifs (réservée à Présent / Peut-être) ; « Not in this version » : Pronos, Agenda, compagnon, Souvenirs, jamais ouverts par ce build). |
 | URL d'assistance (Support URL) | `https://party.bobycharbon.ch/support` (page d'assistance : contact support@vendrediparty.ch, éditeur, questions fréquentes ; 25.11) |
 | URL de confidentialité (Privacy Policy URL) | `https://party.bobycharbon.ch/events/privacy?app=ios` (texte de l'app App Store, sans bar ni Pronos ; 25.11) |
 | URL marketing | Vide. **Jamais** `vendrediparty.ch` : ce domaine n'a pas de site (aucun enregistrement A), seulement la messagerie. |
@@ -139,7 +139,7 @@ Other Diagnostic Data, Other Financial Info), tous liés à l'identité, sans su
 Cocher **exactement** les mêmes dans App Store Connect (**Other Diagnostic Data est à cocher en plus**, 14.11).
 **16.11.2026** : + Audio Data (vocaux des Discussions), Purchase History (commandes du bar liées au compte), Customer
 Support (« Ton avis ») : 15 types le 16.11 (historique ; 17 depuis le 27.11, voir plus haut).
-L'écran natif Réglages › Confidentialité est daté du 27 novembre 2026 comme la politique web, et l'accord IA s'y
+L'écran natif Réglages › Confidentialité est daté du 28 novembre 2026 comme la politique web, et l'accord IA s'y
 retire (« IA de Party ») pour tous les comptes.
 
 ## 6. Description, sous-titre, mots-clés

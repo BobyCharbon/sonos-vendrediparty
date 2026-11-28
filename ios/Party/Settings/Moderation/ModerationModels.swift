@@ -41,7 +41,7 @@ enum ReportReason: String, CaseIterable, Identifiable {
     var hint: String {
         switch self {
         case .harassment: return "Insultes, menaces, moqueries répétées"
-        case .shocking: return "Haine, violence, contenu sexuel"
+        case .shocking: return "Haine, violence, contenu sexuel, photo intime ou prise sans accord"
         case .spam: return "Messages en masse, publicité"
         case .scam: return "Demande d'argent, vente d'objets du jeu"
         case .other: return "Explique en quelques mots"

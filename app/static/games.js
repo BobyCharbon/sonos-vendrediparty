@@ -3371,7 +3371,8 @@ function showGameEnded(info) {
   const el = document.createElement("div");
   el.className = "g-ended";
   el.setAttribute("role", "alert");
-  const who = info.by === "admin" ? "par l'organisateur de la soirée" : `par l'hôte${info.host ? ` (${esc(info.host)})` : ""}`;
+  const who = info.by === "admin" ? "par l'organisateur de la soirée" : `par l'hôte${info.host ? ` (${esc(info.host)})` : ""}`; // <store-cut/>
+  // <store> const who = info.by === "admin" ? "par l'organisateur de la soirée" : "par l'hôte";
   el.innerHTML = `<div class="g-ended-card"><div class="g-ended-icon">🏁</div>
     <div class="g-ended-title">Partie terminée</div>
     <div class="g-ended-sub">${info.game ? `${esc(info.game)} · ` : ""}${who}</div>

@@ -3,7 +3,9 @@
   mensuel global en plus du plafond par personne ;
 - A4 : la suppression du compte efface tous les fichiers locaux liés au compte ;
 - A6 : plus de « Cul sec » ; B3 : filtre « answer » ; Discussions derrière un drapeau serveur."""
+import dataclasses
 import json
+import time
 
 import pytest
 from fastapi.testclient import TestClient
@@ -164,6 +166,71 @@ def test_delete_route_erases_what_the_account_really_played(monkeypatch):
     assert not main.local_feedback.mine(gid)
 
 
+def test_delete_route_erases_the_music_party_of_the_account(monkeypatch):
+    """Contrôle Apple du 28.11 : la soirée Musique (session.json) gardait prénom, adresses, jetons, messages à l'hôte,
+    abonnements push, jetons APNs / Live Activity du compte supprimé (rattachés par merge_guest)."""
+    class Auth:
+        def delete_account(self, token, confirm):
+            return None
+
+    from app.party import Session
+    monkeypatch.setattr(main, "account_auth", Auth())
+    monkeypatch.setattr(main.accounts, "_uid", lambda token: UID)
+    monkeypatch.setattr(main.store, "session", Session(active=True, guest_pin="123456"))
+    gid = main.accounts.gid(UID)
+    s = main.store
+    s.register_guest("zz-phone-0001", "Léa", "203.0.113.7")
+    s.link_token("zz-phone-0001", "jeton-de-lea")
+    s.add({"id": "spotify:track:1", "title": "Titre", "artist": "Artiste", "image": ""}, "zz-phone-0001", "Léa", "203.0.113.7")
+    s.add_message("zz-phone-0001", "Léa", "Un mot de Léa à l'hôte")
+    s.add_push("zz-phone-0001", {"endpoint": "https://apns/lea", "apns": {"token": "apns-lea", "environment": "production", "topic": "t"}},
+               also=("host",))  # l'hôte dans l'app : même appareil
+    s.session.activity_start_tokens["zz-phone-0001"] = {"token": "la-lea"}
+    s.session.guest_notify["zz-phone-0001"] = {"track": True}
+    s.session.event_passes[UID] = "pass-lea"
+    s.register_guest("zz-autre-0001", "Bob", "198.51.100.9")
+    s.add_message("zz-autre-0001", "Bob", "Un mot de Bob")
+    with main.GAMES_LOCK, s.lock:
+        assert s.merge_guest("zz-phone-0001", gid)
+    assert TestClient(main.app).post("/api/account/delete", json={"token": "t", "confirm": "SUPPRIMER"}).json() == {"ok": True}
+    left = json.dumps(dataclasses.asdict(s.session), ensure_ascii=False)
+    for trace in ("Léa", "203.0.113.7", "apns-lea", "la-lea", "Un mot de Léa", gid):
+        assert trace not in left.replace('"jeton-de-lea"', ""), trace
+    assert "jeton-de-lea" in s.session.revoked and "pass-lea" in s.session.revoked  # jetons révoqués, jamais réutilisables
+    assert [r.title for r in s.session.requests] == ["Titre"] and s.session.requests[0].guest_name == "—"
+    assert "Bob" in left and "Un mot de Bob" in left
+
+
+def test_the_music_party_is_kept_at_most_3_days(tmp_path, monkeypatch):
+    """Politique de confidentialité (28.11) : soirée Musique (titres avec prénom et IP, invités, messages à l'hôte) gardée
+    au plus 3 jours ; la tâche quotidienne du serveur (retention_chores) l'efface."""
+    from app import party
+    s = party.PartyStore(tmp_path / "session.json")
+    s.start("room", "Salon", "next")
+    s.register_guest("zz-vieux-0001", "Léa", "203.0.113.7")
+    s.link_token("zz-vieux-0001", "jeton-vieux")
+    s.add({"id": "t1", "title": "Joué", "artist": "A", "image": ""}, "zz-vieux-0001", "Léa", "203.0.113.7").status = "played"
+    s.add({"id": "t2", "title": "En file", "artist": "A", "image": ""}, "zz-vieux-0001", "Léa", "203.0.113.7")
+    s.add_message("zz-vieux-0001", "Léa", "Un vieux mot")
+    s.track_started({"track_id": "t1", "title": "Joué", "by": "Léa"})
+    old = time.time() - party.MUSIC_KEEP - 60
+    s.session.guests["zz-vieux-0001"].update(joined_at=old, active_at=old)
+    for r in s.session.requests:
+        r.added_at = old
+    s.session.messages[0]["at"] = s.session.played[0]["at"] = old
+    s.register_guest("zz-neuf-00001", "Bob", "198.51.100.9")
+    s.add_message("zz-neuf-00001", "Bob", "Un mot récent")
+    monkeypatch.setattr(main, "store", s)
+    main.retention_chores()
+    left = json.dumps(dataclasses.asdict(s.session), ensure_ascii=False)
+    for trace in ("Léa", "203.0.113.7", "Un vieux mot", "zz-vieux-0001\": {"):
+        assert trace not in left, trace
+    assert [r.title for r in s.session.requests] == ["En file"]  # encore dans la file : gardé, sans prénom ni adresse
+    assert "jeton-vieux" in s.session.revoked
+    assert "Bob" in left and "Un mot récent" in left
+    assert "Un vieux mot" not in (tmp_path / "session.json").read_text()
+
+
 def test_deleting_the_account_anonymizes_its_reviews_from_every_device(tmp_path, monkeypatch):
     # Contrôle Apple tour 6 : l'empreinte du numéro (owner) et le contexte de l'app (appareil, version, écran) partent
     # aussi, et l'avis envoyé depuis un AUTRE appareil du même compte (même owner) est anonymisé comme les autres.
@@ -227,7 +294,7 @@ def test_privacy_policy_names_the_controller_every_data_and_processor():
     contact = open("web/events/src/lib/contact.ts", encoding="utf-8").read()
     assert "Ludovic Trombert" in contact and "support@vendrediparty.ch" in contact
     for word in ("téléphone", "photo", "Contacts", "vocaux", "micro", "Purify", "Anthropic", "Spotify", "Apple Wallet",
-                 "IBAN", "Supabase", "Twilio", "Infomaniak", "90 jours", "PFPDT", "27 novembre 2026", "ticket", "Invitation par lien"):
+                 "IBAN", "Supabase", "Twilio", "Infomaniak", "90 jours", "PFPDT", "28 novembre 2026", "ticket", "Invitation par lien"):
         assert word in page, word
     for path in ("web/events/src/app/terms.tsx", "web/events/src/components/ReportSheet.tsx"):
         assert "SUPPORT_EMAIL" in open(path, encoding="utf-8").read()
