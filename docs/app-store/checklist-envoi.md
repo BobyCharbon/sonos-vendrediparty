@@ -282,7 +282,7 @@
       - [ ] fonctions **send-push** ET **send-web-push** redéployées (dernière version de develop / main) ;
       - [ ] avant toute archive locale : `xcodegen` dans `ios/` (sinon le projet Xcode garde l'ancien manifeste et les
             anciens fichiers) ;
-      - [ ] notes (3977 caractères) recopiées dans App Store Connect = `ios/appstore/review-notes.txt` ; guide PDF du
+      - [ ] notes (3969 caractères) recopiées dans App Store Connect = `ios/appstore/review-notes.txt` ; guide PDF du
             tour 2 joint (B4.4 sans sous-liste, « Mes amis dans Party », Activité en direct facultative, Pot commun aux
             moyens de paiement cachés par défaut, « Signaler le groupe », Souvenirs dans « Not in this version »).
 - [ ] **Contrôle Apple, tour 3 (26.11, textes de soumission)** :
@@ -366,7 +366,7 @@
 - [ ] **Sign-in required** : coché.
 - [ ] **User name** : `+41 79 000 09 99` (compte « Apple-test »).
 - [ ] **Password** : le code fixe à 6 chiffres (Supabase prod › Authentication › Phone › Test OTP). **Jamais dans le dépôt.**
-- [ ] **Notes** : la partie A de `notes-for-review.md` (3977 caractères, contrôle Apple tour 5, limite 4 000 ; = `ios/appstore/review-notes.txt`). La recopier aussi dans
+- [ ] **Notes** : la partie A de `notes-for-review.md` (3969 caractères, contrôle Apple tour 5, limite 4 000 ; = `ios/appstore/review-notes.txt`). La recopier aussi dans
       `ios/appstore/review-notes.txt` avant d'utiliser `tools/appstore_submit.py` (il envoie ce fichier), puis lancer
       `.venv/bin/python -m pytest -q tests/test_ios_app.py -p no:cacheprovider` (la partie A contient les mots exigés).
 - [ ] **Pronos, Agenda, compagnon : PAS dans cette version** (jamais ouverts par ce build, quoi que dise le serveur) : les notes le disent (« Not in this version »),
