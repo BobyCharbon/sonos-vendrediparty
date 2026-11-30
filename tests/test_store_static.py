@@ -181,15 +181,12 @@ def test_a_renamed_player_goes_through_the_same_filter_and_box_as_the_entry():
         c.post(f"/api/games/{code}", json={"guest_id": "store-name-host", "name": bad, "action": "pause"})
         assert games.player(g, "store-name-host")["name"] == "Léa"
         assert c.post("/api/presence", json={"guest_id": "store-name-host", "name": bad}).status_code == 400
-    c.get(f"/api/games/{code}", params={"guest_id": "store-name-host", "name": "Zoé"})
-    assert games.player(g, "store-name-host")["name"] == "Zoé" and g["host_name"] == "Zoé"
-    # Décision du 28.11 : un prénom hors de la liste (même propre) devient « Joueur N », jamais le texte tapé.
     c.get(f"/api/games/{code}", params={"guest_id": "store-name-host", "name": "Lucie"})
-    assert games.player(g, "store-name-host")["name"] == "Joueur 1" and g["host_name"] == "Joueur 1"
-    # Place prise sans la case (le web) : l'app ne la renomme pas avant la case ; son prénom tapé est déjà « Joueur N ».
+    assert games.player(g, "store-name-host")["name"] == "Lucie" and g["host_name"] == "Lucie"
+    # Place prise sans la case (le web) : l'app ne la renomme pas avant la case.
     assert act(WEB_UA, code, "web-name-cleo1", "join").status_code == 200
     c.get(f"/api/games/{code}", params={"guest_id": "web-name-cleo1", "name": "Cléo"})
-    assert games.player(g, "web-name-cleo1")["name"] == "Joueur 2"
+    assert games.player(g, "web-name-cleo1")["name"] == "web-name-c"
     # Le web garde le filtre commun (insultes), sans le filtre de boisson de l'app.
     web = client(WEB_UA)
     assert web.post("/api/presence", json={"guest_id": "web-name-cleo1", "name": "connard"}).status_code == 400

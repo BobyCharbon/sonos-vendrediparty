@@ -487,14 +487,12 @@ document.getElementById("gamesRoot").innerHTML = `
         <input type="checkbox" id="gTermsCheck" aria-describedby="gTermsNote">
         <span>J'ai 18 ans ou plus et j'accepte les <button type="button" class="g-terms-link" data-gterms="open">conditions d'utilisation</button> (tolérance zéro pour les contenus abusifs)</span>
       </label>
-      <p class="g-terms-note" id="gTermsNote" role="status">Ton prénom (choisi dans la liste) est vu par les autres joueurs : coche la case pour jouer avec eux. Tu peux aussi revenir plus tard.</p>` : ""}
+      <p class="g-terms-note" id="gTermsNote" role="status">Ton prénom est vu par les autres joueurs : coche la case pour jouer avec eux. Tu peux aussi revenir plus tard.</p>` : ""}
       <form id="gNameForm" class="row">
-        <input id="gNameInput" class="grow" type="text" aria-label="Ton prénom" spellcheck="false" maxlength="30" placeholder="Ton prénom" autocomplete="given-name" required> <!-- store-cut -->
-        <button>OK</button> <!-- store-cut -->
-        <!-- <store> <input id="gNameInput" type="hidden"><div class="chips name-pick" data-name-pick="gNameInput" role="group" aria-label="Choisis ton prénom"></div> -->
+        <input id="gNameInput" class="grow" type="text" aria-label="Ton prénom" spellcheck="false" maxlength="30" placeholder="Ton prénom" autocomplete="given-name" required>
+        <button>OK</button>
       </form>
-      ${STORE ? `<button type="button" class="secondary g-name-cancel" data-gname-cancel>Annuler</button>
-      <button type="button" class="secondary g-terms-later" id="gTermsLater" data-gterms="later">Plus tard · jouer seul à Méninges</button>
+      ${STORE ? `<button type="button" class="secondary g-terms-later" id="gTermsLater" data-gterms="later">Plus tard · jouer seul à Méninges</button>
       <div id="gTermsSheet" class="g-modal hidden" role="dialog" aria-modal="true" aria-labelledby="gTermsTitle">
         <div class="g-sheet g-terms-sheet">
           <div class="g-head">
@@ -1209,7 +1207,6 @@ document.addEventListener("change", (ev) => {
   if (ev.target.id !== "gTermsCheck") return;
   $("gTermsBox").classList.remove("warn");
   setGamesTerms(ev.target.checked);
-  if (ev.target.checked && STORE && $("gNameInput")?.value) return $("gNameForm").requestSubmit();  // prénom déjà touché
   if (ev.target.checked && guestName) refreshGame();  // prénom déjà donné : on retrouve les jeux
 });
 
@@ -1228,66 +1225,18 @@ document.addEventListener("click", (ev) => {
   refreshGame();
 });
 
-// Prénoms de l'app App Store (décision de l'admin du 28.11 : aucun texte libre d'un joueur n'est lu par la table) : une
-// liste fournie par le serveur (/api/games/names), ou « Joueur » (la partie donne « Joueur 1 », « Joueur 2 »…). Toucher un
-// prénom le choisit et l'envoie ; le serveur garde la main (store_app.seat_name).
-let gNames = null, gPickName = false;
-const ANON_NAME = "Joueur";
-async function loadGameNames() {
-  if (gNames) return gNames;
-  try {
-    const r = await fetch("/api/games/names", { cache: "no-store" });
-    gNames = r.ok ? (await r.json()).names || [] : [];
-  } catch { return []; }
-  return gNames;
-}
-if (STORE) loadGameNames();  // la liste est prête pour « + Ajouter » (participant sans téléphone)
-function namePickOptions() {
-  return [ANON_NAME, ...(gNames || [])].map((n) => `<option value="${esc(n)}">${n === ANON_NAME ? "🎲 Joueur" : esc(n)}</option>`).join("");
-}
-async function fillNamePicks() {
-  const boxes = document.querySelectorAll("[data-name-pick]");
-  if (!boxes.length) return;
-  const names = await loadGameNames();
-  boxes.forEach((box) => {
-    const cur = $(box.dataset.namePick)?.value || guestName;
-    box.innerHTML = [ANON_NAME, ...names].map((n) => `<button type="button" class="${n === cur ? "" : "secondary"}" data-pick-name="${esc(n)}" aria-pressed="${n === cur}">${n === ANON_NAME ? "🎲 Joueur" : esc(n)}</button>`).join("");
-  });
-}
-document.addEventListener("click", (ev) => {
-  const b = ev.target.closest("[data-pick-name]");
-  if (!b) return;
-  const box = b.closest("[data-name-pick]"), input = $(box.dataset.namePick);
-  if (!input) return;
-  input.value = b.dataset.pickName;
-  box.querySelectorAll("[data-pick-name]").forEach((x) => { x.classList.toggle("secondary", x !== b); x.setAttribute("aria-pressed", x === b); });
-  input.form?.requestSubmit();
-});
-document.addEventListener("click", (ev) => {
-  if (!ev.target.closest("[data-gname-cancel]")) return;
-  gPickName = false;
-  refreshGame();
-});
-// La pastille du prénom dit le prénom de la TABLE (« Joueur 4 » si le prénom choisi y était déjà pris ; recette du 28.11).
-window.gameSeatName = () => STORE && game?.me ? game.players.find((p) => p.pid === game.me.pid)?.name || "" : "";
-// Le prénom en haut à droite (index.html, changeName) : dans l'app, il se rechoisit ici.
-window.pickGameName = () => {
-  gPickName = true;
-  if ($("gNameInput")) $("gNameInput").value = guestName;
-  if (typeof showTab === "function") showTab("games");
-  refreshGame();
-};
-
 let gSeq = 0;  // numéro du dernier chargement de la partie demandé
 async function refreshGame() {
   // « Plus tard » : sans la case (ou sans prénom), l'accueil des jeux ne garde que Méninges (solo, rien n'est lu par
   // d'autres ; contrôle Apple, tour 4).
   if (STORE && gTermsLater && (!guestName || !gamesTermsOk())) return renderSoloHome();
   const askTerms = STORE && !gamesTermsOk() && !gTermsLater;
-  $("gName").classList.toggle("hidden", !!guestName && !askTerms && !gPickName);
-  if (!guestName || askTerms || gPickName) {
-    if (STORE) fillNamePicks();
-    $("gName").querySelector("[data-gname-cancel]")?.classList.toggle("hidden", !(gPickName && guestName));  // rouvert : « Annuler »
+  $("gName").classList.toggle("hidden", !!guestName && !askTerms);
+  if (!guestName || askTerms) {
+    // Compte Party : le surnom du compte est le prénom du jeu (décision du 30.11) ; seule la case reste à cocher.
+    const named = typeof account !== "undefined" && !!account && !!guestName;
+    $("gName").querySelector(".sub").classList.toggle("hidden", named);
+    $("gNameForm").classList.toggle("hidden", named);
     if (askTerms && guestName && !$("gNameInput").value) $("gNameInput").value = guestName;
     $("gHome").classList.add("hidden"); $("gamePlay").classList.add("hidden");
     if (typeof maybeInstallSheet === "function") maybeInstallSheet();
@@ -1451,7 +1400,6 @@ function renderGame(g) {
   if (g?.type !== "heist" || !pyrFull || g.kicked || g.excluded) Heist.stop();
   if (g?.type !== "island" || !pyrFull || g.kicked || g.excluded) Island.stop();
   game = g;
-  if (STORE && typeof renderNameChip === "function") renderNameChip();
   window.ZicouHome?.gameSeen?.(g);   // invité sans compte : « Adopte ton Zicou » une fois, après sa 1re partie // <store-cut/>
   window.GuestGate?.gameSeen(g);     // invité sans compte : « Garde tes scores », puis compte requis (guest-gate.js)
   GameAudio.observe(g, g ? myTurnKey(g) : "");
@@ -2597,8 +2545,7 @@ const playerTag = (g, p) => !MANUAL_GAMES.includes(g.type) ? "" : p.manual
   ? ` <span class="pill tag-manual" title="Ajouté·e à la main par l'animateur">✍️ sans téléphone</span>`
   : ` <span class="tag-phone" title="Joue sur son téléphone">📱</span>`;
 const manualForm = (g) => !g.is_host || !MANUAL_GAMES.includes(g.type) || g.phase === "end" ? "" : `
-  <form data-gform="addguest" class="row" style="margin-top:8px"><input class="grow" type="text" name="manualName" maxlength="30" aria-label="Prénom d'un participant sans téléphone" spellcheck="false" placeholder="Prénom (sans téléphone)" autocomplete="off"><button class="secondary">＋ Ajouter</button></form> <!-- store-cut -->
-  <!-- <store> <form data-gform="addguest" class="row" style="margin-top:8px"><select class="grow" name="manualName" aria-label="Prénom d'un participant sans téléphone">${namePickOptions()}</select><button class="secondary">＋ Ajouter</button></form> -->
+  <form data-gform="addguest" class="row" style="margin-top:8px"><input class="grow" type="text" name="manualName" maxlength="30" aria-label="Prénom d'un participant sans téléphone" spellcheck="false" placeholder="Prénom (sans téléphone)" autocomplete="off"><button class="secondary">＋ Ajouter</button></form>
   <div class="artist" style="margin-top:4px">Pour quelqu'un qui joue sans téléphone : c'est toi qui agiras pour lui ou elle.</div>`;
 
 function renderDivanHost(g, btn) {
@@ -3462,16 +3409,16 @@ document.addEventListener("submit", (ev) => {
   ev.preventDefault();
   // Le formulaire existe à deux endroits (écran et menu ☰) : on lit le champ de celui qui a été envoyé,
   // on y revient sans faire défiler, et on garde la position de lecture (sinon la page remonte tout en haut).
-  const form = ev.target.closest("[data-gform=addguest]"), input = form.querySelector("input, select");
+  const form = ev.target.closest("[data-gform=addguest]"), input = form.querySelector("input");
   const name = input.value.trim(), where = form.closest("#gDrawer") ? "#gDrawer" : "#gameHost";
   const scrollers = [$("gamePlay"), document.querySelector("#gDrawer .g-drawer-panel"), document.scrollingElement].filter(Boolean);
   const pos = scrollers.map((el) => el.scrollTop);
   const restore = () => scrollers.forEach((el, i) => { if (el.scrollTop !== pos[i]) el.scrollTop = pos[i]; });
   if (!name) return;
-  if (input.tagName === "INPUT") input.value = "";  // app : la liste garde son choix
+  input.value = "";
   gameAction("addguest", { guess: name }).then(() => {
     restore();
-    const field = document.querySelector(`${where} [data-gform=addguest] input, ${where} [data-gform=addguest] select`);
+    const field = document.querySelector(`${where} [data-gform=addguest] input`);
     field?.focus({ preventScroll: true });
     requestAnimationFrame(restore);
   });
@@ -3719,7 +3666,7 @@ $("gNameForm").addEventListener("submit", async (ev) => {
   if (!name) return;
   if (STORE && !gamesTermsOk()) {
     if (!$("gTermsCheck").checked) {
-      $("gTermsNote").textContent = "Pour jouer avec les autres, coche d'abord la case : ton prénom (choisi dans la liste) est vu par les autres joueurs.";
+      $("gTermsNote").textContent = "Pour jouer avec les autres, coche d'abord la case : ton prénom est vu par les autres joueurs.";
       $("gTermsBox").classList.add("warn");
       // La case au milieu de l'écran : un simple focus la laissait sous la barre d'onglets (recette iPhone du 28.11).
       $("gTermsCheck").focus({ preventScroll: true });
@@ -3744,7 +3691,6 @@ $("gNameForm").addEventListener("submit", async (ev) => {
   } finally { if (btn) btn.disabled = false; }
   if (STORE && !gamesTermsOk()) setGamesTerms(true);
   gTermsLater = false;
-  gPickName = false;
   guestName = name; store("vp_name", guestName);
   if (typeof renderNameChip === "function") renderNameChip();
   refreshGame();

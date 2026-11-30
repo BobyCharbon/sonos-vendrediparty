@@ -108,19 +108,19 @@ def test_the_name_of_a_host_who_does_not_play_can_be_reported(monkeypatch):
     monkeypatch.setattr(main.journal, "record", lambda *a, **k: sent.append(a))
     monkeypatch.setattr(main, "notify_admin", lambda *a, **k: None)
     c = TestClient(main.app, headers={"User-Agent": STORE_UA})
-    code = c.post("/api/games", json={"guest_id": "tour7-host-x", "name": "Hugo", "type": "likely", "terms": True}).json()["code"]
+    code = c.post("/api/games", json={"guest_id": "tour7-host-x", "name": "Kevin le roi", "type": "likely", "terms": True}).json()["code"]
     g = main.store.session.games[code]
     g["players"] = [p for p in g["players"] if p["id"] != "tour7-host-x"]  # l'animateur ne joue pas
-    assert c.post(f"/api/games/{code}", json={"guest_id": "tour7-ana-x", "name": "Aya", "action": "join", "terms": True}).status_code == 200
+    assert c.post(f"/api/games/{code}", json={"guest_id": "tour7-ana-x", "name": "Ana", "action": "join", "terms": True}).status_code == 200
     # L'animateur, qui ne joue pas, signale lui aussi ; et on ne signale pas son propre prénom.
     assert c.post(f"/api/games/{code}", json={"guest_id": "tour7-host-x", "action": "nreport", "target": "host"}).status_code == 409
-    ana = next(p for p in c.get(f"/api/games/{code}?guest_id=tour7-ana-x").json()["players"] if p["name"] == "Aya")
+    ana = next(p for p in c.get(f"/api/games/{code}?guest_id=tour7-ana-x").json()["players"] if p["name"] == "Ana")
     assert c.post(f"/api/games/{code}", json={"guest_id": "tour7-host-x", "action": "nreport", "target": ana["pid"]}).status_code == 200
     r = c.post(f"/api/games/{code}", json={"guest_id": "tour7-ana-x", "action": "nreport", "target": "host"})
     assert r.status_code == 200, r.text
     assert r.json()["host_name"].startswith("Joueur ") and r.json()["host_name_reported"]
     assert g["host_name"].startswith("Joueur ")
-    assert [a[3]["text"] for a in sent] == ["Prénom signalé : Aya", "Prénom signalé : Hugo"]  # liste de l'app (28.11)
+    assert [a[3]["text"] for a in sent] == ["Prénom signalé : Ana", "Prénom signalé : Kevin le roi"]
     js = (STATIC / "games.js").read_text()
     assert "function hostRow(g)" in js and 'data-target="host"' in js and "(g.me || g.is_owner) && p.pid !== g.me?.pid" in js
 

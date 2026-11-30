@@ -546,19 +546,21 @@ l'admin. Toujours :
   `2026-11-25-pot-commun-filtre-apply.sql`). Accord IA version 4 depuis le 27.11 (« Modifier avec l'IA » cité ; `CONSENT_VERSION`, `consentVersion` iOS) : « publié sur
   GitHub, où tout le monde peut le lire » ; tout changement de ce qui est envoyé ou de qui le lit = version +1. Fiche :
   « ET AUSSI » cite l'extension Partager › Party et l'Activité en direct de la Musique (4.4).
-- AUCUN TEXTE LIBRE de joueur dans les jeux de l'app (décision de l'admin du 28.11, question 1 choix b ; BETA comprise) :
-  prénom = un de `store_app.PLAYER_NAMES` (`/api/games/names`, sélecteur `data-name-pick` de games.js / index.html) ou
-  « Joueur N » donné par le serveur (`store_app.seat_name` : entrée, création, salle, prénom changé `sync_player_name`,
-  participant sans téléphone ; `scrub_names` réécrit tout autre prénom d'une partie `store`, web et surnom de compte compris,
-  ni photo ni fiche de compte dans la vue de l'app) ; réponses à choisir (Fantôme de L'Intrus : 6 mots, `white_choices`,
-  numéro envoyé). Jeux à texte écrit cachés (`TEXT_GAMES` = Tu me connais ?, Le Masque, dans `HIDDEN_GAMES`). Aucun champ
-  de texte libre de jeu dans `/static-store/` (lignes `<!-- store-cut -->`). Test discriminant (sentinelle dans chaque
-  champ de chaque action, app ET web) : `tests/test_store_sans_texte.py`. Tout nouveau champ de jeu = une liste ou des choix.
-  Recette du 28.11 : Musique NATIVE = même liste (feuille `namePicker` de MusicView, `api.gameNames`), et le serveur pose
-  la liste ou « Joueur » pour toute requête de l'app (`guest_name` : /api/hello, /api/queue, /api/message, présence des jeux) ;
-  « + Ajouter » passe par `seat_name` (doublon → « Joueur N », salle et jeu) ; 6 mots du Fantôme au Fantôme seul ; case des
-  CGU AVANT la liste des prénoms (jamais sous la barre d'onglets) ; pastille = prénom de la table (`gameSeatName`) ; nom
-  entier dans ☰ › Participants (`.g-pname`). Tests : `tests/test_store_sans_texte_recette.py`, `tests/e2e/test_store_noms_recette.py`.
+- Aucune RÉPONSE écrite de joueur dans les jeux de l'app (décision de l'admin du 28.11, question 1 choix b ; BETA comprise) :
+  réponses à choisir (Fantôme de L'Intrus : 6 mots, `white_choices`, numéro envoyé, au Fantôme seul) ; jeux à texte écrit
+  cachés (`TEXT_GAMES` = Tu me connais ?, Le Masque, dans `HIDDEN_GAMES`) ; dilemmes de la banque seulement ; classement
+  Méninges des autres en « Joueur N » (`brain.store_board`). Aucun champ de réponse libre dans `/static-store/` (lignes
+  `<!-- store-cut -->`). Tout nouveau champ de réponse de jeu = une liste ou des choix.
+  PRÉNOMS (décision de l'admin du 30.11 : la liste de 50 prénoms du 28.11 est abandonnée, retour au fonctionnement
+  d'avant) : compte Party connecté = le surnom du compte (`useIdentity`, aucune question ; seule la case des 18 ans des
+  jeux reste à cocher, le champ prénom est caché) ; invité = prénom TAPÉ, filtré (`name_refusal` : refusé → 400 à l'entrée,
+  « + Ajouter », prénom changé, Musique), « 🚩 Signaler ce prénom », « Joueur N » seulement pour un prénom refusé par
+  l'app (prénom du web, `store_app.scrub_names`) ou signalé (`alias_reported`). Musique native : champ texte (MusicView).
+  `/api/games/names` reste seulement pour les builds iOS qui ont la feuille de prénoms du 28.11. Ni photo ni fiche de
+  compte dans la vue de jeu de l'app (`full_view`, gardé, à revoir par l'admin). Case des CGU des jeux AVANT le champ prénom
+  (jamais sous la barre d'onglets) ; nom entier dans ☰ › Participants (`.g-pname`). Tests : `tests/test_store_sans_texte.py`
+  (sentinelle dans chaque champ NON prénom, app ET web ; prénoms du 30.11), `tests/test_store_sans_texte_recette.py`,
+  `tests/e2e/test_store_noms_recette.py`, `tests/test_name_report.py`.
 - Tout nouveau jeu, option ou texte : se demander s'il passe dans PartyStore. Tests : `tests/test_store_app.py`,
   `tests/e2e/test_store_app_no_drinks.py`. Le web et Android gardent tout.
 - **La BETA iPhone (TestFlight) = copie EXACTE de l'app envoyée à Apple** (décision de l'admin du 27.11 : « il faut que la bêta

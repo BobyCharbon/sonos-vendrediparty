@@ -1,10 +1,11 @@
-"""Décision de l'admin du 28.11 (question 1, choix b) : dans les jeux de l'app App Store (et de la BETA, sa copie), PLUS
-AUCUN TEXTE LIBRE écrit par un joueur n'est montré aux autres. Prénom : un de la liste du serveur (store_app.PLAYER_NAMES)
-ou « Joueur N » ; réponses : choisies parmi des propositions ; Tu me connais ? et Le Masque (texte écrit) : cachés.
+"""Décision de l'admin du 28.11 (question 1, choix b) : dans les jeux de l'app App Store (et de la BETA, sa copie), aucune
+RÉPONSE écrite par un joueur n'est montrée aux autres : réponses choisies parmi des propositions (Fantôme de L'Intrus),
+Tu me connais ? et Le Masque (texte écrit) cachés. Décision du 30.11 : les PRÉNOMS reviennent au fonctionnement d'avant
+(surnom du compte, ou prénom tapé filtré + « Signaler » + « Joueur N » s'il est refusé ou signalé).
 
-Test discriminant : une chaîne sentinelle (des lettres seulement, acceptée par tous les filtres d'avant) est envoyée dans
-CHAQUE champ texte de CHAQUE action de CHAQUE jeu gardé, depuis l'app ET depuis le web dans une partie où l'app est entrée ;
-elle n'apparaît dans aucune réponse lue par l'app ni dans l'état de ces parties. Témoin : une partie du web seul la montre."""
+Test discriminant : une chaîne sentinelle (des lettres seulement, acceptée par tous les filtres) est envoyée dans CHAQUE
+champ texte NON PRÉNOM de CHAQUE action de CHAQUE jeu gardé, depuis l'app ET depuis le web dans une partie où l'app est
+entrée ; elle n'apparaît dans aucune réponse lue par l'app ni dans l'état de ces parties. Témoin : une partie du web la montre."""
 import json
 import re
 from pathlib import Path
@@ -12,7 +13,8 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from app import games, main, moderation, quiz, store_app, store_static
+from app import games, main, quiz, store_app
+from tests.test_features import admin  # noqa: F401 (fixture)
 
 STORE_UA = "Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 PartyApp-iOS/1.0.0 PartyStore"
 WEB_UA = "Mozilla/5.0 Safari"
@@ -34,20 +36,7 @@ SETTINGS = {"q": SENT, "a": SENT, "i": SENT, "bet": SENT, "picks": {SENT: SENT},
 def test_the_sentinel_passed_every_filter_before_the_decision():
     assert main.name_refusal(SENT, True) == "" and not store_app.name_refused(SENT)
     assert games.shown_text(SENT, "answer", store=True) == SENT and games.shown_text(SENT, "name", store=True) == SENT
-    assert SENT not in store_app.PLAYER_NAMES
 
-
-def test_the_list_of_names_is_clean_and_unique():
-    names = store_app.PLAYER_NAMES
-    assert len(names) >= 40
-    assert len({store_app._name_key(n) for n in names}) == len(names)  # Léa / Lea : un seul
-    for n in names:
-        assert main.name_refusal(n, True) == "", n
-        assert moderation.check(n, "name").ok and not store_app.drinky(n) and not store_static.CODE_DRINK_RE.search(n), n
-        assert store_app.listed_name(n) == n and store_app.listed_name(n.lower()) == n
-    assert not store_app.ALIAS_RE.fullmatch(store_app.ALIAS)  # « Joueur » seul : le serveur donne le numéro
-    r = TestClient(main.app, headers={"User-Agent": STORE_UA}).get("/api/games/names")
-    assert r.json() == {"names": list(names), "anonymous": "Joueur"}
 
 
 @pytest.fixture(autouse=True)
@@ -80,7 +69,9 @@ class Reader:
 
 
 def body(gid, action, kind):
-    return {"guest_id": gid, "name": SENT, "action": action, "target": SENT, "guess": SENT, "names": [SENT, SENT + "e"],
+    # Prénoms (join, « + Ajouter », liste de prénoms) : tapés et filtrés depuis le 30.11, jamais la sentinelle.
+    return {"guest_id": gid, "name": "Léa", "action": action, "target": SENT,
+            "guess": "Tom" if action == "addguest" else SENT, "names": ["Tom", "Lina"],
             "who": SENT, "values": [SENT], "step": "", "terms": True, "amount": 0,
             "settings": {**SETTINGS, "type": "likely" if action == "launch" else SENT}}
 
@@ -91,7 +82,7 @@ def play(code, players, kind, rounds=2):
         for reader, gid in players:
             for action in ACTIONS:
                 reader.post(f"/api/games/{code}", body(gid, action, kind))
-            reader.get(f"/api/games/{code}", guest_id=gid, name=SENT)
+            reader.get(f"/api/games/{code}", guest_id=gid, name="Léa")
 
 
 def app_side_text(app: Reader) -> str:
@@ -105,7 +96,7 @@ def store_state() -> str:
 @pytest.mark.parametrize("kind", KEPT)
 def test_no_text_typed_in_the_app_reaches_any_answer_it_reads(kind):
     app = Reader(STORE_UA)
-    r = app.post("/api/games", {"guest_id": "zs-host-0001", "name": SENT, "type": kind, "terms": True, "plays": True})
+    r = app.post("/api/games", {"guest_id": "zs-host-0001", "name": "Léa", "type": kind, "terms": True, "plays": True})
     assert r.status_code == 200, r.text
     code = r.json()["code"]
     phones = [(app, "zs-host-0001")] + [(Reader(STORE_UA), f"zs-app-{i:04d}") for i in range(3)]
@@ -119,14 +110,12 @@ def test_no_text_typed_in_the_app_reaches_any_answer_it_reads(kind):
     assert SENT not in texts
     assert SENT not in store_state()
     assert SENT not in json.dumps(quiz.leaderboard(store=True))
-    names = {p["name"] for g in main.store.session.games.values() for p in g["players"]}
-    assert names and all(store_app.name_shown(n) for n in names), names
 
 
 @pytest.mark.parametrize("kind", KEPT)
 def test_no_text_typed_on_the_web_reaches_the_app_once_it_entered_the_game(kind):
     web, app = Reader(WEB_UA), Reader(STORE_UA)
-    r = web.post("/api/games", {"guest_id": "zw-host-0001", "name": SENT, "type": kind, "plays": True})
+    r = web.post("/api/games", {"guest_id": "zw-host-0001", "name": "Léa", "type": kind, "plays": True})
     assert r.status_code == 200, r.text
     code = r.json()["code"]
     # Le web écrit d'abord (prénoms, réponses) ; l'app entre ensuite (code ou QR) : tout est déjà réécrit pour elle.
@@ -143,17 +132,20 @@ def test_no_text_typed_on_the_web_reaches_the_app_once_it_entered_the_game(kind)
         play(child["code"], early + [(app, "zw-app-0001")], "likely", rounds=2)
     assert SENT not in app_side_text(app)
     assert SENT not in store_state()
-    # Le web lit la même partie : le prénom tapé y est aussi « Joueur N » (la partie est celle de l'app).
+    # Le web lit la même partie : rien de la sentinelle non plus (la partie est celle de l'app).
     assert SENT not in web.get(f"/api/games/{code}", guest_id="zw-host-0001").text
 
 
-@pytest.mark.parametrize("kind", ["likely", "undercover", "room"])
-def test_control_a_web_only_game_shows_the_sentinel(kind):
-    """Témoin : sans l'app, le web garde le prénom tapé (le test ci-dessus ne passe pas pour rien)."""
-    web = Reader(WEB_UA)
-    code = web.post("/api/games", {"guest_id": "zc-host-0001", "name": SENT, "type": kind, "plays": True}).json()["code"]
-    web.post(f"/api/games/{code}", body("zc-bob-00001", "join", kind))
-    assert SENT in web.get(f"/api/games/{code}", guest_id="zc-host-0001").text
+def test_control_a_web_only_game_shows_the_sentinel():
+    """Témoin : sans l'app, le web montre un dilemme proposé (le test ci-dessus ne passe pas pour rien) ; dans une
+    partie de l'app, le même envoi est refusé."""
+    for ua, shown in ((WEB_UA, True), (STORE_UA, False)):
+        r = Reader(ua)
+        code = r.post("/api/games", {"guest_id": "zc-host-0001", "name": "Léa", "type": "debate", "plays": True,
+                                     "terms": True}).json()["code"]
+        r.post(f"/api/games/{code}", body("zc-bob-00001", "join", "debate"))
+        r.post(f"/api/games/{code}", {**body("zc-bob-00001", "dbpropose", "debate"), "guess": f"{SENT} ou pas"})
+        assert (SENT in r.get(f"/api/games/{code}", guest_id="zc-host-0001").text) is shown
 
 
 def test_the_fantome_picks_one_of_the_proposed_words_in_a_game_of_the_app():
@@ -178,26 +170,36 @@ def test_the_fantome_picks_one_of_the_proposed_words_in_a_game_of_the_app():
     assert r.status_code == 200 and g["winner"] == "white"
 
 
-def test_a_name_from_the_list_is_kept_unless_another_player_has_it():
+def test_names_are_the_account_nickname_or_the_typed_name_and_joueur_n_only_if_refused(monkeypatch):
+    """Décision de l'admin du 30.11 : un compte Party joue sous son surnom ; un invité garde le prénom tapé s'il passe le
+    filtre de l'app ; refusé, il est refusé à l'entrée (400) ; un prénom du web refusé par l'app devient « Joueur N »."""
     app = Reader(STORE_UA)
-    code = app.post("/api/games", {"guest_id": "zn-host-0001", "name": "lea", "type": "likely", "terms": True}).json()["code"]
+    code = app.post("/api/games", {"guest_id": "acct-zn-host1", "name": "Bobo", "type": "likely", "terms": True}).json()["code"]
     g = main.store.session.games[code]
-    assert g["host_name"] == "Léa"  # forme de la liste
-    app.post(f"/api/games/{code}", {**body("zn-bob-00001", "join", "likely"), "name": "Léa"})
-    app.post(f"/api/games/{code}", {**body("zn-ann-00001", "join", "likely"), "name": "Joueur 7"})  # jamais pris tel quel
-    app.post(f"/api/games/{code}", {**body("zn-cid-00001", "join", "likely"), "name": "Joueur"})
-    assert [p["name"] for p in g["players"]] == ["Léa", "Joueur 1", "Joueur 2", "Joueur 3"]
-    # « Joueur » renvoyé à chaque lecture : jamais de nouveau numéro ; un prénom libre de la liste : pris.
-    for _ in range(3):
-        app.get(f"/api/games/{code}", guest_id="zn-cid-00001", name="Joueur")
-    assert games.player(g, "zn-cid-00001")["name"] == "Joueur 3"
-    app.get(f"/api/games/{code}", guest_id="zn-cid-00001", name="Nina")
-    assert games.player(g, "zn-cid-00001")["name"] == "Nina"
-    # Participant sans téléphone ajouté par l'animateur : la liste, sinon « Joueur N ».
-    app.post(f"/api/games/{code}", {**body("zn-host-0001", "addguest", "likely"), "guess": SENT})
-    app.post(f"/api/games/{code}", {**body("zn-host-0001", "addguest", "likely"), "guess": "Sam"})
-    # « Joueur 3 » reste réservé à sa place (repris si elle redevient « Joueur ») : le suivant est « Joueur 5 ».
-    assert [p["name"] for p in g["players"] if p.get("manual")] == ["Joueur 5", "Sam"]
+    assert g["host_name"] == "Bobo" and games.player(g, "acct-zn-host1")["name"] == "Bobo"  # surnom du compte
+    assert app.post(f"/api/games/{code}", {**body("zn-lucie-0001", "join", "likely"), "name": "Lucie"}).status_code == 200
+    assert games.player(g, "zn-lucie-0001")["name"] == "Lucie"  # prénom tapé, hors de l'ancienne liste : gardé
+    r = app.post(f"/api/games/{code}", {**body("zn-bad-00001", "join", "likely"), "name": "Vodka"})
+    assert r.status_code == 400 and not games.player(g, "zn-bad-00001")
+    # « + Ajouter » : prénom tapé gardé, refusé sinon.
+    assert app.post(f"/api/games/{code}", {**body("acct-zn-host1", "addguest", "likely"), "guess": "Kenny"}).status_code == 200
+    assert app.post(f"/api/games/{code}", {**body("acct-zn-host1", "addguest", "likely"), "guess": "Vodka"}).status_code == 400
+    assert [p["name"] for p in g["players"] if p.get("manual")] == ["Kenny"]
+    # Prénom du web refusé par le filtre de l'app (boisson) : « Joueur N » dès que l'app lit la partie.
+    web = Reader(WEB_UA)
+    wcode = web.post("/api/games", {"guest_id": "zn-web-host1", "name": "Léa", "type": "likely", "plays": True}).json()["code"]
+    assert web.post(f"/api/games/{wcode}", {**body("zn-web-bob01", "join", "likely"), "name": "Vodka"}).status_code == 200
+    names = [p["name"] for p in app.get(f"/api/games/{wcode}", guest_id="zn-app-0001").json()["players"]]
+    assert "Vodka" not in names and "Léa" in names and any(store_app.ALIAS_RE.fullmatch(n) for n in names), names
+
+
+def test_the_music_keeps_the_typed_name_in_the_app(admin):  # noqa: F811
+    """Décision du 30.11 : la Musique (écran natif ou page de l'app) garde le prénom tapé, filtré comme avant."""
+    for headers in ({"X-Party-Native": "ios", "User-Agent": "Party/216 CFNetwork"}, {"User-Agent": STORE_UA}):
+        c = TestClient(main.app, headers=headers)
+        assert c.post("/api/join", json={"pin": main.store.session.guest_pin}).status_code == 200
+        assert c.post("/api/hello", json={"guest_id": "mq-app-0001", "guest_name": "Lucie"}).status_code == 200
+        assert main.store.session.guests["mq-app-0001"]["name"] == "Lucie"
 
 
 def test_a_party_account_shows_no_photo_nor_profile_in_the_games_of_the_app(monkeypatch):
@@ -218,6 +220,8 @@ TEXT_FIELD = re.compile(r"<textarea\b[^>]*>|<input\b(?![^>]*\btype=\"(?:checkbox
 # Champs gardés : codes à chiffres (jeu, soirée), recherche de titres (Musique), message privé à l'hôte, avis à l'équipe.
 ALLOWED = ('id="gCode"', 'id="pinInput"', 'id="msgText"', 'id="fbText"', 'id="fbAiMoreText"', 'class="fb-edit-text"',
            "installEvent.prompt(")
+# Prénoms tapés (décision du 30.11) : jeux, « + Ajouter », Musique, prénom changé en haut à droite.
+NAME_FIELDS = ('id="gNameInput"', 'name="manualName"', 'id="nameInput"', 'prompt("Ton prénom :"')
 
 
 def store_page() -> dict[str, str]:
@@ -230,11 +234,13 @@ def store_page() -> dict[str, str]:
     return out
 
 
-def test_the_store_page_has_no_free_text_field_in_the_games():
+def test_the_store_page_has_no_free_text_field_in_the_games_but_the_names():
     found = {name: [m.group(0)[:90] for m in TEXT_FIELD.finditer(text) if not any(a in text[m.start():m.end() + 30]
-                                                                                    for a in ALLOWED)]
+                                                                                    for a in ALLOWED + NAME_FIELDS)]
              for name, text in store_page().items()}
     assert {k: v for k, v in found.items() if v} == {}
+    js = store_page()["games.js"]
+    assert 'id="guessInput"' not in js  # Fantôme : des mots proposés ; Tu me connais ? : caché
     # Les fichiers du Masque ne sont plus servis à l'app ; le web garde tout.
     c = TestClient(main.app, headers={"User-Agent": STORE_UA})
     assert c.get("/static-store/masque.js").status_code == 404
@@ -242,22 +248,26 @@ def test_the_store_page_has_no_free_text_field_in_the_games():
     assert 'id="gNameInput" class="grow" type="text"' in web.get("/static/games.js").text
 
 
-def test_the_18_plus_box_says_only_the_name_from_the_list_is_seen():
+def test_the_18_plus_box_says_the_name_is_seen():
     """Contrôle Apple du 28.11 (2.3) : la case des 18 ans de l'app ne dit plus que « ce que tu écris » ou « tes réponses »
-    sont lus (rien de tapé n'est montré aux autres) : seul le prénom, choisi dans la liste, est vu."""
+    sont lus (aucune réponse écrite n'est montrée aux autres) ; seul le prénom est vu."""
     js = store_page()["games.js"]
-    assert "ce que tu écris" not in js and "tes réponses sont lus" not in js
-    assert "Ton prénom (choisi dans la liste) est vu par les autres joueurs : coche la case pour jouer avec eux." in js
-    assert "coche d'abord la case : ton prénom (choisi dans la liste) est vu par les autres joueurs." in js
+    assert "ce que tu écris" not in js and "tes réponses sont lus" not in js and "choisi dans la liste" not in js
+    assert "Ton prénom est vu par les autres joueurs : coche la case pour jouer avec eux." in js
+    assert "coche d'abord la case : ton prénom est vu par les autres joueurs." in js
 
 
-def test_the_store_page_picks_a_name_from_the_list():
+def test_the_store_page_asks_a_typed_name_again():
+    """Décision du 30.11 : plus de liste de prénoms ; le champ prénom (jeux, « + Ajouter », Musique) revient."""
     page = store_page()
     js, html = page["games.js"], page["index.html"]
-    assert 'data-name-pick="gNameInput"' in js and "/api/games/names" in js and "data-wguess" in js
-    assert '<select class="grow" name="manualName"' in js and "namePickOptions()" in js
-    assert 'data-name-pick="nameInput"' in html and "pickGameName()" in html
-    assert "masque.js" not in html
+    for text in (js, html):
+        assert "data-name-pick" not in text and "pickGameName" not in text and "/api/games/names" not in text
+    assert 'id="gNameInput" class="grow" type="text"' in js and 'name="manualName"' in js and "<select" not in js
+    assert 'id="nameInput" class="grow" type="text"' in html and "data-wguess" in js and "masque.js" not in html
+    # Compte Party : le surnom du compte est le prénom des jeux, sans question (useIdentity, champ caché).
+    assert "if (name) { guestName = name;" in html and 'party-store")) { guestName' not in html
+    assert '$("gNameForm").classList.toggle("hidden", named);' in js
 
 
 @pytest.mark.parametrize("kind", ["quiz", "beerpong", "neon"])
@@ -269,7 +279,7 @@ def test_a_web_game_ended_before_the_app_came_shows_neither_the_host_name_nor_a_
     r = web.post("/api/games", {"guest_id": "ze-host-0001", "name": SENT, "type": kind, "plays": True})
     assert r.status_code == 200, r.text
     code = r.json()["code"]
-    web.post(f"/api/games/{code}", body("ze-host-0001", "end", kind))
+    web.post(f"/api/games/{code}", {**body("ze-host-0001", "end", kind), "name": SENT})
     assert code not in main.store.session.games
     title = games.GAMES[kind]
     reads = [app.get(f"/api/games/{code}", guest_id="ze-app-0001"),
