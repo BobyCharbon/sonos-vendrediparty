@@ -25,26 +25,53 @@ MAX_EDITS = 20  # anciens textes gardés par avis (modifications de l'auteur)
 # Statuts, dans l'ordre du travail. guest : ce que l'invité en voit (new = « Envoyé », progress = « En cours »,
 # done, declined) ; admin_only : posé par l'admin seul (jamais par Claude) ; technical : posé par le serveur
 # (issue claude-fix ouverte), jamais choisi à la main ; mine : la pastille « à moi d'agir » de l'admin le compte.
+# stage : l'étape de la « Boîte de réception » (maquette choisie le 02.12) qui le montre. Les clés ne changent jamais :
+# la liste est gardée par la production (feedback_remote), qui ne connaît que celles-ci.
 STATUSES = [
-    {"key": "new", "label": "À trier", "icon": "📥", "symbol": "tray", "color": "#8fb4ff", "guest": "new", "mine": True},
-    {"key": "think", "label": "Idée à mûrir", "icon": "💭", "symbol": "lightbulb", "color": "#c9a8ff", "guest": "new"},
-    {"key": "questions", "label": "Questions à poser", "icon": "❓", "symbol": "questionmark.bubble", "color": "#ffb46b",
-     "guest": "new", "mine": True},
-    {"key": "ready", "label": "Prêt à faire", "icon": "🟢", "symbol": "flag.checkered", "color": "#7be0a6", "guest": "new"},
-    {"key": "blocked", "label": "Bloqué / en attente", "icon": "⏸️", "symbol": "pause.circle", "color": "#ff8a8a",
-     "guest": "progress"},
+    {"key": "new", "label": "À trier", "icon": "📥", "symbol": "tray", "color": "#8fb4ff", "guest": "new", "mine": True,
+     "stage": "inbox"},
+    {"key": "questions", "label": "À décider", "icon": "❓", "symbol": "questionmark.bubble", "color": "#ffb46b",
+     "guest": "new", "mine": True, "stage": "decide"},
+    {"key": "think", "label": "À étudier", "icon": "🔬", "symbol": "magnifyingglass", "color": "#ff9ad5", "guest": "new",
+     "stage": "study"},
+    {"key": "ready", "label": "À faire", "icon": "🟢", "symbol": "flag.checkered", "color": "#7be0a6", "guest": "new",
+     "stage": "todo"},
+    {"key": "blocked", "label": "À faire · bloqué", "icon": "⛔", "symbol": "pause.circle", "color": "#ff8a8a",
+     "guest": "progress", "stage": "todo"},
     {"key": "progress", "label": "En cours", "icon": "🔧", "symbol": "wrench.and.screwdriver", "color": "#ffd27a",
-     "guest": "progress"},
-    {"key": "sent", "label": "Chez Claude (CI)", "icon": "🤖", "symbol": "cpu", "color": "#ffd27a", "guest": "progress",
-     "technical": True},
-    {"key": "verify", "label": "À vérifier", "icon": "🧪", "symbol": "checklist", "color": "#ffd27a", "guest": "progress",
-     "mine": True},
-    {"key": "done", "label": "Terminé", "icon": "✅", "symbol": "checkmark.circle", "color": "#7be0a6", "guest": "done",
-     "admin_only": True},
-    {"key": "declined", "label": "Pas retenu", "icon": "🚫", "symbol": "xmark.circle", "color": "#c9c3dc",
-     "guest": "declined", "admin_only": True},
-    {"key": "later", "label": "Plus tard", "icon": "💤", "symbol": "moon.zzz", "color": "#9aa0b4", "guest": "new"},
+     "guest": "progress", "stage": "doing"},
+    {"key": "sent", "label": "En cours · Claude", "icon": "🤖", "symbol": "cpu", "color": "#ffd27a", "guest": "progress",
+     "technical": True, "stage": "doing"},
+    {"key": "verify", "label": "À vérifier", "icon": "🧪", "symbol": "checklist", "color": "#7fd8ff", "guest": "progress",
+     "mine": True, "stage": "check"},
+    {"key": "later", "label": "Plus tard", "icon": "⏳", "symbol": "hourglass", "color": "#b8a37a", "guest": "new",
+     "stage": "later"},
+    {"key": "done", "label": "Terminé", "icon": "✅", "symbol": "checkmark.circle", "color": "#9aa0b4", "guest": "done",
+     "admin_only": True, "stage": "closed"},
+    {"key": "declined", "label": "Pas retenu", "icon": "🚫", "symbol": "xmark.circle", "color": "#9aa0b4",
+     "guest": "declined", "admin_only": True, "stage": "closed"},
 ]
+# Les 8 étapes, dans l'ordre ; status : celui que pose un toucher sur l'étape (« Classé » demande Terminé ou Pas retenu).
+STAGES = [
+    {"key": "inbox", "label": "À trier", "icon": "📥", "color": "#8fb4ff", "status": "new",
+     "hint": "Nouveaux, pas encore lus"},
+    {"key": "decide", "label": "À décider", "icon": "❓", "color": "#ffb46b", "status": "questions",
+     "hint": "Une question à poser, une réponse à attendre, puis tu tranches"},
+    {"key": "study", "label": "À étudier", "icon": "🔬", "color": "#ff9ad5", "status": "think",
+     "hint": "Idée à creuser : on y réfléchit avant de décider"},
+    {"key": "todo", "label": "À faire", "icon": "🟢", "color": "#7be0a6", "status": "ready",
+     "hint": "Décidé, prêt pour toi ou Claude"},
+    {"key": "doing", "label": "En cours", "icon": "🔧", "color": "#ffd27a", "status": "progress",
+     "hint": "Toi ou Claude y travaille"},
+    {"key": "check", "label": "À vérifier", "icon": "🧪", "color": "#7fd8ff", "status": "verify",
+     "hint": "Sur le site de test : à toi de tester"},
+    {"key": "later", "label": "Plus tard", "icon": "⏳", "color": "#b8a37a", "status": "later",
+     "hint": "Bonne idée, mais pas maintenant : on y revient"},
+    {"key": "closed", "label": "Classé", "icon": "📦", "color": "#9aa0b4", "status": "done",
+     "hint": "Terminé ou pas retenu"},
+]
+for _stage in STAGES:
+    _stage["statuses"] = [s["key"] for s in STATUSES if s["stage"] == _stage["key"]]
 STATUS_KEYS = tuple(s["key"] for s in STATUSES)
 GUEST_VIEW = {s["key"]: s["guest"] for s in STATUSES}
 ADMIN_STATUSES = tuple(s["key"] for s in STATUSES if not s.get("technical"))  # choisis à la main par l'admin
@@ -58,14 +85,11 @@ AREAS = {"music": "🎵 Musique", "games": "🎲 Jeux", "pet": "🐾 Zicou", "ev
          "tv": "📺 Apple TV / écran soirée", "general": "🌐 Général"}
 PLATFORMS = {"web": "🌐 Web", "iphone": "📱 iPhone", "tv": "📺 Apple TV", "android": "🤖 Android"}
 EFFORTS = {"xs": "⚡ 5 min", "s": "🟢 Petit", "m": "🟠 Moyen", "l": "🏗️ Gros chantier"}
-# Vues rapides de la liste (filtres fins en plus) : chaque statut est dans une vue, en plus de « Tout ».
-VIEWS = [
-    {"key": "mine", "label": "À moi", "statuses": list(MINE)},
-    {"key": "claude", "label": "Pour Claude", "statuses": ["ready", "progress", "sent"]},
-    {"key": "thinking", "label": "En réflexion", "statuses": ["think", "blocked", "later"]},
-    {"key": "finished", "label": "Terminés", "statuses": list(FINISHED)},
-    {"key": "all", "label": "Tout", "statuses": []},
-]
+# Vues de la liste (web et app iPhone, menu « Vue ») : « À toi d'agir », les 8 étapes, puis « Tout ».
+VIEWS = ([{"key": "mine", "label": "🙋 À toi d'agir", "statuses": list(MINE)}]
+         + [{"key": "finished" if s["key"] == "closed" else s["key"], "label": f"{s['icon']} {s['label']}",
+            "statuses": s["statuses"]} for s in STAGES]  # « finished » : l'app iPhone ne compte pas les classés
+         + [{"key": "all", "label": "Tout", "statuses": []}])
 # Onglet de l'app (context.tab) → zone proposée par défaut.
 TAB_AREAS = {"music": "music", "games": "games", "stats": "games", "pet": "pet", "events": "events", "chats": "chats",
              "account": "account", "host": "admin", "feedback": "admin"}
@@ -84,7 +108,7 @@ def ai_title(item: dict) -> str:
 def meta() -> dict:
     """Ce que les pages et l'app iOS lisent pour afficher et classer les avis (une seule source de vérité)."""
     return {"statuses": STATUSES, "priorities": [{"key": k, "label": PRIORITY_LABELS[k]} for k in PRIORITIES],
-            "areas": AREAS, "platforms": PLATFORMS, "efforts": EFFORTS, "views": VIEWS, "mine": list(MINE),
+            "areas": AREAS, "platforms": PLATFORMS, "efforts": EFFORTS, "views": VIEWS, "stages": STAGES, "mine": list(MINE),
             "max_tags": MAX_TAGS, "max_comments": MAX_COMMENTS}
 
 

@@ -104,7 +104,7 @@ final class FeedbackAdminStore: ObservableObject {
     func sendToClaude(_ item: AdminFeedback.Item, draft: FeedbackDraft) async -> Bool {
         guard await save(item, draft) else { return false }
         let done = await run(item.id) { payload = try await api.adminFeedbackToClaude(item.id) }
-        if done { notice = "🤖 Envoyé à Claude : suis-le dans « Pour Claude »" }
+        if done { notice = "🤖 Envoyé à Claude : suis-le dans « 🔧 En cours »" }
         return done
     }
 

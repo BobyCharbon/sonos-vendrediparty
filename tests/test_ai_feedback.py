@@ -236,3 +236,24 @@ def test_sent_review_keeps_the_original_text_and_prefills_the_triage(api):
     assert bad.status_code == 400
     short = c.post("/api/feedback", json={"guest_id": GUEST, "name": "Léa", "kind": "idea", "token": PLUS, "text": "court"})
     assert short.status_code == 400  # sans l'IA, les 30 caractères restent la règle
+
+
+# --- Boîte de réception (02.12) : l'admin écrit son avis sur la même page, mis au propre par l'IA ----------------
+
+def test_the_admin_inbox_asks_consent_once_then_rewrites_without_daily_limit(api, admin):  # noqa: F811
+    client = main.feedback_writer.ai.client_factory()
+    r = admin.post("/api/admin/feedback/ai", json={"turns": ["le quiz se fige après 3 questions"]}).json()
+    assert r == {"status": "consent"} and client.calls == []  # rien ne part sans l'accord
+    r = admin.post("/api/admin/feedback/ai", json={"turns": ["le quiz se fige après 3 questions"], "accept": True}).json()
+    assert r["status"] == "ready" and r["draft"]["title"] == BUG["title"] and len(client.calls) == 1
+    for _ in range(aif.DAILY_LIMIT + 1):  # l'hôte n'a pas de limite du jour
+        assert admin.post("/api/admin/feedback/ai", json={"turns": ["encore un bug du quiz"]}).json()["status"] == "ready"
+    assert TestClient(main.app).post("/api/admin/feedback/ai", json={"turns": ["x"]}).status_code in (401, 403)
+
+
+def test_the_admin_inbox_keeps_the_original_text_and_the_ai_version(api, admin):  # noqa: F811
+    r = admin.post("/api/admin/feedback/new", json={"kind": "bug", "text": "le quiz se fige", "ai": BUG,
+                                                    "fields": {"status": "ready", "priority": "high"}})
+    item = r.json()["item"]
+    assert item["text"] == "le quiz se fige" and item["status"] == "ready" and item["priority"] == "high"
+    assert item["context"]["ai"]["title"] == BUG["title"] and item["area"] == "games"

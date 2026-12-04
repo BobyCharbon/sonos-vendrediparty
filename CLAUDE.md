@@ -350,6 +350,12 @@ la barre web reste dans le DOM, sans place ni visibilité. Un nouvel onglet = un
 - Une seule liste, gardée par la prod (`app/feedback_remote.py`, `/api/feedback-sync`). « Mes avis » d'une personne : ceux
   de l'appareil (`guest_id`) ET ceux de son compte sur l'autre site / l'autre app (`owner` = HMAC du numéro avec
   FEEDBACK_SYNC_SECRET, `feedback_owner`, jeton en en-tête `Authorization`, jamais dans l'adresse). Test : `tests/test_feedback_sync.py`.
+- Écran admin des avis = « Boîte de réception » (maquette 1, 02.12, `app/static/feedback-admin.js`, web et /admin) :
+  8 étapes (`STAGES` d'app/feedback.py : À trier, À décider, À étudier, À faire, En cours, À vérifier, Plus tard, Classé)
+  qui REGROUPENT les 11 statuts ; jamais de nouvelle clé de statut ni de nouveau champ stocké (la prod garde la liste et
+  refuse l'inconnu). « Classé » demande Terminé / Pas retenu (l'auteur est prévenu, confirmation). « ＋ Nouvel avis » :
+  texte mis au propre par l'IA (`/api/admin/feedback/ai`, accord une fois, sujet `admin:host`), texte d'origine gardé.
+  App iPhone : menu « Vue » = ces étapes (meta) ; écran natif à refaire au prochain build. Test : `tests/e2e/test_feedback_tab.py`.
 - Quand Claude travaille sur un avis : le passer « En cours » (`progress`) dès le début, puis « À vérifier » (`verify`) dès que
   c'est sur le site de test ; jamais laissé « Prêt à faire » pendant le travail (`set_fields(ids, {"status": …}, by="claude")`
   par `main.feedback` du conteneur `vendrediparty-test`).
