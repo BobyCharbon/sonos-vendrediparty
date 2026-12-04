@@ -79,7 +79,8 @@ def test_native_selection_switches_the_tab_like_a_touch(app):
     assert active(last_state(app)) == ["games"]
     as_guest_plus(app)
     # Réglages › Ton avis (sans bouton dans la barre) : la page l'ouvre, l'app le dessine en natif sous Réglages.
-    app.evaluate("PartyTabs.select('feedback')")
+    # (session admin simulée : pas de nouvelle demande au serveur de test, qui ne la confirmerait pas)
+    app.evaluate("() => { adminFailedAt = Date.now(); PartyTabs.select('feedback'); }")
     app.wait_for_function("document.body.dataset.tab === 'feedback'")
     state = last_state(app)
     assert active(state) == ["account"] and state["screen"] == "feedback"
@@ -141,8 +142,14 @@ def test_music_is_native_for_everyone_and_the_host_keeps_his_tools(app):
     # L'hôte : compte admin et session admin ouverte (fbIsAdmin) ; le libellé « Retours » relance la description.
     app.evaluate("() => { account = { ...(account || {}), admin: true }; adminSession = true; fbShare(); }")
     state = last_state(app)
-    assert state["native"] == ["music", "feedback", "chats", "account"] and state["host"] is True
+    # Admin : « Retours » reste la Boîte de réception de la page (02.12), jamais l'ancien écran natif.
+    assert state["native"] == ["music", "chats", "account"] and state["host"] is True
     assert state["feedback"]["label"] == "Retours" and state["feedback"]["allowed"] is True
+    # Ouverte depuis les Réglages natifs : rien d'allumé dessous, sinon l'app la couvrirait de ses Réglages natifs.
+    # (session admin simulée : pas de nouvelle demande au serveur de test, qui ne la confirmerait pas)
+    app.evaluate("() => { adminFailedAt = Date.now(); PartyTabs.select('feedback'); }")
+    state = last_state(app)
+    assert state["screen"] == "feedback" and active(state) == []
 
 
 @pytest.mark.parametrize("store", [True, False])
