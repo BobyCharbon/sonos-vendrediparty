@@ -26,11 +26,15 @@
 
   function describe() {
     const soon = document.documentElement.classList.contains("events-soon");
+    const host = isHost(), screen = document.body.dataset.tab || null;
+    // Admin : « Retours » = la Boîte de réception de la page (02.12), jamais l'ancien écran natif. Réglages ne
+    // s'allume pas dessous, sinon l'app couvrirait la page de ses Réglages natifs (TabBarState.nativeScreen).
+    const webInbox = host && screen === "feedback";
     return {
-      native: NATIVE_SCREENS,
-      host: isHost(),
+      native: host ? NATIVE_SCREENS.filter((id) => id !== "feedback") : NATIVE_SCREENS,
+      host,
       // Page affichée, y compris une page des Réglages sans bouton dans la barre (« Ton avis » : écran natif).
-      screen: document.body.dataset.tab || null,
+      screen,
       // Ligne « Ton avis » / « Retours » des Réglages natifs (sortie de la barre le 4.11) : libellé et pastille.
       feedback: typeof window.fbInfo === "function" ? window.fbInfo() : null,
       // Un jeu en plein écran masque la barre web (display: none) : la barre native suit.
@@ -41,7 +45,7 @@
       tabs: [...bar.querySelectorAll("button[data-tab]")].filter((button) => !button.classList.contains("hidden")).map((button) => ({
         id: button.dataset.tab,
         label: (button.querySelector("span")?.textContent || "").trim(),
-        active: button.classList.contains("on"),
+        active: button.classList.contains("on") && !webInbox,
         badge: badgeOf(button),
         soon: ["events", "chats"].includes(button.dataset.tab) && soon,
       })),
