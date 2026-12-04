@@ -4759,7 +4759,7 @@ def admin_feedback_new(body: FeedbackNew, request: Request):
     context = {k: str(v)[:40] for k, v in body.context.items() if k in ("tab", "game")}
     if body.ai is not None:  # comme pour un invité : texte d'origine tel quel + version structurée (titre, zone…)
         try:
-            context["ai"] = ai_feedback.clean_draft(body.ai, games.GAMES, context, store_app.is_store(request))
+            context["ai"] = ai_feedback.clean_draft(body.ai, games.GAMES, context)
         except ValueError as e:
             raise HTTPException(400, str(e)) from None
     context["site"] = feedback_site()[0]
@@ -4795,8 +4795,7 @@ def admin_feedback_ai(body: FeedbackAdminAi, request: Request):
         return {"status": "ready", "draft": None}
     context = {k: str(v)[:40] for k, v in body.context.items() if k in FEEDBACK_CONTEXT}
     try:
-        return feedback_writer.rewrite(FEEDBACK_ADMIN_AI, "Admin", body.turns, context, host=True,
-                                       store=store_app.is_store(request))
+        return feedback_writer.rewrite(FEEDBACK_ADMIN_AI, "Admin", body.turns, context, host=True)
     except PermissionError:
         return {"status": "consent"}
     except ValueError as e:
