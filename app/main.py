@@ -4934,6 +4934,7 @@ class FeedbackNew(BaseModel):
     context: dict = Field(default_factory=dict)
     fields: dict = Field(default_factory=dict)  # status, priority, area, platforms, effort, tags, note, liens
     author: str = Field(default="admin", max_length=10)
+    ai: dict | None = None  # version mise au propre par l'IA (/api/admin/feedback/ai), gardée avec le texte d'origine
 
 
 MIN_CLAUDE_NOTE = 10  # Claude ne part pas sans instructions claires de l'admin
@@ -5100,6 +5101,11 @@ def admin_feedback_new(body: FeedbackNew, request: Request):
     if body.fields.get("status") in ("done", "declined"):
         raise HTTPException(400, "Un nouvel avis ne peut pas être déjà terminé")
     context = {k: str(v)[:40] for k, v in body.context.items() if k in ("tab", "game")}
+    if body.ai is not None:  # comme pour un invité : texte d'origine tel quel + version structurée (titre, zone…)
+        try:
+            context["ai"] = ai_feedback.clean_draft(body.ai, games.GAMES, context, store_app.is_store(request))
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from None
     context["site"] = feedback_site()[0]
     name = " ".join(body.name.split())[:30] or ("Claude 🤖" if body.author == "claude" else "Admin")
     try:
@@ -5108,6 +5114,39 @@ def admin_feedback_new(body: FeedbackNew, request: Request):
         raise HTTPException(400, str(e))
     store.save()
     return {"item": feedback_with_defaults(item), **feedback_payload()}
+
+
+class FeedbackAdminAi(BaseModel):
+    """« ＋ Nouvel avis » de la Boîte de réception : le texte de l'admin mis au propre par l'IA, comme pour un invité."""
+    turns: list[Annotated[str, Field(max_length=ai_feedback.MAX_TURN * 2)]] = Field(default_factory=list,
+                                                                                   max_length=ai_feedback.MAX_TURNS)
+    context: dict = {}
+    accept: bool | None = None  # réponse à la feuille d'accord (une fois) ; null : on ne la change pas
+
+
+FEEDBACK_ADMIN_AI = "admin:host"  # accord, journal et plafond de l'IA pour l'admin (session /admin ou app)
+
+
+@app.post("/api/admin/feedback/ai", dependencies=[Depends(require_admin)])
+def admin_feedback_ai(body: FeedbackAdminAi, request: Request):
+    """Même reformulation que « Ton avis » (app/ai_feedback.py), sans limite du jour (hôte). Sans accord : status
+    « consent » (l'écran demande une fois) ; IA éteinte, budget ou panne : « unavailable » (l'avis s'écrit tel quel)."""
+    if body.accept is not None:
+        feedback_writer.consents.set(FEEDBACK_ADMIN_AI, body.accept)
+    if feedback_writer.consents.state(FEEDBACK_ADMIN_AI) != ai_feedback.ACCEPTED:
+        return {"status": "consent"}
+    if not body.turns:
+        return {"status": "ready", "draft": None}
+    context = {k: str(v)[:40] for k, v in body.context.items() if k in FEEDBACK_CONTEXT}
+    try:
+        return feedback_writer.rewrite(FEEDBACK_ADMIN_AI, "Admin", body.turns, context, host=True,
+                                       store=store_app.is_store(request))
+    except PermissionError:
+        return {"status": "consent"}
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from None
+    except ai_feedback.Unavailable as e:
+        return {"status": "unavailable", "message": str(e)}
 
 
 def notify_feedback_finished(item: dict):

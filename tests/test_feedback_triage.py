@@ -35,8 +35,12 @@ def edit(admin, ids, **fields):  # noqa: F811
 # --- Statuts : une seule source de vérité -------------------------------------------------------------------
 
 def test_statuses_are_ordered_and_each_belongs_to_a_view():
-    assert fb.STATUS_KEYS == ("new", "think", "questions", "ready", "blocked", "progress", "sent", "verify", "done",
-                              "declined", "later")
+    assert fb.STATUS_KEYS == ("new", "questions", "think", "ready", "blocked", "progress", "sent", "verify", "later",
+                              "done", "declined")
+    # Boîte de réception (02.12) : 8 étapes, chaque statut dans une seule, et un toucher pose un statut de l'admin.
+    assert [s["key"] for s in fb.STAGES] == ["inbox", "decide", "study", "todo", "doing", "check", "later", "closed"]
+    assert sorted(k for s in fb.STAGES for k in s["statuses"]) == sorted(fb.STATUS_KEYS)
+    assert all(s["status"] in fb.ADMIN_STATUSES and s["status"] in s["statuses"] for s in fb.STAGES)
     in_views = {s for v in fb.VIEWS for s in v["statuses"]}
     assert in_views == set(fb.STATUS_KEYS)
     assert fb.MINE == ("new", "questions", "verify")
@@ -50,7 +54,9 @@ def test_meta_is_sent_with_the_admin_list(admin, box):  # noqa: F811
     assert set(meta["areas"]) == {"music", "games", "pet", "events", "calendar", "chats", "account", "admin", "tv", "general"}
     assert set(meta["platforms"]) == {"web", "iphone", "tv", "android"}
     assert list(meta["efforts"]) == ["xs", "s", "m", "l"]
-    assert [v["key"] for v in meta["views"]] == ["mine", "claude", "thinking", "finished", "all"]
+    assert [v["key"] for v in meta["views"]] == ["mine", "inbox", "decide", "study", "todo", "doing", "check", "later",
+                                                 "finished", "all"]
+    assert [s["key"] for s in meta["stages"]][-1] == "closed"
 
 
 # --- Création par l'admin ---------------------------------------------------------------------------------
