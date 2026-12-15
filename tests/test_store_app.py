@@ -1091,6 +1091,17 @@ GAMES_REPORT_ALL = "sur les réponses écrites montrées à la table dans les je
 GAMES_REPORT_STORE = "sur le prénom de chaque joueur dans les jeux"
 
 
+def test_the_sign_in_page_of_the_app_promises_no_photo_in_the_games():
+    """Contrôle Apple du 15.12 : la vue de jeu de l'app ne montre aucune photo ; sa page de connexion (module Événements,
+    storeApp) dit « ton surnom te suit dans les jeux » ; le site garde « ton surnom et ta photo »."""
+    import re
+    src = (_root() / "web/events/src/app/sign-in.tsx").read_text(encoding="utf-8")
+    assert "import { storeApp } from '@/lib/features';" in src
+    assert re.search(r"storeApp\b[^?]*\?\s*'Connecte-toi par SMS : ton surnom te suit dans les jeux, et tu retrouves les "
+                     r"événements où tu es invité\.'\s*:\s*'Connecte-toi par SMS : ton surnom et ta photo te suivent dans les "
+                     r"jeux, et tu retrouves les événements où tu es invité\.'", src)
+
+
 def test_store_terms_no_longer_name_the_games_hidden_in_the_app():
     """Contrôle Apple du 28.11 : les CGU MONTRÉES par l'app (TermsView.shown, terms.ts storeApp) ne citent plus Le Masque,
     Tu me connais ? ni les dilemmes proposés (cachés dans l'app) ; le site et la version des CGU ne changent pas."""
