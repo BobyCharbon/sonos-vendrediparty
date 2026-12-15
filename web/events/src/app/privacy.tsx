@@ -4,6 +4,8 @@ import { Linking } from 'react-native';
 import { Button, Screen, Section, T, Title } from '@/components/ui';
 import { RESPONSIBLE, SUPPORT_EMAIL } from '@/lib/contact';
 import { storeApp } from '@/lib/features';
+import { insideInstalledApp } from '@/lib/installPrompt';
+import { insidePartyFrame } from '@/lib/partyShell';
 
 /** Politique de confidentialité (Apple 5.1.1(i), RGPD art. 13, nLPD art. 19 ; éditeur établi en France depuis le 25.11) : lisible par tous, sans compte. Chaque donnée, son but,
  * qui la reçoit (sous-traitants) et combien de temps elle est gardée. À tenir à jour avec App Privacy (App Store
@@ -184,7 +186,10 @@ export default function Privacy() {
       ))}
       <Button small variant="secondary" label={`Écrire à ${SUPPORT_EMAIL}`} onPress={() => void Linking.openURL(`mailto:${SUPPORT_EMAIL}`)} />
       <Button small variant="secondary" label="Conditions d’utilisation" onPress={() => router.push('/terms')} />
-      <Button label="Revenir à l’application" onPress={() => router.canGoBack() ? router.back() : router.replace('/')} />
+      {/* Page ouverte seule dans Safari (lien de l'App Store) : aucune application où revenir, l'assistance à la place. */}
+      {insidePartyFrame() || insideInstalledApp()
+        ? <Button label="Revenir à l’application" onPress={() => router.canGoBack() ? router.back() : router.replace('/')} />
+        : <Button variant="secondary" label="Assistance" href="/support" />}
     </Screen>
   );
 }

@@ -721,6 +721,22 @@ def test_round_five_group_pronos_page_is_guarded_privacy_and_consent_are_exact()
     assert "static let consentVersion = 4" in (_root() / "ios/Party/Feedback/FeedbackAI.swift").read_text(encoding="utf-8")
 
 
+def test_every_module_screen_names_its_back_button_in_french_and_safari_gets_support_not_a_dead_button():
+    """Contrôle Apple du 15.12, tour 3 : le retour d'une page ouverte depuis la connexion disait « ‹ sign-in » (le titre
+    d'un écran est le libellé du retour de l'écran suivant). CGU et confidentialité ouvertes seules dans Safari (liens de
+    l'App Store) : « Revenir à l'application » ne menait nulle part, l'assistance à la place."""
+    import re
+    layout = (_root() / "web/events/src/app/_layout.tsx").read_text(encoding="utf-8")
+    screens = re.findall(r'<Stack\.Screen name="([^"]+)" options=\{\{([^}]*)\}\}', layout)
+    assert len(screens) > 50
+    assert [n for n, opts in screens if "title:" not in opts and n != "(tabs)"] == []  # (tabs) : « Événements » (backLabel)
+    assert "name=\"sign-in\" options={{ headerShown: false, title: 'Connexion' }}" in layout
+    for page in ("terms", "privacy"):
+        text = (_root() / f"web/events/src/app/{page}.tsx").read_text(encoding="utf-8")
+        assert "{insidePartyFrame() || insideInstalledApp()\n        ? <Button label=\"Revenir à l’application\"" in text, page
+        assert ': <Button variant="secondary" label="Assistance" href="/support" />}' in text, page
+
+
 def test_round_five_listing_notes_and_checklist():
     import json
     meta = json.loads((_root() / "ios/appstore/metadata-fr.json").read_text(encoding="utf-8"))
