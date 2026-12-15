@@ -6188,7 +6188,10 @@ def admin_notice_clear(request: Request):
 # Jamais ouverts dans l'app par un lien universel : admin, TV, API, fichiers (/static-store/ compris), pages publiques de
 # l'Agenda (/d/, /agenda/), des Pronos (/prono/) et de Zicou (/zicou/), éteintes dans l'app App Store (contrôle du 26.11,
 # tour 2 ; Zicou : 15.12, tour 3).
-AASA_EXCLUDED = ("/admin*", "/tv*", "/api/*", "/static*", "/d/*", "/agenda/*", "/prono/*", "/zicou/*")
+# CGU, confidentialité et assistance ouvertes par un lien : dans Safari (bouton « Assistance »), jamais seules dans
+# l'app où « Revenir à l'application » n'aurait nulle part où revenir (contrôle Apple du 15.12, clôture).
+AASA_EXCLUDED = ("/admin*", "/tv*", "/api/*", "/static*", "/d/*", "/agenda/*", "/prono/*", "/zicou/*",
+                 "/events/terms*", "/events/privacy*", "/support*")
 
 
 @app.get("/.well-known/apple-app-site-association")

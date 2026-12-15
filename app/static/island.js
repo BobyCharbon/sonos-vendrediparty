@@ -99,7 +99,8 @@ window.Island=(()=>{
       html+=`<p class="is-invite">Invite tes amis avec le code <strong>${escape(code)}</strong><button type="button" data-is-copy aria-label="Copier le lien d’invitation">Copier le lien</button></p>`;
       if(current.is_host)html+=`<button type="button" class="is-primary" data-gact="start" ${!loaded||!current.players.length?'disabled':''}>${loaded?(current.players.length>1?'Lancer la manche':'Jouer en solo'):(loadFailed?'3D indisponible':'Préparation de la 3D…')}</button>`;
       else html+='<p>L’animateur lancera la manche.</p>';
-      html+='<small class="is-keyboard">Joystick + saut · Au clavier : flèches et espace</small>';
+      html+='<small class="is-keyboard">Joystick + saut · Au clavier : flèches et espace</small>'; // <store-cut/>
+      // <store> html+='<small class="is-keyboard">Joystick + saut</small>';
     }else if(snap.phase==='results'){
       const winner=snap.fighters.find(p=>p.pid===snap.winner);
       const result=`${snap.round}:${snap.winner}`;if(result!==lastResult){lastResult=result;fresh=true;GameAudio.play(snap.winner===snap.me?'win':'reveal');}

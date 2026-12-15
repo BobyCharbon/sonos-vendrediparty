@@ -17,7 +17,9 @@ def app_ids(monkeypatch, public_url):
     details = r.json()["applinks"]["details"]
     # Admin, Apple TV, API, fichiers (/static-store/ compris), Agenda, Pronos et Zicou publics restent dans le navigateur
     # (contrôle Apple du 26.11, tours 1 et 2 ; Zicou : 15.12, tour 3) : exclus avant « tout le reste ».
-    excluded = ["/admin*", "/tv*", "/api/*", "/static*", "/d/*", "/agenda/*", "/prono/*", "/zicou/*"]
+    # CGU, confidentialité et assistance : Safari aussi (clôture du 15.12 : seules dans l'app, rien où revenir).
+    excluded = ["/admin*", "/tv*", "/api/*", "/static*", "/d/*", "/agenda/*", "/prono/*", "/zicou/*",
+                "/events/terms*", "/events/privacy*", "/support*"]
     assert [d["components"] for d in details] == [[*({"/": x, "exclude": True} for x in excluded), {"/": "/*"}]]
     return details[0]["appIDs"]
 

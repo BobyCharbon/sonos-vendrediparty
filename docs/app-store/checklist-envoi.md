@@ -29,7 +29,8 @@ l'envoi à Apple reste un accord à part :
    Dockhand). CI rouge : la prod ne change pas ; Maintenance OFF et prévenir l'admin. Main avancé depuis origin/main
    (GitHub), jamais depuis le main local du Mac (en retard).
 5. Contrôles, prod = site de test, User-Agent « PartyStore » : `/api/features`, chaque fichier de `/static-store/`,
-   `/support`, `/events/terms?app=ios`, `/events/privacy?app=ios`. Ne jamais poser SOUVENIRS_ENABLED / COVERS_ENABLED /
+   `/support`, `/events/terms?app=ios`, `/events/privacy?app=ios`, et `/.well-known/apple-app-site-association` de la
+   prod (identifiant `GS2B6GA9JA.ch.bobycharbon.party`, exclusions /zicou, /events/terms, /events/privacy, /support…). Ne jamais poser SOUVENIRS_ENABLED / COVERS_ENABLED /
    AGENDA_ENABLED / PRONOS_ENABLED / COMPAGNON_ENABLED en prod (leurs migrations n'y sont pas).
 6. Le push sur main lance SEUL la CI TestFlight : build iPhone de l'app App Store ET build Apple TV — **ne jamais joindre
    de build tvOS à la 1.0.0**. Il lance aussi « Android → Play » (piste interne ; échoue sans SDK Android sur le Mac,
