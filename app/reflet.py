@@ -12,6 +12,7 @@ d'animateur restent dans main.py, et tout passe par le verrou unique des jeux.
 """
 import random
 
+from . import store_app
 from .masque_cards import REFLET_CARDS
 
 CHOICES = 3  # affirmations proposées à qui est devant le miroir
@@ -68,11 +69,14 @@ def start(g: dict, rng=random):
     _next_seat(g, rng)
 
 
-def _draw(S: dict, rng, k: int) -> list[int]:
-    fresh = [i for i in range(len(REFLET_CARDS)) if i not in S["used"]]
+def _draw(S: dict, rng, k: int, store=False) -> list[int]:
+    deck = list(range(len(REFLET_CARDS)))
+    if store:  # app App Store : aucune carte sur l'alcool (store_app), comme les autres banques
+        deck = store_app.clean(deck, lambda i: REFLET_CARDS[i][1])
+    fresh = [i for i in deck if i not in S["used"]]
     if len(fresh) < k:  # paquet épuisé : on le remélange
         S["used"] = []
-        fresh = list(range(len(REFLET_CARDS)))
+        fresh = deck
     picks = rng.sample(fresh, k)
     light = [i for i in fresh if REFLET_CARDS[i][0] == "leger" and i not in picks]
     if light and not any(REFLET_CARDS[i][0] == "leger" for i in picks):
@@ -92,8 +96,8 @@ def _next_seat(g: dict, rng=random):
         g["phase"] = "end"
         return
     S["seat"] = seat
-    S.update(options=_draw(S, rng, CHOICES), card=None, bet=None, votes={}, skipped=[], result=None, swapped=False,
-             electors=None)
+    S.update(options=_draw(S, rng, CHOICES, g.get("store")), card=None, bet=None, votes={}, skipped=[], result=None,
+             swapped=False, electors=None)
     g["phase"] = "pick"
     g["round"] = g.get("round", 0) + 1
 
@@ -138,7 +142,7 @@ def swap(g: dict, gid: str, lead: bool, rng=random):
         raise RefletError("Pas maintenant")
     if S["swapped"]:
         raise RefletError("Une seule fois par tour")
-    S.update(options=_draw(S, rng, CHOICES), swapped=True)
+    S.update(options=_draw(S, rng, CHOICES, g.get("store")), swapped=True)
 
 
 def vote(g: dict, gid: str, yes):

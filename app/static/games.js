@@ -397,7 +397,8 @@ const GAME_RULES = {
     </ol>
     <p>Un joueur éliminé ne parle plus et ne vote plus… et ne révèle rien !</p>
     <h3>Le Fantôme démasqué</h3>
-    <p>S'il est éliminé, il a une dernière chance : deviner le mot des civils. S'il trouve (accents et majuscules ignorés), il gagne seul la partie.</p>
+    <p>S'il est éliminé, il a une dernière chance : deviner le mot des civils. S'il trouve (accents et majuscules ignorés), il gagne seul la partie.</p> <!-- store-cut -->
+    <!-- <store> <p>S'il est éliminé, il a une dernière chance : choisir le mot des civils parmi 6 propositions. S'il trouve le bon, il gagne seul la partie.</p> -->
     <h3>Fin de la partie</h3>
     <ul>
       <li>Les <b>civils gagnent</b> quand tous les intrus et le Fantôme sont éliminés.</li>

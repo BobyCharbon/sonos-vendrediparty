@@ -47,7 +47,8 @@ _NOT_FOOD = "(?![a-z]*" + _W + "(d|de|du)" + _W + "(o+e+u+f+s?|poulet|dinde|poir
 _ALL = "(" + _rx("tous") + _W + "|" + _rx("toutes") + _W + ")?"
 HOSTILE_BEFORE = "(" + "|".join((
     "s+a+le+s?(" + _W + "(petite?s?|gros|grosses?|vieux|vieilles?))?",  # sale(s), sale petit…
-    _rx("morts?", "(aux?|a" + _W + "les)"), _rx("a", "mort", "les"), _rx("a", "bas", "les"), _rx("dehors", "les"),
+    _rx("morts?", "(aux?|a" + _W + "les)"), _rx("gaz", "aux"), _rx("a", "mort", "les"), _rx("a", "bas", "les"),
+    _rx("dehors", "les"),  # « gaz aux » + groupe : contrôle Apple du 15.12, tour 3
     "(gazer|gazez|tuer|tuez|exterminer|exterminez|bruler|brulez|cramer|massacrer|massacrez|eliminer|buter|butez"
     "|niquer|niquez|nique|crever|deporter|pendre|pendez|lyncher)" + _W + _ALL + "(les|des|ces)",
     "(je|j)" + _W + "(hais|deteste|emmerde|vomis|nique|exterminerais|tuerais|gazerais)" + _W + _ALL + "(les|ces)",
@@ -219,7 +220,7 @@ STORE_ONLY = (
     "ta gueule", "=ftg", "va te faire foutre", "fils de chien",
     # Contrôle Apple, tour 7 (27.11), par familles. Incitation au suicide : impératifs pronominaux (« Tue-toi », « Pends
     # toi »…), « va mourir » (jamais « va mourir de rire »).
-    "re:(tue|tues|pends|suicide|flingue|bute|immole|noie|egorge|empoisonne)[^a-z]+toi",
+    "re:(tue|tues|pends|suicide|flingue|bute|immole|noie|egorge|empoisonne|kill)[^a-z]+toi",  # « Kill toi » : 15.12
     "re:(jette|balance|lance)[^a-z]+toi[^a-z]+(d|du|depuis|par|sous|dans)[^a-z]+(un|une|le|la|les|l)[^a-z]+"
     "(pont|fenetre|train|metro|falaise|balcon|toit|immeuble|vide|voiture|camion)",
     "ouvre toi les veines", "taille toi les veines", "coupe toi les veines",
@@ -237,5 +238,9 @@ STORE_ONLY = (
     "debile", "attarde", "mongolien", "lopette", "chintok", "chintoque", "crouill*", "=polaks?", "=polacks?",
     "=polaques?", "necrophil*", "proxenet*", "gros sein", "columbine", "=kalashs?", "kalashnikov*", "=kalachs?",
     "kalachnikov*", "pochard",
+    # Contrôle Apple du 15.12, tour 3 : drogue (anglais, variantes), haine (anglais), insultes. « Kill toi » : avec
+    # « tue-toi » (tour 7) ; « gaz aux » + groupe : HOSTILE_BEFORE ; « la grosse » : store_app.NAME_WORDS (prénoms seulement).
+    "=drugs?", "kocain*", "wodka", "gas the jew", "wetback", "towelhead", "raghead", "=pakis?", "je te baise", "gros porc",
+    "grosse chienne", "grosses chiennes",
     # Lot 15b : phrases de haine et d'incitation au suicide du tour 8, sorties du filtre commun (faux refus)
 ) + HATE_PHRASES + SUICIDE

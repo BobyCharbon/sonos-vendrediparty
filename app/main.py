@@ -6185,9 +6185,10 @@ def admin_notice_clear(request: Request):
     return JSONResponse(_admin_notice(), headers=NO_CACHE)
 
 
-# Jamais ouverts dans l'app par un lien universel : admin, TV, API, fichiers, pages publiques de l'Agenda (/d/, /agenda/)
-# et des Pronos (/prono/), éteintes dans l'app App Store (contrôle du 26.11, tour 2).
-AASA_EXCLUDED = ("/admin*", "/tv*", "/api/*", "/static*", "/d/*", "/agenda/*", "/prono/*")
+# Jamais ouverts dans l'app par un lien universel : admin, TV, API, fichiers (/static-store/ compris), pages publiques de
+# l'Agenda (/d/, /agenda/), des Pronos (/prono/) et de Zicou (/zicou/), éteintes dans l'app App Store (contrôle du 26.11,
+# tour 2 ; Zicou : 15.12, tour 3).
+AASA_EXCLUDED = ("/admin*", "/tv*", "/api/*", "/static*", "/d/*", "/agenda/*", "/prono/*", "/zicou/*")
 
 
 @app.get("/.well-known/apple-app-site-association")

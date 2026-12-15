@@ -114,7 +114,7 @@ C5 = [
 STILL_PASSING = {
     "Cooke", "Rhuum",  # lettre doublée au milieu d'un mot (Shoot ; Cooke : nom de famille)
     "Porro", "Blunt", "Dope", "Molly", "Acid", "Un Malibu", "Une Suze", "Un Get", "Une Corona",
-    "Une Orval", "Déchiré", "Un taz", "Un buvard", "Des Gitanes", "Une mise en jeu de 10 francs", "Une cagnotte",
+    "Une Orval", "Déchiré", "Un taz", "Un buvard", "Une mise en jeu de 10 francs", "Une cagnotte",  # Gitanes : 15.12 tour 3
     "Gratter un Millionnaire", "Oussama", "ISIS", "Isis", "Toubab", "Pédale", "Autiste",
     "Turlute", "Bander", "Fist", "Pipe", "Escort", "Une capote", "69", "420", "Paris sur le match", "Shoot", "Ale",
     "Stout", "Lines", "Pills", "Smoke", "Odds", "Butt", "Retard", "Die", "Allah akbar",

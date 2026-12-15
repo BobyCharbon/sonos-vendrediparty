@@ -261,10 +261,11 @@ function Gate() {
         <Stack.Screen name="announcements" options={{ title: 'Annonces admin' }} />
       </Stack.Protected>
       <Stack.Protected guard={!!session && !active}>
-        <Stack.Screen name="welcome" options={{ headerShown: false }} />
+        <Stack.Screen name="welcome" options={{ headerShown: false, title: 'Bienvenue' }} />
       </Stack.Protected>
       <Stack.Protected guard={!session}>
-        <Stack.Screen name="sign-in" options={{ headerShown: false }} />
+        {/* Titre = libellé du retour d'une page ouverte d'ici (« ‹ Connexion », jamais « ‹ sign-in »). */}
+        <Stack.Screen name="sign-in" options={{ headerShown: false, title: 'Connexion' }} />
       </Stack.Protected>
       <Stack.Protected guard={!!session}>
         <Stack.Screen name="account" options={{ headerShown: false, title: 'Réglages' }} />

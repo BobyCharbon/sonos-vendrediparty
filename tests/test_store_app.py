@@ -328,17 +328,53 @@ def test_every_game_of_the_app_draws_nothing_about_drinking_and_the_web_keeps_it
         "quiz": [" ".join([q["q"], q["a"], *q["w"]]) for t in THEMES for q in BANK.get(t, [])],
     }
     banks["masque"] = [c[2] for c in MASQUE_CARDS]  # tour 2 : « si c'était une boisson ? » (deck filtré dans l'app)
+    # 15.12, tour 3 : Le Reflet et Qui es-tu vraiment ? filtrés aussi (« ramène tout le monde à la maison »).
+    banks["reflet"] = [c[1] for c in REFLET_CARDS]
+    banks["psy"] = [" ".join([q[0], *q[1]]) for q in psy.PERSONALITY + psy.LOGIC]
     for kind, bank in banks.items():
         shown = store_app.clean(bank)
         assert len(shown) > len(bank) // 2, kind  # le filtre n'a pas vidé la banque (sinon clean rendrait tout)
         assert not [t for t in shown if store_app.drinky(t)], kind
-    # Banques non filtrées (Reflet, Qui es-tu vraiment ?) : propres telles quelles.
-    for kind, bank in (("reflet", REFLET_CARDS),
-                       ("psy", [getattr(psy, a) for a in dir(psy) if a.isupper()])):
-        assert not [t for t in _texts(bank) if store_app.drinky(t)], kind
+    assert len(store_app.clean(banks["psy"][:len(psy.PERSONALITY)])) >= psy.PERSONALITY_COUNT
+    # Textes de Qui es-tu vraiment ? montrés sans filtre (profils…) : propres tels quels.
+    shown = [getattr(psy, a) for a in dir(psy) if a.isupper() and a not in ("PERSONALITY", "LOGIC")]
+    assert not [t for t in _texts(shown) if store_app.drinky(t)]
     # Le web garde ses jeux à boire et leurs textes (rien n'a changé pour lui).
     assert {"pyramid", "never", "whoof", "roulette", "beerpong", "biskit", "purity"} <= set(games.GAMES)
     assert any(store_app.drinky(q) for q in games.NEVER_AWKWARD) and any(store_app.drinky(q) for q in debate.THEMES["wtf"][1] + debate.THEMES["light"][1])
+
+
+def test_tobacco_brands_and_two_cards_of_the_third_round_are_never_drawn_in_the_app():
+    """Contrôle Apple du 15.12, tour 3 : Gitanes, Gauloises, Marlboro (DRINK_RE et sa copie de l'écran) ; deux cartes qui
+    supposent l'ivresse (STORE_EXCLUDE, formes précises)."""
+    for text in ("Un paquet de Gitanes", "Des Gauloises", "Une Marlboro", "Quelle soirée étudiante est restée dans les annales ?",
+                 "C'est souvent moi qui ramène tout le monde à la maison en fin de soirée."):
+        assert store_app.drinky(text), text
+    for text in ("Marlborough", "Une gitane", "Quelle victoire est restée dans les annales ?", "Je rentre à la maison"):
+        assert not store_app.drinky(text), text
+    ts = (_root() / "web/events/src/lib/storeEvents.ts").read_text(encoding="utf-8")
+    for word in (r"\\bgitanes\\b", r"\\bgauloises\\b", r"\\bmarlboros?\\b"):
+        assert f"'{word}'" in ts, word
+
+
+def test_le_reflet_and_qui_es_tu_vraiment_draw_through_the_app_filter():
+    """Contrôle Apple du 15.12, tour 3 : dans une partie de l'app, Le Reflet et Qui es-tu vraiment ? tirent leurs cartes
+    par le filtre des banques ; une partie du web déjà lancée est refusée à l'app ; le web garde ses cartes."""
+    from app import psy, reflet
+    from app.masque_cards import REFLET_CARDS
+    card = next(i for i, c in enumerate(REFLET_CARDS) if "ramène tout le monde à la maison" in c[1])
+    rng = random.Random(3)
+    seen = set()
+    for _ in range(300):
+        seen.update(reflet._draw({"used": []}, rng, reflet.CHOICES, True))
+    assert card not in seen and len(seen) > 140
+    assert any(card in reflet._draw({"used": []}, rng, reflet.CHOICES) for _ in range(500))  # le web garde sa carte
+    g = {"players": [{"id": "a"}], "store": True}
+    psy.start(g, rng)
+    assert len(g["psy"]["questions"]) == psy.PERSONALITY_COUNT + psy.LOGIC_COUNT
+    assert not [q for q in g["psy"]["questions"] if store_app.drinky(" ".join([q["text"], *(o["text"] for o in q["options"])]))]
+    assert store_app.refused({"type": "reflet", "phase": "pick", "options": {}})
+    assert not store_app.refused({"type": "reflet", "phase": "lobby", "options": {}})
 
 
 def test_phrases_found_by_the_judges_are_never_drawn_in_the_app():
@@ -392,6 +428,24 @@ def test_names_accepted_until_the_apple_control_of_15_12_are_refused_in_the_app_
     for word in ("pi[ñn]a[ -]?colada", "mescal", r"\\bcalvas?\\b", "sizzurp", r"\\bteuchis?\\b", r"\\boinjs?\\b",
                  r"\\bcokeurs?\\b", r"\\bcokeuses?\\b"):
         assert f"'{word}'" in ts, word
+
+
+CONTROL_1512_T3 = ("Drugs", "Drug", "Kocaïne", "Wodka", "Gas the Jews", "Gaz aux juifs", "Wetback", "Towelhead", "Raghead",
+                   "Paki", "Kill toi", "Je te baise", "Grosse chienne", "Gros porc", "Julie la grosse")
+
+
+def test_names_of_the_third_round_of_the_apple_control_of_15_12_are_refused_in_the_app_only():
+    """Contrôle Apple du 15.12, tour 3 : ces prénoms passaient encore dans les jeux de l'app. Refusés à l'entrée et, venus
+    du web, montrés « Joueur N » ; le web ne change pas. Mot ou expression entière seulement."""
+    for name in CONTROL_1512_T3 + ("Gas the jew", "Gaz aux arabes", "Kill-toi", "Gros porcs", "Grosses chiennes",
+                                   "La grosse Julie", "Pakis", "Wódka", "DRUGS"):
+        assert main.name_refusal(name, True) and store_app.name_refused(name), name
+        assert main.name_refusal(name, False) == "", name
+    for name in ("Julie", "Julie Grosse", "Legros", "Le Gros", "Lagrosse", "La Grossesse", "Pakistan", "Paquita", "Pakito",
+                 "Gaspard", "Gaz", "Drago", "Drugeon", "Killian", "Porcher", "Chienne", "Wodkins"):
+        assert main.name_refusal(name, True) == "" and not store_app.name_refused(name), name
+    # « la grosse » : prénoms seulement (« la grosse caisse » reste une réponse permise).
+    assert games.shown_text("Je joue de la grosse caisse", "answer", store=True) == "Je joue de la grosse caisse"
 
 
 def test_new_music_party_codes_have_six_digits_and_old_four_digit_codes_still_work(monkeypatch):
@@ -668,6 +722,22 @@ def test_round_five_group_pronos_page_is_guarded_privacy_and_consent_are_exact()
     from app import ai_feedback
     assert ai_feedback.CONSENT_VERSION >= 4
     assert "static let consentVersion = 4" in (_root() / "ios/Party/Feedback/FeedbackAI.swift").read_text(encoding="utf-8")
+
+
+def test_every_module_screen_names_its_back_button_in_french_and_safari_gets_support_not_a_dead_button():
+    """Contrôle Apple du 15.12, tour 3 : le retour d'une page ouverte depuis la connexion disait « ‹ sign-in » (le titre
+    d'un écran est le libellé du retour de l'écran suivant). CGU et confidentialité ouvertes seules dans Safari (liens de
+    l'App Store) : « Revenir à l'application » ne menait nulle part, l'assistance à la place."""
+    import re
+    layout = (_root() / "web/events/src/app/_layout.tsx").read_text(encoding="utf-8")
+    screens = re.findall(r'<Stack\.Screen name="([^"]+)" options=\{\{([^}]*)\}\}', layout)
+    assert len(screens) > 50
+    assert [n for n, opts in screens if "title:" not in opts and n != "(tabs)"] == []  # (tabs) : « Événements » (backLabel)
+    assert "name=\"sign-in\" options={{ headerShown: false, title: 'Connexion' }}" in layout
+    for page in ("terms", "privacy"):
+        text = (_root() / f"web/events/src/app/{page}.tsx").read_text(encoding="utf-8")
+        assert "{insidePartyFrame() || insideInstalledApp()\n        ? <Button label=\"Revenir à l’application\"" in text, page
+        assert ': <Button variant="secondary" label="Assistance" href="/support" />}' in text, page
 
 
 def test_round_five_listing_notes_and_checklist():

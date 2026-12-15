@@ -22,6 +22,8 @@ export const DRINK_RE = new RegExp(
     'happy hour','after-?work','\\bpintes?\\b','oktoberfest','ti-?punch','binouze','pub crawl','margarita','\\bshooters?\\b','\\bricard\\b','heineken','chicha','narguil[ée]','\\bvapot','\\bvape\\b','\\bpuffs?\\b','\\bj[äa]ger\\b','\\bpils\\b','\\bipa\\b','verknipt','asbak',
     // Ajoutés le 15.12 (contrôle Apple : prénoms des jeux de l'app), aucune question des banques en plus.
     'pi[ñn]a[ -]?colada','mescal','\\bcalvas?\\b','sizzurp','\\bteuchis?\\b','\\boinjs?\\b','\\bcokeurs?\\b','\\bcokeuses?\\b',
+    // Tabac (contrôle Apple du 15.12, tour 3) ; « Marlborough » passe.
+    '\\bgitanes\\b','\\bgauloises\\b','\\bmarlboros?\\b',
   ]
     // `\b` de JS ne connaît que l'ASCII : « saké », « bourré » passaient, « buée » ou « barème » étaient pris. Bornes
     // Unicode comme le \b de Python (contrôle Apple tour 6). Jamais de lookbehind : iOS 16.0–16.3 le refuse (écran blanc).
