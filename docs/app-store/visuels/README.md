@@ -10,7 +10,8 @@ Discussions, Réglages), jamais l'onglet Musique (il n'existe qu'après un code 
 Jamais à l'écran : onglet Musique, bar, boisson, emoji 🍻🍺🥃🍸🍹🍷, jeu caché de l'app (`HIDDEN_GAMES` d'app/store_app.py :
 Casino, Blackjack, Beer pong, Biskit, Purify, Pyramide, Je n'ai jamais, Qui de nous ?, Roulette, Tu me connais ?, Le Masque),
 Zicou, Agenda, Pronos, confettis, Souvenirs, couverture IA, « ✨ IA » de la fiche, prénom tapé librement dans un jeu
-(prénoms de la liste `PLAYER_NAMES` ou « Joueur N »), prix de l'app, logo Apple. Icône de l'app reprise telle quelle (`ios/Party/Assets.xcassets/AppIcon.appiconset/icon-1024.png`).
+(captures du 28.11 : prénoms de la liste `PLAYER_NAMES`, abandonnée le 30.11 : les invités tapent leur prénom ;
+ captures des jeux 03 et 09 À REFAIRE sur le nouveau build), prix de l'app, logo Apple. Icône de l'app reprise telle quelle (`ios/Party/Assets.xcassets/AppIcon.appiconset/icon-1024.png`).
 
 Repris le 29.11 (relecture du 28.11) :
 - données : karaoké de « Créer avec l'IA » le samedi 9 janvier (plus le 12.12 de la soirée de Zoé), sans « 20 places »

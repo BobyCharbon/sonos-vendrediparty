@@ -233,7 +233,7 @@ après la fusion de fix-143 » veut dire désormais : depuis main après la fusi
       - [ ] captures 6,9" et Duo REFAITES sur le nouveau build App Store (barre à 4 onglets, 09 = Méninges ou la Salle
             de jeux, données fictives, aucune boisson) ; ancienne vidéo d'aperçu SUPPRIMÉE dans App Store Connect
             (aucune nouvelle vidéo) ; vérifier qu'aucune ancienne image ne reste en ligne ;
-      - [ ] guide PDF joint = celui du 28.11 (régénéré depuis la partie B après le contrôle du 28.11) ; notes recopiées (3977 caractères ; 3991 depuis le tour 7 du 27.11 ; 3969 depuis le contrôle du 28.11, marge gardée) ;
+      - [ ] guide PDF joint = celui du **15.12** (régénéré depuis la partie B après le contrôle du 14.12) ; notes recopiées (3977 caractères ; 3991 depuis le tour 7 du 27.11 ; 3969 depuis le contrôle du 28.11 ; **3946 depuis le 15.12**, prénoms tapés) ;
       - [ ] clé `storage_secret_key` AJOUTÉE par l'admin dans le coffre de prod (contrôle : `private.chat_files_gc_runs`) ;
       - [ ] dépôt GitHub `BobyCharbon/sonos-vendrediparty` passé en PRIVÉ (ou `GITHUB_REPO` sur un dépôt privé à part) ;
       - [ ] nouveau build iPhone : la politique native (`SignInView.swift`) est celle du 26.11, mot pour mot la page web.
@@ -287,9 +287,9 @@ après la fusion de fix-143 » veut dire désormais : depuis main après la fusi
 - [ ] **Contrôle Apple, tour 2 (26.11) — LE JOUR DE L'ENVOI**, dans cet ordre :
       - [ ] se connecter avec **Apple-test** ET **Apple-test 2** (app TestFlight du build choisi) ; « Demandes (1) » visible
             chez Apple-test ;
-      - [ ] dates de la démo : « Soirée démo Vendredi Party » le **12.12** (encore à venir), demande de message
-            d'Apple-test 2 purgée vers le **20.12** (30 jours sans réponse) : si l'envoi glisse près de ces dates,
-            REFAIRE la soirée (nouvelle date) et la demande avant d'envoyer ;
+      - [ ] dates de la démo : la soirée du **12.12** est PASSÉE et la demande d'Apple-test 2 serait purgée vers le
+            **20.12** : `2026-12-15-demo-redate-apply.sql` les remet à neuf (soirée à 28 jours, demande datée du jour) ;
+            le jour de l'envoi, le rejouer avec `--force` si la soirée est à moins de 14 jours ;
       - [ ] dépôt GitHub passé en **PRIVÉ** (ou `GITHUB_REPO` sur un dépôt privé à part) ;
       - [ ] App Privacy : les **17 types** du manifeste cochés (Search History compris), ni plus ni moins (§ 6 et `ios/appstore/app-store-connect.md` § 5) ;
       - [ ] clé `storage_secret_key` ajoutée dans le coffre Supabase de prod (contrôle : une ligne dans
@@ -308,7 +308,7 @@ après la fusion de fix-143 » veut dire désormais : depuis main après la fusi
       - [ ] fonctions **send-push** ET **send-web-push** redéployées (dernière version de develop / main) ;
       - [ ] avant toute archive locale : `xcodegen` dans `ios/` (sinon le projet Xcode garde l'ancien manifeste et les
             anciens fichiers) ;
-      - [ ] notes (3969 caractères) recopiées dans App Store Connect = `ios/appstore/review-notes.txt` ; guide PDF du
+      - [ ] notes (3946 caractères depuis le 15.12) recopiées dans App Store Connect = `ios/appstore/review-notes.txt` ; guide PDF du
             tour 2 joint (B4.4 sans sous-liste, « Mes amis dans Party », Activité en direct facultative, Pot commun aux
             moyens de paiement cachés par défaut, « Signaler le groupe », Souvenirs dans « Not in this version »).
 - [ ] **Contrôle Apple, tour 3 (26.11, textes de soumission)** :
@@ -392,7 +392,7 @@ après la fusion de fix-143 » veut dire désormais : depuis main après la fusi
 - [ ] **Sign-in required** : coché.
 - [ ] **User name** : `+41 79 000 09 99` (compte « Apple-test »).
 - [ ] **Password** : le code fixe à 6 chiffres (Supabase prod › Authentication › Phone › Test OTP). **Jamais dans le dépôt.**
-- [ ] **Notes** : la partie A de `notes-for-review.md` (3969 caractères, contrôle Apple tour 5, limite 4 000 ; = `ios/appstore/review-notes.txt`). La recopier aussi dans
+- [ ] **Notes** : la partie A de `notes-for-review.md` (3946 caractères depuis le 15.12, limite 4 000 ; = `ios/appstore/review-notes.txt`). La recopier aussi dans
       `ios/appstore/review-notes.txt` avant d'utiliser `tools/appstore_submit.py` (il envoie ce fichier), puis lancer
       `.venv/bin/python -m pytest -q tests/test_ios_app.py -p no:cacheprovider` (la partie A contient les mots exigés).
 - [ ] **Pronos, Agenda, compagnon : PAS dans cette version** (jamais ouverts par ce build, quoi que dise le serveur) : les notes le disent (« Not in this version »),
