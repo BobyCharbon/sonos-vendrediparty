@@ -273,9 +273,11 @@ après la fusion de fix-143 » veut dire désormais : depuis main après la fusi
       - [ ] Musique : la partie A et B4.15 PROPOSENT à Apple de lancer une soirée sur demande (« we run one on request »,
             code envoyé seulement dans la réponse App Review, jamais dans les notes) : pendant toute la revue, l'admin doit
             pouvoir lancer une soirée Musique (Sonos) et répondre dans l'heure ; sinon retirer cette phrase et régénérer le PDF ;
-      - [ ] 2.5.19 : la partie A et B5 disent que le code de Zicou (companion) et le panneau des cartes secrètes de la
-            Pyramide sont dans le binaire, jamais ouverts (`zicouBuild`, `storeLocked`) ; Pronos, Agenda, Souvenirs non
-            compilés (`#if BETA`). Si le build choisi change cela (ex. Zicou passé sous `#if BETA`), corriger ce texte ;
+      - [ ] 2.5.19 : B5 dit que Pronos, Agenda, Souvenirs, Zicou (companion), le panneau des cartes secrètes de la
+            Pyramide et l'écran du Purify Test ne sont pas compilés dans ce build (15.12 : Zicou sous `#if BETA`, cartes
+            sous `#if BETA || E2E_HOOKS`, plus de `zicouBuild`) ; la partie A dit Pronos, Agenda, companion, Souvenirs « Not in
+            this version ». Si le build
+            choisi change cela, corriger ce texte ;
       - [ ] 4.7.4 : un seul lien universel (`?tab=games`) gardé, aucun `?tab=games&open=<jeu>` dans le code ; le jour où il
             existe, mettre un lien par jeu dans B4.14 ;
       - [ ] notes : l'extension s'appelle « Party ! » dans le menu Partager (`PARTY_DISPLAY_NAME`), « Partager dans Party »
