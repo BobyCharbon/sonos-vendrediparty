@@ -241,6 +241,6 @@ STORE_ONLY = (
     # Contrôle Apple du 15.12, tour 3 : drogue (anglais, variantes), haine (anglais), insultes. « Kill toi » : avec
     # « tue-toi » (tour 7) ; « gaz aux » + groupe : HOSTILE_BEFORE ; « la grosse » : store_app.NAME_WORDS (prénoms seulement).
     "=drugs?", "kocain*", "wodka", "gas the jew", "wetback", "towelhead", "raghead", "=pakis?", "je te baise", "gros porc",
-    "grosse chienne",
+    "grosse chienne", "grosses chiennes",
     # Lot 15b : phrases de haine et d'incitation au suicide du tour 8, sorties du filtre commun (faux refus)
 ) + HATE_PHRASES + SUICIDE

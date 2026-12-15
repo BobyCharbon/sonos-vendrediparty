@@ -336,6 +336,9 @@ def test_every_game_of_the_app_draws_nothing_about_drinking_and_the_web_keeps_it
         assert len(shown) > len(bank) // 2, kind  # le filtre n'a pas vidé la banque (sinon clean rendrait tout)
         assert not [t for t in shown if store_app.drinky(t)], kind
     assert len(store_app.clean(banks["psy"][:len(psy.PERSONALITY)])) >= psy.PERSONALITY_COUNT
+    # Textes de Qui es-tu vraiment ? montrés sans filtre (profils…) : propres tels quels.
+    shown = [getattr(psy, a) for a in dir(psy) if a.isupper() and a not in ("PERSONALITY", "LOGIC")]
+    assert not [t for t in _texts(shown) if store_app.drinky(t)]
     # Le web garde ses jeux à boire et leurs textes (rien n'a changé pour lui).
     assert {"pyramid", "never", "whoof", "roulette", "beerpong", "biskit", "purity"} <= set(games.GAMES)
     assert any(store_app.drinky(q) for q in games.NEVER_AWKWARD) and any(store_app.drinky(q) for q in debate.THEMES["wtf"][1] + debate.THEMES["light"][1])
@@ -434,8 +437,8 @@ CONTROL_1512_T3 = ("Drugs", "Drug", "Kocaïne", "Wodka", "Gas the Jews", "Gaz au
 def test_names_of_the_third_round_of_the_apple_control_of_15_12_are_refused_in_the_app_only():
     """Contrôle Apple du 15.12, tour 3 : ces prénoms passaient encore dans les jeux de l'app. Refusés à l'entrée et, venus
     du web, montrés « Joueur N » ; le web ne change pas. Mot ou expression entière seulement."""
-    for name in CONTROL_1512_T3 + ("Gas the jew", "Gaz aux arabes", "Kill-toi", "Gros porcs", "La grosse Julie", "Pakis",
-                                   "Wódka", "DRUGS"):
+    for name in CONTROL_1512_T3 + ("Gas the jew", "Gaz aux arabes", "Kill-toi", "Gros porcs", "Grosses chiennes",
+                                   "La grosse Julie", "Pakis", "Wódka", "DRUGS"):
         assert main.name_refusal(name, True) and store_app.name_refused(name), name
         assert main.name_refusal(name, False) == "", name
     for name in ("Julie", "Julie Grosse", "Legros", "Le Gros", "Lagrosse", "La Grossesse", "Pakistan", "Paquita", "Pakito",
