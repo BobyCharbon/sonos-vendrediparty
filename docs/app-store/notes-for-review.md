@@ -10,7 +10,7 @@
 >
 > Données à préparer en PRODUCTION (le coordinateur s'en charge ; les notes y renvoient sous CES noms exacts) :
 > 1. Événement **« Soirée démo »** (organisé par un admin), **sur invitation** (le bar est caché dans l'app App Store, point 2),
->    date fixée dans 2 à 3 semaines, lieu fictif, Apple-test **invité** (et de préférence déjà noté **Présent**,
+>    redaté par un fichier SQL à environ 4 semaines après l'envoi (le guide ne donne aucune date : « upcoming », « À venir »), lieu fictif, Apple-test **invité** (et de préférence déjà noté **Présent**,
 >    billet remis). Contrôle Apple, tour 2 (26.11) : **prix et covoiturage restent ÉTEINTS** sur la démo (B2 et B4.9 le
 >    disent) ; les **Billets QR sont ALLUMÉS** sur la Soirée démo par le nettoyage de la démo (tour 2), SANS billet
 >    remis (le nettoyage n'en remet aucun) : B2, B4.10 et la partie A disent à Apple de répondre **Présent** puis de se
@@ -25,7 +25,8 @@
 > 4 bis. Discussions v2 (18.11) : un **second compte de démo « Apple-test 2 »** (autre numéro à code fixe, Supabase › Test
 >    OTP ; numéro dans ce guide exporté, code dans App Store Connect, jamais dans le dépôt), profil complet, CGU acceptées,
 >    **aucun groupe ni événement privé en commun** avec Apple-test, et **une demande de message en attente** d'Apple-test 2
->    vers Apple-test (texte neutre : « Salut, on s'est croisés à la soirée démo ? »). Apple voit ainsi « Demandes (1) ».
+>    vers Apple-test (texte neutre : « Salut, on s'est croisés à la soirée démo ? »), recréée le jour de l'envoi (une demande
+>    sans réponse est effacée au bout de 30 jours). Apple voit ainsi « Demandes (1) ».
 > 5. Recommandé : **« Démo Apple · Sondage »** (organisé par un admin, Apple-test invité, « Date à définir », 3 créneaux).
 > 6. Pendant toute la revue : valider vite toute proposition d'Apple-test (bandeau « … attend ta validation »), garder l'IA
 >    sous son plafond mensuel, AUCUNE mise en prod ni maintenance (24-48 h).
@@ -33,14 +34,14 @@
 >    « Bloquer » masque aussitôt les messages et prévient les modérateurs ; aucun jeu à boire, aucune gorgée, aucun mode Hot / Mix
 >    ni bar dans l'app App Store (refus 1.4.3, 25.11, `app/store_app.py`) ; CGU « 18 ans et plus ». Si l'une manque en prod : corriger ce
 >    texte avant l'envoi (Apple compare les notes et l'app).
-> 8. Copier la **partie A** dans App Store Connect › App Review Information › **Notes** (3969 caractères, limite 4 000 ; 28.11 : contrôle Apple à 5 angles, marge gardée) ET
+> 8. Copier la **partie A** dans App Store Connect › App Review Information › **Notes** (3946 caractères, limite 4 000 ; 15.12 : contrôle Apple du 14.12, prénoms des jeux du 30.11, marge gardée) ET
 >    dans `ios/appstore/review-notes.txt` (même texte) (c'est ce fichier que `tools/appstore_submit.py` envoie ; la partie A garde tous
 >    les mots exigés par `tests/test_ios_app.py::test_review_notes_describe_every_big_feature_delivered_by_the_web`).
 > 9. Exporter la **partie B** en PDF (sans cet encadré) et la joindre dans App Review Information › **Attachment**.
 
 ---
 
-## PART A — Text for the "Notes" field (3,969 characters, limit 4,000)
+## PART A — Text for the "Notes" field (3,946 characters, limit 4,000)
 
 ```text
 ABOUT
@@ -59,10 +60,10 @@ TRY IT
 4. Games > "Créer une salle" > Quiz, or Méninges.
 
 NATIVE (4.2)
-Tab bar, SwiftUI Settings, Discussions, Groups, event chat, "Ton avis", AI assistant, "Pot commun", "Mes amis dans Party". Push (switch per type), Wallet, QR scan, Calendar, Contacts (optional, hashed), dictation. Share sheet > "Party !": event from a link.
+Tab bar, SwiftUI Settings, Discussions, Groups, event chat, "Ton avis", AI assistant, "Pot commun", "Mes amis dans Party". Push, Wallet, QR scan, Calendar, Contacts (optional, hashed). Share extension: event from a link.
 
 WEB CONTENT (2.5.2)
-Events and Games: our site in a WKWebView. Other sites: Safari. Games > Code: 4 digits = a game; 6 digits = a host's music party: a Music tab appears until you leave (Leave, party ended, new code); needs the host's Sonos; we run one on request; optional Live Activity for your song. Not in this version (would need a new review): Pronos, Agenda, companion, Souvenirs. Other code in the binary is never opened by this build (2.5.19): see B5.
+Events and Games: our site in a WKWebView. Other sites: Safari. Games > Code: 4 digits = a game; 6 digits = a host's music party (Music tab until you leave; needs the host's Sonos; we run one on request; optional Live Activity for your song). Not in this version (would need a new review): Pronos, Agenda, companion, Souvenirs. Other code in the binary is never opened by this build (2.5.19): see B5.
 
 EVENTS
 Links for one person or "Plusieurs"; guests make and stop own links. Not public: a guest's guest waits ("… attend ton accord"). Date poll. Calendar feed. Carpool (no money), QR ticket + Wallet: organiser options. Groups: "Inviter" > "Le lien du groupe" (WhatsApp, Copier, Autre, QR). Events need sign-in (nickname ≤ 12 characters); games need none. Updates live; tap a name to open the profile; each answer shows its time. Admins: "Nouveau compte", announcement or maintenance.
@@ -71,13 +72,13 @@ PAYMENTS (3.1.3(e))
 Party never sells, holds or moves money. Events: organiser's own Revolut/Twint/IBAN, ticketing link (Safari) or on site. Confirmed guests get a QR entry ticket for the real event; nothing digital is sold or unlocked. "Pot commun": "Présent" at an event with a pot (or marked so) adds you; leave it in Settings; auto-added members' payment details stay hidden until they pick "Montrer mes moyens de paiement dans ce pot"; "Rembourser" shows them; "Signaler" on expenses and receipts.
 
 DISCUSSIONS (1.2)
-Event chats: guests coming ("Présent"/"Peut-être") and organisers only. DMs only with a real link (shared group or event); others send a message request: one text, no photo/link/number: "Accepter / Supprimer / Bloquer / Signaler". "Demandes de message" in Settings. "Nouveau message": real links, search by name; 2+ people: private group, not read by admins. Terms first, word filter, "Signaler" on each message; "Bloquer": messages from a blocked person disappear at once, moderators alerted. Reports: ≤ 24 h. Demo "Apple-test 2" (+41 79 000 00 01, same code): sender side. Contact: support@vendrediparty.ch.
+Event chats: "Présent"/"Peut-être" guests and organisers only. DMs only with a real link (shared group or event); others send a message request: one text, no photo/link/number: "Accepter/Supprimer/Bloquer/Signaler". "Demandes de message" in Settings. "Nouveau message": real links, search by name; 2+ people: private group, not read by admins. Terms first, word filter, "Signaler" on each message; "Bloquer": messages from a blocked person disappear at once, moderators alerted. Reports: ≤ 24 h. Demo "Apple-test 2" (+41 79 000 00 01, same code): sender side. Contact: support@vendrediparty.ch.
 
 AI (5.1.2(i))
 "Avec l'IA", "Ton avis" and receipts go to Anthropic (Claude) only after "J'accepte" (withdraw in Settings).
 
 GAMES (18+)
-No drinking games: quiz, card, word, 3D games; points only; first-party. No gambling, purchase, prize. Players first tick "J'ai 18 ans ou plus et j'accepte les conditions" (server-checked; "Plus tard": Méninges only); no typed text shown: names from a list or "Joueur N", answers picked; Tu me connais ?/Le Masque gone. Leave anytime; host bans.
+No drinking games; points only; first-party; no gambling, purchase, prize. Players first tick "J'ai 18 ans ou plus et j'accepte les conditions" (server-checked; "Plus tard": Méninges only). Name: account nickname or a guest's typed first name, server-filtered; "Signaler ce prénom" makes it "Joueur N" for all at once; other answers picked. Played in person, no account needed: no in-game block; host bans (B4.14).
 
 DELETION
 Settings > "Gérer mon compte" > type SUPPRIMER > "Supprimer définitivement mon compte".
@@ -119,7 +120,7 @@ has a **fixed code** (also in "Sign-in information", Password field): no SMS is 
 | Item | What it is |
 |---|---|
 | Demo account | Nickname "Apple-test" (Apple Review), complete profile. Ordinary member role: an event reserved to the group "Démo Apple" is published at once (**Publier**); a public event, or an invitation-only event with no group, is sent to our moderators first (**Envoyer pour validation**, see B4.3). |
-| Event **"Soirée démo Vendredi Party"** (12 Dec.) | Organised by us, invitation only; the demo account is invited AND co-organiser: answer (**Présent**), see who comes, event discussion; organiser side: guests and their answers, ZONE ORGANISATEUR. QR tickets are on: answer **Présent**, then in the organiser card **Billets QR** of the event page tap **Remettre à tous les présents** (you are co-organiser) to get your own ticket (card **Ton billet**, Apple Wallet, B4.10); payment and carpool are off on this event (options of the organiser, described below for completeness). |
+| Event **"Soirée démo Vendredi Party"** (upcoming event, see Événements › **À venir**) | Organised by us, invitation only; the demo account is invited AND co-organiser: answer (**Présent**), see who comes, event discussion; organiser side: guests and their answers, ZONE ORGANISATEUR. QR tickets are on: answer **Présent**, then in the organiser card **Billets QR** of the event page tap **Remettre à tous les présents** (you are co-organiser) to get your own ticket (card **Ton billet**, Apple Wallet, B4.10); payment and carpool are off on this event (options of the organiser, described below for completeness). |
 | Group **"Démo Apple"** | The demo account + one of our admins, with a few messages. |
 | Direct message | One message from our admin to the demo account. |
 | "Pot commun" | No pot is prepared: create one in Réglages › Pot commun › Nouveau pot commun; "Rembourser" appears on a transfer you owe: in the pot, ⋯ (top right) › **Membres** › "Ajouter quelqu'un" › type a first name › **Ajouter**, then **Ajouter une dépense** with "Payé par" that member, then tap the **Soldes** tab (the pot opens on Dépenses, where there is no "Rembourser") › **Rembourser**. A member added by hand has no payment details, so the "Rembourser" sheet says they have not filled in their payment profile yet; an IBAN or Revolut/Twint link only shows for a member who joined with their own account (link of the pot) and filled in "Mon profil de paiement". |
@@ -165,6 +166,7 @@ first and last name are private: the form says "🔒 Ton prénom et ton nom ne s
 #### B4.2 Browse events
 
 Tab **Événements**:
+
 - Pills: **À venir** (upcoming), **Sondages** (date polls), **Brouillons** (drafts and proposals waiting for approval),
   **Passés** (past), **Filtres** (categories, tags).
 - Top right: **+ Proposer** (just "+" on small iPhones; it moves to the bottom right once you scroll), magnifier and bell.
@@ -210,6 +212,7 @@ Tab **Événements**:
 #### B4.5 Invite people
 
 On an online event you organise (e.g. one you create), card **Invités** › **+ Inviter**:
+
 - **Une personne** (one person) or **Plusieurs** (several people: unlimited by default, − / + to set places), optional
   link name ("Nom du lien"), then **Partager le lien…** (iOS share sheet: Messages, WhatsApp…) or copy it.
 - The person opens the link, signs in with their phone like everyone, and answers.
@@ -272,6 +275,7 @@ turned tickets on.
 
 An organiser may set a price per person for a **real-world** event (a dinner, a seat, an activity) and choose how
 people pay:
+
 - **On me paie** (pay me): the organiser's own payment link (e.g. Revolut), Twint number or IBAN, shown to participants;
 - **Paiement en ligne**: a ticketing / payment page of a third party (https link);
 - **Sur place**: cash or card on the day — nothing to do in the app.
@@ -288,6 +292,7 @@ is involved.
 #### B4.12 Discussions (group chats, direct messages, message requests)
 
 Tab **Discussions** (signed-in accounts):
+
 1. Open **Démo Apple**: group conversation with a few text messages; text, photos and voice messages can be sent,
    with replies, reactions and mentions.
 2. The first message you send in a group asks you to accept the **Terms of use**; for a direct message they are asked
@@ -343,6 +348,7 @@ of any kind is attached to joining.
 #### B4.14 Games
 
 Tab **Jeux**:
+
 - **Salle de jeux** (game room): **Créer une salle** (or type a friend's 4-digit code in **Code** › **Rejoindre**). Others
   join with the QR or the code. In the room, everyone votes for the next game; the host taps a game to launch it, and
   **🎮 Changer de jeu** brings everyone back to the room. **Quiz** can be played alone; most other games need 2+ phones.
@@ -352,8 +358,8 @@ Tab **Jeux**:
   every game linked to drinking by its origin, rules or texts (**Pyramide, Je n'ai jamais, Qui de nous ?, Roulette,
   Beer pong, Biskit, Purify Test**), every drink option of the other games, the "Hot" / "Mix" question modes and the
   "WTF" theme of Pour ou contre. They are not renamed or turned into points: they are simply absent. **Tu me connais ?**
-  and **Le Masque** are also absent from the App Store app (28.11): they need answers typed by the players, and in this
-  app no text typed by a player is ever shown to the others (see "Players" below). The remaining games are Quiz, Qui est
+  and **Le Masque** are also absent from the App Store app (28.11): they need answers typed by the players, while in this
+  app answers are always picked among choices (see "Answers" below). The remaining games are Quiz, Qui est
   le plus… ?, L'Intrus, Président, Pour ou contre, Le Divan, Le Reflet, Qui es-tu vraiment ?, the 3D games and Méninges; their questions and words never mention alcohol, drunkenness or
   drugs. Our server refuses the removed games to the App Store app at creation, by code, by QR, in a game room and
   when reading a game.
@@ -363,21 +369,27 @@ Tab **Jeux**:
   events, groups and chats.
 - **Players**: before joining or creating a game, each player ticks "J'ai 18 ans ou plus et j'accepte les conditions
   d'utilisation" (the words "conditions d'utilisation" open the terms); our server checks it.
-- **No text typed by a player is ever shown to the other players** in the App Store app (decision of 28.11). Under
-  "Comment tu t'appelles ?" the player taps a first name in a list of 50 neutral first names (Alex, Camille, Léa,
-  Hugo…) sent by our server, or **🎲 Joueur** (the game then shows "Joueur 1", "Joueur 2"…); a player without a phone
-  added by the host is picked in the same list. There is no free text field in any game of the app: in L'Intrus, the
-  eliminated "Fantôme" picks the civilians' word among 6 proposed words; Pour ou contre only uses Party's own dilemmas.
-  Our server enforces it, not only the screen: in a game the app has entered, any other first name (typed on the
-  website, a Party nickname, a first name changed during a game) is stored and shown as "Joueur N" to the whole table,
-  website players included. Any player can leave a game at any time; the host can remove and ban a player. Tap 🚩 next
-  to another player's name (☰ › Participants): "🚩 Signaler ce prénom" — shown as "Joueur N" to the table at once, sent
-  to moderation.
-  A player who taps **Plus tard · jouer seul à Méninges** only sees Méninges; a signed-in player's results are
+- **First names**: a player signed in with a Party account plays under the account's nickname (filtered like every
+  nickname), with no question: only the box above is ticked. A guest without an account types a first name under
+  "Comment tu t'appelles ?"; our server filters it and refuses it at once (insults, hate, drink or drug words, emoji or
+  symbols): the player is asked for another one. The same filter applies to a first name changed during a game (a
+  refused change is ignored) and to a player without a phone that the host adds with **＋ Ajouter**. In a game the app
+  has entered, a first name from our website that this filter refuses is shown as "Joueur N" to the whole table.
+- **Report a first name**: ☰ › **Participants** › 🚩 next to another player's name › "Signaler ce prénom": that name
+  becomes "Joueur N" for the whole table at once (in the game and its game room, website players included, and it can
+  no longer be changed), the report is logged and our moderator is notified at once (handled within 24 hours).
+- **Answers**: there is no other free text field in any game of the app. In L'Intrus, the eliminated "Fantôme" picks
+  the civilians' word among 6 proposed words; Pour ou contre only uses Party's own dilemmas.
+- **Why there is no "Bloquer" inside a game**: party games are meant to be played together in the same place and need
+  no account; in the app, the game view shows no profile or photo of a player, so there is nothing to block there.
+  Instead, a report acts at once for the whole table (above), any player can leave a game at any time, and the host can
+  remove and ban a player. Blocking, common to the whole app, is for accounts: profiles, mini-profiles, Discussions and
+  message requests (B4.12, B6).
+- A player who taps **Plus tard · jouer seul à Méninges** only sees Méninges; a signed-in player's results are
   compared with other members shown as "Joueur N" in the Méninges ranking;
   **👥 Jouer avec les autres** brings the first-name screen back.
 - **Index of games (4.7.4)**: all games are first-party, written and hosted by the developer; there are no third-party
-  mini apps or games. Universal link to the games: https://party.bobycharbon.ch/?tab=games (opens the **Jeux** tab of
+  mini apps or games (the games page served to the app and the native bridge are ours too: see B5, 4.7). Universal link to the games: https://party.bobycharbon.ch/?tab=games (opens the **Jeux** tab of
   the app). Games offered in the App Store app: Quiz, Qui est le plus… ?, L'Intrus, Président, Pour ou contre, Le Divan,
   Le Reflet, Qui es-tu vraiment ?, the 3D games Néon Knockout, L’île qui s’effondre and Braquage en miniature
   (11 games), and Méninges (solo).
@@ -404,7 +416,7 @@ l'événement" from a shared link (the AI assistant drafts the event, you review
 
 #### B4.16 Shared expenses ("Pot commun")
 
-Réglages › **Pot commun**: shared expense lists between friends (who paid, who owes what);
+Réglages › **Pot commun**: shared expense lists for a group of people who spend together (who paid, who owes what);
 names, titles and notes pass the app's word filter. A pot is joined with its link, or automatically through an event: when the organiser of
 an event chose a pot for it, everyone who answers **Présent** is added to that pot, and so is anyone the organiser marks **Présent**; anyone can leave it at any time in Réglages › Pot commun ›
 **Quitter ce pot commun**. Members of a pot see each member's name. A member's payment details (IBAN, Revolut, PayPal,
@@ -413,7 +425,7 @@ automatically (by an event or by another member) keeps them hidden in that pot u
 **Montrer mes moyens de paiement dans ce pot**; either can switch it at any time. This is stated in the privacy policy. Adding an expense or a receipt photo
 requires accepting the **Terms of use**, and each expense and receipt photo has **Signaler** (report). Receipts can be scanned
 (VisionKit; optional AI reading with consent). It only records amounts; repayments happen outside the app: "Rembourser"
-only shows the friend's own IBAN, Revolut, PayPal or Twint (opens Safari or copies it). No money goes through Party and
+only shows that member's own IBAN, Revolut, PayPal or Twint (opens Safari or copies it). No money goes through Party and
 nothing digital is unlocked.
 
 #### B4.17 Feedback ("Ton avis")
@@ -459,6 +471,11 @@ the app never opens its games.
   calendar, contacts names and "add to contacts", QR scan, AI screen, event chat, announcement, haptics, and the
   group chat, direct message and "Nouveau message" screens). Server content never adds or
   changes native features, and no executable code is downloaded into the binary (2.5.2).
+- 4.7 (4.7.2, 4.7.4): the pages and scripts served to the app (the games page under `/static-store/`, the Events
+  module) and the native bridge `window.PartyNative` are written by the publisher. No third-party mini app, mini game
+  or plug-in runs in the app, and the bridge is only injected into our own pages, never into a third-party page or
+  software. The only outside code is open-source libraries that we host on our own server with our pages (for
+  example three.js for the 3D games).
 - Only our domain, our authentication provider and the host's music sign-in open inside the app; **every other link
   opens in Safari** (no unrestricted web browsing).
 - Because the Events and Games tabs are web content, they can be improved without a new binary; any **major new
@@ -484,10 +501,14 @@ the app never opens its games.
   first name, last name, nickname).
 - **Terms of use** must be accepted before the first content (message, event, group, nickname…); they forbid harassment,
   hate, sexual or violent content, illegal content, spam; zero tolerance. Users must be **18 or older**.
-- **Word filter** on messages, nicknames, names, group names and places. In the games of the App Store app no text
-  typed by a player is shown at all (first names from a list or "Joueur N", answers picked among choices).
+- **Word filter** on messages, nicknames, names, group names and places. In the games of the App Store app the only
+  typed text shown to other players is a first name (the account's nickname, or a guest's typed first name, refused
+  by our server if the filter rejects it); answers are picked among choices (B4.14).
 - **Signaler** (report) on every message, profile, profile photo, event and poll, on a player's first name in a game
   ("Joueur N" at once for everyone, logged for moderators), on group names and photos (**Signaler le groupe**), and on "Pot commun" expenses and receipt photos. In every game the host can remove or ban a player.
+- **Games and blocking**: a game needs no account and its view in the app shows no profile, so there is no "Bloquer"
+  inside a game; a reported first name changes at once for the whole table and the host removes or bans. "Bloquer"
+  works for accounts everywhere else (next point).
 - **Bloquer** (block) from a profile, a mini-profile, a direct chat or a message request; messages from a blocked
   person disappear at once and the block is reported to moderators.
 - **Message requests**: people without a real link can only send one text message, which the recipient accepts or not;
@@ -501,14 +522,16 @@ the app never opens its games.
 ### B7. Changes since the 1.4.3 rejection (25.11.2026)
 
 New build, and our server, permanent for this version of the App Store app:
+
 - Removed from the App Store app: every game linked to drinking — **Pyramide, Je n'ai jamais, Qui de nous ?, Roulette,
   Beer pong, Biskit, Purify Test** — and the former "Alcohol" games category; every drink option of the other games;
   the "Hot" and "Mix" question modes and the "WTF" theme of Pour ou contre; the party bar (menu, orders, notifications,
   settings); Casino and Blackjack. The Music tab is not shown by default: it appears only after joining a host's music
   party from Jeux › Code (6 digits) and goes away once the guest leaves it (B4.15).
 - Nothing was renamed or converted: the removed games and options are simply absent from the app.
-- Remaining games use points only; their questions and words never mention alcohol, drunkenness or drugs, and no
-  text typed by players is shown in the games of the app.
+- Remaining games use points only; their questions and words never mention alcohol, drunkenness or drugs; in the
+  games of the app, answers are picked among choices and the only typed text shown to the table is a player's first
+  name, filtered by our server and reportable ("Signaler ce prénom", B4.14).
 - Our server recognises the App Store app and refuses the removed games to all its users: creation, code, QR, game
   room and reading. Our public website is separate.
 - The demo event lists no alcohol and no longer asks you to order at a bar.
@@ -535,7 +558,7 @@ New build, and our server, permanent for this version of the App Store app:
   of "Pot commun" and says what stays for others, without any link to you, after an account is deleted.
 - Quiz questions naming another phone platform are not drawn in the app.
 - Pronos, Agenda, the companion and Souvenirs stay off in this build even if our server turns them on for the website; the
-  "Pot commun" button that shows a friend's payment details is now "Rembourser" (no card icon).
+  "Pot commun" button that shows a member's payment details is now "Rembourser" (no card icon).
 - The privacy policy states that Party's server is hosted in France by the publisher (database by Supabase, Zurich),
   and the AI consent sheet says that feedback given to the AI may be published on GitHub, where anyone can read it,
   without name or number, to fix the app; that consent is asked again (new version of the text).

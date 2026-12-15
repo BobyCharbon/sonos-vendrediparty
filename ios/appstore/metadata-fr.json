@@ -13,6 +13,7 @@
     "violenceCartoonOrFantasy": "INFREQUENT_OR_MILD",
     "userGeneratedContent": true,
     "messagingAndChat": true,
+    "socialMedia": true,
     "alcoholTobaccoOrDrugUseOrReferences": "INFREQUENT_OR_MILD",
     "matureOrSuggestiveThemes": "FREQUENT_OR_INTENSE",
     "gamblingSimulated": "NONE",
