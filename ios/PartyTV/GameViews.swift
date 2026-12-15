@@ -77,13 +77,13 @@ struct GameView: View {
 }
 
 /// App Apple TV de l'App Store : même règle que l'iPhone (AppConfig.isStoreApp, STORE_HIDDEN_GAMES dans app/main.py).
-/// Apple refuse les jeux d'argent simulés à un compte développeur individuel : Casino et Blackjack, lancés depuis le
-/// site, ne s'affichent pas sur la télé (ni plateau, ni nom, ni jetons) ; la BETA (TestFlight) les garde. La Roulette
-/// n'est pas concernée : c'est une roue qui tire un prénom, sans mise ni jetons.
+/// Jeux à boire, jeux d'argent simulés (Casino, Blackjack) et jeux à texte écrit, lancés depuis le site, ne
+/// s'affichent pas sur la télé (ni plateau, ni nom, ni jetons, ni gorgées).
 enum StoreGames {
     static let hidden: Set<String> = ["casino", "blackjack", "beerpong", "biskit", "purity", "pyramid", "never", "whoof", "roulette", "tmc", "masque"]  // = STORE_HIDDEN_GAMES (refus 1.4.3, 25.11 ; texte écrit, 28.11)
-    /// VendrediParty (ch.bobycharbon.party) et non Party BETA (….beta).
-    static var isStoreApp: Bool { !(Bundle.main.bundleIdentifier ?? "").hasSuffix(".beta") }
+    /// VendrediParty ET Party BETA (….beta), comme AppConfig.isStoreApp sur l'iPhone : la BETA (TestFlight, lien
+    /// public « Invités ») est la copie exacte de l'app envoyée à Apple (décision de l'admin du 27.11).
+    static var isStoreApp: Bool { true }
     static let neutralName = "Partie en cours"
 
     /// Le jeu affiché (celui de la Salle de jeux compris) est masqué dans cette app.

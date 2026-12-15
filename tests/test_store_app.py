@@ -685,6 +685,21 @@ def test_store_app_never_opens_the_test_site_nor_any_supabase_project_and_has_no
         assert "if !AppConfig.storeLocked" in line or "if !AppConfig.storeLocked" in before, handler
 
 
+def test_testflight_beta_iphone_and_apple_tv_is_the_app_store_binary_without_drink_texts():
+    """Contrôle Apple du binaire candidat (refus 1.4.3) : la BETA TestFlight, iPhone ET Apple TV (lien public « Invités »),
+    est compilée sans « BETA » et cache ce que cache l'app App Store ; ni « 🍷 Bon vivant·e » (barème du Purify Test, BETA
+    locale seulement) ni 🍻 dans les emojis du Pot commun."""
+    flight = (_root() / ".github/workflows/ios-testflight.yml").read_text(encoding="utf-8")
+    assert "PARTY_SWIFT_CONDITIONS=BETA" not in flight
+    assert '"PARTY_SWIFT_CONDITIONS="' in flight.split("\n  tvos:\n", 1)[1]
+    tv = (_root() / "ios/PartyTV/GameViews.swift").read_text(encoding="utf-8")
+    assert "static var isStoreApp: Bool { true }" in tv and 'hasSuffix(".beta")' not in tv
+    models = (_root() / "ios/Party/Settings/Account/AccountModels.swift").read_text(encoding="utf-8")
+    grade = models.index("Bon vivant")
+    assert models.rfind("#if BETA", 0, grade) > models.rfind("#endif", 0, grade) and "#endif" in models[grade:]
+    assert "🍻" not in (_root() / "ios/Party/Tricount/TricountListView.swift").read_text(encoding="utf-8")
+
+
 def test_store_app_notification_settings_hide_music_and_groups_never_promise_pronos():
     notif = (_root() / "ios/Party/Settings/NotificationSettingsView.swift").read_text(encoding="utf-8")
     assert "if !AppConfig.isStoreApp || store.hostMode { music }" in notif

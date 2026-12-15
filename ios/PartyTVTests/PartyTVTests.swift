@@ -98,7 +98,7 @@ struct OutcomeTests {
         return try JSONDecoder().decode(JSON.self, from: Data(contentsOf: url))
     }
 
-    @Test("Je n'ai jamais : ceux qui l'ont fait boivent les gorgées de la partie")
+    @Test("Je n'ai jamais : ceux qui l'ont fait boivent les gorgées de la partie", .enabled(if: !StoreGames.isStoreApp, "Jeu à boire : caché dans l'app App Store et sa BETA"))
     func neverDrinkers() throws {
         let o = try #require(Outcome.of(try samples()["never_results"]))
         #expect(Set(o.lines(.drink).map(\.name)) == ["Tom", "Inès", "Nina"])
@@ -112,7 +112,7 @@ struct OutcomeTests {
         #expect(Set(o.lines(.give).map(\.name)) == ["Léa", "Max"])
     }
 
-    @Test("Qui de nous ? : le plus désigné boit")
+    @Test("Qui de nous ? : le plus désigné boit", .enabled(if: !StoreGames.isStoreApp, "Jeu à boire : caché dans l'app App Store et sa BETA"))
     func whoofTop() throws {
         let o = try #require(Outcome.of(try samples()["whoof_results"]))
         #expect(o.lines(.drink).map(\.name) == ["Max"] && o.headline.contains("Max"))
@@ -179,7 +179,7 @@ struct BeerPongOutcomeTests {
                  "bp": .object(["last": .object(last), "players": .array([]), "team_names": .object([:])])])
     }
 
-    @Test("Une sentence de sport n'annonce pas les gorgées d'avant")
+    @Test("Une sentence de sport n'annonce pas les gorgées d'avant", .enabled(if: !StoreGames.isStoreApp, "Jeu à boire : caché dans l'app App Store et sa BETA"))
     func sportOnly() throws {
         let old: JSON = .object(["n": .number(1), "name": .string("Boby"), "drink": .number(2), "give": .number(0), "age": .number(1)])
         let o = try #require(Outcome.of(game(["n": .number(4), "name": .string("Tom"), "kind": .string("sport"), "text": .string("15 abdos"), "team": .string("red")], log: [old])))
@@ -200,7 +200,7 @@ struct QuizFlagTests {
 
 /// Contrôle App Store du 05.11.2026 (O1, O6) : rien qui pousse à boire, pas de jeu d'argent simulé dans l'app du Store.
 struct StoreComplianceTests {
-    @Test("Beer pong : un shot reste facultatif (« ou un verre d'eau »), jamais « cul sec »")
+    @Test("Beer pong : un shot reste facultatif (« ou un verre d'eau »), jamais « cul sec »", .enabled(if: !StoreGames.isStoreApp, "Jeu à boire : caché dans l'app App Store et sa BETA"))
     func shotIsOptional() throws {
         let g: JSON = .object(["type": .string("beerpong"), "phase": .string("play"), "sips_log": .array([]),
                                "bp": .object(["last": .object(["n": .number(2), "name": .string("Tom"), "kind": .string("shot"),
@@ -210,19 +210,15 @@ struct StoreComplianceTests {
         #expect(o.lines.first?.detail == "Un shot (ou un verre d'eau)")
     }
 
-    @Test("Casino et Blackjack masqués dans l'app de l'App Store (Salle de jeux comprise), gardés en BETA ; Roulette montrée")
+    @Test("Casino, Blackjack et Roulette masqués dans l'app de l'App Store et sa BETA (Salle de jeux comprise)")
     func moneyGamesHiddenInStoreApp() {
         let casino: JSON = .object(["type": .string("casino"), "name": .string("Casino"), "phase": .string("bet")])
         let room: JSON = .object(["type": .string("room"), "current": .object(["type": .string("blackjack"), "name": .string("Blackjack")])])
         let roulette: JSON = .object(["type": .string("roulette"), "name": .string("Roulette")])
         #expect(StoreGames.hides(casino, storeApp: true) && StoreGames.hides(room, storeApp: true))
-        #expect(!StoreGames.hides(casino, storeApp: false) && !StoreGames.hides(roulette, storeApp: true))
+        #expect(!StoreGames.hides(casino, storeApp: false) && StoreGames.hides(roulette, storeApp: true))  // Roulette cachée depuis le 25.11
         #expect(StoreGames.name(casino, storeApp: true) == "Partie en cours" && StoreGames.name(casino, storeApp: false) == "Casino")
-        #expect(StoreGames.name(roulette, storeApp: true) == "Roulette")
-        #if DEBUG
-        #expect(!StoreGames.isStoreApp)  // Debug = Party BETA
-        #else
-        #expect(StoreGames.isStoreApp)  // Release = app de l'App Store
-        #endif
+        #expect(StoreGames.name(roulette, storeApp: false) == "Roulette")
+        #expect(StoreGames.isStoreApp)  // App Store ET BETA (copie exacte de l'app envoyée à Apple, 27.11)
     }
 }
