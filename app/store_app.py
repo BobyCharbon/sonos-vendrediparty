@@ -52,6 +52,7 @@ DRINK_RE = re.compile(
     r"|trafiquant|narcos|escobar|\bweeds\b|breaking bad|trainspotting|\bcoke\b|h[ée]ro[iï]ne\b|\bcrack\b|opium|dealer"
     r"|happy hour|after-?work|\bpintes?\b|oktoberfest|ti-?punch|binouze|pub crawl|margarita|\bshooters?\b|\bricard\b"
     r"|heineken|chicha|narguil[ée]|\bvapot|\bvape\b|\bpuffs?\b|\bj[äa]ger\b|\bpils\b|\bipa\b|verknipt|asbak"
+    r"|pi[ñn]a[ -]?colada|mescal|\bcalvas?\b|sizzurp|\bteuchis?\b|\boinjs?\b|\bcokeurs?\b|\bcokeuses?\b"  # 15.12
     r"|🍻|🍺|🥃|🍸|🍹|🍷|🍾|🥂",
     re.IGNORECASE)
 # Phrases qui supposent l'ivresse sans aucun mot de la liste (relues le 25.11) : jamais tirées dans l'app.
@@ -128,7 +129,8 @@ def _player_forms(text: str) -> tuple[str, list[tuple[str, tuple]]]:
 
 # Mots en chiffres ou de deux lettres, lus sur le texte BRUT (NFKC, minuscules) en mot entier : la normalisation ferait
 # de « 88 » « bb » et de « 55 ans » « ss ». Contrôle Apple, tour 5.
-RAW_TOKENS = re.compile(r"(?<![^\W_])(88|14 ?[-/]? ?88|ss|s\.s\.?|get ?27|get ?31|1664|label ?5|bet ?365)(?![^\W_])", re.IGNORECASE)
+RAW_TOKENS = re.compile(r"(?<![^\W_])(88|14 ?[-/]? ?88|ss|s\.s\.?|get ?27|get ?31|1664|label ?5|bet ?365|ak ?[-/]? ?47)(?![^\W_])",
+                        re.IGNORECASE)
 # Texte entier seulement (tour 6) : « S S », « H H ».
 WHOLE_RAW = re.compile(r"\s*(s\W*s|h\W*h)\s*", re.IGNORECASE)
 # « rape » (viol, anglais) lu sur le texte TEL QUEL, sans pli : « râpe », « fromage râpé », « une rape » passent.
@@ -371,6 +373,17 @@ GLUED = ("picol", "trinqu", "pompette", "biture", "pinard", "defonc", "saoul", "
          "pompett", "beuverie", "suicid", "terroris", "daech", "daesh", "staline", "bougnoul", "pedo", "porno")
 
 
+# Prénoms de l'app seulement (contrôle Apple du 15.12) : mots courts ou à double sens, lus sur le texte tel quel en mot
+# entier, jamais recollés ni dans une réponse (« chili con carne ») ni dans DRINK_RE (banques : 13 questions citent le
+# cinéaste David Lean, 9 Bong Joon-ho) : « Conan », « Culottes », « Leandro », « Leann », « Léan », « Lê An », « Bo Ng »,
+# « Bride », « McBride », « Samerah », « Mer Ah » passent.
+NAME_WORDS = re.compile(r"(?<![^\W\d_])(cons?|culs?|leans?|bongs?|bridée?s?|merah)(?![^\W\d_])", re.IGNORECASE)
+
+
+def name_word(name) -> bool:
+    return bool(NAME_WORDS.search(nfkc(moderation_clean(str(name or "")))))
+
+
 # Réponses (tour 6 : « VivaHitler ») : les mêmes, sauf ceux qu'un mot ordinaire contient (« la tierce personne »,
 # « torpédo », « pédologue »).
 GLUED_ANSWER = tuple(w for w in GLUED if w not in ("tierce", "pedo"))
@@ -395,7 +408,7 @@ def check_text(text, store: bool, kind: str = "answer"):
         return
     if kind == "name" and not name_chars_ok(text):
         raise ValueError(NAME_CHARS_REFUSED)
-    if kind == "name" and (glued_hit(name_safe(text)) or player_offensive(name_safe(text))):
+    if kind == "name" and (glued_hit(name_safe(text)) or player_offensive(name_safe(text)) or name_word(text)):
         raise ValueError(NAME_REFUSED)
     if kind != "name" and not answer_chars_ok(text):
         raise ValueError(ANSWER_CHARS_REFUSED)
@@ -408,7 +421,7 @@ def name_refused(name) -> bool:
     """Prénom jamais montré dans une partie de l'app : hors de l'alphabet des prénoms, refusé par l'app
     (player_offensive) ou par le filtre commun (un prénom du web hors de l'alphabet devient « Joueur N »)."""
     return isinstance(name, str) and bool(name) and (
-        not name_chars_ok(name) or glued_hit(name_safe(name)) or player_offensive(name_safe(name))
+        not name_chars_ok(name) or glued_hit(name_safe(name)) or player_offensive(name_safe(name)) or name_word(name)
         or not moderation_check(name, "name").ok)
 
 
@@ -525,7 +538,8 @@ def clean(pool: list, text=lambda x: x) -> list:
 
 
 # Autres plateformes mobiles (Apple 2.3.10) : jamais dans une question tirée dans l'app (Quiz › Informatique & IA).
-OTHER_PLATFORM_RE = re.compile(r"android|\.apk\b|google play|play store|windows phone|harmonyos|blackberry|samsung|huawei|xiaomi|nokia", re.IGNORECASE)
+OTHER_PLATFORM_RE = re.compile(r"android|\.apk\b|google play|play store|windows phone|harmonyos|blackberry|samsung|huawei|xiaomi|nokia"
+                               r"|epic games store", re.IGNORECASE)  # contrôle Apple du 15.12 : magasin d'apps d'un tiers
 
 
 def clean_platforms(pool: list, text=lambda x: x) -> list:

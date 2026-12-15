@@ -73,6 +73,25 @@ def test_the_web_and_the_beta_keep_every_game(ua):
     assert "gorgée" in js and "renderCasinoHost" in js and "<store-cut>" in js
 
 
+def test_the_store_app_reads_no_browser_computer_android_wtf_nor_hidden_rules_and_the_web_keeps_them():
+    """Contrôle Apple du 15.12 : rien de ce que l'app reçoit ne parle de navigateur, d'ordinateur ni d'Android (2.3.10) ;
+    ni le bouton « 🤪 WTF 🔞 » de Pour ou contre, ni les règles de Tu me connais ? (caché depuis le 28.11). Le web garde
+    ses textes."""
+    files = served(STORE_UA)
+    for word in ("navigateur", "ordinateur", "Android", "🤪 WTF", "Qui te connaît le mieux"):
+        assert not [p for p, t in files.items() if word in t], word
+    js = {p.rsplit("/", 1)[1]: t for p, t in files.items()}
+    assert "chacun sur son téléphone" in js["island.js"] and "Ferme l’app, rouvre-la, puis réessaie." in js["heist.js"]
+    assert "Reviens dans l’app, sur le même téléphone" in js["neon.js"] and '"un autre appareil"' in js["games.js"]
+    assert "reviens dans l’app, sur le même téléphone" in js["president.js"]
+    web = client(WEB_UA)
+    for name, words in (("island.js", ("chacun dans son navigateur", "Sur ordinateur")),
+                        ("neon.js", ("Reviens dans le même navigateur",)), ("president.js", ("avec le même navigateur",)),
+                        ("games.js", ("🤪 WTF 🔞", "Qui te connaît le mieux", "un autre navigateur"))):
+        text = web.get(f"/static/{name}").text
+        assert all(w in text for w in words), name
+
+
 @pytest.mark.skipif(not shutil.which("node"), reason="node absent")
 def test_every_store_script_still_parses(tmp_path):
     for path, text in served(STORE_UA).items():
@@ -217,7 +236,7 @@ def test_the_quiz_leaderboard_hides_drink_and_insult_names_in_the_store_app(monk
                          "b": {"name": "Zoé", "pts": 5, "games": 1, "wins": 0, "ok": 1, "n": 1, "best_streak": 1},
                          "c": {"name": "connard", "pts": 1, "games": 1, "wins": 0, "ok": 1, "n": 1, "best_streak": 1}}}
     monkeypatch.setattr(quiz, "_load_stats", lambda: stats)
-    store = quiz.leaderboard(store=True)
+    store = quiz.leaderboard(store=True, me="b")  # Zoé regarde
     assert [x["name"] for x in store["top"]] == ["Joueur 1", "Zoé", "Joueur 2"]  # distincts (contrôle Apple, tour 4)
     assert all(r["name"] == "Joueur 1" for r in store["records"].values())
     assert quiz.leaderboard()["top"][0]["name"] == "Bière Bob"

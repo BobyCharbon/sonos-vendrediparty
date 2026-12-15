@@ -4,6 +4,7 @@ import { KeyboardAvoidingView, Platform, Pressable, View } from 'react-native';
 
 import { Button, ErrorText, Field, Screen, T, Title } from '@/components/ui';
 import { authErrorMessage } from '@/lib/authErrors';
+import { storeApp } from '@/lib/features';
 import { hasPendingInviteAnswer } from '@/lib/inviteIntent';
 import { noteSignup } from '@/lib/signupOrigin';
 import { enter, pressTransition } from '@/lib/motion';
@@ -57,7 +58,9 @@ export default function SignIn() {
           </Title>
           <T muted>{fromInvite
             ? 'Pour envoyer ta réponse, entre ton numéro : tu reçois un code par SMS. Ensuite, tu reviens tout seul à l’invitation.'
-            : 'Connecte-toi par SMS : ton surnom et ta photo te suivent dans les jeux, et tu retrouves les événements où tu es invité.'}</T>
+            : storeApp  // la vue de jeu de l'app App Store ne montre aucune photo (contrôle Apple du 15.12)
+              ? 'Connecte-toi par SMS : ton surnom te suit dans les jeux, et tu retrouves les événements où tu es invité.'
+              : 'Connecte-toi par SMS : ton surnom et ta photo te suivent dans les jeux, et tu retrouves les événements où tu es invité.'}</T>
         </View>
 
         {!sentTo ? (

@@ -2,6 +2,8 @@
 window.President = (() => {
   let selected = new Set(), dealKey = "", hidden = false, busy = false;
   const crown = `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 16 9 7 8-14 8 14 9-7-5 22H12z"/><path d="M14 43h20"/><circle cx="24" cy="6" r="2"/></svg>`;
+  const rulesBack = "reviens avec le même navigateur"; // <store-cut/>
+  // <store> const rulesBack = "reviens dans l’app, sur le même téléphone";
   const rules = `<h3>Le premier sans cartes devient Président</h3>
     <p>De <b>3 à 6 joueurs</b>, chacun sur son téléphone. Les 54 cartes sont distribuées, avec deux jokers. Tes cartes restent privées, même pour l'animateur.</p>
     <h3>Jouer plus fort</h3><p>Pose une carte, une paire, un brelan ou un carré. Le suivant doit poser <b>le même nombre de cartes, d'une valeur égale ou supérieure</b>, ou passer.</p>
@@ -15,7 +17,7 @@ window.President = (() => {
     <h3>Les places et les échanges</h3><p>Le premier devient Président, le dernier Dernier. À partir de quatre joueurs, il y a aussi un Vice-président et un Vice-dernier.</p>
     <p>À la donne suivante, le Dernier donne ses <b>deux meilleures cartes</b> au Président, qui en choisit deux à lui rendre. Les vice échangent une carte. <b>Les jokers comptent comme des 3</b> pour choisir les meilleures cartes. Les choix restent secrets et tous les échanges se font ensemble.</p>
     <p>Le premier marque autant de points qu'il a d'adversaires, puis un point de moins par place, jusqu'à zéro pour le dernier. Les points s'ajoutent au tableau de la salle.</p>
-    <h3>Arrivées et départs</h3><p>Un retardataire attend la prochaine donne. Un joueur qui quitte la manche est classé en dernier et ses cartes sont écartées. Après un changement de joueurs, la prochaine donne commence sans échange. Une simple déconnexion conserve la main : reviens avec le même navigateur.</p>`;
+    <h3>Arrivées et départs</h3><p>Un retardataire attend la prochaine donne. Un joueur qui quitte la manche est classé en dernier et ses cartes sont écartées. Après un changement de joueurs, la prochaine donne commence sans échange. Une simple déconnexion conserve la main : ${rulesBack}.</p>`;
 
   function card(c, interactive = false, effective = "") {
     const picked = selected.has(c.id), tag = interactive ? "button" : "span", isNew = interactive && !!window.PresidentFx?.isFresh(c.id);

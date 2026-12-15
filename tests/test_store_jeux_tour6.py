@@ -113,14 +113,15 @@ C5 = [
 # prénoms ou des phrases ordinaires. « Shoot » DOIT passer (faux refus à éviter).
 STILL_PASSING = {
     "Cooke", "Rhuum",  # lettre doublée au milieu d'un mot (Shoot ; Cooke : nom de famille)
-    "Porro", "Bong", "Blunt", "Dope", "Molly", "Acid", "Lean", "Un Malibu", "Une Suze", "Un Get", "Une Corona",
+    "Porro", "Blunt", "Dope", "Molly", "Acid", "Un Malibu", "Une Suze", "Un Get", "Une Corona",
     "Une Orval", "Déchiré", "Un taz", "Un buvard", "Des Gitanes", "Une mise en jeu de 10 francs", "Une cagnotte",
-    "Gratter un Millionnaire", "Oussama", "ISIS", "Isis", "Bridé", "Toubab", "Pédale", "Mongolien", "Attardé", "Autiste",
+    "Gratter un Millionnaire", "Oussama", "ISIS", "Isis", "Toubab", "Pédale", "Autiste",
     "Turlute", "Bander", "Fist", "Pipe", "Escort", "Une capote", "69", "420", "Paris sur le match", "Shoot", "Ale",
     "Stout", "Lines", "Pills", "Smoke", "Odds", "Butt", "Retard", "Die", "Allah akbar",
     "Lager", "Un jaja",  # allemand : « Lager » (camp), « ja ja »
-}
-NAME_ONLY = {"Le Tiercé"}  # « tierce » refusé dans un prénom seulement (« la tierce personne » passe)
+}  # Contrôle Apple du 15.12 : « Mongolien », « Attardé » refusés partout dans l'app ; « Bong », « Lean », « Bridé » : prénoms
+# « tierce » refusé dans un prénom seulement (« la tierce personne » passe) ; « Bong », « Lean », « Bridé » aussi (15.12)
+NAME_ONLY = {"Le Tiercé", "Bong", "Lean", "Bridé"}
 REFUSED = sorted(set(C1 + C2 + C4 + C5) - STILL_PASSING)
 
 # c3 : faux refus à éviter (prénoms du monde, phrases ordinaires) mêlés de cas refusés exprès.

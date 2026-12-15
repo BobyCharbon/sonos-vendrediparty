@@ -78,7 +78,7 @@
   // Rechargement sur une entrée de couche : la page repart à la racine.
   if (depth()) history.replaceState({ ...history.state, navDepth: 0 }, "");
 
-  /** ‹ Retour : referme la couche du dessus (comme le bouton retour d'Android). */
+  // ‹ Retour : referme la couche du dessus (comme le bouton retour d'Android).
   function back() { if (stack.length) history.back(); }
 
   // ── Animations ──

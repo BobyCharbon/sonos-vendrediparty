@@ -595,9 +595,10 @@ def store_name(name: str) -> str:
     return "Joueur" if store_app.name_refused(name) else name
 
 
-def leaderboard(limit: int = 20, store: bool = False) -> dict:
-    """Classement général et records par mode, pour l'écran d'accueil du quiz (app App Store : prénoms filtrés, chacun
-    son numéro, « Joueur 1 », « Joueur 2 »… : contrôle Apple, tour 4)."""
+def leaderboard(limit: int = 20, store: bool = False, me: str = "") -> dict:
+    """Classement général et records par mode, pour l'écran d'accueil du quiz. App App Store : aucun prénom tapé par un
+    autre joueur (contrôle Apple du 15.12 : montrés à tous sans « Signaler »), chacun son numéro, « Joueur 1 »,
+    « Joueur 2 »… comme brain.store_board ; `me` (clé du joueur qui regarde) garde le sien s'il passe le filtre de l'app."""
     data = _load_stats()
     items = list(data.get("players", {}).items())
     top = sorted(items, key=lambda kv: -kv[1]["pts"])[:limit]
@@ -610,7 +611,7 @@ def leaderboard(limit: int = 20, store: bool = False) -> dict:
     aliases, taken = {}, {x["name"] for _, x in items if not numbered.fullmatch(x["name"])}
 
     def shown(key, x):
-        if not store or (store_name(x["name"]) == x["name"] and not numbered.fullmatch(x["name"])):
+        if not store or (key == me and store_name(x["name"]) == x["name"] and not numbered.fullmatch(x["name"])):
             return x["name"]
         if key not in aliases:
             n = len(aliases) + 1
@@ -655,7 +656,7 @@ def view(g: dict, gid: str) -> dict:
         out["catalog"] = {"themes": [{"id": t, "name": n, "icon": i, "count": len(qb.BANK[t])} for t, (n, i) in qb.THEMES.items() if qb.BANK[t]],
                           "modes": [{"id": m, "name": n, "icon": i} for m, (n, i) in MODES.items()], "diffs": DIFFS}
     if g["phase"] in ("lobby", "end"):
-        out["leaderboard"] = leaderboard(store=bool(g.get("store")))
+        out["leaderboard"] = leaderboard(store=bool(g.get("store")), me=_stat_key(me) if me else "")
     c = Q["cur"]
     if g["phase"] in ("q", "rev") and c:
         mine = c["answers"].get(gid)

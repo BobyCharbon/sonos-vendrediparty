@@ -369,6 +369,31 @@ def test_texts_typed_by_players_in_an_app_game_never_mention_drinking():
         debate.propose(db, "p0", "Faut-il offrir des shots à tout le monde ce soir ?")
 
 
+CONTROL_1512 = ("Con", "Cul", "Débile", "Attardé", "Mongolien", "Chintok", "Crouille", "Bridé", "Polak", "Lopette",
+                "Nécrophile", "Proxénète", "Gros seins", "Merah", "Columbine", "AK47", "Kalash", "Bong", "Teuchi", "Oinj",
+                "Cokeur", "Lean", "Sizzurp", "Pina colada", "Mescal", "Calva", "Pochard")
+
+
+def test_names_accepted_until_the_apple_control_of_15_12_are_refused_in_the_app_only():
+    """Contrôle Apple du 15.12 : ces prénoms passaient dans les jeux de l'app. Refusés à l'entrée (name_refusal) et, venus
+    du web, montrés « Joueur N » (name_refused) ; le web ne change pas. Mot entier seulement."""
+    for name in CONTROL_1512 + ("AK-47", "AK 47", "Kalashnikov", "Piña colada", "CON", "Bridée", "Mescaline"):
+        assert main.name_refusal(name, True) and store_app.name_refused(name), name
+        assert main.name_refusal(name, False) == "", name
+    for name in ("Conan", "Culottes", "Leandro", "Léane", "Leann", "Léan", "Lê An", "Bo Ng", "Bride", "McBride", "Colombine",
+                 "Conn", "Constance", "Calvin", "Bongo", "Akira", "Marc 47", "Polanski", "Merahi", "Samerah", "Mer Ah",
+                 "Kalasha"):
+        assert main.name_refusal(name, True) == "" and not store_app.name_refused(name), name
+    assert main.name_refusal("Calvados", True)  # déjà refusé avant
+    # Réponses : « con », « lean », « bong » ne sont refusés que dans un prénom (« chili con carne »).
+    assert games.shown_text("Un chili con carne", "answer", store=True) == "Un chili con carne"
+    # Nouveaux mots de DRINK_RE : aussi dans la copie de l'écran (la copie du push est comparée mot pour mot plus bas).
+    ts = (_root() / "web/events/src/lib/storeEvents.ts").read_text(encoding="utf-8")
+    for word in ("pi[ñn]a[ -]?colada", "mescal", r"\\bcalvas?\\b", "sizzurp", r"\\bteuchis?\\b", r"\\boinjs?\\b",
+                 r"\\bcokeurs?\\b", r"\\bcokeuses?\\b"):
+        assert f"'{word}'" in ts, word
+
+
 def test_new_music_party_codes_have_six_digits_and_old_four_digit_codes_still_work(monkeypatch):
     monkeypatch.setattr(main.store, "save", lambda *a, **k: None)
     old = main.store.session.guest_pin
@@ -546,6 +571,15 @@ def test_round_four_quiz_of_the_app_names_no_other_phone_platform_and_the_web_ke
     assert not [q for q in shown if store_app.drinky(text(q))]  # toujours sans alcool
     web = games.new_game("quiz", "h", "Hôte")
     assert any(store_app.OTHER_PLATFORM_RE.search(text(q)) for q in quiz._pool(web, ""))
+
+
+def test_the_quiz_of_the_app_never_cites_the_epic_games_store_and_the_web_keeps_it():
+    """Contrôle Apple du 15.12 (2.3.10) : « Quelle plateforme de jeux PC a créée Valve ? » propose l'Epic Games Store,
+    magasin d'apps d'un tiers : jamais tirée dans l'app ; le web la garde, et le studio Epic Games reste partout."""
+    text = lambda q: " ".join([q["q"], q["a"], *q["w"]])
+    epic = lambda g, name: [q for q in quiz._pool(g, "") if name in text(q)]
+    assert not epic(store_game("quiz"), "Epic Games Store") and epic(store_game("quiz"), "Epic Games")
+    assert epic(games.new_game("quiz", "h", "Hôte"), "Epic Games Store")
 
 
 def test_round_four_privacy_names_processor_guarantees_shared_expenses_and_what_stays_after_deletion():
@@ -1062,6 +1096,17 @@ def test_round_four_terms_sheet_shows_only_the_store_filtered_terms():
 
 GAMES_REPORT_ALL = "sur les réponses écrites montrées à la table dans les jeux (Le Masque, Tu me connais ?, dilemmes proposés de Pour ou contre)"
 GAMES_REPORT_STORE = "sur le prénom de chaque joueur dans les jeux"
+
+
+def test_the_sign_in_page_of_the_app_promises_no_photo_in_the_games():
+    """Contrôle Apple du 15.12 : la vue de jeu de l'app ne montre aucune photo ; sa page de connexion (module Événements,
+    storeApp) dit « ton surnom te suit dans les jeux » ; le site garde « ton surnom et ta photo »."""
+    import re
+    src = (_root() / "web/events/src/app/sign-in.tsx").read_text(encoding="utf-8")
+    assert "import { storeApp } from '@/lib/features';" in src
+    assert re.search(r"storeApp\b[^?]*\?\s*'Connecte-toi par SMS : ton surnom te suit dans les jeux, et tu retrouves les "
+                     r"événements où tu es invité\.'\s*:\s*'Connecte-toi par SMS : ton surnom et ta photo te suivent dans les "
+                     r"jeux, et tu retrouves les événements où tu es invité\.'", src)
 
 
 def test_store_terms_no_longer_name_the_games_hidden_in_the_app():
