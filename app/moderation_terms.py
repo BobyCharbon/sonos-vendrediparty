@@ -230,5 +230,11 @@ STORE_ONLY = (
     # Lot 16 (27.11) : apéritif, vins effervescents, tabac à sucer, « une Kro » (mot entier : « Krokmou » passe) ;
     # « champ' » est lu sur le texte tel quel (store_app.CHAMP : « champion », « un champ » passent).
     "pastaga", "mousseux", "cremant", "=snus", "=kro",
+    # Contrôle Apple du 15.12 : prénoms encore acceptés dans les jeux de l'app (insulte, handicap, haine, sexuel, armes,
+    # tuerie, ivresse). Mots courts ou à double sens (« con », « cul », « lean », « bong », « bridé ») : store_app.NAME_WORDS,
+    # prénoms seulement ; « AK47 » : store_app.RAW_TOKENS ; boissons et drogues : store_app.DRINK_RE.
+    "debile", "attarde", "mongolien", "lopette", "chintok", "chintoque", "crouill*", "=polaks?", "=polacks?",
+    "=polaques?", "necrophil*", "proxenet*", "gros sein", "=merah", "columbine", "kalash*", "=kalachs?", "kalachnikov*",
+    "pochard",
     # Lot 15b : phrases de haine et d'incitation au suicide du tour 8, sorties du filtre commun (faux refus)
 ) + HATE_PHRASES + SUICIDE

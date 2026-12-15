@@ -22,6 +22,9 @@ CORPUS = [
     'Soirée jeux de société', 'Pique-nique au bord du lac', 'Rendez-vous au parc', 'Publication', 'Gâteau d’anniversaire',
     # Mots simples, pour le reste de la liste.
     'Un shot', 'Soirée vin', 'Au bar', 'Happy hour', 'On vapote', 'Soirée IPA', 'Un joint', 'Bu ensemble', 'Boire un verre',
+    # Contrôle Apple du 15.12 : attrapés ; « Calvaire », « Calvin », « Oinjak » non.
+    'Soirée piña colada', 'Pinacolada', 'Un mescal', 'Un petit calva', 'Du sizzurp', 'Du teuchi', 'Un oinj', 'Les cokeurs',
+    'Un calvaire', 'Calvin', 'Oinjak',
 ]
 
 

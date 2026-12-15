@@ -369,6 +369,25 @@ def test_texts_typed_by_players_in_an_app_game_never_mention_drinking():
         debate.propose(db, "p0", "Faut-il offrir des shots à tout le monde ce soir ?")
 
 
+CONTROL_1512 = ("Con", "Cul", "Débile", "Attardé", "Mongolien", "Chintok", "Crouille", "Bridé", "Polak", "Lopette",
+                "Nécrophile", "Proxénète", "Gros seins", "Merah", "Columbine", "AK47", "Kalash", "Bong", "Teuchi", "Oinj",
+                "Cokeur", "Lean", "Sizzurp", "Pina colada", "Mescal", "Calva", "Pochard")
+
+
+def test_names_accepted_until_the_apple_control_of_15_12_are_refused_in_the_app_only():
+    """Contrôle Apple du 15.12 : ces prénoms passaient dans les jeux de l'app. Refusés à l'entrée (name_refusal) et, venus
+    du web, montrés « Joueur N » (name_refused) ; le web ne change pas. Mot entier seulement."""
+    for name in CONTROL_1512 + ("AK-47", "AK 47", "Kalashnikov", "Piña colada", "CON", "Bridée", "Mescaline"):
+        assert main.name_refusal(name, True) and store_app.name_refused(name), name
+        assert main.name_refusal(name, False) == "", name
+    for name in ("Conan", "Culottes", "Leandro", "Léane", "Leann", "Léan", "Lê An", "Bo Ng", "Bride", "McBride", "Colombine",
+                 "Conn", "Constance", "Calvin", "Bongo", "Akira", "Marc 47", "Polanski", "Merahi"):
+        assert main.name_refusal(name, True) == "" and not store_app.name_refused(name), name
+    assert main.name_refusal("Calvados", True)  # déjà refusé avant
+    # Réponses : « con », « lean », « bong » ne sont refusés que dans un prénom (« chili con carne »).
+    assert games.shown_text("Un chili con carne", "answer", store=True) == "Un chili con carne"
+
+
 def test_new_music_party_codes_have_six_digits_and_old_four_digit_codes_still_work(monkeypatch):
     monkeypatch.setattr(main.store, "save", lambda *a, **k: None)
     old = main.store.session.guest_pin
