@@ -22,7 +22,8 @@ settings:
     # Debug = VendrediPartyBETA (site de test, develop), Release = VendrediParty (site principal, main).
     # Le workflow TestFlight passe ces mêmes réglages en ligne de commande pour archiver la BETA en Release.
     # PARTY_SWIFT_CONDITIONS = BETA : Zicou (widget, Live Activity d'éclosion, actions rapides) n'est compilé que dans
-    # la BETA ; l'app de l'App Store (Release sans ce réglage) n'en contient rien. Le workflow le passe pour la BETA.
+    # la BETA locale (Debug) ; l'app de l'App Store (Release sans ce réglage) n'en contient rien. Le workflow ne le passe
+    # plus : la BETA TestFlight, iPhone et Apple TV, est la copie exacte de l'app App Store (27.11).
     Debug:
       PARTY_BUNDLE_SUFFIX: ".beta"
       PARTY_HOST: partytest.bobycharbon.ch

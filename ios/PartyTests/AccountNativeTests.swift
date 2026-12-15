@@ -33,8 +33,10 @@ struct AccountNativeTests {
 
     @Test("Purify : barème de la page, catégories de la plus impure à la plus sage")
     func purityStats() throws {
+        #if BETA  // barème compilé dans la BETA locale seulement (jamais dans le binaire de l'App Store)
         #expect(PurityStats.grade(0).hasSuffix("Sainte-Nitouche certifiée") && PurityStats.grade(100).hasSuffix("Le Diable en personne"))
         #expect(PurityStats.grade(36).hasSuffix("Bon vivant·e"))
+        #endif
         let stats: PurityStats = try decode(#"{"plays": 2, "best": 40, "last": 30, "last_at": 1800000000, "categories": [{"id": "a", "label": "Amour", "emoji": "💘", "yes": 1, "total": 4, "pct": 25}, {"id": "b", "label": "Boisson", "emoji": "🍻", "yes": 3, "total": 4, "pct": 75}]}"#)
         #expect(stats.ranked.map(\.id) == ["b", "a"])
         let none: PurityStats = try decode(#"{"plays": 0}"#)

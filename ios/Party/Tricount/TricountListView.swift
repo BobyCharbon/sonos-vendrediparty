@@ -130,7 +130,8 @@ struct CreateTricountView: View {
     @State private var emoji = "💸"
     @State private var currency = "CHF"
     @State private var me = ""
-    static let emojis = ["💸", "🏖️", "⛷️", "🏠", "🍕", "🎉", "🚗", "✈️", "🍻", "🎁", "🏕️", "🎂"]
+    /// Sans emoji de boisson (refus Apple 1.4.3) : aussi la liste des réglages du pot (TricountGroupView).
+    static let emojis = ["💸", "🏖️", "⛷️", "🏠", "🍕", "🎉", "🚗", "✈️", "🎁", "🏕️", "🎂"]
 
     var body: some View {
         NavigationStack {
@@ -138,7 +139,7 @@ struct CreateTricountView: View {
                 Section {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 10) {
-                            ForEach(AppConfig.isStoreApp ? Self.emojis.filter { $0 != "🍻" } : Self.emojis, id: \.self) { e in
+                            ForEach(Self.emojis, id: \.self) { e in
                                 Button { emoji = e } label: {
                                     Text(e).font(.system(size: 30)).frame(width: 52, height: 52)
                                         .background(emoji == e ? Palette.accent.opacity(0.3) : Color.white.opacity(0.06),

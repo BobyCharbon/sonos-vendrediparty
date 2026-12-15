@@ -144,7 +144,9 @@ struct PurityStats: Decodable, Equatable {
     /// Du plus « impur » au plus sage, comme la page.
     var ranked: [Category] { categories.sorted { $0.pct != $1.pct ? $0.pct > $1.pct : $0.label < $1.label } }
 
-    /// Même barème que purity.js (PU_GRADES).
+    #if BETA
+    /// Même barème que purity.js (PU_GRADES). BETA seulement, comme son seul écran (GameStatsView) : le binaire
+    /// de l'App Store ne contient pas ces titres (contrôle Apple, 1.4.3).
     static func grade(_ score: Int) -> String {
         let grades: [(Int, String)] = [
             (0, "😇 Sainte-Nitouche certifiée"), (5, "👼 Enfant de chœur"), (12, "🧸 Bisounours en liberté"),
@@ -154,6 +156,7 @@ struct PurityStats: Decodable, Equatable {
         ]
         return grades.first { score <= $0.0 }?.1 ?? grades[grades.count - 1].1
     }
+    #endif
 }
 
 /// Catégories et tags (POST /api/account/group-admin/taxonomy).

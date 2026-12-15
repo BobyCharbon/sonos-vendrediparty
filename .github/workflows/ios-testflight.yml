@@ -179,7 +179,8 @@ jobs:
           fi
 
   # App Apple TV (ios/PartyTV) : même app TestFlight que l'iPhone (achat universel), comme lui :
-  # site « test » (à la demande) → « Party BETA » (site de test, publiée sur le lien public « Invités ») ;
+  # site « test » (à la demande) → « Party BETA » (site de test, publiée sur le lien public « Invités », copie exacte de
+  # l'app App Store) ;
   # main → « Party » dans VendrediParty (site principal, groupe interne « Équipe », qui reçoit tous les builds).
   tvos:
     runs-on: [self-hosted, party-mac]
@@ -235,8 +236,11 @@ jobs:
           if [ "$PRODUCTION" = 1 ]; then
             VARIANT=(); BUNDLE_ID=ch.bobycharbon.party
           else
+            # Comme l'iPhone (décision de l'admin du 27.11) : la BETA Apple TV est la copie EXACTE de l'app envoyée à
+            # Apple (compilée sans « BETA », StoreGames.isStoreApp vrai : ni jeu à boire ni gorgées), seuls le nom,
+            # l'icône et le site de test changent.
             VARIANT=(PARTY_BUNDLE_SUFFIX=.beta PARTY_HOST=partytest.bobycharbon.ch "PARTY_DISPLAY_NAME=Party BETA"
-                     "ASSETCATALOG_COMPILER_APPICON_NAME=App Icon & Top Shelf Image Beta" PARTY_SWIFT_CONDITIONS=BETA)
+                     "ASSETCATALOG_COMPILER_APPICON_NAME=App Icon & Top Shelf Image Beta" "PARTY_SWIFT_CONDITIONS=")
             BUNDLE_ID=ch.bobycharbon.party.beta
           fi
           echo "Variante : ${VARIANT[*]:-Party (production)}"

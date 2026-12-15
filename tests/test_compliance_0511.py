@@ -99,6 +99,7 @@ def test_apple_tv_hides_the_same_games_as_the_iphone():
     views = read("ios/PartyTV/GameViews.swift")
     hidden = set(re.search(r'static let hidden: Set<String> = \[([^\]]*)\]', views).group(1).replace('"', "").replace(" ", "").split(","))
     assert hidden == set(main.STORE_HIDDEN_GAMES)
-    assert "StoreGames.hides(game)" in views and 'hasSuffix(".beta")' in views
+    # La BETA Apple TV est la copie exacte de l'app App Store (comme l'iPhone, 27.11) : jeux cachés dans les deux.
+    assert "StoreGames.hides(game)" in views and "static var isStoreApp: Bool { true }" in views
     assert "StoreGames.hides(g)" in read("ios/PartyTV/Outcome.swift")
     assert "StoreGames.name(" in read("ios/PartyTV/WatchScreen.swift") and "StoreGames.name(g)" in read("ios/PartyTV/Screens.swift")
