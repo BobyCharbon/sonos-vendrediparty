@@ -63,7 +63,8 @@ window.FeedbackAI = (() => {
   function stopDictation() { if (rec) rec.stop(); }
   function dictate(textarea, button, onDone) {
     if (rec) { stopDictation(); return; }
-    if (!Speech) return toast("La dictée n'est pas disponible dans ce navigateur : écris ton avis.", "err");
+    if (!Speech) return toast("La dictée n'est pas disponible dans ce navigateur : écris ton avis.", "err"); // <store-cut/>
+    // <store> if (!Speech) return toast("La dictée n'est pas disponible sur cet appareil : écris ton avis.", "err");
     rec = new Speech();
     rec.lang = "fr-CH"; rec.interimResults = true; rec.continuous = true;
     recTarget = textarea; recBase = textarea.value.trim(); recDone = onDone;
@@ -91,7 +92,8 @@ window.FeedbackAI = (() => {
   // ── Reformulation ──
   function device() {
     const ua = navigator.userAgent;
-    const where = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? "Android" : /Mac/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows" : "";
+    const where = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? "Android" : /Mac/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows" : ""; // <store-cut/>
+    // <store> const where = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Mac/.test(ua) ? "Mac" : "";
     const browser = /Edg\//.test(ua) ? "Edge" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /FxiOS|Firefox\//.test(ua) ? "Firefox" : /Safari\//.test(ua) ? "Safari" : "";
     const build = typeof siteBuild !== "undefined" && siteBuild ? String(siteBuild).slice(0, 12) : "";
     return { platform: "web", os: [where, browser].filter(Boolean).join(" "), ...(build ? { app: build } : {}) };

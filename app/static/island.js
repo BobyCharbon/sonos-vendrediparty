@@ -1,7 +1,11 @@
 /* Shared island UI; the renderer loads only when this game opens. */
 window.Island=(()=>{
   const icon='<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 29 10-7 11 3 10-4 7 8-9 12-13-4-9 4zM23 25l3-17M26 9c-5-8-12-4-14 1 7-3 10-1 14-1Zm0 0c7-6 13-1 13 4-5-3-9-4-13-4Z"/></svg>';
-  const rules='<h3>Garde les pieds au sec</h3><p>De <b>1 à 8 joueurs</b>, chacun dans son navigateur. Seul, essaie de survivre <b>90 secondes</b> et bats ton record. À plusieurs, le dernier survivant gagne la manche.</p><h3>Bouger et sauter</h3><p>Glisse le joystick à gauche et touche <b>Saut</b> à droite. Sur ordinateur : flèches ou ZQSD / WASD, espace pour sauter. Relâche le bouton entre deux sauts. Les plateformes orange se fissurent environ 3 secondes avant de tomber : rejoins vite une zone verte.</p><h3>Jouer ensemble</h3><p>Partage le code ou le lien de la partie. L’animateur lance les manches. Une arrivée en cours de jeu attend la suivante. Une chute simultanée ou plusieurs survivants après 90 secondes donnent une égalité. Changer d’application arrête ton personnage, mais la partie continue. Le plein écran paysage donne la meilleure vue ; le portrait fonctionne aussi.</p>';
+  const playWhere='chacun dans son navigateur',playKeys=' Sur ordinateur : flèches ou ZQSD / WASD, espace pour sauter.'; // <store-cut/>
+  // <store> const playWhere='chacun sur son téléphone',playKeys='';
+  const retryTip='Vérifie que l’accélération graphique est activée, puis réessaie avec un navigateur récent.'; // <store-cut/>
+  // <store> const retryTip='Ferme l’app, rouvre-la, puis réessaie.';
+  const rules='<h3>Garde les pieds au sec</h3><p>De <b>1 à 8 joueurs</b>, '+playWhere+'. Seul, essaie de survivre <b>90 secondes</b> et bats ton record. À plusieurs, le dernier survivant gagne la manche.</p><h3>Bouger et sauter</h3><p>Glisse le joystick à gauche et touche <b>Saut</b> à droite.'+playKeys+' Relâche le bouton entre deux sauts. Les plateformes orange se fissurent environ 3 secondes avant de tomber : rejoins vite une zone verte.</p><h3>Jouer ensemble</h3><p>Partage le code ou le lien de la partie. L’animateur lance les manches. Une arrivée en cours de jeu attend la suivante. Une chute simultanée ou plusieurs survivants après 90 secondes donnent une égalité. Changer d’application arrête ton personnage, mais la partie continue. Le plein écran paysage donne la meilleure vue ; le portrait fonctionne aussi.</p>';
   let root=null,code='',current=null,snap=null,scene=null,timer=0,frame=0,token=0,request=null,signature='',loaded=false;
   let input={x:0,y:0,jump:false,cancel:true},stickId=null,jumpId=null,lastCount='',lastResult='',loadFailed=false,jumpPulse=false;
   const keys=new Set(),escape=x=>esc(String(x??''));
@@ -31,7 +35,7 @@ window.Island=(()=>{
       const {createScene}=await import('/static/island-scene.js?v=4');
       if(id!==token||!root?.isConnected)return;
       scene=createScene(root.querySelector('canvas'));loaded=true;loadFailed=false;panel();frame=requestAnimationFrame(draw);
-    }catch(e){if(id!==token)return;reset();loadFailed=true;panel();const box=root.querySelector('.is-error');box.hidden=false;box.innerHTML='<strong>La 3D n’a pas pu démarrer.</strong><p>Vérifie que l’accélération graphique est activée, puis réessaie avec un navigateur récent.</p><button type="button" data-is-retry>Réessayer</button>';}
+    }catch(e){if(id!==token)return;reset();loadFailed=true;panel();const box=root.querySelector('.is-error');box.hidden=false;box.innerHTML='<strong>La 3D n’a pas pu démarrer.</strong><p>'+retryTip+'</p><button type="button" data-is-retry>Réessayer</button>';}
   }
   function accept(v){
     if(!v)return;

@@ -280,7 +280,7 @@ const GAME_RULES = {
     <h3>L'animateur</h3>
     <p>Il peut exclure un joueur à tout moment (✕, depuis la vue normale : touche ‹ en haut). Il distribue, retourne les cartes, valide « bu » ou « menteur », accepte les demandes pour revoir ses cartes, lance le test de mémoire et le bateau. Il peut répondre à la place d'un joueur (participant sans téléphone, ou qui a laissé son téléphone).</p>
     <p>Buvez avec modération : un verre d'eau compte aussi.</p>`,
-  // </store-cut>
+  // Tu me connais ? : caché dans l'app depuis le 28.11 (réponse écrite), règles coupées aussi (contrôle Apple du 15.12)
   tmc: `
     <h3>Le principe</h3>
     <p>Qui te connaît le mieux ? À chaque tour, <b>deux joueurs</b> sont tirés au sort : l'un répond à une question sur lui-même, l'autre doit <b>deviner sa réponse</b>.</p>
@@ -299,6 +299,7 @@ const GAME_RULES = {
       <li><b>Meilleurs duos</b> : les paires qui se connaissent le mieux dans les deux sens.</li>
     </ul>
     <p>Quand vous voulez, l'animateur termine la partie pour afficher le bilan. Pas de nombre de joueurs maximum (à partir de 2).</p>`,
+  // </store-cut>
   divan: `
     <h3>Le principe</h3>
     <p>Un jeu de cartes pour parler de soi : chacun passe à son tour <b>sur le divan</b> et répond à une question. Pas de points, pas de gagnant : juste de vraies conversations.</p>
@@ -751,7 +752,7 @@ document.getElementById("gamesRoot").innerHTML = `
         <div class="g-modes" data-opt-group="cats">
           <button type="button" data-val="moral" class="on">⚖️ Morale</button><button type="button" data-val="society" class="on">🏛️ Société</button>
           <button type="button" data-val="relations" class="on">💞 Relations</button><button type="button" data-val="light" class="on">🍍 Léger</button>
-          <button type="button" data-val="wtf">🤪 WTF 🔞</button>
+          <button type="button" data-val="wtf">🤪 WTF 🔞</button> <!-- store-cut -->
         </div>
         <label class="g-opt"><span>👀 Prénoms affichés à la révélation <small>sinon les votes restent anonymes</small></span><input type="checkbox" class="switch" data-opt="dbpublic"></label>
         <label class="g-opt"><span>Je joue aussi</span><input type="checkbox" class="switch" data-opt="plays" checked></label>
@@ -3178,13 +3179,15 @@ function openKickSheet(pid) {
   if (p.manual) return confirm(`Exclure ${p.name} de la partie ?`) ? gameAction("remove", { target: pid }) : undefined;
   closeRoomSheet(true);
   const name = esc(p.name);
+  const twinFrom = "un autre navigateur"; // <store-cut/>
+  // <store> const twinFrom = "un autre appareil";
   const wrap = document.createElement("div");
   wrap.className = "g-modal g-room-modal g-kick-modal";
   Object.assign(wrap.dataset, { nav: "sheet", navSurface: ".g-room-sheet", navClose: "self" });
   wrap.innerHTML = `<div class="g-sheet g-room-sheet g-kick" role="dialog" aria-modal="true" aria-labelledby="kickTitle">
     <div class="g-sheet-grab" aria-hidden="true"></div>
     <div class="g-kick-who">${avatar(p)}<b id="kickTitle">Retirer ${name}${p.twin ? ` #${p.twin}` : ""} ?</b></div>
-    ${p.online !== undefined ? `<p class="g-kick-pres">${presenceTag(p)}${p.twin && !p.online ? `<br>Hors ligne alors qu'un autre ${name} est là : c'est sans doute un doublon (reconnexion depuis un autre navigateur).` : ""}</p>` : ""}
+    ${p.online !== undefined ? `<p class="g-kick-pres">${presenceTag(p)}${p.twin && !p.online ? `<br>Hors ligne alors qu'un autre ${name} est là : c'est sans doute un doublon (reconnexion depuis ${twinFrom}).` : ""}</p>` : ""}
     <button type="button" class="g-kick-opt" data-kick="remove"><span class="g-kick-ico" aria-hidden="true">👋</span>
       <span><b>Exclure</b><small>${name} quitte la partie et pourra revenir avec le code. Pratique en cas d'absence.</small></span></button>
     <button type="button" class="g-kick-opt ban" data-kick="ban"><span class="g-kick-ico" aria-hidden="true">🚫</span>
