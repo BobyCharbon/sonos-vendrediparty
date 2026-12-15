@@ -719,7 +719,8 @@ def test_round_eight_texts_match_what_the_reviewer_can_try():
                  "to the organisers"):
         assert gone not in guide, gone
     assert "nothing digital is sold or unlocked" in notes and "photos and voice messages can be sent" in guide
-    assert '"Présent" at an event with a pot (or marked so) adds you' in notes
+    # 15.12 : la partie A dit « "Présent" at an event with a pot adds you » ; le cas « noté Présent par l'organisateur » est en B
+    assert '"Présent" at an event with a pot adds you' in notes and "or being marked Présent by the organiser" in guide
     assert "everyone who answers **Présent** is added" in guide and "anyone the organiser marks **Présent**" in guide
     # « Pas présent » ne retire PAS du pot (tc_rsvp_changed ajoute seulement) : on le quitte soi-même dans Réglages.
     assert "removes you" not in notes and "**Absent** removes" not in guide and "Quitter ce pot commun" in guide
@@ -923,7 +924,7 @@ def test_apple_check_round_three_demo_ticket_groups_music_camera_and_ai():
     assert "Group admins can set roles (co-admin, organiser) and who may invite, create events, write or pin; optional approval of new members." in b413
     music = "Music notification settings appear only for the host of a music party"
     assert music in flat.split("#### B4.18", 1)[1].split("#### B4.19", 1)[0] and music in flat.split("### B7.", 1)[1]
-    assert ('| Camera | Scanning a QR code (party, game, ticket) or a "Pot commun" receipt, or taking a profile, event, '
+    assert ('| Camera | Scanning a QR code (party, game, ticket) or a "Pot commun" receipt, or taking a profile, '
             'group or chat photo |') in part_b
     assert "AI screen, event chat, announcement" in flat
     for text in (flat.split("#### B4.4", 1)[1].split("#### B4.5", 1)[0], flat.split("### B7.", 1)[1]):
@@ -1101,7 +1102,7 @@ def test_apple_check_round_five_texts_match_the_app_store_build():
     part_b = guide.split("## PART B", 1)[1]
     tuto = (_root() / "docs/app-store/tutoriel-reviewer-fr.md").read_text(encoding="utf-8")
     assert len(notes) <= 4000 and notes in guide
-    for words in ('"Plus tard": Méninges only', "answers picked",  # 28.11 : plus aucun texte tapé (Pour ou contre compris)
+    for words in ('"Plus tard": Méninges only', "answers shown to others are picked",  # 28.11 puis 15.12 : seules les réponses choisies sont montrées
                   "auto-added members' payment details stay hidden", '"Apple-test 2" (+41 79 000 00 01, same code)'):
         assert words in notes, words
     assert "dilemmas proposed in Pour ou contre" not in guide
@@ -1135,7 +1136,8 @@ def test_apple_check_round_six_group_link_and_texts_match_the_app_store_build():
     for word in ('"WhatsApp"', '"Copier"', '"Autre"', 'Inviter le numéro'):
         assert word in invite, word
     assert len(notes) <= 4000 and notes in guide
-    assert '"Inviter" > "Le lien du groupe" (WhatsApp, Copier, Autre, QR)' in notes
+    # 15.12 : partie A raccourcie ; le détail (WhatsApp, Copier, Autre, QR) reste dans la partie B
+    assert '"Inviter" > "Le lien du groupe"' in notes and "**Le lien du groupe** (WhatsApp, Copier, Autre, QR code)" in guide
     for text in (guide, tuto):
         assert "Inviter avec un lien" not in text
     assert part_b.count("**Inviter** › **Le lien du groupe**") == 2 and tuto.count("**Inviter** › **Le lien du groupe**") == 2

@@ -34,14 +34,14 @@
 >    « Bloquer » masque aussitôt les messages et prévient les modérateurs ; aucun jeu à boire, aucune gorgée, aucun mode Hot / Mix
 >    ni bar dans l'app App Store (refus 1.4.3, 25.11, `app/store_app.py`) ; CGU « 18 ans et plus ». Si l'une manque en prod : corriger ce
 >    texte avant l'envoi (Apple compare les notes et l'app).
-> 8. Copier la **partie A** dans App Store Connect › App Review Information › **Notes** (3946 caractères, limite 4 000 ; 15.12 : contrôle Apple du 14.12, prénoms des jeux du 30.11, marge gardée) ET
+> 8. Copier la **partie A** dans App Store Connect › App Review Information › **Notes** (3937 caractères, limite 4 000 ; 15.12 : contrôle Apple du 14.12, prénoms des jeux du 30.11, marge gardée) ET
 >    dans `ios/appstore/review-notes.txt` (même texte) (c'est ce fichier que `tools/appstore_submit.py` envoie ; la partie A garde tous
 >    les mots exigés par `tests/test_ios_app.py::test_review_notes_describe_every_big_feature_delivered_by_the_web`).
 > 9. Exporter la **partie B** en PDF (sans cet encadré) et la joindre dans App Review Information › **Attachment**.
 
 ---
 
-## PART A — Text for the "Notes" field (3,946 characters, limit 4,000)
+## PART A — Text for the "Notes" field (3,937 characters, limit 4,000)
 
 ```text
 ABOUT
@@ -66,10 +66,10 @@ WEB CONTENT (2.5.2)
 Events and Games: our site in a WKWebView. Other sites: Safari. Games > Code: 4 digits = a game; 6 digits = a host's music party (Music tab until you leave; needs the host's Sonos; we run one on request; optional Live Activity for your song). Not in this version (would need a new review): Pronos, Agenda, companion, Souvenirs. Other code in the binary is never opened by this build (2.5.19): see B5.
 
 EVENTS
-Links for one person or "Plusieurs"; guests make and stop own links. Not public: a guest's guest waits ("… attend ton accord"). Date poll. Calendar feed. Carpool (no money), QR ticket + Wallet: organiser options. Groups: "Inviter" > "Le lien du groupe" (WhatsApp, Copier, Autre, QR). Events need sign-in (nickname ≤ 12 characters); games need none. Updates live; tap a name to open the profile; each answer shows its time. Admins: "Nouveau compte", announcement or maintenance.
+Links for one person or "Plusieurs"; guests make and stop own links. Not public: a guest's guest waits ("… attend ton accord"). Date poll. Calendar feed. Carpool (no money), QR ticket + Wallet: organiser options. Groups: "Inviter" > "Le lien du groupe". Events need sign-in (nickname ≤ 12 characters); games need none. Updates live; tap a name to open the profile; each answer shows its time. Admins: "Nouveau compte", announcement or maintenance.
 
 PAYMENTS (3.1.3(e))
-Party never sells, holds or moves money. Events: organiser's own Revolut/Twint/IBAN, ticketing link (Safari) or on site. If tickets are on, confirmed guests get a QR entry ticket; nothing digital is sold or unlocked. "Pot commun": "Présent" at an event with a pot (or marked so) adds you; leave it in Settings; auto-added members' payment details stay hidden until they pick "Montrer mes moyens de paiement dans ce pot"; "Rembourser" shows them; "Signaler" on expenses and receipts.
+Party never sells, holds or moves money. Events: organiser's own Revolut/Twint/IBAN, ticketing link (Safari) or on site. If tickets are on, confirmed guests get a QR entry ticket; nothing digital is sold or unlocked. "Pot commun": "Présent" at an event with a pot adds you; leave it in Settings; auto-added members' payment details stay hidden until they pick "Montrer mes moyens de paiement dans ce pot"; "Rembourser" shows them; "Signaler" on expenses and receipts.
 
 DISCUSSIONS (1.2)
 Event chats: "Présent"/"Peut-être" guests and organisers only. DMs only with a real link (shared group or private event); others send a message request: one text, no photo/link/number: "Accepter/Supprimer/Bloquer/Signaler". "Demandes de message" in Settings. "Nouveau message": real links, search by name; 2+ people: private group, not read by admins. Terms first, word filter, "Signaler" on each message; "Bloquer": messages from a blocked person disappear at once, moderators alerted. Reports: ≤ 24 h. Demo "Apple-test 2" (+41 79 000 00 01, same code): sender side. Contact: support@vendrediparty.ch.
@@ -78,7 +78,7 @@ AI (5.1.2(i))
 "Avec l'IA", "Ton avis" and receipts go to Anthropic (Claude) only after "J'accepte" (withdraw in Settings).
 
 GAMES (18+)
-No drinking games; points only; first-party; no gambling, purchase, prize. Players first tick "J'ai 18 ans ou plus et j'accepte les conditions" (server-checked; "Plus tard": Méninges only). Name: account nickname or a guest's typed first name, server-filtered; "Signaler ce prénom" makes it "Joueur N" for all at once; answers shown to others are picked. Played in person, no account needed: no in-game block; host bans (B4.14).
+No drinking games; points only; first-party; no gambling, purchase, prize. Players first tick "J'ai 18 ans ou plus et j'accepte les conditions" (server-checked; "Plus tard": Méninges only). Name: account nickname or a guest's typed first name, server-filtered; "Signaler ce prénom" makes it "Joueur N" for all at once; answers shown to others are picked. Played in person, no account needed; the host removes or bans a player at once (B4.14).
 
 DELETION
 Settings > "Gérer mon compte" > type SUPPRIMER > "Supprimer définitivement mon compte".
@@ -484,7 +484,8 @@ the app never opens its games.
   feature** delivered this way is described in these notes before it is turned on in production (2.3.1(a)). Pronos,
   Agenda, the companion and Souvenirs (event photos) are not available in this app, and the removed games stay removed for version 1.0.0. They
   would only come in a future app version submitted for review and approved, never for this version.
-- Documented here, not hidden (2.5.19): The screens of Pronos, Agenda and Souvenirs are not compiled into this build. Code that stays in
+- Documented here, not hidden (2.5.19): The screens of Pronos, Agenda and Souvenirs, and the Purify Test tab of "Mes stats de jeu", are not
+  compiled into this build. Code that stays in
   the binary but is never opened by it (each switched off by the app itself, `AppConfig.isStoreApp` /
   `storeLocked` / `zicouBuild`, never by the server):
   - the companion (screens, widget bridge, member-card section);
