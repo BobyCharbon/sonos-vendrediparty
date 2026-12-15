@@ -16,13 +16,12 @@ def test_visible_exit_for_player_and_host_stops_frame_requests(phones,kind,playi
     if playing:
         host.page.locator('#game [data-gact="start"]').click()
         wait_state(host,lambda g:g["phase"]=="play")
-    # The exit is visible at phone width and does not require finding the drawer footer.
-    friend.page.locator('#gTop .g-quit').click()
-    leave=friend.page.locator('[data-exit="away"]')  # « Quitter » : libère sa place et part
-    expect(leave).to_be_in_viewport()
-    expect(leave).to_contain_text("Quitter la partie")
+    # The exit is visible at phone width; since 26.11 « ✕ Quitter » leaves at once (after a confirm) when there is
+    # nobody to hand over to: a guest leaves, a host alone closes the game. Only a host with players gets the menu.
+    quit_friend=friend.page.locator('#gTop .g-quit')
+    expect(quit_friend).to_be_in_viewport()
     friend.page.on("dialog",lambda d:d.accept())
-    leave.click()
+    quit_friend.click()
     expect(friend.page.locator("#gHome")).to_be_visible()
     wait_state(host,lambda g:len(g["players"])==1)
     requests=[]
@@ -30,11 +29,10 @@ def test_visible_exit_for_player_and_host_stops_frame_requests(phones,kind,playi
     friend.page.wait_for_timeout(800)
     assert not requests
     assert friend.page.evaluate("localStorage.getItem('vp_game')")==""
-    host.page.locator('#gTop .g-quit').click()
-    close=host.page.locator('[data-exit="end"]')
-    expect(close).to_be_in_viewport()
+    quit_host=host.page.locator('#gTop .g-quit')  # seul dans la partie : la ferme directement, après confirmation
+    expect(quit_host).to_be_in_viewport()
     host.page.on("dialog",lambda d:d.accept())
-    close.click()
+    quit_host.click()
     expect(host.page.locator("#gHome")).to_be_visible()
     # La partie fermée retire ses entrées d'historique (nav.js : history.go(-n), asynchrone). Recharger pendant ce
     # retour l'interrompt (net::ERR_ABORTED, aléatoire sur un poste chargé) : on attend qu'il soit fini, comme un humain.
@@ -70,6 +68,8 @@ def test_host_can_transfer_and_leave_without_closing_friends_game(phones,kind):
     host=phones("FormerHost");friend=phones("NewHost")
     code=host.create(kind);friend.join(code)
     wait_state(host,lambda g:len(g["players"])==2)
+    # L'écran de l'hôte doit voir son ami : sinon « Quitter » (seul en apparence) fermerait la partie (26.11).
+    host.page.wait_for_function("typeof game !== 'undefined' && game && game.players.length === 2")
     host.page.locator("#gTop .g-quit").click()
     host.page.locator('[data-exit="pick"]').click()
     host.page.on("dialog",lambda d:d.accept())
@@ -78,8 +78,8 @@ def test_host_can_transfer_and_leave_without_closing_friends_game(phones,kind):
     wait_state(friend,lambda g:g["is_host"] and len(g["players"])==2)
     expect(host.page.locator("#gamePlay")).to_be_visible()
     # … et part ensuite avec « Quitter », sans fermer la partie de son ami.
-    host.page.locator("#gTop .g-quit").click()
-    host.page.locator('[data-exit="away"]').click()
+    host.page.locator("#gTop .g-quit").click()  # simple joueur désormais : il part directement (confirmation acceptée)
+    expect(host.page.locator("#gHome")).to_be_visible()
     wait_state(friend,lambda g:g["is_host"] and len(g["players"])==1)
     assert friend.current()==code
 
@@ -91,9 +91,8 @@ def test_delayed_old_refresh_cannot_reopen_room_after_exit(phones):
     host.page.evaluate("() => { void refreshGame(); }")
     host.page.wait_for_timeout(100)
     assert pending
-    host.page.locator("#gTop .g-quit").click()
     host.page.on("dialog",lambda d:d.accept())
-    host.page.locator('[data-exit="end"]').click()
+    host.page.locator("#gTop .g-quit").click()  # seul dans la partie : la ferme directement
     expect(host.page.locator("#gHome")).to_be_visible()
     for route in pending:
         route.fulfill(status=404,content_type="application/json",body='{"detail":{"ended":{"room":"9999"}}}')
@@ -110,15 +109,16 @@ def test_stop_playing_keeps_you_watching_then_quit_leaves(phones):
     code=host.create("heist");friend.join(code)
     wait_state(host,lambda g:len(g["players"])==2)
     friend.page.on("dialog",lambda d:d.accept())
-    friend.page.locator('#gTop .g-quit').click()
+    friend.page.locator('#gTop [data-gdrawer="open"]').click()  # menu ☰ : « Arrêter de jouer » y est
     stop=friend.page.locator('[data-exit="leave"]')
     expect(stop).to_contain_text("Arrêter de jouer")
     stop.click()
     wait_state(host,lambda g:len(g["players"])==1)
     expect(friend.page.locator("#gamePlay")).to_be_visible()  # il regarde toujours
     assert friend.page.evaluate("localStorage.getItem('vp_game')")==code
-    friend.page.locator('#gTop .g-quit').click()
-    expect(friend.page.locator('[data-exit="leave"]')).to_have_count(0)
-    friend.page.locator('[data-exit="away"]').click()
+    friend.page.locator('#gTop [data-gdrawer="open"]').click()
+    expect(friend.page.locator('[data-exit="leave"]')).to_have_count(0)  # plus de place : rien à libérer
+    friend.page.locator('[data-gdrawer="close"]').click()
+    friend.page.locator('#gTop .g-quit').click()  # « Quitter » : part vraiment
     expect(friend.page.locator("#gHome")).to_be_visible()
     assert friend.page.evaluate("localStorage.getItem('vp_game')")==""
