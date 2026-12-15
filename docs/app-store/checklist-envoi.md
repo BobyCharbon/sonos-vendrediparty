@@ -418,7 +418,7 @@ après la fusion de fix-143 » veut dire désormais : depuis main après la fusi
 
 - [ ] Parental Controls : Non · Age Assurance : Non
 - [ ] Unrestricted Web Access : Non (seul le site de Party s'ouvre dans l'app ; le reste part dans Safari)
-- [ ] User-Generated Content : Oui · Messaging and Chat : Oui · Social Media : Non · Advertising : Non
+- [ ] User-Generated Content : Oui · Messaging and Chat : Oui · Social Media : **Oui** (15.12 : profils, groupes, messages ; comme App Store Connect et `metadata-fr.json`) · Advertising : Non
 - [ ] Profanity or Crude Humor : Infrequent/Mild
 - [ ] Horror/Fear Themes : None
 - [ ] Alcohol, Tobacco, or Drug Use or References : **Infrequent/Mild** (25.11, refus 1.4.3 : plus aucun jeu à boire, ni

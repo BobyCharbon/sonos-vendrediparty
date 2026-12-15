@@ -11,7 +11,7 @@ drapeaux de prod lus sur https://party.bobycharbon.ch/api/features : `compagnon:
 | Champ | Valeur |
 |---|---|
 | Nouveautés (What's New) | **Rien** : 1.0.0 est la première version, Apple n'affiche pas ce champ. |
-| Notes pour la revue (App Review Information › Notes) | Copier `ios/appstore/review-notes.txt` (3969 caractères, limite 4 000 ; à jour au 28.11.2026 (contrôle Apple du 28.11 à 5 angles, marge gardée ; 27.11, tour 5 : Pour ou contre sur les dilemmes de Party, « Plus tard » = Méninges seul, moyens de paiement des membres ajoutés d'office, numéro d'Apple-test 2) ; tour 3 : billet de démo à se remettre soi-même par « Remettre à tous les présents » ; tour 2 : « Mes amis dans Party », Activité en direct facultative de la Musique, Souvenirs dans « Not in this version », moyens de paiement du Pot commun cachés par défaut et « Signaler ») ; avant : 19.11.2026 : Discussions v2, groupes et discussion d'événement natifs (réservée à Présent / Peut-être) ; « Not in this version » : Pronos, Agenda, compagnon, Souvenirs, jamais ouverts par ce build). |
+| Notes pour la revue (App Review Information › Notes) | Copier `ios/appstore/review-notes.txt` (3946 caractères, limite 4 000 ; à jour au 15.12.2026 (contrôle Apple du 14.12 : prénoms des jeux de la décision du 30.11 — surnom du compte ou prénom tapé filtré par le serveur, « Signaler ce prénom » → « Joueur N », pas de « Bloquer » dans un jeu ; Soirée démo sans date fixe ; 28.11 : contrôle Apple à 5 angles, marge gardée ; 27.11, tour 5 : Pour ou contre sur les dilemmes de Party, « Plus tard » = Méninges seul, moyens de paiement des membres ajoutés d'office, numéro d'Apple-test 2) ; tour 3 : billet de démo à se remettre soi-même par « Remettre à tous les présents » ; tour 2 : « Mes amis dans Party », Activité en direct facultative de la Musique, Souvenirs dans « Not in this version », moyens de paiement du Pot commun cachés par défaut et « Signaler ») ; avant : 19.11.2026 : Discussions v2, groupes et discussion d'événement natifs (réservée à Présent / Peut-être) ; « Not in this version » : Pronos, Agenda, compagnon, Souvenirs, jamais ouverts par ce build). |
 | URL d'assistance (Support URL) | `https://party.bobycharbon.ch/support` (page d'assistance : contact support@vendrediparty.ch, éditeur, questions fréquentes ; 25.11) |
 | URL de confidentialité (Privacy Policy URL) | `https://party.bobycharbon.ch/events/privacy?app=ios` (texte de l'app App Store, sans bar ni Pronos ; 25.11) |
 | URL marketing | Vide. **Jamais** `vendrediparty.ch` : ce domaine n'a pas de site (aucun enregistrement A), seulement la messagerie. |
@@ -60,8 +60,9 @@ Résultat attendu : **18+** (Apple calcule 16+ avec ces réponses : cocher « Ov
 | Parental Controls | Non | Aucun contrôle parental dans l'app |
 | Age Assurance | Non | Pas de vérification d'âge (la note 18+ suffit) |
 | Unrestricted Web Access | Non | La vue web ne charge que party.bobycharbon.ch (+ connexion Spotify, Supabase) ; tout autre lien part dans Safari (`AppConfig.isInternal`) |
-| User-Generated Content | Oui | Événements, sondages, photos, profils, avis, titres demandés |
+| User-Generated Content | Oui | Événements, sondages, photos, profils, avis, titres demandés, prénoms tapés dans les jeux (filtrés, « Signaler ce prénom ») |
 | Messaging and Chat | Oui | « Discussion » de chaque événement, messages à l'hôte (Musique) |
+| Social Media | **Oui** (15.12, comme App Store Connect) | Profils, groupes, messages privés et discussions entre membres (`metadata-fr.json` › `socialMedia: true`) |
 | Advertising | Non | Aucune publicité |
 | Profanity or Crude Humor | Peu fréquent / léger | Textes écrits par les membres ; dans l'app App Store, plus de questions « hot » ni de « Trou du cul » (Président : « Dernier ») |
 | Horror/Fear Themes | Aucun | |
@@ -163,6 +164,9 @@ file musicale ni de Purify Test (absents de l'app App Store depuis le 25.11).
 - Les captures en place (26.10 et 25.11) montrent l'onglet Musique et l'ancienne liste des jeux : **toutes à refaire
   sur le nouveau build App Store** (26.11), avec les 4 onglets de l'app : **Jeux, Événements, Discussions, Réglages**.
   La capture 09 est remplacée par **Méninges** ou la **Salle de jeux**. Aucune catégorie « 🍻 Alcool », aucun jeu retiré.
+- 15.12 (contrôle Apple du 14.12) : les captures des jeux refaites le 28.11 (`03-jeux.png` et `09-meninges.png`, 6,9" et
+  Duo ; la salle de `03-jeux.png` montre les prénoms de l'ancienne liste de 50 prénoms, abandonnée le 30.11) sont
+  **À REFAIRE sur le nouveau build** (prénoms tapés ou surnoms de compte ; détail dans `docs/app-store/fiche-app-store.md`).
 - **Vidéo d'aperçu** (6,9" et iPhone Duo) : à **supprimer** dans App Store Connect (elle montre l'ancienne app).
 - Le workflow `ios-screenshots.yml` compile en Debug AVEC la condition BETA (Souvenirs, Pronos, Agenda, Zicou compilés) :
   ne pas utiliser son artefact. Captures faites avec le binaire App Store sans BETA : `PARTY_SWIFT_CONDITIONS=` et

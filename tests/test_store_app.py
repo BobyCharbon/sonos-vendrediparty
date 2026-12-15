@@ -754,7 +754,10 @@ def test_apple_check_round_one_texts_promise_only_what_the_reviewer_can_try():
     assert '"+ Proposer" > "Sur invitation" > tick group "Démo Apple" > Publish' in notes
     assert 'tap **Sur invitation**, then tick **Démo Apple · 2**, then **Publier**' in part_b
     assert "J'ai 18 ans ou plus et j'accepte les conditions" in notes and "server-checked" in notes
-    assert "no typed text shown" in notes and "a first name changed during a game" in part_b  # décision du 28.11
+    # Décision du 30.11 (contrôle Apple du 14.12) : prénom tapé filtré ou surnom du compte, plus de liste de prénoms.
+    assert "no typed text shown" not in notes and "names from a list" not in notes
+    assert "a guest's typed first name, server-filtered" in notes and '"Signaler ce prénom" makes it "Joueur N"' in notes
+    assert "a first name changed during a game" in part_b and "list of 50" not in part_b
     assert "messages from a blocked person disappear at once" in notes and "Joindre les 10 messages précédents" in part_b
     assert "photo/voice copied" not in notes  # la copie des photos signalées : guide seulement
     for text in (notes, guide):
@@ -1193,7 +1196,8 @@ def test_the_pot_invitation_on_iphone_can_be_reported_and_b1_says_how_the_music_
 
 def test_review_notes_after_the_apple_control_of_28_11():
     """Contrôle Apple du 28.11 : partie A avec de la marge (≤ 3 970) et compteurs du document exacts ; B7 sans « refused if
-    they do » (aucun texte tapé montré dans les jeux de l'app) ; Méninges : les autres membres en « Joueur N » ;
+    they do » (depuis le 30.11 : seul le prénom est tapé, filtré et signalable ; réponses choisies) ; Méninges : les autres
+    membres en « Joueur N » ;
     B4.15 décrit « Un mot à l'hôte » (filtré, hôte = l'équipe de l'éditeur, peut bannir)."""
     import re
     notes = (_root() / "ios/appstore/review-notes.txt").read_text(encoding="utf-8").strip()
@@ -1202,7 +1206,9 @@ def test_review_notes_after_the_apple_control_of_28_11():
     assert len(notes) <= 3970
     assert re.search(r"field \(([\d,]+) characters, limit 4,000\)", guide)[1] == f"{len(notes):,}"
     assert re.search(r"\*\*Notes\*\* \((\d+) caractères", guide)[1] == str(len(notes))
-    assert "refused if they do" not in guide and "no text typed by players is shown in the games of the app" in part_b
+    assert "refused if they do" not in guide and "no text typed by players is shown in the games of the app" not in part_b
+    # Décision du 30.11 (contrôle Apple du 14.12) : seul le prénom est tapé, filtré et signalable ; réponses choisies.
+    assert "the only typed text shown to the table is a player's first name, filtered by our server and reportable" in part_b
     assert "nothing is shown to anyone" not in guide
     assert 'compared with other members shown as "Joueur N"' in part_b
     assert ("an optional message to the host (word-filtered, like the host's reply); the host is the developer's own team "
