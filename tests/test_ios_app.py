@@ -15,9 +15,9 @@ def app_ids(monkeypatch, public_url):
     assert r.status_code == 200
     assert r.headers["content-type"] == "application/json"
     details = r.json()["applinks"]["details"]
-    # Admin, Apple TV, API, fichiers, Agenda et Pronos publics restent dans le navigateur (contrôle Apple du 26.11,
-    # tours 1 et 2) : exclus avant « tout le reste ».
-    excluded = ["/admin*", "/tv*", "/api/*", "/static*", "/d/*", "/agenda/*", "/prono/*"]
+    # Admin, Apple TV, API, fichiers (/static-store/ compris), Agenda, Pronos et Zicou publics restent dans le navigateur
+    # (contrôle Apple du 26.11, tours 1 et 2 ; Zicou : 15.12, tour 3) : exclus avant « tout le reste ».
+    excluded = ["/admin*", "/tv*", "/api/*", "/static*", "/d/*", "/agenda/*", "/prono/*", "/zicou/*"]
     assert [d["components"] for d in details] == [[*({"/": x, "exclude": True} for x in excluded), {"/": "/*"}]]
     return details[0]["appIDs"]
 
