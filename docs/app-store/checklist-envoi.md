@@ -248,7 +248,7 @@ après la fusion de fix-143 » veut dire désormais : depuis main après la fusi
       - [ ] captures 6,9" et Duo REFAITES sur le nouveau build App Store (barre à 4 onglets, 09 = Méninges ou la Salle
             de jeux, données fictives, aucune boisson) ; ancienne vidéo d'aperçu SUPPRIMÉE dans App Store Connect
             (aucune nouvelle vidéo) ; vérifier qu'aucune ancienne image ne reste en ligne ;
-      - [ ] guide PDF joint = celui du **15.12** (régénéré depuis la partie B après le contrôle du 14.12) ; notes recopiées (3977 caractères ; 3991 depuis le tour 7 du 27.11 ; 3969 depuis le contrôle du 28.11 ; **3937 depuis le 15.12**, prénoms tapés) ;
+      - [ ] guide PDF joint = celui du **15.12** (régénéré depuis la partie B après le contrôle du 14.12) ; notes recopiées (3977 caractères ; 3991 depuis le tour 7 du 27.11 ; 3969 depuis le contrôle du 28.11 ; **3951 depuis le 15.12**, prénoms tapés) ;
       - [ ] clé `storage_secret_key` AJOUTÉE par l'admin dans le coffre de prod (contrôle : `private.chat_files_gc_runs`) ;
       - [ ] dépôt GitHub `BobyCharbon/sonos-vendrediparty` passé en PRIVÉ (ou `GITHUB_REPO` sur un dépôt privé à part) ;
       - [ ] nouveau build iPhone : la politique native (`SignInView.swift`) est celle du 26.11, mot pour mot la page web.
@@ -325,7 +325,7 @@ après la fusion de fix-143 » veut dire désormais : depuis main après la fusi
       - [ ] fonctions **send-push** ET **send-web-push** redéployées (dernière version de develop / main) ;
       - [ ] avant toute archive locale : `xcodegen` dans `ios/` (sinon le projet Xcode garde l'ancien manifeste et les
             anciens fichiers) ;
-      - [ ] notes (3937 caractères depuis le 15.12) recopiées dans App Store Connect = `ios/appstore/review-notes.txt` ; guide PDF du
+      - [ ] notes (3951 caractères depuis le 15.12) recopiées dans App Store Connect = `ios/appstore/review-notes.txt` ; guide PDF du
             tour 2 joint (B4.4 sans sous-liste, « Mes amis dans Party », Activité en direct facultative, Pot commun aux
             moyens de paiement cachés par défaut, « Signaler le groupe », Souvenirs dans « Not in this version »).
 - [ ] **Contrôle Apple, tour 3 (26.11, textes de soumission)** :
@@ -410,7 +410,7 @@ après la fusion de fix-143 » veut dire désormais : depuis main après la fusi
 - [ ] **Sign-in required** : coché.
 - [ ] **User name** : `+41 79 000 09 99` (compte « Apple-test »).
 - [ ] **Password** : le code fixe à 6 chiffres (Supabase prod › Authentication › Phone › Test OTP). **Jamais dans le dépôt.**
-- [ ] **Notes** : la partie A de `notes-for-review.md` (3937 caractères depuis le 15.12, limite 4 000 ; = `ios/appstore/review-notes.txt`). La recopier aussi dans
+- [ ] **Notes** : la partie A de `notes-for-review.md` (3951 caractères depuis le 15.12, limite 4 000 ; = `ios/appstore/review-notes.txt`). La recopier aussi dans
       `ios/appstore/review-notes.txt` avant d'utiliser `tools/appstore_submit.py` (il envoie ce fichier), puis lancer
       `.venv/bin/python -m pytest -q tests/test_ios_app.py -p no:cacheprovider` (la partie A contient les mots exigés).
 - [ ] **Pronos, Agenda, compagnon : PAS dans cette version** (jamais ouverts par ce build, quoi que dise le serveur) : les notes le disent (« Not in this version »),

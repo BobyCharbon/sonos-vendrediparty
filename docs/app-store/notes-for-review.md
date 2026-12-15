@@ -34,14 +34,14 @@
 >    « Bloquer » masque aussitôt les messages et prévient les modérateurs ; aucun jeu à boire, aucune gorgée, aucun mode Hot / Mix
 >    ni bar dans l'app App Store (refus 1.4.3, 25.11, `app/store_app.py`) ; CGU « 18 ans et plus ». Si l'une manque en prod : corriger ce
 >    texte avant l'envoi (Apple compare les notes et l'app).
-> 8. Copier la **partie A** dans App Store Connect › App Review Information › **Notes** (3937 caractères, limite 4 000 ; 15.12 : contrôle Apple du 14.12, prénoms des jeux du 30.11, marge gardée) ET
+> 8. Copier la **partie A** dans App Store Connect › App Review Information › **Notes** (3951 caractères, limite 4 000 ; 15.12 : contrôle Apple du 14.12, prénoms des jeux du 30.11, marge gardée) ET
 >    dans `ios/appstore/review-notes.txt` (même texte) (c'est ce fichier que `tools/appstore_submit.py` envoie ; la partie A garde tous
 >    les mots exigés par `tests/test_ios_app.py::test_review_notes_describe_every_big_feature_delivered_by_the_web`).
 > 9. Exporter la **partie B** en PDF (sans cet encadré) et la joindre dans App Review Information › **Attachment**.
 
 ---
 
-## PART A — Text for the "Notes" field (3,937 characters, limit 4,000)
+## PART A — Text for the "Notes" field (3,951 characters, limit 4,000)
 
 ```text
 ABOUT
@@ -63,7 +63,7 @@ NATIVE (4.2)
 Tab bar, SwiftUI Settings, Discussions, Groups, event chat, "Ton avis", AI assistant, "Pot commun", "Mes amis dans Party". Push, Wallet, QR scan, Calendar, Contacts (optional, hashed). Share extension: event from a link.
 
 WEB CONTENT (2.5.2)
-Events and Games: our site in a WKWebView. Other sites: Safari. Games > Code: 4 digits = a game; 6 digits = a host's music party (Music tab until you leave; needs the host's Sonos; we run one on request; optional Live Activity for your song). Not in this version (would need a new review): Pronos, Agenda, companion, Souvenirs. Other code in the binary is never opened by this build (2.5.19): see B5.
+Events and Games: our site in a WKWebView. Other sites: Safari. Games > Code: 4 digits = a game; 6 digits = a host's music party (Music tab until you leave; needs the host's Sonos; we run one on request; optional Live Activity for your song). Not in this version (would need a new review): Pronos, Agenda, companion, Souvenirs, event covers. Other code in the binary is never opened by this build (2.5.19): see B5.
 
 EVENTS
 Links for one person or "Plusieurs"; guests make and stop own links. Not public: a guest's guest waits ("… attend ton accord"). Date poll. Calendar feed. Carpool (no money), QR ticket + Wallet: organiser options. Groups: "Inviter" > "Le lien du groupe". Events need sign-in (nickname ≤ 12 characters); games need none. Updates live; tap a name to open the profile; each answer shows its time. Admins: "Nouveau compte", announcement or maintenance.
@@ -484,7 +484,7 @@ the app never opens its games.
   opens in Safari** (no unrestricted web browsing).
 - Because the Events and Games tabs are web content, they can be improved without a new binary; any **major new
   feature** delivered this way is described in these notes before it is turned on in production (2.3.1(a)). Pronos,
-  Agenda, the companion and Souvenirs (event photos) are not available in this app, and the removed games stay removed for version 1.0.0. They
+  Agenda, the companion, Souvenirs (event photos) and event covers are not available in this app, and the removed games stay removed for version 1.0.0. They
   would only come in a future app version submitted for review and approved, never for this version.
 - Documented here, not hidden (2.5.19): The screens of Pronos, Agenda and Souvenirs, the companion (screens, widgets,
   member-card section, icon shortcuts, settings), the private card panel of the removed Pyramide game and the Purify Test
@@ -495,7 +495,11 @@ the app never opens its games.
   - Music for guests: the Share extension's "add a song to the queue" path, the "Ajouter un titre" icon shortcut,
     and the Music notification switches (shown only to a party host);
   - the host's "Ouvrir l'admin du site (secours)" button (web admin, not part of this app).
-  No screen, setting, link or server answer can open them.
+  No screen, setting, link or server answer can open them. Also compiled but never shown in this app: a few labels
+  kept for server answers this app never receives (a companion reaction after adding a song, a companion feedback
+  area, companion item names in moderation labels, the link of an Agenda booking notification), the Pronos and bar
+  paragraphs of the full terms (removed from the screen by the app) and two drink emojis of the group emoji list
+  (never offered). The event-cover editor of the website is also served but switched off for this app (B9).
 
 ### B6. User-generated content and safety (1.2)
 
@@ -617,7 +621,7 @@ No location, no tracking, no App Tracking Transparency prompt (nothing to track)
 
 No in-app purchase, no subscription, no ads, no tracking or analytics SDK, no gambling or simulated gambling, no loot
 box, no prize, sweepstake or lottery, no cryptocurrency, no virtual currency for sale, no rewards for ratings or reviews, no drinking game, no
-party bar, no Music tab outside a host's party, no Pronos, Agenda, companion or Souvenirs. Paying an organiser never unlocks anything in the app; the QR
+party bar, no Music tab outside a host's party, no Pronos, Agenda, companion, Souvenirs or event covers. Paying an organiser never unlocks anything in the app; the QR
 ticket is for door entry only. No
 third-party sign-in (phone + SMS code only, so Sign in with Apple is not required by 4.8). The Apple TV app shares this
 record but is not part of this submission.

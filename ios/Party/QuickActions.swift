@@ -58,9 +58,15 @@ enum QuickAction: String, CaseIterable {
     }
 
     /// Au lancement : « Ajouter un titre » dans l'app BETA (plus dans Info.plist), sans toucher aux actions déjà posées.
+    /// Build sans BETA (App Store, BETA TestFlight) : la liste est toujours réécrite, pour retirer les actions
+    /// (« Zicou », « Cadeau du jour », « Ajouter un titre ») laissées sur l'icône par une ancienne BETA (contrôle du 15.12).
     @MainActor
     static func registerBase() {
+        #if BETA
         if (UIApplication.shared.shortcutItems ?? []).isEmpty { showCompanion(false) }
+        #else
+        showCompanion(false)
+        #endif
     }
 
     /// Compagnon ouvert (Zicou reçu) ou fermé (404, déconnexion) : actions dynamiques mises à jour.

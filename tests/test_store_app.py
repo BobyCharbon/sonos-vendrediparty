@@ -795,8 +795,14 @@ def test_apple_check_round_one_texts_promise_only_what_the_reviewer_can_try():
     assert "a first name changed during a game" in part_b and "list of 50" not in part_b
     assert "messages from a blocked person disappear at once" in notes and "Joindre les 10 messages précédents" in part_b
     assert "photo/voice copied" not in notes  # la copie des photos signalées : guide seulement
+    # 15.12 (2.5.19) : la couverture d'événement n'est jamais promise ; elle n'est nommée que comme ABSENTE de cette version.
+    allowed = ("Souvenirs, event covers.", "Souvenirs (event photos) and event covers are not available",
+               "Souvenirs or event covers.", "The event-cover editor of the website is also served but switched off for this app")
     for text in (notes, guide):
-        assert "cover" not in text.lower()
+        flat_text = " ".join(text.split())
+        for phrase in allowed:
+            flat_text = flat_text.replace(phrase, "")
+        assert "cover" not in flat_text.lower()
     # Tour 2 : l'Activité en direct est dans le build (décrite, facultative) ; Souvenirs : « Not in this version ».
     assert "optional Live Activity for your song" in notes and "it ends by itself once the song has played" in part_b
     assert "Souvenirs" in notes.split("Not in this version", 1)[1].split("\n", 1)[0]
@@ -873,7 +879,7 @@ def test_apple_check_round_two_texts_say_what_the_build_really_does():
     assert '"Mes amis dans Party"' in notes  # l'invitation par SMS : partie B (B8, ci-dessous)
     assert "No select-all; Party sends nothing." in flat and '"Mes amis dans Party": numbers are hashed' in flat
     assert "Live Activity" in part_b.split("#### B4.15", 1)[1].split("#### B4.16", 1)[0]
-    assert "Pronos, Agenda, companion, Souvenirs." in notes
+    assert "Pronos, Agenda, companion, Souvenirs, event covers." in notes
     assert '"Montrer mes moyens de paiement dans ce pot"' in notes and '"Signaler" on expenses and receipts' in notes
     assert "**Montrer mes moyens de paiement dans ce pot**" in part_b
     assert "**Signaler le groupe**" in part_b.split("#### B4.13", 1)[1].split("#### B4.14", 1)[0]
