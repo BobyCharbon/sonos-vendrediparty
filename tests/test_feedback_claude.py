@@ -272,7 +272,18 @@ def test_a_feedback_goes_to_claude_only_with_its_author_ai_consent_and_never_wit
     # Contrôle Apple du 28.11 (A2) : le prompt à copier (pour le coller soi-même dans Claude) suit le même accord.
     copied = admin.get(f"/api/admin/feedback/{fid}/prompt")
     assert copied.status_code == 403 and "pas accepté l'IA" in copied.json()["detail"]
+    # Contrôle Apple du 14.12 : la « Demande d'étude pour Claude » de la Boîte de réception aussi, et la liste dit à
+    # l'écran ce qui peut partir (claude_ok) pour ne pas proposer ces boutons sans accord.
+    assert first(admin)["claude_ok"] is False
+    study = {"ids": [fid], "action": "comment", "text": "Claude, étudie cette idée", "status": "think", "study": True}
+    refused_study = admin.post("/api/admin/feedback", json=study)
+    assert refused_study.status_code == 403 and "pas accepté l'IA" in refused_study.json()["detail"]
+    assert not first(admin).get("comments")  # rien n'est écrit pour Claude
+    plain = admin.post("/api/admin/feedback", json={**study, "study": False, "text": "note pour moi"})
+    assert plain.status_code == 200  # un message ordinaire de l'admin reste possible
     main.ai_consents.set("guest:" + GUEST, True)
+    assert first(admin)["claude_ok"] is True
+    assert admin.post("/api/admin/feedback", json=study).status_code == 200
     assert admin.get(f"/api/admin/feedback/{fid}/prompt").status_code == 200
     assert admin.post(f"/api/admin/feedback/{fid}/claude").status_code == 200
     assert "Léa" not in issues[1]["body"] and "Léa" not in issues[1]["title"]

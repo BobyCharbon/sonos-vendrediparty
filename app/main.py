@@ -4923,6 +4923,8 @@ class FeedbackAction(BaseModel):
     text: str = Field(default="", max_length=4000)
     author: str = Field(default="admin", max_length=10)
     status: str = Field(default="", max_length=12)
+    # « Demande d'étude pour Claude » : refusée sans l'accord IA de l'auteur (comme l'envoi et le prompt).
+    study: bool = False
 
 
 class FeedbackNew(BaseModel):
@@ -4942,7 +4944,10 @@ MIN_CLAUDE_NOTE = 10  # Claude ne part pas sans instructions claires de l'admin
 
 def feedback_payload() -> dict:
     """Avis (anciens complétés par les valeurs par défaut) et « meta » : statuts, zones, efforts… lus par le web et l'iOS."""
-    return {"items": [feedback_with_defaults(i) for i in feedback.all()], "kinds": FEEDBACK_KINDS,
+    # claude_ok : l'avis peut partir chez Claude (accord IA de son auteur, may_send_to_claude) ; sinon la Boîte ne
+    # propose ni « Envoyer à Claude », ni « Copier le prompt », ni « Demande d'étude » (contrôle Apple du 14.12).
+    return {"items": [{**feedback_with_defaults(i), "claude_ok": may_send_to_claude(i)} for i in feedback.all()],
+            "kinds": FEEDBACK_KINDS,
             "claude_ready": github.configured, "games": games.GAMES, "meta": feedback_meta()}
 
 
@@ -5076,9 +5081,11 @@ def feedback_comment(body: FeedbackAction) -> dict:
     """Fil admin ↔ Claude sur un avis (les scripts de Claude écrivent en « claude »)."""
     if len(body.ids) != 1:
         raise HTTPException(400, "Un seul retour à la fois")
-    feedback_item(body.ids[0])
+    item = feedback_item(body.ids[0])
     if body.status in ("done", "declined"):
         raise HTTPException(400, "Terminé et Pas retenu se posent avec ✅ / 🚫 (l'invité est averti)")
+    if body.study and not may_send_to_claude(item):
+        raise HTTPException(403, NO_AI_CONSENT)
     try:
         feedback.comment(body.ids[0], body.author, body.text, body.status)
     except ValueError as e:
@@ -5113,7 +5120,7 @@ def admin_feedback_new(body: FeedbackNew, request: Request):
     except ValueError as e:
         raise HTTPException(400, str(e))
     store.save()
-    return {"item": feedback_with_defaults(item), **feedback_payload()}
+    return {"item": {**feedback_with_defaults(item), "claude_ok": may_send_to_claude(item)}, **feedback_payload()}
 
 
 class FeedbackAdminAi(BaseModel):
