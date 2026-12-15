@@ -345,3 +345,62 @@ def test_point4_blocking_hides_messages_at_once_and_offers_unblock(browser, bloc
         assert not errors, errors
     finally:
         ctx.close()
+
+
+# ── Version finale (15.12, 027e387f) : classement général du Quiz et prénoms refusés de l'app ──────────────────────────
+
+def test_final_quiz_general_board_shows_the_others_as_joueur_n_and_new_names_are_refused(browser):
+    run = uuid.uuid4().hex[:6]
+    gids = {n: f'recette1512-quiz-{n.lower()}-{run}' for n in ('Lea', 'Tom', 'Zoe')}
+    names = {'Lea': 'Léa', 'Tom': 'Tom', 'Zoe': 'Zoé'}
+    # 1. Une partie de Quiz de l'app (Paliers : une question chacun, puis « s'arrêter »), menée jusqu'au bout.
+    r = httpx.post(f'{ORIGIN}/api/games', headers={'User-Agent': STORE_UA}, timeout=20,
+                   json={'type': 'quiz', 'guest_id': gids['Lea'], 'name': 'Léa', 'terms': True})
+    assert r.status_code == 200, r.text
+    code = r.json()['code']
+    for key in ('Tom', 'Zoe'):
+        assert api(code, gids[key], names[key], 'join').status_code == 200
+    assert api(code, gids['Lea'], 'Léa', 'qset', settings={'mode': 'ladder'}).status_code == 200
+    assert api(code, gids['Lea'], 'Léa', 'start').status_code == 200
+    for key, gid in gids.items():
+        r = api(code, gid, names[key], 'qans', amount=0)
+        assert r.status_code == 200, r.text
+        api(code, gid, names[key], 'qstop')  # déjà fini (mauvaise réponse) : « Rien à arrêter », sans effet
+    for _ in range(20):
+        if view(code, gids['Lea'])['phase'] == 'end':
+            break
+        time.sleep(.5)
+    # 2. Chacun voit son prénom ; les autres sont « Joueur N » (la vue du serveur, puis l'écran de Léa).
+    for key, gid in gids.items():
+        board = view(code, gid)['quiz']['leaderboard']
+        shown = json.dumps(board, ensure_ascii=False)
+        others = [names[k] for k in gids if k != key]
+        assert names[key] in shown and not any(o in shown for o in others), (key, board)
+        assert 'Joueur ' in shown, board
+    ctx, lea = player(browser, 'Léa', gids['Lea'], '', code)
+    try:
+        lea.wait_for_function("game && game.type === 'quiz' && game.phase === 'end'")
+        lea.wait_for_timeout(1500)
+        # Le podium de CETTE partie garde les prénoms de la table (☰ › Signaler) ; le classement général (.qz-lb), non.
+        board_text = lea.locator('.qz-lb').first.inner_text()
+        assert 'Classement général' in board_text and 'Joueur ' in board_text, board_text
+        assert 'Tom' not in board_text and 'Zoé' not in board_text and 'Léa' in board_text, board_text
+        lea.locator('.qz-lb').first.scroll_into_view_if_needed()
+        shot(lea, 'f-01-quiz-classement-general-joueur-n', full=True)
+    finally:
+        ctx.close()
+    # 3. « Con » et « Mongolien » : refusés comme prénoms dans l'app.
+    ctx, page = phone(browser)
+    try:
+        page.wait_for_selector('#gName:not(.hidden) #gTermsCheck')
+        page.check('#gTermsCheck')
+        for i, bad in enumerate(('Con', 'Mongolien')):
+            page.fill('#gNameInput', bad)
+            page.click('#gNameForm button')
+            page.wait_for_function("document.getElementById('gTermsNote').textContent.includes('pas accepté')")
+            assert page.locator('#gHome').is_hidden() and page.evaluate("localStorage.getItem('vp_name')") is None
+            shot(page, f'f-0{i + 2}-prenom-{bad.lower()}-refuse')
+            page.evaluate("document.getElementById('gTermsNote').textContent = ''")
+        assert not page.errors, page.errors
+    finally:
+        ctx.close()
