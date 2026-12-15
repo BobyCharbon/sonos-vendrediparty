@@ -193,6 +193,32 @@ def test_names_are_the_account_nickname_or_the_typed_name_and_joueur_n_only_if_r
     assert "Vodka" not in names and "Léa" in names and any(store_app.ALIAS_RE.fullmatch(n) for n in names), names
 
 
+def test_the_quiz_ranking_of_the_app_names_only_the_reader_and_the_web_keeps_every_name(monkeypatch):
+    """Contrôle Apple du 15.12 : le « Classement général » du Quiz montrait à toute l'app les prénoms tapés par d'autres
+    joueurs, sans « Signaler ». Partie de l'app : chaque autre joueur est « Joueur N » (records compris), celui qui
+    regarde garde son prénom ; une partie du web garde tous les prénoms."""
+    stats = {"players": {k: {"name": n, "pts": p, "games": 1, "wins": 0, "ok": 1, "n": 2, "best_streak": 1,
+                             "records": {"classic": p}}
+                         for k, n, p in (("zq-other-001", "Marc", 300), ("zq-host-0001", "Léa", 200),
+                                         ("zq-other-002", "Zoé", 100))}}
+    monkeypatch.setattr(quiz, "_load_stats", lambda: stats)
+
+    def ranking(reader, code, gid):
+        board = reader.get(f"/api/games/{code}", guest_id=gid).json()["quiz"]["leaderboard"]
+        return [r["name"] for r in board["top"]], board["records"]["classic"]["name"]
+
+    app = Reader(STORE_UA)
+    code = app.post("/api/games", {"guest_id": "zq-host-0001", "name": "Léa", "type": "quiz", "terms": True,
+                                   "plays": True}).json()["code"]
+    assert ranking(app, code, "zq-host-0001") == (["Joueur 1", "Léa", "Joueur 2"], "Joueur 1")
+    assert ranking(app, code, "zq-app-00001") == (["Joueur 1", "Joueur 2", "Joueur 3"], "Joueur 1")
+    web = Reader(WEB_UA)
+    wcode = web.post("/api/games", {"guest_id": "zq-web-host1", "name": "Léa", "type": "quiz", "plays": True}).json()["code"]
+    assert ranking(web, wcode, "zq-web-host1") == (["Marc", "Léa", "Zoé"], "Marc")
+    # La même partie lue par l'app (avant son début) devient une partie de l'app : plus aucun prénom d'un autre.
+    assert ranking(app, wcode, "zq-app-00001") == (["Joueur 1", "Joueur 2", "Joueur 3"], "Joueur 1")
+
+
 def test_the_music_keeps_the_typed_name_in_the_app(admin):  # noqa: F811
     """Décision du 30.11 : la Musique (écran natif ou page de l'app) garde le prénom tapé, filtré comme avant."""
     for headers in ({"X-Party-Native": "ios", "User-Agent": "Party/216 CFNetwork"}, {"User-Agent": STORE_UA}):

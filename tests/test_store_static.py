@@ -217,7 +217,7 @@ def test_the_quiz_leaderboard_hides_drink_and_insult_names_in_the_store_app(monk
                          "b": {"name": "Zoé", "pts": 5, "games": 1, "wins": 0, "ok": 1, "n": 1, "best_streak": 1},
                          "c": {"name": "connard", "pts": 1, "games": 1, "wins": 0, "ok": 1, "n": 1, "best_streak": 1}}}
     monkeypatch.setattr(quiz, "_load_stats", lambda: stats)
-    store = quiz.leaderboard(store=True)
+    store = quiz.leaderboard(store=True, me="b")  # Zoé regarde
     assert [x["name"] for x in store["top"]] == ["Joueur 1", "Zoé", "Joueur 2"]  # distincts (contrôle Apple, tour 4)
     assert all(r["name"] == "Joueur 1" for r in store["records"].values())
     assert quiz.leaderboard()["top"][0]["name"] == "Bière Bob"

@@ -268,9 +268,10 @@ def test_quiz_leaderboard_gives_each_hidden_player_a_number(monkeypatch):
                              "records": {"classic": p}} for k, n, p in
                          (("a", "Merde", 300), ("b", "Vodka", 200), ("c", "Léa", 100), ("d", "Joueur 1", 50))}}
     monkeypatch.setattr(quiz, "_load_stats", lambda: stats)
-    names = [r["name"] for r in quiz.leaderboard(store=True)["top"]]
+    names = [r["name"] for r in quiz.leaderboard(store=True, me="c")["top"]]  # Léa regarde : les autres, numérotés (15.12)
     assert names == ["Joueur 1", "Joueur 2", "Léa", "Joueur 3"]
-    assert quiz.leaderboard(store=True)["records"]["classic"]["name"] == "Joueur 1"
+    assert quiz.leaderboard(store=True, me="c")["records"]["classic"]["name"] == "Joueur 1"
+    assert [r["name"] for r in quiz.leaderboard(store=True, me="a")["top"]][0] == "Joueur 1"  # son prénom refusé : caché aussi
     assert [r["name"] for r in quiz.leaderboard()["top"]] == ["Merde", "Vodka", "Léa", "Joueur 1"]
 
 
