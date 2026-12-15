@@ -1,3 +1,6 @@
+// Zicou : compilé dans la BETA seulement (PARTY_SWIFT_CONDITIONS=BETA) ; absent du binaire de l'App Store (2.5.19).
+#if BETA
+
 import WebKit
 import WidgetKit
 
@@ -121,3 +124,5 @@ private final class PetMessageHandler: NSObject, WKScriptMessageHandler {
         PetWidgetBridge.received(state)
     }
 }
+
+#endif

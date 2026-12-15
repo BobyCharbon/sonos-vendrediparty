@@ -117,12 +117,17 @@ PRONO_TERMS = [
 ]
 
 
-def terms_sections(web: bool) -> list[tuple[str, list[str]]]:
+def terms_sections(web: bool, flags=("BETA",)) -> list[tuple[str, list[str]]]:
+    """iPhone : CGU compilées avec `flags` ; BETA = texte complet du site (le bar, `barTerms`, n'est compilé que là)."""
     if web:
         src = read("web/events/src/lib/terms.ts")
         blocks = re.findall(r"title: '([^']*)',\s*paragraphs: \[(.*?)\n    \]", src, re.S)
         return [(plain(t), [plain(p) for p in re.findall(r"'((?:[^'\\]|\\.)*)'", body)]) for t, body in blocks]
-    src = read("ios/Party/Settings/Moderation/TermsView.swift").split("static let sections", 1)[1].split("var body", 1)[0]
+    from tests.test_compliance_1411 import swift_compiled
+    src = swift_compiled(read("ios/Party/Settings/Moderation/TermsView.swift"), set(flags))
+    bar = re.search(r"static let barTerms = \[\n(.*?)\n    \]", src, re.S)
+    src = src.replace("\n        ] + barTerms)", ("\n" + bar.group(1) if bar else "") + "\n        ])")
+    src = src.split("static let sections", 1)[1].split("var body", 1)[0]
     blocks = re.findall(r'\("([^"]*)", \[(.*?)\n        \]\)', src, re.S)
     return [(t, re.findall(r'"((?:[^"\\]|\\.)*)"', body)) for t, body in blocks]
 

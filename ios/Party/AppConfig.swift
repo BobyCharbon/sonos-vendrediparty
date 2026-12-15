@@ -29,15 +29,6 @@ enum AppConfig {
         return "PartyApp-iOS/\(version)" + (isStoreApp ? " PartyStore" : "")
     }()
 
-    /// Zicou (widget, éclosion, actions rapides) : compilé dans la BETA seulement (PARTY_SWIFT_CONDITIONS, project.yml).
-    static let zicouBuild: Bool = {
-        #if BETA
-        return true
-        #else
-        return false
-        #endif
-    }()
-
     /// Party BETA (….beta, TestFlight) : branchée sur le site et la base de TEST. Ne change QUE les adresses.
     static var isBetaBundle: Bool { (Bundle.main.bundleIdentifier ?? "").hasSuffix(".beta") }
     /// Comportement de l'app App Store (« PartyStore », jeux et fonctions coupés) : VendrediParty ET Party BETA.
@@ -45,9 +36,9 @@ enum AppConfig {
     /// est la copie exacte de l'app envoyée à Apple, seuls son nom, son icône et le site de test diffèrent.
     static var isStoreApp: Bool { true }
 
-    /// Fonctions en essai (Zicou, bar, Agenda, Pronos, cartes secrètes de la Pyramide) coupées dans le binaire de
-    /// l'App Store, quoi que dise le serveur (refus 1.4.3, 2.5.19). Les recettes Release (E2E_HOOKS, jamais dans le
-    /// build de l'App Store) les gardent.
+    /// Fonctions en essai (bar, Agenda, Pronos, Souvenirs, cartes secrètes de la Pyramide) coupées quoi que dise le
+    /// serveur (refus 1.4.3, 2.5.19). Les recettes Release (E2E_HOOKS, jamais dans le build de l'App Store) les gardent.
+    /// Binaire de l'App Store : ni Zicou (`#if BETA`), ni cartes secrètes, Pronos, Agenda, Souvenirs (`#if BETA || E2E_HOOKS`).
     static var storeLocked: Bool {
         #if E2E_HOOKS
         return false

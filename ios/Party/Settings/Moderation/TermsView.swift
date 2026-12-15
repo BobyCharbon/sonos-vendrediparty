@@ -42,9 +42,7 @@ struct TermsView: View {
         ]),
         ("Paiements, billets et bar", [
             "Party ne vend rien et ne touche jamais d'argent : ni paiement, ni portefeuille, ni commission. Un organisateur peut indiquer un prix et un moyen de payer qui est le sien (Revolut, billetterie, sur place) ; le paiement se fait en dehors de Party, entre personnes. Un « J'ai payé » n'est confirmé que par l'organisateur.",
-            "Le bar de la soirée est une option de l'organisateur pour une soirée privée entre amis, offerte ou à prix coûtant. Party note seulement qui a pris quoi et qui doit combien ; l'engagement à rembourser est une promesse entre personnes. L'organisateur est seul responsable de ses prix, de ce qu'il sert et du respect de la loi, en particulier sur l'alcool (âge minimum, pas d'alcool à une personne ivre). Tabac et drogues sont interdits.",
-            "Boire n'est jamais obligatoire ni récompensé, et personne n'est classé selon ce qu'il boit.",
-        ]),
+        ] + barTerms),
         ("Signaler et bloquer", [
             "« Signaler » existe sur chaque message, demande de message, profil, groupe et photo, et sur les réponses écrites montrées à la table dans les jeux (Le Masque, Tu me connais ?, dilemmes proposés de Pour ou contre) ; dans tous les jeux, l'animateur peut retirer ou exclure un joueur. Un modérateur reçoit le signalement avec une copie du contenu concerné : pour un message, ce seul message avec sa photo ou son vocal, et les 10 messages précédents seulement si tu coches « Joindre les 10 messages précédents » ; la personne signalée ne sait pas qui l'a signalée. Les signalements sont traités sous 24 heures.",
             "Tu peux bloquer quelqu'un depuis sa fiche ou une conversation : il ne peut plus t'écrire, t'envoyer de demande de message, te citer, t'inviter ni voir ta fiche. La liste « Personnes bloquées » est dans Réglages › Confidentialité.",
@@ -101,6 +99,19 @@ struct TermsView: View {
         .navigationBarTitleDisplayMode(.inline)
         .task { await store.loadTerms() }
     }
+}
+
+/// Le bar dans les CGU (texte complet du site, terms.ts) : compilé dans la BETA seulement, qui ne le montre pas (`shown`
+/// garde le premier paragraphe de « Paiements et billets ») ; le binaire de l'App Store n'en contient rien (2.5.19).
+extension TermsView {
+    #if BETA
+    static let barTerms = [
+        "Le bar de la soirée est une option de l'organisateur pour une soirée privée entre amis, offerte ou à prix coûtant. Party note seulement qui a pris quoi et qui doit combien ; l'engagement à rembourser est une promesse entre personnes. L'organisateur est seul responsable de ses prix, de ce qu'il sert et du respect de la loi, en particulier sur l'alcool (âge minimum, pas d'alcool à une personne ivre). Tabac et drogues sont interdits.",
+        "Boire n'est jamais obligatoire ni récompensé, et personne n'est classé selon ce qu'il boit.",
+    ]
+    #else
+    static let barTerms: [String] = []
+    #endif
 }
 
 /// Réglages › Confidentialité › Personnes bloquées : blocage commun à toute l'app, avec « Débloquer ».

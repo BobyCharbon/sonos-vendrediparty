@@ -118,11 +118,13 @@ final class PrivacyStore: ObservableObject {
         return (try? await api.invitedBy(token: token, id: id)) ?? nil
     }
 
-    /// Zicou du membre (bêta) ; nil si éteint (404), bloqué ou hors connexion : la fiche reste alors sans Zicou.
+    #if BETA
+    /// Zicou du membre (BETA seulement) ; nil si éteint (404), bloqué ou hors connexion : la fiche reste alors sans Zicou.
     func zicou(_ id: String) async -> MemberZicou? {
         guard let token = await web?.accountToken() else { return nil }
         return try? await api.memberZicou(token: token, id: id)
     }
+    #endif
 
     func brainCompare(_ id: String) async -> BrainCompare? {
         guard let token = await web?.accountToken() else { return nil }
@@ -161,9 +163,11 @@ struct MemberCardView: View {
     @State private var writeProblem: String?
     /// Les règles de Party d'abord (CGU), puis nouvel essai.
     @State private var askTerms = false
-    /// Son Zicou (vedette, ou œuf terne) ; nil : Zicou éteint, bloqué, ou pas encore chargé.
+    #if BETA
+    /// Son Zicou (vedette, ou œuf terne) ; nil : Zicou éteint, bloqué, ou pas encore chargé. BETA seulement.
     @State private var zicou: MemberZicou?
     @Environment(\.openZicou) private var openZicou
+    #endif
 
     var body: some View {
         NavigationStack {
@@ -198,7 +202,8 @@ struct MemberCardView: View {
                         }
                     }
                     .listRowBackground(Color.clear)
-                    if AppConfig.zicouBuild, let zicou, !card.blocked, !card.restricted {
+                    #if BETA
+                    if let zicou, !card.blocked, !card.restricted {
                         Section {
                             MemberZicouView(data: zicou) { visit in
                                 dismiss()
@@ -208,6 +213,7 @@ struct MemberCardView: View {
                         }
                         .listRowBackground(Color.clear)
                     }
+                    #endif
                     if let phone = card.dialable {
                         Section("Numéro") {
                             Text(phone).font(.headline)
@@ -267,7 +273,9 @@ struct MemberCardView: View {
             .motion(Motion.smooth, value: card == nil)
             .task {
                 do { card = try await store.card(memberID) } catch { self.error = error.localizedDescription }
+                #if BETA
                 if card != nil { zicou = await store.zicou(memberID) }
+                #endif
                 if card?.me == false { brain = await store.brainCompare(memberID) }
                 if card?.me == false { invitedBy = await store.invitedBy(memberID) }
             }

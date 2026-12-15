@@ -3,6 +3,8 @@
 name: Party
 options:
   bundleIdPrefix: ch.bobycharbon
+  # L'app est en français : CFBundleDevelopmentRegion = fr (boutons système, « Autoriser », « Annuler »…).
+  developmentLanguage: fr
   deploymentTarget:
     iOS: "16.0"
   createIntermediateGroups: true

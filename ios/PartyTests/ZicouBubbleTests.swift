@@ -1,3 +1,6 @@
+// Zicou : compilé dans la BETA seulement (comme Party/Pet) ; ces tests aussi.
+#if BETA
+
 import CoreGraphics
 import Foundation
 import SwiftUI
@@ -49,3 +52,5 @@ struct ZicouBubbleTests {
         #expect(names.allSatisfy { $0.hasPrefix("Placer ") })
     }
 }
+
+#endif

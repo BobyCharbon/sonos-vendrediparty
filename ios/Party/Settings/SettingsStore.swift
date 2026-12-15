@@ -30,10 +30,12 @@ final class SettingsStore: ObservableObject {
     /// l'admin du 19.11 : l'interrupteur du haut restait grisé en prod). Coupé seulement par l'interrupteur ; allumé sinon.
     @Published private(set) var accountOnDevice = UserDefaults.standard.object(forKey: SettingsStore.accountOnDeviceKey) as? Bool ?? true
     static let accountOnDeviceKey = "party.accountPushOnDevice"
+    #if BETA
     /// Réglages › Compagnon : bandeaux « +5 🪙 pour Zicou » ; nil : pas de compte relié aux jeux (ou hors ligne).
     @Published private(set) var zicouReactions: Bool?
-    /// Compagnon (Zicou) en bêta : ses réglages n'apparaissent que si le serveur l'a allumé (site de test).
+    /// Compagnon (Zicou) en bêta : ses réglages n'apparaissent que si le serveur l'a allumé (site de test). BETA seulement.
     @Published private(set) var compagnon = false
+    #endif
     /// Discussions ouvertes sur ce site (/api/features.discussions) : sinon leurs réglages de notification sont cachés.
     @Published private(set) var discussions = false
     /// Bar de la soirée allumé sur ce site (/api/features.bar) : sinon ses réglages de notification sont cachés.
@@ -164,7 +166,9 @@ final class SettingsStore: ObservableObject {
         // App App Store (refus 1.4.3, 2.5.19) : Zicou, bar, Agenda et Pronos restent éteints quoi que dise le serveur ;
         // seule une version décrite à Apple pourra les rallumer.
         let store = AppConfig.storeLocked  // recettes Release (E2E_HOOKS) : Pronos, Agenda gardés
-        compagnon = !store && features.compagnon
+        #if BETA
+        compagnon = !store && features.compagnon  // Zicou : BETA seulement
+        #endif
         discussions = features.discussions
         bar = !store && features.bar
         agendaOn = !store && features.agenda
@@ -175,8 +179,10 @@ final class SettingsStore: ObservableObject {
         await loadFeatures()
         if let me = await web?.guestIdentity() {
             guest = try? await api.notifyPrefs(guestID: me.id)
+            #if BETA
             zicouReactions = compagnon && me.id.hasPrefix("acct-")
                 ? (try? await api.zicouReactions(guestID: me.id))?.enabled : nil
+            #endif
         }
         host = isHost() ? try? await api.adminNotifyPrefs() : nil
     }
@@ -323,6 +329,7 @@ final class SettingsStore: ObservableObject {
         }
     }
 
+    #if BETA
     /// Réactions de Zicou (serveur Party, app/pet_reactions.py) : jamais une notification, seulement un bandeau.
     func setZicouReactions(_ on: Bool) async {
         guard let me = await web?.guestIdentity(), me.id.hasPrefix("acct-") else { return }
@@ -330,6 +337,7 @@ final class SettingsStore: ObservableObject {
             zicouReactions = try await api.zicouReactions(guestID: me.id, on: on).enabled
         }
     }
+    #endif
 
     func setHost(_ kind: String, _ on: Bool) async {
         await save("host." + kind) {

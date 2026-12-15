@@ -1,3 +1,6 @@
+// Zicou : compilé dans la BETA seulement (PARTY_SWIFT_CONDITIONS=BETA) ; absent du binaire de l'App Store (2.5.19).
+#if BETA
+
 import Foundation
 
 /// Zicou tel que la page l'a reçu du serveur (/api/pet/me, /api/pet/act : champ « pet »), réduit à ce que montrent
@@ -161,3 +164,5 @@ extension PetWidgetState {
         }
     }
 }
+
+#endif

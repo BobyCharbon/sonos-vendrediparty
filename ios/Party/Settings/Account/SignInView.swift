@@ -182,8 +182,10 @@ struct PrivacyView: View {
     /// Même texte que la politique du module web (web/events/src/app/privacy.tsx) : changer les deux ensemble.
     static let updated = "28 novembre 2026"
     /// App App Store (refus Apple 1.4.3, 25.11) : ni le bar, ni le Purify Test, ni les Pronos (éteints dans cette version),
-    /// absents de l'app (même filtre que privacy.tsx).
+    /// absents de l'app (même filtre que privacy.tsx). Binaire sans BETA : ces paragraphes ne sont pas compilés
+    /// (constantes `beta…` plus bas, contrôle Apple 2.5.19) ; `sections` y est déjà le texte montré.
     static var shown: [(String, [String])] {
+        #if BETA
         guard AppConfig.isStoreApp else { return sections }
         let cuts = [
             ("(Quiz, Méninges, Purify Test)", "(Quiz, Méninges)"),
@@ -195,6 +197,9 @@ struct PrivacyView: View {
             (title, paragraphs.filter { !$0.hasPrefix("Bar de la soirée") && !$0.hasPrefix("Purify Test") && !$0.hasPrefix("Pronos :") }
                 .map { p in cuts.reduce(p) { $0.replacingOccurrences(of: $1.0, with: $1.1) } })
         }
+        #else
+        return sections
+        #endif
     }
 
     static let sections: [(String, [String])] = [
@@ -218,7 +223,7 @@ struct PrivacyView: View {
             "Organisateurs d'événements payants : les coordonnées de paiement que tu enregistres (IBAN, titulaire, liens de paiement comme Twint, note) sont montrées aux personnes qui ont répondu « Présent » à tes événements payants en « On me paie » (jamais en paiement en ligne ni sur place), pour qu'elles te paient. Party ne traite jamais l'argent lui-même.",
             "Billets : un billet QR personnel est créé pour tes événements à billets ; son passage à l'entrée est noté.",
             "Pot commun : les dépenses, les membres du pot (leur nom), les photos de tickets et ton profil de paiement, si tu choisis d'en indiquer un (IBAN, titulaire, liens de paiement comme Revolut, Twint ou PayPal) et s'il est montré dans ce pot (voir plus bas), sont vus par les membres du pot, pour se rembourser entre eux. On entre dans un pot par son lien, ou par un événement : quand l'organisateur d'un événement a choisi un pot commun, répondre « Présent » à cet événement, ou être noté « Présent » par l'organisateur, t'ajoute d'office à ce pot ; tu peux le quitter à tout moment dans Réglages › Pot commun › « Quitter ce pot commun » ; les autres membres voient ton nom tant que tu en fais partie. Tes moyens de paiement sont montrés aux autres membres si tu as créé le pot ou si tu l'as rejoint toi-même par son lien ; si tu y as été ajouté d'office (par un événement ou par un autre membre), ils restent cachés tant que tu ne choisis pas « Montrer mes moyens de paiement dans ce pot ». Tu changes ce choix à tout moment, pot par pot. Party ne touche jamais l'argent. Tout part avec le pot ; ton profil de paiement part aussi avec ton compte.",
-            "Bar de la soirée, seulement si l'organisateur l'ouvre : tes commandes (articles, quantités, prix, heure), ce qui t'a été servi et par quel barman, ton engagement à rembourser, ton solde et tes remboursements sont vus par toi, les organisateurs et les barmans de l'événement. Les organisateurs peuvent en exporter un récapitulatif en PDF. Ta carte Apple Wallet du bar montre ton solde. Party ne vend rien et ne traite jamais l'argent : tu rembourses l'organisateur en dehors de l'app. Tout est effacé 6 mois après la fermeture du bar ; avec ton compte, ton nom en est retiré.",
+        ] + betaBar + [
             "Covoiturage, seulement si l'organisateur l'ouvre et si tu y prends part : les participants et les organisateurs de l'événement voient ton surnom, ta photo, si tu conduis ou cherches une place, tes places libres, la ville de départ que tu indiques (facultative) et qui monte avec qui. Tu le quittes quand tu veux ; répondre « Pas présent » t'en retire. Party ne gère ni argent ni partage de frais.",
             "Invitation par lien : la page de l'invitation se lit sans compte et ne montre que le titre, la date, le nom du lieu, le prénom de la personne qui invite et au plus trois prénoms de ceux qui viennent (aucun si l'organisateur cache la liste). Pour répondre, tu te connectes avec ton numéro (code par SMS) et tu complètes ton profil (prénom, nom et surnom ; photo facultative) : l'organisateur voit ton surnom, ta réponse, par quel lien tu es venu et quand le lien a été ouvert, jamais ton numéro. Les relances de l'organisateur passent par une notification (si tu as l'app, avec son interrupteur « Invitations ») ou par un message qu'il t'envoie lui-même.",
             "Liens nommés et accord de l'organisateur : chaque lien d'invitation porte le nom que lui donne celui qui le crée (organisateur ou invité) ; l'organisateur voit qui est venu par quel lien. Pour un événement sans lien public, si tu viens par le lien d'un invité, l'organisateur et ses co-organisateurs voient ta demande (ton surnom, ta photo, ta réponse et qui t'a invité) jusqu'à ce qu'ils l'acceptent ou la refusent.",
@@ -247,10 +252,9 @@ struct PrivacyView: View {
         ("Jeux, musique et stats", [
             "Pendant une soirée, ton prénom et tes réponses de jeu sont visibles par les joueurs de la partie (et sur l'écran de la soirée). Les titres que tu proposes sont envoyés à Spotify pour être recherchés et joués sur le compte de l'hôte, avec ton prénom visible dans la file.",
             "Un mot à l'hôte (Musique) : ton message, avec ton prénom, n'est lu que par l'hôte de la soirée, qui peut te répondre ; il passe par le filtre de Party comme tout texte.",
-            "Stats de jeux (Quiz, Méninges, Purify Test) : gardées avec ton compte pour te montrer tes progrès et les classements.",
+            "Stats de jeux (Quiz, Méninges" + betaStats + ") : gardées avec ton compte pour te montrer tes progrès et les classements.",
             "Prénoms d'invités du Quiz : le prénom d'un joueur sans compte (appareil d'invité, ou ajouté par l'animateur pour un joueur sans téléphone) apparaît avec ses points dans le classement général du Quiz, visible de tous les joueurs ; il est effacé après 6 mois sans jouer.",
-            "Purify Test : tes réponses aux questions ne sont jamais enregistrées. Seul ton score global l'est ; ton profil par catégorie se voit à la fin du test, puis disparaît. Tu n'apparais dans le classement général que si tu l'actives (Réglages › Mes stats de jeu).",
-            "Pronos : tes pronos, tes réponses, les confettis que tu lances et ceux que tu ramasses, l'historique de ton sac (toi seul le vois), tes contestations, tes avis sur un résultat contesté et tes réactions. Avant le dévoilement, les autres joueurs voient seulement que tu as joué ; après, ils voient ta réponse et ce que tu as ramassé. Le classement de la saison montre le rang et les confettis de chacun, jamais ce que l'un a pris à l'autre. Rien de tout cela n'est envoyé à un tiers.",
+        ] + betaGames + [
             "Invités sans compte : un compteur de parties jouées est gardé avec l'identifiant de ton appareil (jamais ton adresse IP), effacé après 6 mois sans visite.",
         ]),
         ("L'IA (Anthropic, Claude)", [
@@ -282,11 +286,11 @@ struct PrivacyView: View {
             "Chacun de ces sous-traitants est tenu, par contrat, d'offrir à tes données une protection au moins égale à celle décrite dans cette politique.",
         ]),
         ("Combien de temps", [
-            "Ton compte et ce qui s'y rattache : jusqu'à ce que tu le supprimes. Notifications : 90 jours. Signalements traités : un an. Compteur des invités : 6 mois sans visite. Ancien compte d'invité au prénom seul (créé avant le 10.11.2026, profil jamais complété ; depuis, le profil complet est toujours demandé) : effacé avec ses réponses 7 jours après le dernier événement auquel il était invité. Activité de la soirée : le temps de la soirée et au plus 3 jours. Soirée Musique (titres demandés avec ton prénom et l'adresse IP de ton appareil, liste des invités, messages à l'hôte et ses réponses) : au plus 3 jours ; un blocage décidé par l'hôte garde le prénom et l'adresse IP jusqu'à ce qu'il soit levé. Covoiturage, demandes d'accord et liens d'invitation : jusqu'à la suppression de l'événement (ou de ton compte). Bar de la soirée : 6 mois après sa fermeture. Pronos (réponses, confettis lancés, contestations, réactions) : jusqu'à la suppression du prono, de son groupe ou de son événement. Ton sac de confettis et son historique : jusqu'à la suppression de ton compte. Messages directs : jusqu'à la suppression du compte de l'un des deux. Photos et messages vocaux des discussions : 90 jours. Demandes de message refusées ou supprimées : effacées aussitôt ; ignorées : effacées au bout de 30 jours. Copies jointes à un signalement (message, photo, vocal, 10 messages précédents) : effacées avec le signalement, au plus tard un an après. Pot commun (dépenses, membres, photos de tickets) : jusqu'à la suppression de la dépense ou du pot ; ton profil de paiement : jusqu'à ce que tu le retires ou que tu supprimes ton compte. Journal des connexions et des actions d'administration : 12 mois. Journal des appels à l'IA : 12 mois. Recherches de personnes : 1 heure. Avis sur l'app : jusqu'à ce que l'administrateur les supprime (après la suppression de ton compte, sans ton nom) ; un avis publié sur GitHub y reste, sans ton prénom ni ton numéro.",
+            "Ton compte et ce qui s'y rattache : jusqu'à ce que tu le supprimes. Notifications : 90 jours. Signalements traités : un an. Compteur des invités : 6 mois sans visite. Ancien compte d'invité au prénom seul (créé avant le 10.11.2026, profil jamais complété ; depuis, le profil complet est toujours demandé) : effacé avec ses réponses 7 jours après le dernier événement auquel il était invité. Activité de la soirée : le temps de la soirée et au plus 3 jours. Soirée Musique (titres demandés avec ton prénom et l'adresse IP de ton appareil, liste des invités, messages à l'hôte et ses réponses) : au plus 3 jours ; un blocage décidé par l'hôte garde le prénom et l'adresse IP jusqu'à ce qu'il soit levé. Covoiturage, demandes d'accord et liens d'invitation : jusqu'à la suppression de l'événement (ou de ton compte)." + betaRetention + " Messages directs : jusqu'à la suppression du compte de l'un des deux. Photos et messages vocaux des discussions : 90 jours. Demandes de message refusées ou supprimées : effacées aussitôt ; ignorées : effacées au bout de 30 jours. Copies jointes à un signalement (message, photo, vocal, 10 messages précédents) : effacées avec le signalement, au plus tard un an après. Pot commun (dépenses, membres, photos de tickets) : jusqu'à la suppression de la dépense ou du pot ; ton profil de paiement : jusqu'à ce que tu le retires ou que tu supprimes ton compte. Journal des connexions et des actions d'administration : 12 mois. Journal des appels à l'IA : 12 mois. Recherches de personnes : 1 heure. Avis sur l'app : jusqu'à ce que l'administrateur les supprime (après la suppression de ton compte, sans ton nom) ; un avis publié sur GitHub y reste, sans ton prénom ni ton numéro.",
             "Les textes écrits par d'autres membres peuvent encore citer ton surnom après la suppression de ton compte.",
         ]),
         ("Tes droits", [
-            "Tu peux à tout moment : voir et corriger tes données dans l'app ; retirer un accord (IA, contacts, notifications) ; supprimer ton compte dans Réglages › Gérer mon compte. La suppression efface ton compte, tes photos de profil, tes contenus (réponses, votes, messages directs avec leurs photos et vocaux, demandes de message, réglages des discussions, pronos et confettis, covoiturage, demandes, ton calendrier abonné), les événements que tu as créés, tes stats de jeux, ta place à la soirée Musique (prénom, messages à l'hôte et notifications ; tes titres encore dans la file y restent sans ton prénom), tes accords pour l'IA et le journal de tes appels à l'IA ; tes avis sur l'app restent, sans ton nom.",
+            "Tu peux à tout moment : voir et corriger tes données dans l'app ; retirer un accord (IA, contacts, notifications) ; supprimer ton compte dans Réglages › Gérer mon compte. La suppression efface ton compte, tes photos de profil, tes contenus (réponses, votes, messages directs avec leurs photos et vocaux, demandes de message, réglages des discussions" + betaRights + ", covoiturage, demandes, ton calendrier abonné), les événements que tu as créés, tes stats de jeux, ta place à la soirée Musique (prénom, messages à l'hôte et notifications ; tes titres encore dans la file y restent sans ton prénom), tes accords pour l'IA et le journal de tes appels à l'IA ; tes avis sur l'app restent, sans ton nom.",
             "Restent pour les autres, sans lien avec toi, après la suppression de ton compte : les groupes que tu as créés (nom, emoji, couleur), les sondages, les choix proposés, les étiquettes et les lignes « qui amène quoi » que tu as ajoutés aux événements des autres, et les dépenses d'un Pot commun (ton nom y reste, pour que les comptes des autres restent justes). Les notifications déjà reçues par d'autres (par exemple « … vient ») restent chez eux, avec ton surnom, jusqu'à leur effacement au bout de 90 jours.",
             "Pour obtenir une copie de tes données ou toute autre demande : support@vendrediparty.ch. Tu peux aussi te plaindre auprès de la CNIL (France), l'autorité de contrôle de l'éditeur ; si tu vis en Suisse, auprès du Préposé fédéral à la protection des données et à la transparence (PFPDT).",
         ]),
@@ -350,4 +354,28 @@ struct PrivacyView: View {
         .navigationBarTitleDisplayMode(.inline)
         .task { await chatPrefs?.load() }
     }
+}
+
+/// Le bar, le Purify Test et les Pronos dans la politique : texte complet du site (privacy.tsx), compilé dans la BETA
+/// seulement, qui les retire à l'écran (`shown`). Le binaire de l'App Store n'en contient rien et montre le même texte
+/// (contrôle Apple, 2.5.19).
+extension PrivacyView {
+    #if BETA
+    static let betaBar = [
+        "Bar de la soirée, seulement si l'organisateur l'ouvre : tes commandes (articles, quantités, prix, heure), ce qui t'a été servi et par quel barman, ton engagement à rembourser, ton solde et tes remboursements sont vus par toi, les organisateurs et les barmans de l'événement. Les organisateurs peuvent en exporter un récapitulatif en PDF. Ta carte Apple Wallet du bar montre ton solde. Party ne vend rien et ne traite jamais l'argent : tu rembourses l'organisateur en dehors de l'app. Tout est effacé 6 mois après la fermeture du bar ; avec ton compte, ton nom en est retiré.",
+    ]
+    static let betaStats = ", Purify Test"
+    static let betaGames = [
+        "Purify Test : tes réponses aux questions ne sont jamais enregistrées. Seul ton score global l'est ; ton profil par catégorie se voit à la fin du test, puis disparaît. Tu n'apparais dans le classement général que si tu l'actives (Réglages › Mes stats de jeu).",
+        "Pronos : tes pronos, tes réponses, les confettis que tu lances et ceux que tu ramasses, l'historique de ton sac (toi seul le vois), tes contestations, tes avis sur un résultat contesté et tes réactions. Avant le dévoilement, les autres joueurs voient seulement que tu as joué ; après, ils voient ta réponse et ce que tu as ramassé. Le classement de la saison montre le rang et les confettis de chacun, jamais ce que l'un a pris à l'autre. Rien de tout cela n'est envoyé à un tiers.",
+    ]
+    static let betaRetention = " Bar de la soirée : 6 mois après sa fermeture. Pronos (réponses, confettis lancés, contestations, réactions) : jusqu'à la suppression du prono, de son groupe ou de son événement. Ton sac de confettis et son historique : jusqu'à la suppression de ton compte."
+    static let betaRights = ", pronos et confettis"
+    #else
+    static let betaBar: [String] = []
+    static let betaStats = ""
+    static let betaGames: [String] = []
+    static let betaRetention = ""
+    static let betaRights = ""
+    #endif
 }

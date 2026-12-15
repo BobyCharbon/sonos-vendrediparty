@@ -190,9 +190,9 @@ struct AppStoreReadinessTests {
     @Test("Zicou compilé dans la BETA (Debug) seulement ; l'App Store (Release) ne le compile pas")
     func zicouIsABetaBuild() {
         #if BETA
-        #expect(AppConfig.zicouBuild)
+        #expect(QuickAction.allCases == [.zicou, .gift, .addTrack])
         #else
-        #expect(!AppConfig.zicouBuild)
+        #expect(QuickAction.allCases == [.addTrack])  // ni « Zicou » ni « Cadeau du jour » : Party/Pet non compilé
         #endif
     }
 

@@ -9,8 +9,10 @@ final class WebModel: ObservableObject {
     @Published var serverBusy = false
     /// Message pour tout le monde décrit par la page (notice.js) : maintenance, information, annonce, serveur absent.
     @Published private(set) var notice: PartyNoticeState?
-    /// Pyramide : cartes à mémoriser, dans un panneau protégé des captures (SecretCards.swift).
+    #if BETA || E2E_HOOKS
+    /// Pyramide : cartes à mémoriser, dans un panneau protégé des captures (SecretCards.swift ; absent de l'App Store).
     @Published private(set) var secretCards: SecretCardsState?
+    #endif
     /// Écran « Créer un événement avec l'IA », demandé par le module Événements.
     @Published var aiEventOpen = false
     /// « ✨ Modifier avec l'IA » sur un événement : son id (nil : l'écran IA crée un événement).
@@ -54,8 +56,10 @@ final class WebModel: ObservableObject {
     private var musicSearchWanted = false
     /// Onglets de la page affichée ; nil sur une page sans barre d'onglets (admin, TV…).
     @Published private(set) var tabs: TabBarState?
+    #if BETA
     /// Bulle de Zicou décrite par la page (pet/zicou-home.js) ; nil tant que la page n'en a rien dit (Zicou éteint).
     @Published private(set) var zicouBubble: ZicouBubbleState?
+    #endif
     /// Écrans que l'hôte gère dans la page (« Gérer la soirée », « Gérer les retours ») plutôt qu'en vue invité
     /// native ; retenu écran par écran, d'une ouverture à l'autre. Sans effet pour un invité.
     @Published private(set) var hostManagedScreens = WebModel.savedManagedScreens() {
@@ -410,7 +414,9 @@ final class WebModel: ObservableObject {
     /// au rechargement) ; une page sans barre d'onglets (admin, TV…) la retire à la fin du chargement.
     func pageStarted() {
         awaitingTabs = true
+        #if BETA || E2E_HOOKS
         secretCards = nil  // page rechargée : elle redemandera le panneau si la partie en est encore là
+        #endif
     }
 
     /// iPhone Duo : posture et pli de l'écran (Fold.swift) ; nil sur les autres iPhone.
@@ -613,6 +619,7 @@ final class WebModel: ObservableObject {
         Motion.animate(Motion.smooth) { peopleRoute = .newMessage(event: event.flatMap(UUID.init(uuidString:))?.uuidString.lowercased()) }
     }
 
+    #if BETA
     /// Fiche d'un membre › son Zicou : l'onglet Zicou de la page, sur sa visite (ami) ou sur le mien (« Adopter le mien »).
     func openZicou(visit: String?) {
         selectTab("pet")
@@ -620,6 +627,7 @@ final class WebModel: ObservableObject {
             webView?.evaluateJavaScript("window.Pet && Pet.visit('\(visit)')")
         }
     }
+    #endif
 
     /// Lien interne « ?tab=chats&chat=<id> » suivi dans la page déjà chargée (fiche d'un joueur › Écrire, toucher
     /// d'une notification) : l'écran natif ouvre la conversation, la page ne se recharge pas.
@@ -657,10 +665,12 @@ final class WebModel: ObservableObject {
         }
     }
 
+    #if BETA || E2E_HOOKS
     func showSecretCards(_ state: SecretCardsState?) {
         guard state != secretCards else { return }
         secretCards = state
     }
+    #endif
 
     func showNotice(_ state: PartyNoticeState?) {
         guard state != notice else { return }
@@ -674,6 +684,7 @@ final class WebModel: ObservableObject {
         webView?.evaluateJavaScript(script)
     }
 
+    #if BETA
     func showZicouBubble(_ state: ZicouBubbleState) {
         guard state != zicouBubble else { return }
         zicouBubble = state
@@ -683,6 +694,7 @@ final class WebModel: ObservableObject {
     func openZicouBubble() {
         webView?.evaluateJavaScript("window.ZicouHome && ZicouHome.openFromApp && ZicouHome.openFromApp()")
     }
+    #endif
 
     func selectTab(_ id: String) {
         guard id.allSatisfy({ $0.isLetter }) else { return }  // identifiants de la page : music, games…
@@ -765,7 +777,9 @@ extension WebModel: WebStorage {
     }
 
     func clearSession() async {
+        #if BETA
         PetWidgetBridge.forget()  // widgets Zicou : plus de compte, plus de Zicou
+        #endif
         guard let webView else { return }
         // Le module Événements est rechargé avant de relier le compte : il ne peut plus réécrire l'ancienne session.
         let script = """

@@ -1,3 +1,6 @@
+// Zicou : compilé dans la BETA seulement (comme Party/Pet) ; ces tests aussi.
+#if BETA
+
 import Foundation
 import Testing
 @testable import Party
@@ -223,3 +226,5 @@ struct ZicouWidgetTests {
         #expect(PetForecast.moment(of: rest, at: from.addingTimeInterval(60)).bar == 0)
     }
 }
+
+#endif

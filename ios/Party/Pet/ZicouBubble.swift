@@ -1,3 +1,6 @@
+// Zicou : compilé dans la BETA seulement (PARTY_SWIFT_CONDITIONS=BETA) ; absent du binaire de l'App Store (2.5.19).
+#if BETA
+
 import SwiftUI
 import WebKit
 
@@ -259,3 +262,5 @@ final class ZicouBubbleHandler: NSObject, WKScriptMessageHandler {
 private extension CGPoint {
     func distance(to other: CGPoint) -> CGFloat { hypot(x - other.x, y - other.y) }
 }
+
+#endif

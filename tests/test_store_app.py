@@ -922,6 +922,82 @@ def test_round_two_beta_features_are_not_compiled_into_the_app_store_binary():
     assert "#else\n            BrainStatsSections(store: store, openGames: openGames)" in stats
 
 
+def _swift_code(text):
+    """Le code sans ses commentaires (`//` hors d'une chaîne) : ce que le binaire peut contenir."""
+    out = []
+    for line in text.splitlines():
+        cut = next((i for i in range(len(line) - 1) if line[i:i + 2] == "//" and line[:i].count('"') % 2 == 0), None)
+        out.append(line if cut is None else line[:cut])
+    return "\n".join(out)
+
+
+def test_zicou_and_the_pyramid_cards_are_not_compiled_into_the_app_store_binary():
+    """Contrôle Apple du 15.12 (2.5.19, code caché ou dormant) : Zicou (bulle, widgets, éclosion, fiche, actions rapides,
+    réglages) n'est compilé que dans la BETA, les cartes secrètes de la Pyramide (et ScreenshotProof) que dans la BETA et
+    les recettes E2E_HOOKS : plus rien de verrouillé par une constante (zicouBuild) dans le binaire de l'App Store."""
+    import re
+    from tests.test_compliance_1411 import swift_compiled, targets
+    ios = _root() / "ios"
+    whole = {f: "BETA" for f in (ios / "Party/Pet").glob("*.swift")}
+    whole |= {ios / p: "BETA" for p in ("Party/Settings/Account/MemberZicouView.swift", "PartyWidgets/ZicouWidget.swift",
+                                         "PartyWidgets/HatchLiveActivity.swift")}
+    whole[ios / "Party/SecretCards.swift"] = "BETA || E2E_HOOKS"
+    assert ios / "Party/Pet/ZicouBubble.swift" in whole and ios / "Party/Pet/PetWidgetBridge.swift" in whole
+    for f, cond in whole.items():
+        text = f.read_text(encoding="utf-8")
+        head = re.match(r"(?:\s*//[^\n]*\n)*\s*#if ([^\n]+)\n", text)
+        assert head and head.group(1) == cond and text.rstrip().endswith("#endif"), f
+        assert _swift_code(swift_compiled(text, {"E2E_HOOKS"} if cond == "BETA" else set())).strip() == "", f
+    # Le dessin de Zicou aussi ; seule la couleur Color(hex:), utilisée partout, reste hors du bloc.
+    art = swift_compiled((ios / "PartyWidgets/ZicouArt.swift").read_text(encoding="utf-8"), set())
+    assert "init(hex: UInt32)" in art and "struct ZicouFigure" not in art and "enum Z " not in art
+    assert not [f for f in ios.rglob("*.swift") if "zicouBuild" in f.read_text(encoding="utf-8")]
+    # Ce que compilent l'app App Store et ses extensions (sans BETA) : aucune trace de Zicou, des cartes, du Purify Test.
+    # Recettes E2E_HOOKS : ni Zicou ni sa bulle non plus (« la bulle ne doit plus pouvoir exister sans BETA »).
+    words = ("ZicouBubble", "SecretCards", "ScreenshotProof", "PetWidget", "MemberZicou", "HatchActivit", "PetLinks",
+             "openZicou", "Bulle de Zicou", "Cadeau du jour", "Purify", "Bon vivant")
+    files = {f for name in ("Party", "PartyWidgets", "PartyShare") for src in targets()[name]["sources"]
+             for f in ([ios / src] if src.endswith(".swift") else (ios / src).rglob("*.swift"))}
+    beta = ""
+    for f in files:
+        text = f.read_text(encoding="utf-8")
+        store, hooks = _swift_code(swift_compiled(text, set())), _swift_code(swift_compiled(text, {"E2E_HOOKS"}))
+        for word in words:
+            assert word not in store, (f, word)
+        for word in ("ZicouBubble", "PetWidget", "MemberZicou", "HatchActivit", "Bulle de Zicou"):
+            assert word not in hooks, (f, word)
+        beta += swift_compiled(text, {"BETA"})
+    for word in words[:-2]:  # la BETA garde tout (sinon ce test ne vérifierait rien)
+        assert word in beta, word
+
+
+def test_store_privacy_and_terms_show_the_same_text_without_compiling_the_bar_purify_and_pronos_paragraphs():
+    """Même texte à l'écran qu'avant (filtre `shown`, comme privacy.tsx / terms.ts), mais le binaire sans BETA ne compile
+    plus les paragraphes du bar, du Purify Test et des Pronos de la politique, ni ceux du bar des CGU."""
+    from tests.test_compliance_1411 import swift_paragraphs, web_paragraphs
+    from tests.test_compliance_pronos import terms_sections
+    full, store = swift_paragraphs(("BETA",)), swift_paragraphs(())
+    assert full == web_paragraphs()
+    cuts = [("(Quiz, Méninges, Purify Test)", "(Quiz, Méninges)"), (" Bar de la soirée : 6 mois après sa fermeture.", ""),
+            (" Pronos (réponses, confettis lancés, contestations, réactions) : jusqu'à la suppression du prono, de son groupe "
+             "ou de son événement. Ton sac de confettis et son historique : jusqu'à la suppression de ton compte.", ""),
+            (", pronos et confettis,", ",")]
+    shown = []
+    for p in full:  # PrivacyView.shown de la BETA (et privacy.tsx, storeApp)
+        if not p.startswith(("Bar de la soirée", "Purify Test", "Pronos :")):
+            for old, new in cuts:
+                p = p.replace(old, new)
+            shown.append(p)
+    assert store == shown and len(store) == len(full) - 3
+    assert not [p for p in store if "Purify" in p or "Bar de la soirée" in p or "ronos" in p]
+    terms_full, terms_store = terms_sections(False, ("BETA",)), terms_sections(False, ())
+    pay = [(t, ps) for t, ps in terms_full if t == "Paiements, billets et bar"]
+    assert len(pay) == 1 and len(pay[0][1]) == 3  # texte complet (site) : le bar en 2e et 3e paragraphes
+    assert terms_store == [(t, ps[:1] if t == "Paiements, billets et bar" else ps) for t, ps in terms_full]
+    view = (_root() / "ios/Party/Settings/Moderation/TermsView.swift").read_text(encoding="utf-8")
+    assert 'Array($0.1.prefix(1))' in view  # « Paiements et billets » : le premier paragraphe seulement, à l'écran
+
+
 def test_round_two_pot_payment_toggle_and_group_report():
     ios = _root() / "ios" / "Party"
     view = (ios / "Tricount/TricountGroupView.swift").read_text(encoding="utf-8")

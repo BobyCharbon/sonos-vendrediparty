@@ -1,3 +1,6 @@
+// Zicou : compilé dans la BETA seulement (PARTY_SWIFT_CONDITIONS=BETA) ; absent du binaire de l'App Store (2.5.19).
+#if BETA
+
 import Foundation
 
 /// Dernier état de Zicou vu par l'app, gardé dans le trousseau partagé (comme la session de l'extension « Partager ») :
@@ -52,3 +55,5 @@ enum PetLinks {
         return parts.url ?? base
     }
 }
+
+#endif

@@ -1,3 +1,6 @@
+// Zicou : compilé dans la BETA seulement (PARTY_SWIFT_CONDITIONS=BETA) ; absent du binaire de l'App Store (2.5.19).
+#if BETA
+
 import ActivityKit
 import Foundation
 
@@ -16,3 +19,5 @@ struct HatchActivityAttributes: ActivityAttributes {
     /// Moment de la ponte : départ de la barre de progression.
     let laidAt: Date
 }
+
+#endif

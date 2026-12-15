@@ -1,3 +1,6 @@
+// Cartes secrètes : compilées dans la BETA et les recettes E2E_HOOKS seulement (SecretCards.swift) ; ces tests aussi.
+#if BETA || E2E_HOOKS
+
 import SwiftUI
 import Testing
 import UIKit
@@ -30,3 +33,5 @@ struct SecretCardsTests {
         #expect(String(describing: type(of: canvas)).contains("Canvas"))
     }
 }
+
+#endif

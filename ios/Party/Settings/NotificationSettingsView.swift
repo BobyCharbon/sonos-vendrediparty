@@ -246,6 +246,8 @@ struct NotificationSettingsView: View {
 
         // Compagnon (onglet Jeux) : un interrupteur par type (aussi sur le web). Au plus une notification par jour
         // (hors alertes vitales), jamais la nuit ni pendant une soirée. En bêta : absent si le serveur l'a éteint.
+        // BETA seulement : absent du binaire de l'App Store (Zicou n'y est pas compilé, 2.5.19).
+        #if BETA
         if store.compagnon {
             Section("Zicou") {
                 eventToggle("pet_daily", "sun.max.fill", .orange, "Rappel du jour",
@@ -265,6 +267,7 @@ struct NotificationSettingsView: View {
                 }
             }
         }
+        #endif
 
         // Modération commune : chaque type a son interrupteur (règle permanente).
         Section("Comptes et modération") {

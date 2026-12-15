@@ -27,13 +27,18 @@ struct PartyApp: App {
                     #endif
                     // Action rapide de l'icône (lancement à froid compris) ; éclosion de Zicou finie app fermée.
                     if phase == .active, let action = QuickAction.take() { model.perform(action) }
-                    if phase == .active && AppConfig.zicouBuild { PetWidgetBridge.appBecameActive() }
+                    #if BETA
+                    if phase == .active { PetWidgetBridge.appBecameActive() }
+                    #endif
                 }
                 #if DEBUG
                 .task { TrackActivities.startDemoIfAsked() }
                 .task { QuickAction.registerBase() }
-                .task { HatchActivities.startDemoIfAsked() }
                 .overlay { MotionDemo(model: model) }
+                #endif
+                // Zicou (éclosion de démonstration) : BETA seulement, jamais dans un Debug sans BETA (captures App Store).
+                #if DEBUG && BETA
+                .task { HatchActivities.startDemoIfAsked() }
                 #endif
                 // Recette réelle (simulateur, serveur local, base de TEST) et tests d'interface en Release : aussi avec
                 // E2E_HOOKS, jamais dans l'app de l'App Store (le réglage n'est passé qu'en ligne de commande).
@@ -54,7 +59,9 @@ struct PartyApp: App {
 
 struct ContentView: View {
     @ObservedObject var model: WebModel
+    #if BETA
     @AppStorage(ZicouBubblePrefs.shownKey) private var zicouBubbleShown = true
+    #endif
     /// iPhone Duo : côté de la barre verticale du système ; nil sur les autres iPhone (barre d'onglets en bas).
     @State private var barEdge: HorizontalEdge?
     /// Largeur que la barre verticale prend en plus de la zone sûre (souvent 0 : elle loge sous la barre d'état).
@@ -69,6 +76,7 @@ struct ContentView: View {
         sideBarVisible ? proxy.safeAreaInsets.bottom : 0
     }
 
+    #if BETA
     /// Bulle de Zicou : au-dessus de la barre d'accueil (Duo) et, posé comme un portable, au-dessus du pli.
     private func zicouBottom(_ proxy: GeometryProxy) -> CGFloat {
         guard model.fold?.posture == .laptop, let fold = model.fold?.fold else { return homeInset(proxy) }
@@ -78,6 +86,7 @@ struct ContentView: View {
             ? full - NativeTabBar.height - proxy.safeAreaInsets.bottom : full
         return max(homeInset(proxy), area - fold.minY)
     }
+    #endif
 
     /// « Gérer la soirée » (écran natif de l'hôte) / « Gérer les retours » (page) : réservé à l'hôte.
     private func hostTools(_ screen: String) -> (() -> Void)? {
@@ -122,9 +131,12 @@ struct ContentView: View {
                         }
                         if model.nativeScreen == "account", let settings = model.settings {
                             SettingsView(store: settings, topInset: proxy.safeAreaInsets.top, isHost: model.isHost, hostMusic: model.hostMusic,
-                                         feedbackEntry: model.tabs?.feedback, zicouAvailable: model.zicouBubble != nil) { place in
+                                         feedbackEntry: model.tabs?.feedback) { place in
                                 Motion.animate(Motion.smooth) { model.show(place) }
                             }
+                            #if BETA
+                            .zicouBubbleSetting(model.zicouBubble != nil)
+                            #endif
                             .sideSafeArea(proxy)
                         }
                         if model.pageDetail != nil {
@@ -161,6 +173,7 @@ struct ContentView: View {
                             .accessibilityHint("Affiche l'écran Musique des invités ; le choix est retenu")
                             .motionTransition(.opacity.combined(with: .scale(scale: 0.9, anchor: .bottomTrailing)))
                         }
+                        #if BETA || E2E_HOOKS
                         // Pyramide : les cartes à mémoriser, en bas de l'écran de jeu, protégées des captures.
                         if let secret = model.secretCards {
                             SecretCardsView(state: secret)
@@ -171,6 +184,8 @@ struct ContentView: View {
                                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                                 .motionTransition(.move(edge: .bottom).combined(with: .opacity))
                         }
+                        #endif
+                        #if BETA
                         // Bulle de Zicou (BETA) : par-dessus la page et les écrans natifs, déplaçable, masquable.
                         if zicouBubbleShown, let zicou = model.zicouBubble, zicou.visible, model.tabs?.hidden != true {
                             ZicouBubble(state: zicou, insets: EdgeInsets(top: proxy.safeAreaInsets.top, leading: proxy.safeAreaInsets.leading,
@@ -179,6 +194,7 @@ struct ContentView: View {
                             }
                             .motionTransition(.opacity.combined(with: .scale(scale: 0.6)))
                         }
+                        #endif
                     }
                     if let tabs = model.visibleTabs, !tabs.hidden, barEdge == nil {
                         NativeTabBar(state: tabs, select: model.selectTab)
@@ -191,9 +207,13 @@ struct ContentView: View {
                 // Barre d'onglets native qui se cache (plein écran d'un jeu) ou revient : glissement court,
                 // fondu avec Réduire les animations.
                 .motion(Motion.snappy, value: model.tabs?.hidden ?? true)
+                #if BETA
                 .motion(Motion.snappy, value: zicouBubbleShown && model.zicouBubble?.visible == true)
+                #endif
                 .motion(Motion.smooth, value: model.notice)
+                #if BETA || E2E_HOOKS
                 .motion(Motion.smooth, value: model.secretCards)
+                #endif
                 // Discussion ouverte : la page derrière (fiche, barre d'onglets) sort de VoiceOver et des tests d'interface.
                 .accessibilityHidden(model.eventChatID != nil)
 
@@ -233,8 +253,10 @@ struct ContentView: View {
         }
         .background(VerticalBarEdgeReader { edge in Motion.animate(Motion.snappy) { barEdge = edge } })
         .preferredColorScheme(.dark)
-        // Fiche d'un membre › son Zicou : visite (ami) ou « Adopter le mien », dans l'onglet Zicou de la page.
+        // Fiche d'un membre › son Zicou : visite (ami) ou « Adopter le mien », dans l'onglet Zicou de la page (BETA).
+        #if BETA
         .environment(\.openZicou, OpenZicouAction { visit in model.openZicou(visit: visit) })
+        #endif
         // Groupes : « Nouveau groupe », Réglages › Groupes → écrans natifs (18.11) ; sans Discussions, pages du module Événements.
         .environment(\.openGroupPage, OpenGroupPageAction { target in model.openGroupPage(target) })
         .sheet(isPresented: $model.aiEventOpen, onDismiss: { model.aiEditEventId = nil }) {

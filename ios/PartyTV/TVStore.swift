@@ -184,6 +184,8 @@ final class TVStore: ObservableObject {
 
     /// Zicou de la soirée ; `game` : la partie regardée (le serveur dit quelle place chacun y occupe).
     private func refreshZicous(_ code: String) async {
+        // App App Store (et BETA, sa copie) : Zicou absent, rien n'est demandé ni montré (2.5.19).
+        guard !StoreGames.isStoreApp else { return }
         guard let (json, status) = try? await authorized("api/tv/zicou?game=\(code)") else { return }
         // 404 : Compagnon éteint sur ce serveur (en bêta, production) : pas de piste de danse.
         if status == 404 { if !zicous.isEmpty { zicous = [] }; star = nil; salon = []; return }
