@@ -10,8 +10,8 @@
 >
 > Données à préparer en PRODUCTION (le coordinateur s'en charge ; les notes y renvoient sous CES noms exacts) :
 > 1. Événement **« Soirée démo »** (organisé par un admin), **sur invitation** (le bar est caché dans l'app App Store, point 2),
->    redaté par un fichier SQL à environ 4 semaines après l'envoi (le guide ne donne aucune date : « upcoming », « À venir »), lieu fictif, Apple-test **invité** (et de préférence déjà noté **Présent**,
->    billet remis). Contrôle Apple, tour 2 (26.11) : **prix et covoiturage restent ÉTEINTS** sur la démo (B2 et B4.9 le
+>    redaté par un fichier SQL à environ 4 semaines après l'envoi (le guide ne donne aucune date : « upcoming », « À venir »), lieu fictif, Apple-test **invité**, SANS réponse ni billet (le
+>    fichier de démo les retire : la revue répond **Présent** elle-même). Contrôle Apple, tour 2 (26.11) : **prix et covoiturage restent ÉTEINTS** sur la démo (B2 et B4.9 le
 >    disent) ; les **Billets QR sont ALLUMÉS** sur la Soirée démo par le nettoyage de la démo (tour 2), SANS billet
 >    remis (le nettoyage n'en remet aucun) : B2, B4.10 et la partie A disent à Apple de répondre **Présent** puis de se
 >    remettre son billet par « Remettre à tous les présents » (carte **Billets QR**, côté organisateur de la fiche).
@@ -25,8 +25,8 @@
 > 4 bis. Discussions v2 (18.11) : un **second compte de démo « Apple-test 2 »** (autre numéro à code fixe, Supabase › Test
 >    OTP ; numéro dans ce guide exporté, code dans App Store Connect, jamais dans le dépôt), profil complet, CGU acceptées,
 >    **aucun groupe ni événement privé en commun** avec Apple-test, et **une demande de message en attente** d'Apple-test 2
->    vers Apple-test (texte neutre : « Salut, on s'est croisés à la soirée démo ? »), recréée le jour de l'envoi (une demande
->    sans réponse est effacée au bout de 30 jours). Apple voit ainsi « Demandes (1) ».
+>    vers Apple-test (texte neutre : « Salut, on s'est croisés à la soirée démo ? »), refaite juste avant l'envoi par
+>    `2026-12-15-demo-redate-apply.sql --force` (une demande sans réponse est effacée au bout de 30 jours). Apple voit ainsi « Demandes (1) ».
 > 5. Recommandé : **« Démo Apple · Sondage »** (organisé par un admin, Apple-test invité, « Date à définir », 3 créneaux).
 > 6. Pendant toute la revue : valider vite toute proposition d'Apple-test (bandeau « … attend ta validation »), garder l'IA
 >    sous son plafond mensuel, AUCUNE mise en prod ni maintenance (24-48 h).

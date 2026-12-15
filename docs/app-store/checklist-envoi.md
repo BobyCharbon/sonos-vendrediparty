@@ -9,22 +9,37 @@
 État au 14.12 : la 1.0.0 est **refusée** (1.4.3, 24.11) et pas renvoyée ; la prod (main) date du 27.11 + les avis du 04.12 ;
 develop a tout le lot Apple (jeux par `/static-store/`, case 18 ans, « Signaler ce prénom », Pot commun, blocage…). Un envoi
 avec la prod d'avant ce lot serait refusé (contrôle du 14.12 : 2.3.1, 1.2, 1.4.3).
-Ordre, chaque étape avec l'accord de l'admin (« Ok prod » / « Ok TestFlight ») ; l'envoi à Apple reste un accord à part :
-1. Maintenance ON (prod), ancres revérifiées en lecture seule, puis les **19 fichiers** ci-dessous (§ 1, dans l'ordre) +
-   `2026-12-15-demo-redate-apply.sql` (soirée de démo redatée à 28 jours, demande d'Apple-test 2 remise à zéro ; **le jour de
-   l'envoi, le rejouer avec `--force` si la soirée est à moins de 14 jours**), puis send-push et send-web-push redéployées.
-2. Fusion develop → main (plus de conflit depuis la fusion de main dans develop du 15.12). Ce push lance SEUL la CI
-   TestFlight de main : build iPhone de l'app App Store ET build Apple TV — **ne jamais joindre de build tvOS à la 1.0.0**.
-3. BETA lancée à la main sur le MÊME commit (Actions › App iOS → TestFlight › site « test ») : même code, même comportement
-   (règle « BETA = copie Apple »), seuls le nom, l'icône, le site et la base de TEST changent ; BETA Apple TV compilée comme
-   l'app App Store depuis le 15.12 (plus de 🍻 sur la télé, plus de condition BETA).
-4. Vérifier que prod et site de test servent la même chose à l'app : `/api/features` et chaque fichier de `/static-store/`
-   avec l'User-Agent « PartyStore ».
-5. Recette Release (simulateur + vrai iPhone) avec Apple-test et Apple-test 2 sur la prod ; captures des jeux refaites (les
-   anciennes montrent les prénoms de la liste abandonnée le 30.11) ; vidéo d'aperçu supprimée.
-6. App Store Connect : build du point 2, partie A = `ios/appstore/review-notes.txt` recollée (celle en ligne a 3 763
-   caractères, ancienne), guide PDF du 15.12 joint, `socialMedia` = oui (aligné), compte de démo inchangé.
-7. Rien en prod pendant la revue.
+Ordre (contrôle Apple du 15.12, tours 1 et 2), chaque étape avec l'accord de l'admin (« Ok prod » / « Ok TestFlight ») ;
+l'envoi à Apple reste un accord à part :
+0. Sur develop, AVANT tout « Ok prod » : fichiers SQL corrigés (nettoyage de la démo : la fermeture automatique du bar du
+   13.12 ne compte plus ; démo : remise à neuf), textes et PDF à jour, recette réelle sur la base de TEST faite, CI
+   « Image Docker » de develop VERTE sur le commit final (elle lance toute la suite, navigateur compris, comme celle de main).
+1. Le jour même, en LECTURE SEULE (`sbq.py prod`) : ancres des fichiers et conditions de données du nettoyage de la démo
+   (bar : 3 articles, 5 lignes de journal hors « closed » automatique, aucune commande ; Paintball ; billets éteints).
+2. Maintenance ON (emplacement « admin », voir la mémoire « maintenance-avant-prod »), puis les **19 fichiers** (§ 1, dans
+   l'ordre), puis `2026-12-15-demo-redate-apply.sql` (APRÈS le nettoyage de la démo : il vérifie les billets allumés),
+   puis send-push et send-web-push redéployées.
+3. Fusion develop → main (avance rapide : main est un ancêtre de develop depuis la fusion du 15.12), push sur main.
+4. CI de main : tests puis image `latest` ; Dockhand la tire seul (~2 min, vu le 04.12 : prod à jour ~3 min après la fin
+   de la CI) ; `deploy/update.sh prod` seulement s'il ne la tire pas. Vérifier CHAQUE MINUTE que la prod sert le nouveau
+   code (avec l'User-Agent « PartyStore » : `/static-store/games.js` répond 200) — jamais une attente aveugle — puis
+   **Maintenance OFF** aussitôt. CI rouge : la prod ne change pas ; Maintenance OFF et prévenir l'admin.
+5. Contrôles, prod = site de test, User-Agent « PartyStore » : `/api/features`, chaque fichier de `/static-store/`,
+   `/support`, `/events/terms?app=ios`, `/events/privacy?app=ios`. Ne jamais poser SOUVENIRS_ENABLED / COVERS_ENABLED /
+   AGENDA_ENABLED / PRONOS_ENABLED / COMPAGNON_ENABLED en prod (leurs migrations n'y sont pas).
+6. Le push sur main lance SEUL la CI TestFlight : build iPhone de l'app App Store ET build Apple TV — **ne jamais joindre
+   de build tvOS à la 1.0.0**. BETA lancée à la main depuis **main** (Actions › App iOS → TestFlight › « Use workflow
+   from : main », site « test ») : même commit (comparer le `headSha` des deux exécutions), même code, même comportement ;
+   seuls le nom, l'icône, le site et la base de TEST changent. BETA Apple TV 235 (ancienne, avec « Boit ») : la retirer
+   du groupe public « Invités » si la nouvelle n'y arrive pas.
+7. Recette Release (simulateur + vrai iPhone) avec Apple-test et Apple-test 2 sur la prod ; captures des jeux refaites
+   (les anciennes montrent les prénoms de la liste abandonnée le 30.11) ; vidéo d'aperçu supprimée.
+8. JUSTE AVANT L'ENVOI : rejouer `2026-12-15-demo-redate-apply.sql` avec `--force` (il remet la démo à neuf après la
+   recette : soirée à 28 jours, aucune réponse ni billet d'Apple-test, « Demandes (1) » refaite) ; il refuse si un point
+   n'est pas prêt.
+9. App Store Connect : build du point 6, partie A = `ios/appstore/review-notes.txt` recollée (celle en ligne a 3 763
+   caractères, ancienne), guide PDF du 15.12 joint, `socialMedia` = oui (aligné), compte de démo inchangé ; puis l'envoi
+   (accord à part). Pendant la revue : rien en prod, et develop GELÉ (un push sur develop change ce que sert la BETA).
 Prénoms dans les jeux (décision du 30.11) : compte = surnom, invité = prénom tapé et filtré, « 🚩 Signaler ce prénom » ; la
 liste de 50 prénoms n'existe plus (notes, guide, tutoriel et fiche corrigés le 15.12). § 9 du 30.11 gardé tel quel (Tu me
 connais ? / Le Masque cachés, Fantôme à 6 mots, Méninges en « Joueur N »). Toute mention plus bas d'un build « depuis main
@@ -314,7 +329,8 @@ après la fusion de fix-143 » veut dire désormais : depuis main après la fusi
 - [ ] **Contrôle Apple, tour 3 (26.11, textes de soumission)** :
       - [ ] Soirée démo : se connecter avec Apple-test, répondre **Présent**, carte **Billets QR** › **Remettre à tous
             les présents** › carte **Ton billet** et badge « Ajouter à l'app Cartes Apple » visibles (partie A TRY IT 1,
-            B2, B4.10) ;
+            B2, B4.10) ; PUIS rejouer `2026-12-15-demo-redate-apply.sql --force` (§ 0, point 8) pour effacer cette
+            réponse et ce billet avant l'envoi ;
       - [ ] « Apple-test 2 » : le guide dit « same fixed code as the first demo account » : le VÉRIFIER en se
             connectant avec ce numéro et le code d'Apple-test le jour de l'envoi (sinon corriger B2 et régénérer le PDF) ;
       - [ ] captures 6,9" et Duo faites avec le binaire App Store, SANS la condition BETA. Le workflow
