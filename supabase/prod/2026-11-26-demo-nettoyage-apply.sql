@@ -22,7 +22,10 @@ begin
      + (select count(*) from public.event_bar_refunds where event_id = '82ea0ad6-ac8b-43c2-b4ee-548afd21b243') + (select count(*) from public.event_bar_serves where event_id = '82ea0ad6-ac8b-43c2-b4ee-548afd21b243')
      + (select count(*) from public.event_bar_staff where event_id = '82ea0ad6-ac8b-43c2-b4ee-548afd21b243') > 0
      or (select count(*) from public.event_bar_items where event_id = '82ea0ad6-ac8b-43c2-b4ee-548afd21b243') <> 3
-     or (select count(*) from public.event_bar_log where event_id = '82ea0ad6-ac8b-43c2-b4ee-548afd21b243') <> 5 then
+     -- 15.12 : la fermeture automatique du bar à la fin de la soirée (pg_cron bar-close-due, ligne « closed » sans auteur,
+     -- 13.12 00:00 UTC) a ajouté une 6e ligne au journal : elle ne compte pas (lu en prod le 15.12 : 5 lignes + celle-ci).
+     or (select count(*) from public.event_bar_log where event_id = '82ea0ad6-ac8b-43c2-b4ee-548afd21b243'
+           and not (kind = 'closed' and actor is null)) <> 5 then
     raise exception 'Démo : le bar a changé depuis la lecture du 26.11, rien n''est fait (relire et refaire ce fichier).';
   end if;
   if exists (select 1 from public.tc_expenses where paid_by = '17277a87-6f00-42cb-9ad1-0c39a546ff41') or exists (select 1 from public.tc_shares where member_id = '17277a87-6f00-42cb-9ad1-0c39a546ff41')
