@@ -11,6 +11,7 @@
 -- 3. Discussions › Demandes (1) chez Apple-test : la conversation entre Apple-test et Apple-test 2 est refaite comme le
 --    20.11 (un seul texte, écrit au nom d'Apple-test 2, CGU de la version en vigueur acceptées), quel que soit son état
 --    (en attente, refusée, acceptée, purgée après 30 jours) ; tout blocage entre les deux comptes de démo est retiré.
+-- 3 bis. Apple-test n'a pas accepté les CGU en vigueur (la revue voit la feuille au premier contenu, B4.3).
 -- 4. Le message du groupe « Démo Apple » « …la Soirée démo du 12 décembre 🎉 » perd sa date (« …la Soirée démo 🎉 »).
 -- La fin vérifie ce que verra la revue (soirée à venir, billets allumés, pas de réponse d'Apple-test, une demande en
 -- attente avec son message) : sinon tout est annulé. Retour arrière : 2026-12-15-demo-redate-rollback.sql.
@@ -31,6 +32,9 @@ begin
   update public.group_messages set body = 'Salut ! Ici on prépare la Soirée démo 🎉'
    where id = '260f1866-0a88-41bf-800a-a7a24884b2a9' and body = 'Salut ! Ici on prépare la Soirée démo du 12 décembre 🎉';
   delete from public.event_tickets where event_id = e and user_id = apple;
+  -- La revue doit voir la feuille des CGU au premier contenu (B4.3, B4.4, B4.12) : l'acceptation de la version en
+  -- vigueur par Apple-test (faite pendant la recette en prod) est retirée.
+  delete from public.terms_acceptances where user_id = apple and version = v;
   delete from public.rsvps where event_id = e and user_id = apple;
   delete from public.notifications where event_id = e and created_at = now() and sent_at is null;
 

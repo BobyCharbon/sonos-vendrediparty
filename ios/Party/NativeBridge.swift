@@ -244,8 +244,10 @@ private final class AIHandler: NSObject, WKScriptMessageHandler {
         guard AppConfig.mayUseBridge(message.frameInfo.securityOrigin.url), let body = message.body as? String else { return }
         if body == "event" {
             model?.aiEditEventId = nil
-        } else if body.hasPrefix("edit:"), let id = UUID(uuidString: String(body.dropFirst(5))) {
-            model?.aiEditEventId = id.uuidString.lowercased()  // le serveur vérifie que la personne peut le modifier
+        } else if body.hasPrefix("edit:"), !AppConfig.storeLocked, let id = UUID(uuidString: String(body.dropFirst(5))) {
+            // « Modifier avec l'IA » : jamais dans l'app App Store / BETA (coupé par l'app elle-même, pas seulement par la
+            // page ; contrôle Apple du 15.12, 2.5.19) ; le serveur vérifie que la personne peut modifier l'événement.
+            model?.aiEditEventId = id.uuidString.lowercased()
         } else {
             return
         }

@@ -493,9 +493,13 @@ the app never opens its games.
   - the notification switches of features that are off in this build: bar, Agenda ("Demandes de rendez-vous") and
     Pronos, in Settings › Notifications;
   - Music for guests: the Share extension's "add a song to the queue" path, the "Ajouter un titre" icon shortcut,
-    and the Music notification switches (shown only to a party host);
+    and the Music section of Settings › Notifications (shown only to the host of a music party; a guest's switches
+    are on the Music screen);
+  - the AI assistant's "Modifier avec l'IA" mode (changing an existing event by text): ignored by this build, and its
+    only entry, "✨ IA" on the event page, is not in the pages served to this app; events are changed with the
+    Modifier form (B4.4);
   - the host's "Ouvrir l'admin du site (secours)" button (web admin, not part of this app).
-  No screen, setting, link or server answer can open them. Also compiled but never shown in this app: a few labels
+  Apart from the host's Music section, no screen, setting, link or server answer can open them. Also compiled but never shown in this app: a few labels
   kept for server answers this app never receives (a companion reaction after adding a song, a companion feedback
   area, companion item names in moderation labels, the link of an Agenda booking notification), the Pronos and bar
   paragraphs of the full terms (removed from the screen by the app) and two drink emojis of the group emoji list
@@ -534,7 +538,8 @@ New build, and our server, permanent for this version of the App Store app:
   the "Hot" and "Mix" question modes and the "WTF" theme of Pour ou contre; the party bar (menu, orders, notifications,
   settings); Casino and Blackjack. The Music tab is not shown by default: it appears only after joining a host's music
   party from Jeux › Code (6 digits) and goes away once the guest leaves it (B4.15).
-- Nothing was renamed or converted: the removed games and options are simply absent from the app.
+- Nothing was renamed or converted: the removed games and options are simply absent from the app. (Separately,
+  L'Intrus is the former "Undercover", renamed for trademark reasons; it never was a drinking game.)
 - Remaining games use points only; their questions and words never mention alcohol, drunkenness or drugs; in the
   games of the app, answers are picked among choices and the only typed text shown to the table is a player's first
   name, filtered by our server and reportable ("Signaler ce prénom", B4.14).

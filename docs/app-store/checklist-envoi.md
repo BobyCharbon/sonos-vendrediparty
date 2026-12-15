@@ -40,7 +40,8 @@ l'envoi à Apple reste un accord à part :
 7. Recette Release (simulateur + vrai iPhone) avec Apple-test et Apple-test 2 sur la prod ; captures des jeux refaites
    (les anciennes montrent les prénoms de la liste abandonnée le 30.11) ; vidéo d'aperçu supprimée.
 8. Après la recette en prod : supprimer ce qu'elle a créé (événement de TRY IT 2, messages, signalements, billets des
-   autres présents). JUSTE AVANT L'ENVOI : rejouer `2026-12-15-demo-redate-apply.sql` avec `--force` (il remet la démo à neuf après la
+   autres présents) et RETIRER l'accord IA d'Apple-test (Réglages de l'app › accord IA) s'il a été donné : la revue doit
+   voir la feuille d'accord (B4.2) ; les CGU d'Apple-test sont retirées par le fichier de démo. JUSTE AVANT L'ENVOI : rejouer `2026-12-15-demo-redate-apply.sql` avec `--force` (il remet la démo à neuf après la
    recette : soirée à 28 jours, aucune réponse ni billet d'Apple-test, « Demandes (1) » refaite) ; il refuse si un point
    n'est pas prêt.
 9. App Store Connect : build du point 6, partie A = `ios/appstore/review-notes.txt` recollée (celle en ligne a 3 763
