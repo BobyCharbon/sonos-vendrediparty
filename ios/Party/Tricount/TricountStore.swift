@@ -20,6 +20,15 @@ final class TricountStore: ObservableObject {
 
     /// La base exige les conditions d'utilisation avant d'enregistrer (terms_required) : la feuille des CGU s'ouvre.
     @Published var needsTerms = false
+    /// Écrans et feuilles du Pot commun qui portent la feuille des CGU (`tcTermsGate`), dans l'ordre d'apparition : seule
+    /// la dernière (celle du dessus) l'ouvre. Sinon l'écran du pot l'ouvrait aussi par-dessus l'éditeur de dépense, qui
+    /// était fermé puis rouvert vide : la première dépense tapée était perdue (recette réelle du 15.12).
+    @Published private(set) var termsGates: [UUID] = []
+
+    func addTermsGate(_ id: UUID) { if !termsGates.contains(id) { termsGates.append(id) } }
+    func removeTermsGate(_ id: UUID) { termsGates.removeAll { $0 == id } }
+    /// La feuille des CGU de cette porte est-elle ouverte ? Seulement si c'est la porte du dessus.
+    func termsShown(by id: UUID) -> Bool { needsTerms && termsGates.last == id }
 
     private let api: PartyAPI
     private weak var web: WebStorage?
@@ -399,13 +408,26 @@ struct TricountDraft: Equatable {
 extension View {
     /// Conditions d'utilisation exigées par la base pour le Pot commun (fonctions tc_*, terms_required → 403) : la
     /// feuille des CGU, puis `retry` une fois acceptées (sinon « réessaie »). Posée sur chaque écran et chaque feuille du
-    /// Pot commun : celle du dessus s'ouvre.
+    /// Pot commun : seule celle du dessus s'ouvre (`termsGates`).
     func tcTermsGate(_ store: TricountStore, retry: (() async -> Void)? = nil) -> some View {
-        sheet(isPresented: Binding(get: { store.needsTerms }, set: { store.needsTerms = $0 })) {
-            TermsAcceptSheet(store: store.moderation, title: "Avant de continuer") { accepted in
-                guard accepted else { store.notice = TermsLater.message("utiliser le Pot commun"); return }
-                if let retry { Task { await retry() } } else { store.notice = "C'est accepté : tu peux réessayer" }
+        modifier(TCTermsGate(store: store, retry: retry))
+    }
+}
+
+private struct TCTermsGate: ViewModifier {
+    @ObservedObject var store: TricountStore
+    let retry: (() async -> Void)?
+    @State private var id = UUID()
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { store.addTermsGate(id) }
+            .onDisappear { store.removeTermsGate(id) }
+            .sheet(isPresented: Binding(get: { store.termsShown(by: id) }, set: { if !$0 { store.needsTerms = false } })) {
+                TermsAcceptSheet(store: store.moderation, title: "Avant de continuer") { accepted in
+                    guard accepted else { store.notice = TermsLater.message("utiliser le Pot commun"); return }
+                    if let retry { Task { await retry() } } else { store.notice = "C'est accepté : tu peux réessayer" }
+                }
             }
-        }
     }
 }

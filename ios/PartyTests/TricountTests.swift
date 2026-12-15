@@ -3,6 +3,11 @@ import XCTest
 
 /// Tricount : montants en clair (à la suisse), saisie d'une dépense en mode simplifié et avancé, contrôles.
 final class TricountTests: XCTestCase {
+    private final class NoCookies: CookieJar {
+        func allCookies() async -> [HTTPCookie] { [] }
+        func keep(_ cookies: [HTTPCookie]) async {}
+    }
+
     private func group() -> TC.Group {
         let json = """
         {"id":"g","name":"Week-end","emoji":"⛷️","currency":"CHF","archived":false,"me":"a","link":"https://x/tricount/t",
@@ -11,6 +16,24 @@ final class TricountTests: XCTestCase {
          "expenses":[],"total_cents":0,"my_balance_cents":0,"my_spent_cents":0,"by_category":[],"settle":[]}
         """
         return try! JSONDecoder().decode(TC.Group.self, from: Data(json.utf8))
+    }
+
+    /// Recette réelle du 15.12 : l'écran du pot ET l'éditeur de dépense portent la feuille des CGU ; seule celle du
+    /// dessus (l'éditeur, qui relance l'enregistrement) s'ouvre, sinon l'éditeur était fermé et la dépense perdue.
+    @MainActor
+    func testOnlyTheTopTermsGateOpens() {
+        let store = TricountStore(api: PartyAPI(base: URL(string: "https://party.invalid")!, jar: NoCookies()), web: nil)
+        let groupScreen = UUID(), editor = UUID()
+        store.addTermsGate(groupScreen)
+        store.addTermsGate(editor)
+        store.addTermsGate(editor)  // onAppear rejoué : jamais en double
+        store.needsTerms = true
+        XCTAssertTrue(store.termsShown(by: editor))
+        XCTAssertFalse(store.termsShown(by: groupScreen))
+        store.removeTermsGate(editor)  // l'éditeur fermé : l'écran du pot reprend la main
+        XCTAssertTrue(store.termsShown(by: groupScreen))
+        store.needsTerms = false
+        XCTAssertFalse(store.termsShown(by: groupScreen))
     }
 
     func testShowPaymentIsReadOnlyWhenTheServerSendsIt() throws {
