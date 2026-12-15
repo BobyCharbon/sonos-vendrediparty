@@ -394,6 +394,24 @@ def test_names_accepted_until_the_apple_control_of_15_12_are_refused_in_the_app_
         assert f"'{word}'" in ts, word
 
 
+CONTROL_1512_T3 = ("Drugs", "Drug", "Kocaïne", "Wodka", "Gas the Jews", "Gaz aux juifs", "Wetback", "Towelhead", "Raghead",
+                   "Paki", "Kill toi", "Je te baise", "Grosse chienne", "Gros porc", "Julie la grosse")
+
+
+def test_names_of_the_third_round_of_the_apple_control_of_15_12_are_refused_in_the_app_only():
+    """Contrôle Apple du 15.12, tour 3 : ces prénoms passaient encore dans les jeux de l'app. Refusés à l'entrée et, venus
+    du web, montrés « Joueur N » ; le web ne change pas. Mot ou expression entière seulement."""
+    for name in CONTROL_1512_T3 + ("Gas the jew", "Gaz aux arabes", "Kill-toi", "Gros porcs", "La grosse Julie", "Pakis",
+                                   "Wódka", "DRUGS"):
+        assert main.name_refusal(name, True) and store_app.name_refused(name), name
+        assert main.name_refusal(name, False) == "", name
+    for name in ("Julie", "Julie Grosse", "Legros", "Le Gros", "Lagrosse", "La Grossesse", "Pakistan", "Paquita", "Pakito",
+                 "Gaspard", "Gaz", "Drago", "Drugeon", "Killian", "Porcher", "Chienne", "Wodkins"):
+        assert main.name_refusal(name, True) == "" and not store_app.name_refused(name), name
+    # « la grosse » : prénoms seulement (« la grosse caisse » reste une réponse permise).
+    assert games.shown_text("Je joue de la grosse caisse", "answer", store=True) == "Je joue de la grosse caisse"
+
+
 def test_new_music_party_codes_have_six_digits_and_old_four_digit_codes_still_work(monkeypatch):
     monkeypatch.setattr(main.store, "save", lambda *a, **k: None)
     old = main.store.session.guest_pin
