@@ -13,33 +13,40 @@ Ordre (contrôle Apple du 15.12, tours 1 et 2), chaque étape avec l'accord de l
 l'envoi à Apple reste un accord à part :
 0. Sur develop, AVANT tout « Ok prod » : fichiers SQL corrigés (nettoyage de la démo : la fermeture automatique du bar du
    13.12 ne compte plus ; démo : remise à neuf), textes et PDF à jour, recette réelle sur la base de TEST faite, CI
-   « Image Docker » de develop VERTE sur le commit final (elle lance toute la suite, navigateur compris, comme celle de main).
+   « Image Docker » de develop VERTE sur le commit final — elle n'a PAS Playwright (tests navigateur sautés) : la suite
+   navigateur (`tests/e2e` + `tests/*browser*.py`, module construit) tourne sur le Mac au même commit, verte.
 1. Le jour même, en LECTURE SEULE (`sbq.py prod`) : ancres des fichiers et conditions de données du nettoyage de la démo
    (bar : 3 articles, 5 lignes de journal hors « closed » automatique, aucune commande ; Paintball ; billets éteints).
 2. Maintenance ON (emplacement « admin », voir la mémoire « maintenance-avant-prod »), puis les **19 fichiers** (§ 1, dans
    l'ordre), puis `2026-12-15-demo-redate-apply.sql` (APRÈS le nettoyage de la démo : il vérifie les billets allumés),
-   puis send-push et send-web-push redéployées.
+   puis send-push et send-web-push redéployées (`SUPABASE_ACCESS_TOKEN=… npx supabase@latest functions deploy <nom>
+   --project-ref gsuetixzobooggeaubvb --use-api --no-verify-jwt --yes`), puis une notification de contrôle reçue.
 3. Fusion develop → main (avance rapide : main est un ancêtre de develop depuis la fusion du 15.12), push sur main.
 4. CI de main : tests puis image `latest` ; Dockhand la tire seul (~2 min, vu le 04.12 : prod à jour ~3 min après la fin
    de la CI) ; `deploy/update.sh prod` seulement s'il ne la tire pas. Vérifier CHAQUE MINUTE que la prod sert le nouveau
    code (avec l'User-Agent « PartyStore » : `/static-store/games.js` répond 200) — jamais une attente aveugle — puis
-   **Maintenance OFF** aussitôt. CI rouge : la prod ne change pas ; Maintenance OFF et prévenir l'admin.
+   **Maintenance OFF** aussitôt. `deploy/update.sh prod` en repli seulement 5 min après l'image (sinon conflit avec
+   Dockhand). CI rouge : la prod ne change pas ; Maintenance OFF et prévenir l'admin. Main avancé depuis origin/main
+   (GitHub), jamais depuis le main local du Mac (en retard).
 5. Contrôles, prod = site de test, User-Agent « PartyStore » : `/api/features`, chaque fichier de `/static-store/`,
    `/support`, `/events/terms?app=ios`, `/events/privacy?app=ios`. Ne jamais poser SOUVENIRS_ENABLED / COVERS_ENABLED /
    AGENDA_ENABLED / PRONOS_ENABLED / COMPAGNON_ENABLED en prod (leurs migrations n'y sont pas).
 6. Le push sur main lance SEUL la CI TestFlight : build iPhone de l'app App Store ET build Apple TV — **ne jamais joindre
-   de build tvOS à la 1.0.0**. BETA lancée à la main depuis **main** (Actions › App iOS → TestFlight › « Use workflow
+   de build tvOS à la 1.0.0**. Il lance aussi « Android → Play » (piste interne ; échoue sans SDK Android sur le Mac,
+   rien ne part chez Google) : annuler cette exécution ; ne jamais passer la piste en « production ». BETA lancée à la main depuis **main** (Actions › App iOS → TestFlight › « Use workflow
    from : main », site « test ») : même commit (comparer le `headSha` des deux exécutions), même code, même comportement ;
    seuls le nom, l'icône, le site et la base de TEST changent. BETA Apple TV 235 (ancienne, avec « Boit ») : la retirer
    du groupe public « Invités » si la nouvelle n'y arrive pas.
 7. Recette Release (simulateur + vrai iPhone) avec Apple-test et Apple-test 2 sur la prod ; captures des jeux refaites
    (les anciennes montrent les prénoms de la liste abandonnée le 30.11) ; vidéo d'aperçu supprimée.
-8. JUSTE AVANT L'ENVOI : rejouer `2026-12-15-demo-redate-apply.sql` avec `--force` (il remet la démo à neuf après la
+8. Après la recette en prod : supprimer ce qu'elle a créé (événement de TRY IT 2, messages, signalements, billets des
+   autres présents). JUSTE AVANT L'ENVOI : rejouer `2026-12-15-demo-redate-apply.sql` avec `--force` (il remet la démo à neuf après la
    recette : soirée à 28 jours, aucune réponse ni billet d'Apple-test, « Demandes (1) » refaite) ; il refuse si un point
    n'est pas prêt.
 9. App Store Connect : build du point 6, partie A = `ios/appstore/review-notes.txt` recollée (celle en ligne a 3 763
    caractères, ancienne), guide PDF du 15.12 joint, `socialMedia` = oui (aligné), compte de démo inchangé ; puis l'envoi
-   (accord à part). Pendant la revue : rien en prod, et develop GELÉ (un push sur develop change ce que sert la BETA).
+   (accord à part). Pendant la revue : rien en prod, et develop GELÉ (un push sur develop change ce que sert la BETA ;
+   pas de « Envoyer à Claude » non plus : claude-fix pousse sur develop).
 Prénoms dans les jeux (décision du 30.11) : compte = surnom, invité = prénom tapé et filtré, « 🚩 Signaler ce prénom » ; la
 liste de 50 prénoms n'existe plus (notes, guide, tutoriel et fiche corrigés le 15.12). § 9 du 30.11 gardé tel quel (Tu me
 connais ? / Le Masque cachés, Fantôme à 6 mots, Méninges en « Joueur N »). Toute mention plus bas d'un build « depuis main
