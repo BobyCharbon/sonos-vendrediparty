@@ -548,6 +548,15 @@ def test_round_four_quiz_of_the_app_names_no_other_phone_platform_and_the_web_ke
     assert any(store_app.OTHER_PLATFORM_RE.search(text(q)) for q in quiz._pool(web, ""))
 
 
+def test_the_quiz_of_the_app_never_cites_the_epic_games_store_and_the_web_keeps_it():
+    """Contrôle Apple du 15.12 (2.3.10) : « Quelle plateforme de jeux PC a créée Valve ? » propose l'Epic Games Store,
+    magasin d'apps d'un tiers : jamais tirée dans l'app ; le web la garde, et le studio Epic Games reste partout."""
+    text = lambda q: " ".join([q["q"], q["a"], *q["w"]])
+    epic = lambda g, name: [q for q in quiz._pool(g, "") if name in text(q)]
+    assert not epic(store_game("quiz"), "Epic Games Store") and epic(store_game("quiz"), "Epic Games")
+    assert epic(games.new_game("quiz", "h", "Hôte"), "Epic Games Store")
+
+
 def test_round_four_privacy_names_processor_guarantees_shared_expenses_and_what_stays_after_deletion():
     """Apple 5.1.1(i) et 5.1.1(v) : web et iPhone (prochain build) disent la même chose."""
     web = (_root() / "web/events/src/app/privacy.tsx").read_text(encoding="utf-8").replace("’", "'")

@@ -525,7 +525,8 @@ def clean(pool: list, text=lambda x: x) -> list:
 
 
 # Autres plateformes mobiles (Apple 2.3.10) : jamais dans une question tirée dans l'app (Quiz › Informatique & IA).
-OTHER_PLATFORM_RE = re.compile(r"android|\.apk\b|google play|play store|windows phone|harmonyos|blackberry|samsung|huawei|xiaomi|nokia", re.IGNORECASE)
+OTHER_PLATFORM_RE = re.compile(r"android|\.apk\b|google play|play store|windows phone|harmonyos|blackberry|samsung|huawei|xiaomi|nokia"
+                               r"|epic games store", re.IGNORECASE)  # contrôle Apple du 15.12 : magasin d'apps d'un tiers
 
 
 def clean_platforms(pool: list, text=lambda x: x) -> list:
