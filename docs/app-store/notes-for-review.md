@@ -69,16 +69,16 @@ EVENTS
 Links for one person or "Plusieurs"; guests make and stop own links. Not public: a guest's guest waits ("… attend ton accord"). Date poll. Calendar feed. Carpool (no money), QR ticket + Wallet: organiser options. Groups: "Inviter" > "Le lien du groupe" (WhatsApp, Copier, Autre, QR). Events need sign-in (nickname ≤ 12 characters); games need none. Updates live; tap a name to open the profile; each answer shows its time. Admins: "Nouveau compte", announcement or maintenance.
 
 PAYMENTS (3.1.3(e))
-Party never sells, holds or moves money. Events: organiser's own Revolut/Twint/IBAN, ticketing link (Safari) or on site. Confirmed guests get a QR entry ticket for the real event; nothing digital is sold or unlocked. "Pot commun": "Présent" at an event with a pot (or marked so) adds you; leave it in Settings; auto-added members' payment details stay hidden until they pick "Montrer mes moyens de paiement dans ce pot"; "Rembourser" shows them; "Signaler" on expenses and receipts.
+Party never sells, holds or moves money. Events: organiser's own Revolut/Twint/IBAN, ticketing link (Safari) or on site. If tickets are on, confirmed guests get a QR entry ticket; nothing digital is sold or unlocked. "Pot commun": "Présent" at an event with a pot (or marked so) adds you; leave it in Settings; auto-added members' payment details stay hidden until they pick "Montrer mes moyens de paiement dans ce pot"; "Rembourser" shows them; "Signaler" on expenses and receipts.
 
 DISCUSSIONS (1.2)
-Event chats: "Présent"/"Peut-être" guests and organisers only. DMs only with a real link (shared group or event); others send a message request: one text, no photo/link/number: "Accepter/Supprimer/Bloquer/Signaler". "Demandes de message" in Settings. "Nouveau message": real links, search by name; 2+ people: private group, not read by admins. Terms first, word filter, "Signaler" on each message; "Bloquer": messages from a blocked person disappear at once, moderators alerted. Reports: ≤ 24 h. Demo "Apple-test 2" (+41 79 000 00 01, same code): sender side. Contact: support@vendrediparty.ch.
+Event chats: "Présent"/"Peut-être" guests and organisers only. DMs only with a real link (shared group or private event); others send a message request: one text, no photo/link/number: "Accepter/Supprimer/Bloquer/Signaler". "Demandes de message" in Settings. "Nouveau message": real links, search by name; 2+ people: private group, not read by admins. Terms first, word filter, "Signaler" on each message; "Bloquer": messages from a blocked person disappear at once, moderators alerted. Reports: ≤ 24 h. Demo "Apple-test 2" (+41 79 000 00 01, same code): sender side. Contact: support@vendrediparty.ch.
 
 AI (5.1.2(i))
 "Avec l'IA", "Ton avis" and receipts go to Anthropic (Claude) only after "J'accepte" (withdraw in Settings).
 
 GAMES (18+)
-No drinking games; points only; first-party; no gambling, purchase, prize. Players first tick "J'ai 18 ans ou plus et j'accepte les conditions" (server-checked; "Plus tard": Méninges only). Name: account nickname or a guest's typed first name, server-filtered; "Signaler ce prénom" makes it "Joueur N" for all at once; other answers picked. Played in person, no account needed: no in-game block; host bans (B4.14).
+No drinking games; points only; first-party; no gambling, purchase, prize. Players first tick "J'ai 18 ans ou plus et j'accepte les conditions" (server-checked; "Plus tard": Méninges only). Name: account nickname or a guest's typed first name, server-filtered; "Signaler ce prénom" makes it "Joueur N" for all at once; answers shown to others are picked. Played in person, no account needed: no in-game block; host bans (B4.14).
 
 DELETION
 Settings > "Gérer mon compte" > type SUPPRIMER > "Supprimer définitivement mon compte".
@@ -182,7 +182,7 @@ Tab **Événements**:
 1. Événements › **+ Proposer**.
 2. Choose **Simple** or **Avancé** (advanced: tags, places, price, date poll, who brings what, forum…).
 3. Fill in **Titre**, **Description**, **Quand** (date), **Où** (place search or text).
-4. To publish at once: in **Qui** › "Qui est invité ?", tap **Sur invitation**, then tick **Démo Apple · 2**, then **Publier**.
+4. To publish at once: in **Qui** (**Participants** in Avancé) › "Qui est invité ?", tap **Sur invitation**, then tick **Démo Apple · 2**, then **Publier**.
    The form opens on "Publique + lien": a public event, or an invitation-only event with no group, shows
    **Envoyer pour validation** instead (our moderators check it first, 1.2).
    **Enregistrer en brouillon** keeps it as a draft.
@@ -341,7 +341,7 @@ leave at any time. Only a guest who ticks the box joins (whatever the answer); t
 A guest who answered without ticking keeps a "Rejoindre le groupe" button on the event page (no reminder, no
 notification). After joining, a personal notification "Tu es dans le groupe X" (own switch in Réglages › Notifications)
 and a banner in the group chat with **Quitter**; group members are not notified. Someone who left is never put back
-without their own action; blocked people are never added. Day after the event, the organiser may see "🎉 Garder cette
+without their own action; blocked people are never added. From the end of the event and for 7 days, the organiser may see "🎉 Garder cette
 bande ?": it only sends **invitations** to the group, once per event, which each person accepts or declines. No reward
 of any kind is attached to joining.
 
@@ -354,7 +354,7 @@ Tab **Jeux**:
   **🎮 Changer de jeu** brings everyone back to the room. **Quiz** can be played alone; most other games need 2+ phones.
 - **🧠 Jeux solo** › **Méninges** › **Faire chauffer**: daily brain warm-up (speed, memory, logic), 3 lives.
 - Each game has a **?** with its rules.
-- **No drinking games** (since the 1.4.3 review, 25.11). Removed from the App Store app, permanently for this version:
+- **No drinking games** (since the 1.4.3 rejection of 24 November). Removed from the App Store app, permanently for this version:
   every game linked to drinking by its origin, rules or texts (**Pyramide, Je n'ai jamais, Qui de nous ?, Roulette,
   Beer pong, Biskit, Purify Test**), every drink option of the other games, the "Hot" / "Mix" question modes and the
   "WTF" theme of Pour ou contre. They are not renamed or turned into points: they are simply absent. **Tu me connais ?**
@@ -378,8 +378,10 @@ Tab **Jeux**:
 - **Report a first name**: ☰ › **Participants** › 🚩 next to another player's name › "Signaler ce prénom": that name
   becomes "Joueur N" for the whole table at once (in the game and its game room, website players included, and it can
   no longer be changed), the report is logged and our moderator is notified at once (handled within 24 hours).
-- **Answers**: there is no other free text field in any game of the app. In L'Intrus, the eliminated "Fantôme" picks
-  the civilians' word among 6 proposed words; Pour ou contre only uses Party's own dilemmas.
+- **Answers**: no other text typed by a player is shown to anyone else. In L'Intrus, the eliminated "Fantôme" picks
+  the civilians' word among 6 proposed words; Pour ou contre only uses Party's own dilemmas. The only other typing is
+  in Méninges' solo word game ("Débuts de mots"): the words are checked against a French dictionary and seen by
+  the player alone.
 - **Why there is no "Bloquer" inside a game**: party games are meant to be played together in the same place and need
   no account; in the app, the game view shows no profile or photo of a player, so there is nothing to block there.
   Instead, a report acts at once for the whole table (above), any player can leave a game at any time, and the host can
@@ -389,8 +391,8 @@ Tab **Jeux**:
   compared with other members shown as "Joueur N" in the Méninges ranking;
   **👥 Jouer avec les autres** brings the first-name screen back.
 - **Index of games (4.7.4)**: all games are first-party, written and hosted by the developer; there are no third-party
-  mini apps or games (the games page served to the app and the native bridge are ours too: see B5, 4.7). Universal link to the games: https://party.bobycharbon.ch/?tab=games (opens the **Jeux** tab of
-  the app). Games offered in the App Store app: Quiz, Qui est le plus… ?, L'Intrus, Président, Pour ou contre, Le Divan,
+  mini apps or games (the games page served to the app and the native bridge are ours too: see B5, 4.7). One universal link opens the games index, the **Jeux** tab of the app: https://party.bobycharbon.ch/?tab=games ;
+  tap **Créer une salle** to see and vote among the 11 group games (Méninges, solo, is on the same tab). Games offered in the App Store app: Quiz, Qui est le plus… ?, L'Intrus, Président, Pour ou contre, Le Divan,
   Le Reflet, Qui es-tu vraiment ?, the 3D games Néon Knockout, L’île qui s’effondre and Braquage en miniature
   (11 games), and Méninges (solo).
 
@@ -425,7 +427,7 @@ automatically (by an event or by another member) keeps them hidden in that pot u
 **Montrer mes moyens de paiement dans ce pot**; either can switch it at any time. This is stated in the privacy policy. Adding an expense or a receipt photo
 requires accepting the **Terms of use**, and each expense and receipt photo has **Signaler** (report). Receipts can be scanned
 (VisionKit; optional AI reading with consent). It only records amounts; repayments happen outside the app: "Rembourser"
-only shows that member's own IBAN, Revolut, PayPal or Twint (opens Safari or copies it). No money goes through Party and
+only shows that member's own payment details (IBAN or a payment link such as Revolut, PayPal, Twint or Lydia) (opens Safari or copies it). No money goes through Party and
 nothing digital is unlocked.
 
 #### B4.17 Feedback ("Ton avis")
@@ -491,7 +493,6 @@ the app never opens its games.
     Pronos, in Settings › Notifications;
   - Music for guests: the Share extension's "add a song to the queue" path, the "Ajouter un titre" icon shortcut,
     and the Music notification switches (shown only to a party host);
-  - the Purify Test tab of "Mes stats de jeu" (removed game);
   - the host's "Ouvrir l'admin du site (secours)" button (web admin, not part of this app).
   No screen, setting, link or server answer can open them.
 
@@ -519,7 +520,7 @@ the app never opens its games.
 - **Contact** published in the app (Settings › Confidentialité › Conditions d'utilisation) and on the support page:
   support@vendrediparty.ch.
 
-### B7. Changes since the 1.4.3 rejection (25.11.2026)
+### B7. Changes since the 1.4.3 rejection (24 November 2026)
 
 New build, and our server, permanent for this version of the App Store app:
 
@@ -537,11 +538,12 @@ New build, and our server, permanent for this version of the App Store app:
 - The demo event lists no alcohol and no longer asks you to order at a bar.
 - Party is for adults (18+) and is rated 18+. Our App Store texts show no alcohol.
 - In this build, the in-app terms and privacy policy show no bar, no drink and no Pronos; "Mes stats de jeu" shows
-  Méninges only; the camera prompt names party, game and ticket codes only; no drink emoji in the group or "Pot commun"
+  Méninges only; the camera prompt no longer mentions the bar; no drink emoji in the group or "Pot commun"
   pickers; no "Ajouter un titre" shortcut on the icon; Music notification settings appear only for the host of a music
   party (a guest's switches are on the Music screen); the Music screen credits Spotify ("Résultats Spotify"; each song opens in Spotify).
-- Pronos, Agenda, the companion and Souvenirs are not available in this app (only a future version, submitted for
-  review, could add them); the
+- Pronos, Agenda (availability sharing and booking links; "Ajouter à mon agenda", the personal calendar feed of
+  events, is in this version), the companion and Souvenirs are not available in this app (only a future version,
+  submitted for review, could add them); the
   "bar" tag is not listed in Settings › Notifications; song suggestions at a music party never require an account.
 - Le Masque and Tu me connais ? (answers typed by the players) are not in the App Store app.
 - Support URL: a dedicated support page (contact, publisher, FAQ); privacy URL: the app version of the policy.
@@ -574,7 +576,7 @@ New build, and our server, permanent for this version of the App Store app:
   invitation when signing up with that number; the invitation page says, like the event page, that answering
   Présent joins the event's "Pot commun"; refusing the terms ("Plus tard") always says what to do next and where to accept them later; a blocked
   person's mini-profile offers "Débloquer".
-- Payments: once the organiser confirms a payment, the guest gets a QR entry ticket (Wallet) for the real-world event;
+- Payments: once the organiser confirms a payment and tickets are on, the guest gets a QR entry ticket (Wallet) for the real-world event;
   nothing digital is sold or unlocked.
 - "Pot commun": answering **Présent** to an event whose organiser chose a pot (or being marked Présent by the organiser) adds you to it (you can leave it at any time in Réglages › Pot commun);
   the privacy policy says so, and says that members see each name, while a member's payment details stay hidden in
@@ -602,7 +604,7 @@ New build, and our server, permanent for this version of the App Store app:
 | Permission | When it is asked |
 |---|---|
 | Notifications | When you turn notifications on (Settings or the event banner) |
-| Camera | Scanning a QR code (party, game, ticket) or a "Pot commun" receipt, or taking a profile, event, group or chat photo |
+| Camera | Scanning a QR code (party, game, ticket) or a "Pot commun" receipt, or taking a profile, group or chat photo |
 | Photos | Choosing a photo; "Add to Photos" on a long-press of an image |
 | Microphone + Speech recognition | Only while you dictate (AI assistant, feedback) or record a voice message |
 | Calendars | "Add the poll dates to my calendar" in a date poll |

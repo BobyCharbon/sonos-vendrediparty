@@ -52,8 +52,8 @@ nom et prénom** (Réglages › Mon profil, éteint par défaut).
 
 ### 3.1 La liste
 Pastilles **À venir · Sondages · Brouillons · Passés · Filtres** ; en haut à droite **+ Proposer** (« + » seul sur les
-petits iPhone ; il passe en bas à droite dès qu'on fait défiler), loupe et cloche (Activité) ; en bas à droite
-**✨ Avec l'IA**. 📸 (liste avec des événements de démo, sans données réelles)
+petits iPhone ; il passe en bas à droite dès qu'on fait défiler), loupe et cloche (Activité) ; **✨ Avec l'IA** sous
+l'en-tête (il flotte en bas à droite après défilement). 📸 (liste avec des événements de démo, sans données réelles)
 
 ### 3.2 La fiche
 De haut en bas : titre, date, lieu (« Itinéraire › »), « À propos », **Ajouter à mon agenda**, la réponse, les sondages de
@@ -98,8 +98,9 @@ présente ni ajoutée en co-organisatrice ; co-organisateurs proposés seulement
 **Présent** · **Peut-être** · **Absent** (le libellé à l'écran est « Absent »). L'heure de chaque réponse s'affiche.
 
 ### 3.7 Sondage de dates
-**Sondages** › l'événement › **Oui / Si besoin / Non** sur chaque date › **Valider mes dates**. L'organisateur :
-**Fixer cette date**. 📸
+Aucun sondage n'est préparé pour la démo (B4.7) : en créer un (formulaire, « Date à définir »), puis **Sondages** ›
+l'événement › **Oui / Si besoin / Non** sur chaque date › **Valider mes dates**. L'organisateur : **Fixer cette date**
+(« Fixer la soirée au … ? » demande confirmation). 📸
 
 ### 3.8 Agenda
 **Ajouter à mon agenda** : abonnement au calendrier personnel « Vendredi Party » (iOS propose de s'abonner), qui suit

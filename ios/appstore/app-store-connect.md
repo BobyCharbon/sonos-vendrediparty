@@ -49,7 +49,8 @@ Les deux pages sont dessinées en JavaScript : `curl` reçoit une page sans text
 - Vérifier que le code fixe marche encore en production (connexion sur un iPhone avec l'app App Store/TestFlight) et
   que le plafond mensuel de l'IA n'est pas atteint.
 - Facultatif mais utile : la Musique (onglet affiché seulement pendant une soirée rejointe, 27.11) ne s'essaie qu'avec une soirée en
-  cours, par Jeux › Code (6 chiffres). Si une soirée tourne pendant la revue, on peut ajouter son code dans les notes (une ligne).
+  cours, par Jeux › Code (6 chiffres). Son code n'est JAMAIS écrit dans les notes : seulement dans une réponse à App Review
+  (Resolution Center), au moment où une soirée tourne.
 
 ## 4. Classification par âge (questionnaire d'Apple, version 2025)
 

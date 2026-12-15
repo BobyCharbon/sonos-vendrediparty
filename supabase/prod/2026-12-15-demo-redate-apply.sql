@@ -8,7 +8,9 @@
 -- 2. La demande de message d'« Apple-test 2 » vers « Apple-test » (Discussions › Demandes (1)) serait effacée 30 jours
 --    après sa date (purge chat-requests-tick, vers le 20.12) : sa date de demande repart d'aujourd'hui. Si elle a déjà
 --    été purgée, elle est recréée comme le 20.11 (un seul texte, écrit au nom d'Apple-test 2, CGU de la version en vigueur).
--- Retour arrière : 2026-12-15-demo-redate-rollback.sql (dates d'avant).
+-- 3. Le message du groupe « Démo Apple » « …la Soirée démo du 12 décembre 🎉 » perd sa date (« …la Soirée démo 🎉 ») :
+--    elle ne serait plus juste (contrôle Apple du 15.12, tour 2).
+-- Retour arrière : 2026-12-15-demo-redate-rollback.sql (dates et texte d'avant).
 begin;
 do $$
 declare
@@ -23,6 +25,8 @@ begin
     raise exception 'Démo : « Soirée démo Vendredi Party » introuvable ou pas publiée, rien n''est fait.';
   end if;
   update public.events set starts_at = s, ends_at = s + interval '6 hours' where id = e;
+  update public.group_messages set body = 'Salut ! Ici on prépare la Soirée démo 🎉'
+   where id = '260f1866-0a88-41bf-800a-a7a24884b2a9' and body = 'Salut ! Ici on prépare la Soirée démo du 12 décembre 🎉';
   delete from public.notifications where event_id = e and created_at = now() and sent_at is null;
 
   select id into c from public.direct_chats
