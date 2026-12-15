@@ -117,7 +117,7 @@ enum Phase {
         case "words": return "Chacun décrit son mot"
         case "vote", "question", "ask": return "Vote en cours"
         case "results", "reveal", "rev", "scored": return "Résultats"
-        case "white_guess": return "Mr. White tente sa chance"
+        case "white_guess": return "Le Fantôme tente sa chance"
         case "answering": return "Chacun répond au test"
         case "write": return "Chacun écrit en secret"
         case "guess": return "Qui a écrit quoi ?"

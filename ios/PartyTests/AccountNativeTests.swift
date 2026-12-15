@@ -158,7 +158,7 @@ struct AccountNativeTests {
          "kinds": {"bug": "🐞 Bug", "idea": "💡 Idée", "other": "💬 Autre"}, "claude_ready": true, "games": {"undercover": "Undercover"}}
         """)
         #expect(p.meta == .fallback)
-        #expect(p.shown(view: "mine").map(\.id) == ["a", "c"] && p.shown(view: "claude").map(\.id) == ["b"])
+        #expect(p.shown(view: "mine").map(\.id) == ["a", "c"] && p.shown(view: "doing").map(\.id) == ["b"])
         #expect(p.shown(view: "finished").map(\.id) == ["d"] && p.count(view: "all") == 4)
         #expect(p.pending == 2)
         #expect(p.meta(p.items[0]).hasPrefix("🐞 Bug · Léa · ") && p.meta(p.items[0]).hasSuffix("jeu : Undercover · 🧪 site de test"))

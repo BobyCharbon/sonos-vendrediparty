@@ -26,7 +26,7 @@ struct PartyTVTests {
         #expect(Phase.label(all["undercover_words"]) == "Chacun décrit son mot")
         #expect(Phase.label(all["quiz_q"]) == "Question en cours")
         #expect(Phase.label(all["undercover_lobby"]) == "En attente des joueurs")
-        #expect(UndercoverTV.winner("civils") == "Les civils gagnent" && UndercoverTV.winner("white") == "Mr. White gagne")
+        #expect(UndercoverTV.winner("civils") == "Les civils gagnent" && UndercoverTV.winner("white") == "Le Fantôme gagne")
     }
 
     private func all() throws -> JSON {
