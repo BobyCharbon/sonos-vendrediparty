@@ -357,6 +357,9 @@ la barre web reste dans le DOM, sans place ni visibilité. Un nouvel onglet = un
   texte mis au propre par l'IA (`/api/admin/feedback/ai`, accord une fois, sujet `admin:host`), texte d'origine gardé.
   App iPhone : l'admin voit la Boîte de la PAGE (native-tabs.js retire « feedback » des écrans natifs pour l'hôte, rien
   d'allumé dessous, 04.12) ; l'invité garde son écran natif « Ton avis ». Test : `test_music_is_native_for_everyone_and_the_host_keeps_his_tools`. Test : `tests/e2e/test_feedback_tab.py`.
+- Claude (session, script, workflow « claude-fix ») ne lit, ne résume ni ne traite QUE les avis `claude_ok` (accord IA de
+  l'auteur, `may_send_to_claude`) et ceux de l'admin ou de Claude ; les autres restent à l'admin seul (politique de
+  confidentialité : « Sans accord, ton avis reste chez l'administrateur » ; contrôle Apple du 15.12, 5.1.2(i)).
 - Quand Claude travaille sur un avis : le passer « En cours » (`progress`) dès le début, puis « À vérifier » (`verify`) dès que
   c'est sur le site de test ; jamais laissé « Prêt à faire » pendant le travail (`set_fields(ids, {"status": …}, by="claude")`
   par `main.feedback` du conteneur `vendrediparty-test`).
