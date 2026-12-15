@@ -92,6 +92,22 @@ def test_the_store_app_reads_no_browser_computer_android_wtf_nor_hidden_rules_an
         assert all(w in text for w in words), name
 
 
+def test_the_store_app_reads_no_keyboard_hint_and_its_ghost_chooses_among_six_words_and_the_web_keeps_its_rules():
+    """Contrôle Apple du 15.12, tour 3 : ni « Clavier : flèches, ZQSD… » (Le Casse) ni « deviner le mot… (accents et
+    majuscules ignorés) » (L'Intrus) dans ce que l'app reçoit : son Fantôme choisit le mot parmi 6 propositions. Le web
+    garde ses textes."""
+    files = served(STORE_UA)
+    for word in ("ZQSD", "WASD", "Clavier :", "accents et majuscules ignorés"):
+        assert not [p for p, t in files.items() if word in t], word
+    js = {p.rsplit("/", 1)[1]: t for p, t in files.items()}
+    assert "choisir le mot des civils parmi 6 propositions" in js["games.js"]
+    assert "coéquipiers en jeu.'+playKeys+'</p>" in js["heist.js"] and "Joystick + action</small>" in js["heist.js"]
+    web = client(WEB_UA)
+    heist = web.get("/static/heist.js").text
+    assert "ZQSD ou WASD ; espace ou E pour agir." in heist and "Clavier : flèches et espace</small>" in heist
+    assert "(accents et majuscules ignorés)" in web.get("/static/games.js").text
+
+
 @pytest.mark.skipif(not shutil.which("node"), reason="node absent")
 def test_every_store_script_still_parses(tmp_path):
     for path, text in served(STORE_UA).items():
