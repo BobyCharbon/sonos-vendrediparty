@@ -1,3 +1,6 @@
+// Zicou : compilé dans la BETA seulement (PARTY_SWIFT_CONDITIONS=BETA) ; absent du binaire de l'App Store (2.5.19).
+#if BETA
+
 import SwiftUI
 
 /// Zicou sur la fiche profil (avis de l'admin, 4.11), POST /api/pet/profile : l'apparence publique de son Zicou
@@ -299,3 +302,5 @@ private struct DullCrack: Shape {
         return p
     }
 }
+
+#endif

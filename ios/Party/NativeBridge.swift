@@ -16,9 +16,12 @@ enum NativeBridge {
     static let pronosHandler = "partyPronos"
 
     /// `PartyNative.zicou` : présent seulement dans la BETA (Zicou compilé) ; ailleurs null, la page garde sa pastille.
-    private static let zicouScript = AppConfig.zicouBuild
-        ? "{ update: function (state) { try { window.webkit.messageHandlers.\(ZicouBubbleHandler.handler).postMessage(state); } catch (e) {} } }"
-        : "null"
+    #if BETA
+    private static let zicouScript =
+        "{ update: function (state) { try { window.webkit.messageHandlers.\(ZicouBubbleHandler.handler).postMessage(state); } catch (e) {} } }"
+    #else
+    private static let zicouScript = "null"  // binaire de l'App Store : Zicou non compilé
+    #endif
 
     /// App App Store : ni Pronos, ni Agenda (EventKit), ni cartes secrètes de la Pyramide (contrôle du 26.11, 2.5.19).
     #if BETA || E2E_HOOKS
@@ -44,6 +47,8 @@ enum NativeBridge {
     #else
     private static let souvenirsScript = "null"  // binaire de l'App Store : Souvenirs non compilés
     #endif
+    /// Cartes secrètes de la Pyramide (jeu absent de l'app App Store) : BETA et recettes seulement.
+    #if BETA || E2E_HOOKS
     private static let secretScript = AppConfig.storeLocked ? "null" : """
         {
           update: function (state) {
@@ -51,6 +56,9 @@ enum NativeBridge {
           }
         }
         """
+    #else
+    private static let secretScript = "null"  // binaire de l'App Store : cartes secrètes non compilées
+    #endif
 
     // Script injecté : aucun commentaire JavaScript n'y nomme une fonction absente de l'app App Store (contrôle Apple,
     // tour 3). `secret` = cartes à mémoriser de la Pyramide (panneau qu'une capture rend noir) ; `pronos` = écrans natifs
@@ -177,7 +185,9 @@ enum NativeBridge {
         controller.addScriptMessageHandler(PushHandler(model: model), contentWorld: .page, name: pushHandler)
         controller.add(TabsHandler(model: model), name: tabsHandler)
         controller.add(PartyNoticeHandler(model: model), name: PartyNoticeHandler.handler)
+        #if BETA || E2E_HOOKS
         if !AppConfig.storeLocked { controller.add(SecretCardsHandler(model: model), name: SecretCardsHandler.handler) }
+        #endif
         controller.add(AIHandler(model: model), name: aiHandler)
         controller.add(ChatHandler(model: model), name: chatHandler)
         #if BETA || E2E_HOOKS
@@ -197,11 +207,11 @@ enum NativeBridge {
             controller.addScriptMessageHandler(SouvenirsBridge(model: model), contentWorld: .page, name: SouvenirsBridge.handler)
         }
         #endif
-        // Zicou → widgets et Live Activity de l'éclosion (lecture des réponses /api/pet/* de la page).
-        if AppConfig.zicouBuild {
-            PetWidgetBridge.install(in: controller)
-            controller.add(ZicouBubbleHandler(model: model), name: ZicouBubbleHandler.handler)
-        }
+        // Zicou → widgets et Live Activity de l'éclosion (lecture des réponses /api/pet/* de la page). BETA seulement.
+        #if BETA
+        PetWidgetBridge.install(in: controller)
+        controller.add(ZicouBubbleHandler(model: model), name: ZicouBubbleHandler.handler)
+        #endif
     }
 }
 

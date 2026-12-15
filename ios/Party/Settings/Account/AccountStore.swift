@@ -134,6 +134,8 @@ final class AccountStore: ObservableObject {
 
     // MARK: Mes stats de jeu
 
+    #if BETA
+    /// Purify Test : seul son écran (GameStatsView, BETA) l'appelle ; absent du binaire de l'App Store (2.5.19).
     func loadStats() async {
         guard let token = await web?.accountToken() else {
             statsError = AppConfig.isStoreApp ? "Connecte-toi avec ton numéro pour retrouver tes stats de Méninges." : "Connecte-toi avec ton numéro pour retrouver tes stats Purify Test."
@@ -148,6 +150,7 @@ final class AccountStore: ObservableObject {
             statsError = "Impossible de charger tes stats : \(error.localizedDescription)"
         }
     }
+    #endif
 
     /// Méninges : profil (indispensable), classement et libellés (facultatifs : l'écran s'affiche sans eux).
     func loadBrain() async {

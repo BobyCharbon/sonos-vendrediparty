@@ -9,11 +9,15 @@ struct SettingsView: View {
     var hostMusic: HostMusicStore?
     /// « Ton avis » / « Retours » (page, native-tabs.js) : libellé et pastille des avis à traiter ou des réponses.
     var feedbackEntry: TabBarState.FeedbackEntry?
-    /// Zicou présent sur ce site (la page a décrit sa bulle) : ligne « Bulle de Zicou ».
+    #if BETA
+    /// Zicou présent sur ce site (la page a décrit sa bulle) : ligne « Bulle de Zicou » (BETA seulement).
     var zicouAvailable = false
+    #endif
     let open: (WebModel.PagePlace) -> Void
     @State private var confirmSignOut = false
+    #if BETA
     @AppStorage(ZicouBubblePrefs.shownKey) private var zicouBubbleShown = true
+    #endif
     @State private var joinLink: JoinLink?
     @Environment(\.openGroupPage) private var openGroupPage
 
@@ -89,6 +93,7 @@ struct SettingsView: View {
                     }
                     .accessibilityIdentifier("settings-other-apps")
                 }
+                #if BETA
                 if zicouAvailable {
                     Section {
                         Toggle(isOn: $zicouBubbleShown) {
@@ -101,6 +106,7 @@ struct SettingsView: View {
                         Text("Masquée, Zicou reste dans son onglet.")
                     }
                 }
+                #endif
                 if isHost || store.account?.admin == true || store.account?.groupAdmin == true {
                     Section("Administration") {
                         if isHost || store.account?.admin == true {
@@ -276,6 +282,15 @@ struct SettingsView: View {
         "Méninges : scores, profil, records"
         #endif
     }
+
+    #if BETA
+    /// La page a décrit la bulle de Zicou : ligne « Bulle de Zicou » (BETA seulement, absente de l'App Store).
+    func zicouBubbleSetting(_ available: Bool) -> SettingsView {
+        var view = self
+        view.zicouAvailable = available
+        return view
+    }
+    #endif
 
     static func showsFeedback(isHost: Bool, account: Bool, entry: TabBarState.FeedbackEntry?) -> Bool {
         isHost || account || entry?.allowed == true

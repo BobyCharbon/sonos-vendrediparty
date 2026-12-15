@@ -222,9 +222,12 @@ extension PartyAPI {
         try await postDecoding("/api/account/group-admin/announce", body: ["token": token, "title": title, "body": text])
     }
 
+    #if BETA
+    /// Purify Test (BETA seulement, comme son écran) : la route n'est pas dans le binaire de l'App Store.
     func purityStats(token: String) async throws -> PurityStats {
         try await postDecoding("/api/purity/me", body: ["token": token])
     }
+    #endif
 
     func taxonomy(token: String) async throws -> Taxonomy {
         try await postDecoding("/api/account/group-admin/taxonomy", body: ["token": token])

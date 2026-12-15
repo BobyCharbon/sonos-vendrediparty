@@ -2,10 +2,13 @@ import UIKit
 
 /// Actions rapides de l'icône (appui long). « Ajouter un titre » est déclarée dans Info.plist (UIApplicationShortcutItems,
 /// project.yml) : elle existe dès l'installation. « Zicou » et « Cadeau du jour » sont ajoutées par l'app seulement quand
-/// le Compagnon répond (il est en bêta, éteint en production : /api/pet/* → 404), et retirées sinon.
+/// le Compagnon répond (il est en bêta, éteint en production : /api/pet/* → 404), et retirées sinon. Ces deux-là ne
+/// sont compilées que dans la BETA (absentes du binaire de l'App Store, 2.5.19).
 enum QuickAction: String, CaseIterable {
+    #if BETA
     case zicou = "ch.bobycharbon.party.zicou"
     case gift = "ch.bobycharbon.party.gift"
+    #endif
     case addTrack = "ch.bobycharbon.party.addtrack"
 
     /// Type déclaré (Info.plist) → action ; un type inconnu (ancienne version) est ignoré.
@@ -19,6 +22,7 @@ enum QuickAction: String, CaseIterable {
         case addTrack
     }
 
+    #if BETA
     func target(base: URL = PetLinks.base) -> Target {
         switch self {
         case .zicou: return .page(PetLinks.zicou(src: "link", base: base))
@@ -29,19 +33,26 @@ enum QuickAction: String, CaseIterable {
 
     /// Actions du Compagnon, proposées tant qu'il est ouvert sur ce site.
     static let companion: [QuickAction] = [.zicou, .gift]
+    #else
+    func target() -> Target { .addTrack }
+    #endif
 
     var title: String {
         switch self {
+        #if BETA
         case .zicou: return "Zicou"
         case .gift: return "Cadeau du jour"
+        #endif
         case .addTrack: return "Ajouter un titre"
         }
     }
 
     var symbol: String {
         switch self {
+        #if BETA
         case .zicou: return "face.smiling"
         case .gift: return "gift"
+        #endif
         case .addTrack: return "music.note.list"
         }
     }
@@ -57,7 +68,11 @@ enum QuickAction: String, CaseIterable {
     static func showCompanion(_ shown: Bool) {
         // « Ajouter un titre » : app BETA seulement (l'app App Store n'a pas d'onglet Musique, décision du 25.11 ; l'action
         // n'est plus inscrite dans Info.plist).
-        let actions: [QuickAction] = (AppConfig.isStoreApp ? [] : [.addTrack]) + (shown && AppConfig.zicouBuild ? companion : [])
+        #if BETA
+        let actions: [QuickAction] = (AppConfig.isStoreApp ? [] : [.addTrack]) + (shown ? companion : [])
+        #else
+        let actions: [QuickAction] = AppConfig.isStoreApp ? [] : [.addTrack]  // Zicou : BETA seulement
+        #endif
         let items = actions.map {
             UIApplicationShortcutItem(type: $0.rawValue, localizedTitle: $0.title, localizedSubtitle: nil,
                                       icon: UIApplicationShortcutIcon(systemImageName: $0.symbol))

@@ -1,3 +1,7 @@
+// Cartes secrètes de la Pyramide (jeu absent de l'app App Store) et ScreenshotProof (aussi la story des Souvenirs) :
+// compilés dans la BETA et les recettes E2E_HOOKS seulement ; absents du binaire de l'App Store (2.5.19).
+#if BETA || E2E_HOOKS
+
 import SwiftUI
 import UIKit
 import WebKit
@@ -143,3 +147,5 @@ struct SecretCardsView: View {
         .background(Palette.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 }
+
+#endif

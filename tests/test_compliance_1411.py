@@ -230,8 +230,37 @@ def web_paragraphs() -> list[str]:
     return [(a or b).replace("${SUPPORT_EMAIL}", email).replace("${RESPONSIBLE}", who).replace("’", "'") for a, b in found]
 
 
-def swift_paragraphs() -> list[str]:
-    body = read("ios/Party/Settings/Account/SignInView.swift").split("static let sections", 1)[1].split("var moderation", 1)[0]
+def swift_compiled(text: str, flags: set[str]) -> str:
+    """Le source Swift tel que le compilateur le voit avec ces conditions (BETA, E2E_HOOKS, DEBUG) : les blocs
+    `#if` / `#else` / `#endif` inactifs sont retirés. Conditions : noms reliés par `||` et `&&`."""
+    out, stack = [], []  # stack : (bloc parent actif, condition déjà vraie, branche actuelle active)
+    for line in text.splitlines():
+        s = line.strip()
+        if s.startswith("#if "):
+            parent = all(active for _, _, active in stack)
+            cond = eval(re.sub(r"\b[A-Z_][A-Z0-9_]*\b", lambda m: str(m.group(0) in flags),
+                               s[4:].replace("||", " or ").replace("&&", " and ")))
+            stack.append((parent, cond, parent and cond))
+        elif s == "#else":
+            parent, cond, _ = stack.pop()
+            stack.append((parent, True, parent and not cond))
+        elif s == "#endif":
+            stack.pop()
+        elif all(active for _, _, active in stack):
+            out.append(line)
+    assert not stack, "bloc #if non fermé"
+    return "\n".join(out)
+
+
+def swift_paragraphs(flags=("BETA",)) -> list[str]:
+    """Titres et paragraphes compilés : BETA = texte complet du site ; () = binaire de l'App Store, sans les paragraphes
+    du bar, du Purify Test ni des Pronos (constantes `#if BETA` d'extension PrivacyView, remises à leur place)."""
+    src = swift_compiled(read("ios/Party/Settings/Account/SignInView.swift"), set(flags))
+    consts = {m.group(1): "[" + m.group(2) + "]" for m in re.finditer(r"static let (\w+) = \[\n(.*?)\n    \]\n", src, re.S)}
+    consts |= dict(re.findall(r'static let (\w+) = ("(?:[^"\\]|\\.)*")\n', src))
+    body = src.split("static let sections", 1)[1].split("var moderation", 1)[0]
+    body = re.sub(r"\b(\w+)\b", lambda m: consts.get(m.group(1), m.group(1)) if m.group(1) in consts else m.group(1), body)
+    body = re.sub(r'"\s*\+\s*"', "", body)  # « … » + constante + « … » : un seul paragraphe
     return re.findall(r'"((?:[^"\\]|\\.)*)"', body)
 
 
