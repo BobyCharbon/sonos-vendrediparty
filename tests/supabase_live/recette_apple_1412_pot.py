@@ -84,8 +84,11 @@ def check(state: Path):
 
 def cleanup(state: Path):
     saved = json.loads(state.read_text())
-    if saved.get('pot'):
-        sql(f"delete from public.tc_groups where id = '{saved['pot']}'")
+    if g := saved.get('pot'):  # parts, dépenses, membres puis pot (tc_shares → tc_members n'est pas en cascade)
+        sql(f"delete from public.tc_shares where expense_id in (select id from public.tc_expenses where group_id = '{g}')")
+        sql(f"delete from public.tc_expenses where group_id = '{g}'")
+        sql(f"delete from public.tc_members where group_id = '{g}'")
+        sql(f"delete from public.tc_groups where id = '{g}'")
     for uid, rows in saved['pay'].items():
         sql(f"delete from public.tc_payment where user_id = '{uid}'")
         for p in rows:
