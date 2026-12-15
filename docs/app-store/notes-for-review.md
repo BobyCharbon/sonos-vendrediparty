@@ -496,7 +496,7 @@ the app never opens its games.
     and the Music section of Settings › Notifications (shown only to the host of a music party; a guest's switches
     are on the Music screen);
   - the AI assistant's "Modifier avec l'IA" mode (changing an existing event by text): ignored by this build, and its
-    only entry, "✨ IA" on the event page, is not in the pages served to this app; events are changed with the
+    only entry, "✨ IA" on the event page, is never shown in this app; events are changed with the
     Modifier form (B4.4);
   - the host's "Ouvrir l'admin du site (secours)" button (web admin, not part of this app).
   Apart from the host's Music section, no screen, setting, link or server answer can open them. Also compiled but never shown in this app: a few labels
