@@ -4,6 +4,32 @@
 `ch.bobycharbon.party`). Textes prêts : `fiche-app-store.md` (fiche), `notes-for-review.md` (notes + guide joint),
 `tutoriel-reviewer-fr.md` (relecture en français).
 
+## 0. Mise à jour du 15.12 (contrôle Apple du 14.12) — CE BLOC FAIT FOI sur ce qui suit
+
+État au 14.12 : la 1.0.0 est **refusée** (1.4.3, 24.11) et pas renvoyée ; la prod (main) date du 27.11 + les avis du 04.12 ;
+develop a tout le lot Apple (jeux par `/static-store/`, case 18 ans, « Signaler ce prénom », Pot commun, blocage…). Un envoi
+avec la prod d'avant ce lot serait refusé (contrôle du 14.12 : 2.3.1, 1.2, 1.4.3).
+Ordre, chaque étape avec l'accord de l'admin (« Ok prod » / « Ok TestFlight ») ; l'envoi à Apple reste un accord à part :
+1. Maintenance ON (prod), ancres revérifiées en lecture seule, puis les **19 fichiers** ci-dessous (§ 1, dans l'ordre) +
+   `2026-12-15-demo-redate-apply.sql` (soirée de démo redatée à 28 jours, demande d'Apple-test 2 remise à zéro ; **le jour de
+   l'envoi, le rejouer avec `--force` si la soirée est à moins de 14 jours**), puis send-push et send-web-push redéployées.
+2. Fusion develop → main (plus de conflit depuis la fusion de main dans develop du 15.12). Ce push lance SEUL la CI
+   TestFlight de main : build iPhone de l'app App Store ET build Apple TV — **ne jamais joindre de build tvOS à la 1.0.0**.
+3. BETA lancée à la main sur le MÊME commit (Actions › App iOS → TestFlight › site « test ») : même code, même comportement
+   (règle « BETA = copie Apple »), seuls le nom, l'icône, le site et la base de TEST changent ; BETA Apple TV compilée comme
+   l'app App Store depuis le 15.12 (plus de 🍻 sur la télé, plus de condition BETA).
+4. Vérifier que prod et site de test servent la même chose à l'app : `/api/features` et chaque fichier de `/static-store/`
+   avec l'User-Agent « PartyStore ».
+5. Recette Release (simulateur + vrai iPhone) avec Apple-test et Apple-test 2 sur la prod ; captures des jeux refaites (les
+   anciennes montrent les prénoms de la liste abandonnée le 30.11) ; vidéo d'aperçu supprimée.
+6. App Store Connect : build du point 2, partie A = `ios/appstore/review-notes.txt` recollée (celle en ligne a 3 763
+   caractères, ancienne), guide PDF du 15.12 joint, `socialMedia` = oui (aligné), compte de démo inchangé.
+7. Rien en prod pendant la revue.
+Prénoms dans les jeux (décision du 30.11) : compte = surnom, invité = prénom tapé et filtré, « 🚩 Signaler ce prénom » ; la
+liste de 50 prénoms n'existe plus (notes, guide, tutoriel et fiche corrigés le 15.12). § 9 du 30.11 gardé tel quel (Tu me
+connais ? / Le Masque cachés, Fantôme à 6 mots, Méninges en « Joueur N »). Toute mention plus bas d'un build « depuis main
+après la fusion de fix-143 » veut dire désormais : depuis main après la fusion de develop (point 2).
+
 ## 1. Avant tout : la production
 
 ### Plan de mise en prod du 27.11 (lot `develop` 03357b5c ; topo : `topo-version-apple-27-11.md`)
