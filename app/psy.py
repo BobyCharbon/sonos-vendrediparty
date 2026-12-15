@@ -10,6 +10,8 @@ d'animateur restent dans main.py.
 """
 import random
 
+from . import store_app
+
 PERSONALITY_COUNT = 9
 LOGIC_COUNT = 3
 SOULMATES_MIN = 30  # en dessous, deux personnes ne se ressemblent pas assez pour être « âmes sœurs »
@@ -90,11 +92,15 @@ def start(g: dict, rng=random):
         raise PsyError("Il faut au moins un joueur")
     S = state(g)
     questions = []
-    for text, answers in rng.sample(PERSONALITY, PERSONALITY_COUNT):
+    personality, logic = PERSONALITY, LOGIC
+    if g.get("store"):  # app App Store : aucune question sur l'alcool (store_app), comme les autres banques
+        personality = store_app.clean(PERSONALITY, lambda q: " ".join([q[0], *q[1]]))
+        logic = store_app.clean(LOGIC, lambda q: " ".join([q[0], *q[1]]))
+    for text, answers in rng.sample(personality, PERSONALITY_COUNT):
         options = [{"text": a, "tag": tag} for a, tag in zip(answers, ORDER)]
         rng.shuffle(options)
         questions.append({"kind": "self", "text": text, "options": options})
-    for text, answers, good in rng.sample(LOGIC, LOGIC_COUNT):
+    for text, answers, good in rng.sample(logic, LOGIC_COUNT):
         options = [{"text": a, "tag": "ok" if i == good else "no"} for i, a in enumerate(answers)]
         rng.shuffle(options)
         questions.append({"kind": "logic", "text": text, "options": options})

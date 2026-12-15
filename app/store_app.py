@@ -29,7 +29,7 @@ HIDDEN_GAMES = ("casino", "blackjack", "beerpong", "biskit", "purity", "pyramid"
 HIDDEN_MODES = ("hot", "mix")
 # Jeux dont le texte vient d'une banque (questions, mots, cartes) filtrée dans une partie `store` : une partie de l'un
 # d'eux lancée ailleurs n'est ouverte à l'app qu'avant le début (puis `store`).
-BANK_GAMES = ("likely", "undercover", "quiz", "tmc", "divan", "debate", "masque")
+BANK_GAMES = ("likely", "undercover", "quiz", "tmc", "divan", "debate", "masque", "reflet")  # Le Reflet : 15.12 tour 3
 # Thème de Pour ou contre caché dans l'app (nudité, strip-tease, « moment intime » : Apple 1.1.4, 1.4.5).
 HIDDEN_THEMES = ("wtf",)
 # Paquets de Qui est le plus… cachés dans l'app (soirées, lendemains : ivresse sans le mot, Apple 1.4.3).
@@ -53,6 +53,7 @@ DRINK_RE = re.compile(
     r"|happy hour|after-?work|\bpintes?\b|oktoberfest|ti-?punch|binouze|pub crawl|margarita|\bshooters?\b|\bricard\b"
     r"|heineken|chicha|narguil[ée]|\bvapot|\bvape\b|\bpuffs?\b|\bj[äa]ger\b|\bpils\b|\bipa\b|verknipt|asbak"
     r"|pi[ñn]a[ -]?colada|mescal|\bcalvas?\b|sizzurp|\bteuchis?\b|\boinjs?\b|\bcokeurs?\b|\bcokeuses?\b"  # 15.12
+    r"|\bgitanes\b|\bgauloises\b|\bmarlboros?\b"  # tabac, 15.12 tour 3 (« Marlborough » passe)
     r"|🍻|🍺|🥃|🍸|🍹|🍷|🍾|🥂",
     re.IGNORECASE)
 # Phrases qui supposent l'ivresse sans aucun mot de la liste (relues le 25.11) : jamais tirées dans l'app.
@@ -61,7 +62,8 @@ STORE_EXCLUDE = re.compile(
     r"|oublier comment il est rentré|se réveiller chez quelqu['’]un d['’]autre|organiser l['’]after|la veille d['’]un examen"
     r"|plus jamais.{0,20}recommencer|dont tu ne te souviens plus du prénom|soirée légendaire|lendemain de soirée|lendemain d['’]une f[êe]te"
     r"|sans se souvenir|trou noir|black-?out|si (?:tu étais|c['’]était) une boisson"
-    r"|(?:[ée]tait|serait) une boisson|soir[ée]e.{0,40}l[ée]gendaire",  # tour 8 : cartes du Divan
+    r"|(?:[ée]tait|serait) une boisson|soir[ée]e.{0,40}l[ée]gendaire"  # tour 8 : cartes du Divan
+    r"|soir[ée]e [ée]tudiante.{0,40}annales|ram[èe]ne tout le monde [àa] la maison",  # 15.12 tour 3 : Divan, Le Reflet
     re.IGNORECASE)
 
 

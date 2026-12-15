@@ -25,6 +25,8 @@ CORPUS = [
     # Contrôle Apple du 15.12 : attrapés ; « Calvaire », « Calvin », « Oinjak » non.
     'Soirée piña colada', 'Pinacolada', 'Un mescal', 'Un petit calva', 'Du sizzurp', 'Du teuchi', 'Un oinj', 'Les cokeurs',
     'Un calvaire', 'Calvin', 'Oinjak',
+    # Contrôle Apple du 15.12, tour 3 (tabac) : attrapés ; « Marlborough », « une gitane », « la Gaule » non.
+    'Un paquet de Gitanes', 'Des Gauloises', 'Une Marlboro', 'Deux Marlboros', 'Marlborough', 'Une gitane', 'La Gaule',
 ]
 
 
