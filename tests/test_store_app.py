@@ -782,6 +782,7 @@ def test_round_eight_texts_match_what_the_reviewer_can_try():
 
 def test_apple_check_round_one_texts_promise_only_what_the_reviewer_can_try():
     """Contrôle Apple du 26.11, tour 1 (2.1, 2.3.1(a), 1.2) : notes et guide = ce que l'app App Store fait vraiment."""
+    import re
     notes = (_root() / "ios/appstore/review-notes.txt").read_text(encoding="utf-8").strip()
     guide = (_root() / "docs/app-store/notes-for-review.md").read_text(encoding="utf-8")
     part_b = guide.split("## PART B", 1)[1]
@@ -802,7 +803,7 @@ def test_apple_check_round_one_texts_promise_only_what_the_reviewer_can_try():
         flat_text = " ".join(text.split())
         for phrase in allowed:
             flat_text = flat_text.replace(phrase, "")
-        assert "cover" not in flat_text.lower()
+        assert not re.search(r"\bcovers?\b", flat_text.lower())  # « Undercover » (L'Intrus) n'est pas une couverture
     # Tour 2 : l'Activité en direct est dans le build (décrite, facultative) ; Souvenirs : « Not in this version ».
     assert "optional Live Activity for your song" in notes and "it ends by itself once the song has played" in part_b
     assert "Souvenirs" in notes.split("Not in this version", 1)[1].split("\n", 1)[0]
@@ -1286,7 +1287,7 @@ def test_b5_names_every_feature_the_app_store_build_switches_off_by_itself():
     b5 = b5.split("### B6", 1)[0]
     gates = {  # fichier → ce que B5 doit en dire
         "ios/Party/NativeBridge.swift": "Pyramide",
-        "ios/Party/Settings/NotificationSettingsView.swift": "Music notification switches",
+        "ios/Party/Settings/NotificationSettingsView.swift": "Music section of Settings › Notifications",
         "ios/Party/QuickActions.swift": "Ajouter un titre",
         "ios/PartyShare/ShareModel.swift": "Share extension",
         "ios/Party/Settings/Account/AnnouncementsView.swift": "Purify Test",
