@@ -376,8 +376,8 @@ GLUED = ("picol", "trinqu", "pompette", "biture", "pinard", "defonc", "saoul", "
 # Prénoms de l'app seulement (contrôle Apple du 15.12) : mots courts ou à double sens, lus sur le texte tel quel en mot
 # entier, jamais recollés ni dans une réponse (« chili con carne ») ni dans DRINK_RE (banques : 13 questions citent le
 # cinéaste David Lean, 9 Bong Joon-ho) : « Conan », « Culottes », « Leandro », « Leann », « Léan », « Lê An », « Bo Ng »,
-# « Bride », « McBride » passent.
-NAME_WORDS = re.compile(r"(?<![^\W\d_])(cons?|culs?|leans?|bongs?|bridée?s?)(?![^\W\d_])", re.IGNORECASE)
+# « Bride », « McBride », « Samerah », « Mer Ah » passent.
+NAME_WORDS = re.compile(r"(?<![^\W\d_])(cons?|culs?|leans?|bongs?|bridée?s?|merah)(?![^\W\d_])", re.IGNORECASE)
 
 
 def name_word(name) -> bool:

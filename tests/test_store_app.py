@@ -381,11 +381,17 @@ def test_names_accepted_until_the_apple_control_of_15_12_are_refused_in_the_app_
         assert main.name_refusal(name, True) and store_app.name_refused(name), name
         assert main.name_refusal(name, False) == "", name
     for name in ("Conan", "Culottes", "Leandro", "Léane", "Leann", "Léan", "Lê An", "Bo Ng", "Bride", "McBride", "Colombine",
-                 "Conn", "Constance", "Calvin", "Bongo", "Akira", "Marc 47", "Polanski", "Merahi"):
+                 "Conn", "Constance", "Calvin", "Bongo", "Akira", "Marc 47", "Polanski", "Merahi", "Samerah", "Mer Ah",
+                 "Kalasha"):
         assert main.name_refusal(name, True) == "" and not store_app.name_refused(name), name
     assert main.name_refusal("Calvados", True)  # déjà refusé avant
     # Réponses : « con », « lean », « bong » ne sont refusés que dans un prénom (« chili con carne »).
     assert games.shown_text("Un chili con carne", "answer", store=True) == "Un chili con carne"
+    # Nouveaux mots de DRINK_RE : aussi dans la copie de l'écran (la copie du push est comparée mot pour mot plus bas).
+    ts = (_root() / "web/events/src/lib/storeEvents.ts").read_text(encoding="utf-8")
+    for word in ("pi[ñn]a[ -]?colada", "mescal", r"\\bcalvas?\\b", "sizzurp", r"\\bteuchis?\\b", r"\\boinjs?\\b",
+                 r"\\bcokeurs?\\b", r"\\bcokeuses?\\b"):
+        assert f"'{word}'" in ts, word
 
 
 def test_new_music_party_codes_have_six_digits_and_old_four_digit_codes_still_work(monkeypatch):
