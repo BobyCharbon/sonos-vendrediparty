@@ -4,6 +4,7 @@ import { IdentityForm } from '@/components/IdentityForm';
 import { ErrorText, Screen, Section, T, ToggleRow } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { useQuery } from '@/lib/data';
+import { storeApp } from '@/lib/features';
 import { supabase } from '@/lib/supabase';
 
 type Privacy = { show_name: boolean; phone_groups: string[] };
@@ -29,7 +30,9 @@ export default function Profile() {
 
   return (
     <Screen edges={[]}>
-      <T muted size={14}>Ton surnom et ta photo te suivent dans les jeux et les événements.</T>
+      <T muted size={14}>{storeApp  // la vue de jeu de l'app App Store ne montre aucune photo (contrôle Apple du 15.12)
+        ? 'Ton surnom te suit dans les jeux et les événements ; ta photo, dans les événements.'
+        : 'Ton surnom et ta photo te suivent dans les jeux et les événements.'}</T>
       <IdentityForm profile={profile} submitLabel="Enregistrer" />
       <Section title="Ma fiche profil">
         <ToggleRow

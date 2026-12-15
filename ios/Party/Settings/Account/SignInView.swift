@@ -12,7 +12,8 @@ struct SignInView: View {
     var body: some View {
         Form {
             Section {
-                Text("Connecte-toi par SMS : ton surnom et ta photo te suivent dans les jeux, et tu retrouves les événements où tu es invité.")
+                // App App Store : la vue de jeu ne montre aucune photo (contrôle Apple du 15.12).
+                Text("Connecte-toi par SMS : ton surnom te suit dans les jeux, et tu retrouves les événements où tu es invité.")
                     .font(.subheadline).foregroundStyle(.secondary)
             }
             .listRowBackground(Color.clear)
