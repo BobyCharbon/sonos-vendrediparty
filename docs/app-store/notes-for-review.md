@@ -378,6 +378,8 @@ Tab **Jeux**:
 - **Report a first name**: ☰ › **Participants** › 🚩 next to another player's name › "Signaler ce prénom": that name
   becomes "Joueur N" for the whole table at once (in the game and its game room, website players included, and it can
   no longer be changed), the report is logged and our moderator is notified at once (handled within 24 hours).
+- **Rankings**: in the app, the Quiz's overall ranking and the Méninges ranking show every other player as
+  "Joueur N"; only your own name is shown to you.
 - **Answers**: no other text typed by a player is shown to anyone else. In L'Intrus, the eliminated "Fantôme" picks
   the civilians' word among 6 proposed words; Pour ou contre only uses Party's own dilemmas. The only other typing is
   in Méninges' solo word game ("Débuts de mots"): the words are checked against a French dictionary and seen by

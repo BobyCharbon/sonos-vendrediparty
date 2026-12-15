@@ -559,7 +559,8 @@ l'admin. Toujours :
 - Aucune RÉPONSE écrite de joueur dans les jeux de l'app (décision de l'admin du 28.11, question 1 choix b ; BETA comprise) :
   réponses à choisir (Fantôme de L'Intrus : 6 mots, `white_choices`, numéro envoyé, au Fantôme seul) ; jeux à texte écrit
   cachés (`TEXT_GAMES` = Tu me connais ?, Le Masque, dans `HIDDEN_GAMES`) ; dilemmes de la banque seulement ; classement
-  Méninges des autres en « Joueur N » (`brain.store_board`). Aucun champ de réponse libre dans `/static-store/` (lignes
+  Méninges des autres en « Joueur N » (`brain.store_board`) ; classement général du Quiz de l'app aussi, depuis le
+  15.12 (`quiz.leaderboard(store, me)` : les autres en « Joueur N », celui qui regarde garde son nom ; le web inchangé). Aucun champ de réponse libre dans `/static-store/` (lignes
   `<!-- store-cut -->`). Tout nouveau champ de réponse de jeu = une liste ou des choix.
   PRÉNOMS (décision de l'admin du 30.11 : la liste de 50 prénoms du 28.11 est abandonnée, retour au fonctionnement
   d'avant) : compte Party connecté = le surnom du compte (`useIdentity`, aucune question ; seule la case des 18 ans des
