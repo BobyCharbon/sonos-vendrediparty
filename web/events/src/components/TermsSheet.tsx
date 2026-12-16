@@ -3,6 +3,7 @@ import { Modal, ScrollView, StyleSheet, View } from 'react-native';
 
 import { SheetBackdrop, SheetTop, useSheetDrag, useSheetTop } from './SheetGesture';
 import { Button, ErrorText, T, Title } from './ui';
+import { storeApp } from '@/lib/features';
 import { useTerms } from '@/lib/moderation';
 import { TERMS_SECTIONS, TERMS_UPDATED } from '@/lib/terms';
 import { colors, radius } from '@/lib/theme';
@@ -111,7 +112,9 @@ export function useTermsGate(title = 'Avant de publier') {
             <View testID="terms-read-all-bottom"><Button small variant="ghost" label="Lire les conditions" onPress={readTerms} /></View>
             <View style={{ flex: 1 }}><Button variant="secondary" label="Plus tard" onPress={() => finish(false)} /></View>
           </View>
-          <T muted size={12} style={{ textAlign: 'center' }}>Sans elles, tu gardes les jeux. Écrire, publier ou choisir ton surnom te les redemanderont.</T>
+          <T muted size={12} style={{ textAlign: 'center' }}>{storeApp  // app App Store, version 1.0 (16.12) : ni Jeux ni Musique
+            ? 'Écrire, publier ou choisir ton surnom te les redemanderont.'
+            : 'Sans elles, tu gardes les jeux. Écrire, publier ou choisir ton surnom te les redemanderont.'}</T>
         </View>
       </View>
     </Modal>
@@ -123,7 +126,7 @@ export function useTermsGate(title = 'Avant de publier') {
 
 const POINTS: [string, string][] = [
   ['🤝', 'On se respecte : ni harcèlement, ni propos haineux, ni contenu sexuel.'],
-  ['🚫', 'Pas d’arnaque ni de vente. Les points des jeux n’ont aucune valeur en argent.'],
+  ['🚫', storeApp ? 'Pas d’arnaque ni de vente.' : 'Pas d’arnaque ni de vente. Les points des jeux n’ont aucune valeur en argent.'],
   ['⛔', 'Tolérance zéro : un contenu choquant est retiré et son auteur peut être banni.'],
   ['🚩', 'Tout contenu peut être signalé ; un modérateur peut le masquer, avertir, suspendre ou bannir un compte.'],
   ['💸', 'Party ne vend rien et ne touche jamais d’argent.'],

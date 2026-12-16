@@ -13,7 +13,14 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import httpx
+import pytest
 from playwright.sync_api import Browser, Page, expect
+
+# Version 1.0 de l'app App Store et de sa BETA (décision de l'admin du 16.12) : la page servie à l'app ne charge plus ni
+# Jeux ni Musique. Les tests navigateur des jeux et de la Musique DANS l'app vérifient un code dormant qu'aucune page servie
+# ne charge plus : ils reviendront avec la mise à jour qui rouvrira la porte. Porte fermée, en navigateur :
+# tests/e2e/test_store_sans_jeux_ni_musique.py ; version App Store dormante des scripts : tests/test_store_static.py.
+STORE_GAMES_OUT = pytest.mark.skip(reason="App App Store 1.0 (16.12) : ni Jeux ni Musique dans la page de l'app (code dormant)")
 
 ROOT = Path(__file__).resolve().parents[2]
 ADMIN_PIN = "9999"

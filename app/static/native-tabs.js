@@ -20,7 +20,10 @@
   // Onglets que l'app peut afficher en natif. L'hôte aussi : l'app lui propose « Gérer la soirée » /
   // « Gérer les retours », qui rouvrent l'onglet de la page avec ses réglages. Réglages (account) : écran natif,
   // qui ouvre encore dans la page les écrans du compte pas encore natifs (profil, confidentialité…).
-  const NATIVE_SCREENS = ["music", "feedback", "chats", "account"];
+  const NATIVE_SCREENS = ["music", "feedback", "chats", "account"]; // <store-cut/>
+  // App App Store et BETA, version 1.0 (décision de l'admin du 16.12) : ni Musique ni Jeux, jamais décrits à l'app.
+  // <store> const NATIVE_SCREENS = ["feedback", "chats", "account"];
+  // <store> const OUT_OF_APP = ["music", "games", "stats", "host"];
   // fbIsAdmin est déclarée plus loin dans index.html : tant qu'elle n'existe pas, on est invité.
   const isHost = () => typeof fbIsAdmin === "function" && fbIsAdmin();
 
@@ -42,7 +45,8 @@
       // Un écran derrière (couche de la page ou page du module) : bouton Retour de la barre verticale (iPhone Duo).
       back: !!(window.PartyBack && window.PartyBack.can()),
       // Onglet masqué par la page (« Ton avis » sans le droit d'écrire un avis) : absent de la barre native aussi.
-      tabs: [...bar.querySelectorAll("button[data-tab]")].filter((button) => !button.classList.contains("hidden")).map((button) => ({
+      tabs: [...bar.querySelectorAll("button[data-tab]")].filter((button) => !button.classList.contains("hidden")).map((button) => ({ // <store-cut/>
+      // <store> tabs: [...bar.querySelectorAll("button[data-tab]")].filter((button) => !button.classList.contains("hidden") && !OUT_OF_APP.includes(button.dataset.tab)).map((button) => ({
         id: button.dataset.tab,
         label: (button.querySelector("span")?.textContent || "").trim(),
         active: button.classList.contains("on") && !webInbox,

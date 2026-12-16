@@ -5,7 +5,7 @@ sur place. La page de l'app (scripts /static-store/) tourne sans erreur. Le navi
 import pytest
 pytest.importorskip("playwright.sync_api")
 
-from tests.e2e.helpers import IGNORED_CONSOLE, Server, show_game_cards
+from tests.e2e.helpers import STORE_GAMES_OUT, IGNORED_CONSOLE, Server, show_game_cards
 
 UA = ("Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 "
       "PartyApp-iOS/1.0.0")
@@ -32,6 +32,7 @@ def phone(browser, server, store=True, init=""):
     return ctx, page
 
 
+@STORE_GAMES_OUT
 def test_refuse_the_terms_then_come_back_and_accept(browser, server):
     ctx, page = phone(browser, server)
     page.wait_for_selector("#gName:not(.hidden) #gTermsCheck")
@@ -66,6 +67,7 @@ def test_refuse_the_terms_then_come_back_and_accept(browser, server):
     ctx.close()
 
 
+@STORE_GAMES_OUT
 def test_after_accepting_she_writes_and_plays_without_error(browser, server):
     ctx, page = phone(browser, server, init='localStorage.setItem("vp_name", "Tom"); localStorage.setItem("vp_games_terms", "1");')
     page.wait_for_selector("#gHome:not(.hidden)")
@@ -90,6 +92,7 @@ def test_after_accepting_she_writes_and_plays_without_error(browser, server):
     ctx.close()
 
 
+@STORE_GAMES_OUT
 def test_later_then_the_server_refusal_reopens_the_box(browser, server):
     # Prénom donné avant la mise à jour, case jamais cochée : l'écran du prénom revient, déjà rempli, avec « Plus tard ».
     ctx, page = phone(browser, server, init='localStorage.setItem("vp_name", "Zoé");')
@@ -111,6 +114,7 @@ def test_later_then_the_server_refusal_reopens_the_box(browser, server):
     ctx.close()
 
 
+@STORE_GAMES_OUT
 def test_later_is_shown_from_the_start_and_opens_meninges_without_a_name(browser, server):
     """Contrôle Apple, tour 4 : le texte parle de « revenir plus tard » : le bouton est là d'office, sans prénom."""
     ctx, page = phone(browser, server)
@@ -124,6 +128,7 @@ def test_later_is_shown_from_the_start_and_opens_meninges_without_a_name(browser
     ctx.close()
 
 
+@STORE_GAMES_OUT
 def test_a_refused_first_name_is_said_on_the_name_screen(browser, server):
     """Le formulaire du prénom attend le serveur : refusé (argot, boisson…), il le dit et rien n'est gardé."""
     ctx, page = phone(browser, server)
@@ -150,6 +155,7 @@ def test_the_browser_has_no_box(browser, server):
     ctx.close()
 
 
+@STORE_GAMES_OUT
 def test_reopening_the_app_never_reopens_full_screen_a_game_she_stopped_playing(browser, server):
     """D4 (recette iPhone du 26.11) : seule dans le salon d'un jeu 3D, ou après « Arrêter de jouer », la réouverture de
     l'app montre les onglets (partie réduite), jamais le salon en plein écran."""
@@ -168,6 +174,7 @@ def test_reopening_the_app_never_reopens_full_screen_a_game_she_stopped_playing(
     ctx.close()
 
 
+@STORE_GAMES_OUT
 def test_a_refused_new_name_keeps_the_old_one_and_says_why(browser, server):
     """Contrôle du 26.11 (tour 1) : le prénom changé en haut à droite attend la réponse du serveur ; refusé (insulte,
     boisson dans l'app), l'ancien reste et la raison s'affiche."""

@@ -10,7 +10,7 @@ import { appDownload, claimInvite, finalClaimError, forgetInvite, INVITE_TOKEN, 
 import { useAuth } from '@/lib/auth';
 import { useQuery } from '@/lib/data';
 import { hasCompleteIdentity } from '@/lib/profile';
-import { discussionsOn } from '@/lib/features';
+import { discussionsOn, storeApp } from '@/lib/features';  // app App Store, version 1.0 (16.12) : ni Jeux ni Musique
 import { colors } from '@/lib/theme';
 import { discoverLabel } from '@/lib/installPrompt';
 import { openInParty } from '@/lib/partyShell';
@@ -65,7 +65,7 @@ function Welcome({ token, preview }: { token: string; preview: InvitePreview }) 
       <Stack.Screen options={{ title: 'Invitation' }} />
       <Inviter preview={preview} />
       <T muted style={{ textAlign: 'center' }}>
-        {discussionsOn ? 'Événements, discussions de groupe, jeux et musique de la soirée' : 'Événements, jeux et musique de la soirée'} : rejoins tes amis sur Party.
+        {storeApp ? 'Événements de la soirée' : discussionsOn ? 'Événements, discussions de groupe, jeux et musique de la soirée' : 'Événements, jeux et musique de la soirée'} : rejoins tes amis sur Party.
         Il suffit de ton numéro de téléphone.
       </T>
       <View style={{ gap: 10 }}>

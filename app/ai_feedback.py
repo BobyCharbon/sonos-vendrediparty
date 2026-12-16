@@ -15,6 +15,7 @@ import threading
 import time
 from pathlib import Path
 
+from . import store_app
 from .assistant import MODEL, cost_usd
 from .feedback import AREAS, KINDS
 
@@ -76,11 +77,18 @@ def _games(games: dict) -> dict:
 
 
 # App App Store (contrôle Apple du 26.11) : Zicou n'y existe pas, l'IA ne propose jamais la zone « 🐾 Zicou ».
+# Version 1.0 (16.12) : ni Jeux, ni Musique, ni écran de la soirée (Apple TV) dans l'app : ni leurs zones ni les jeux.
 STORE_HIDDEN_AREAS = ("pet",)
 
 
 def areas_for(store: bool = False) -> list[str]:
-    return [a for a in AREAS if not (store and a in STORE_HIDDEN_AREAS)]
+    hidden = STORE_HIDDEN_AREAS + (() if store_app.GAMES_IN_APP else ("games",)) \
+        + (() if store_app.MUSIC_IN_APP else ("music", "tv"))
+    return [a for a in AREAS if not (store and a in hidden)]
+
+
+def _games_for(games: dict, store: bool = False) -> dict:
+    return {} if store and not store_app.GAMES_IN_APP else _games(games)
 
 
 def schema(games: dict, store: bool = False) -> dict:
@@ -89,7 +97,7 @@ def schema(games: dict, store: bool = False) -> dict:
         "status": {"type": "string", "enum": ["ready", "needs_info"]}, "question": text,
         "kind": {"type": "string", "enum": list(KINDS)},
         "area": {"type": "string", "enum": areas_for(store)},
-        "game": {"type": "string", "enum": [*_games(games), ""]},
+        "game": {"type": "string", "enum": [*_games_for(games, store), ""]},
         "title": text, "description": text,
         "steps": {"type": "array", "items": text}, "expected": text, "actual": text,
         "need": text, "proposal": text,
@@ -119,7 +127,7 @@ def clean_draft(raw: dict, games: dict, context: dict | None = None, store: bool
         raise ValueError("Avis reformulé illisible")
     kind = raw.get("kind") if raw.get("kind") in KINDS else "other"
     area = raw.get("area") if raw.get("area") in areas_for(store) else "general"
-    game = raw.get("game") if raw.get("game") in _games(games) else ""
+    game = raw.get("game") if raw.get("game") in _games_for(games, store) else ""
     if game:
         area = "games" if area == "general" else area
     title, description = _text(raw, "title", 80), _text(raw, "description", 700)
@@ -247,7 +255,7 @@ class FeedbackWriter:
         if any(len(t) > MAX_TURN for t in turns):
             raise ValueError(f"{MAX_TURN} caractères au maximum par message.")
         self._check(subject, host)
-        games = _games(self.games)
+        games = _games_for(self.games, store)
         context = context or {}
         system = SYSTEM.format(areas=", ".join(areas_for(store)), games=", ".join(games),
                                tab=str(context.get("tab") or "inconnu")[:20],

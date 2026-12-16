@@ -79,6 +79,48 @@ def is_store(request) -> bool:
     return request.headers.get("x-party-native") == "ios"
 
 
+# ── Version 1.0 « le strict minimum, aucun risque » (décision de l'admin du 16.12.2026) ──
+# Ni Jeux ni Musique dans l'app App Store ni dans sa BETA : seulement les Événements. Le code des jeux « en mode App
+# Store » de ce fichier (filtres, jeux cachés, alias…) reste en place, DORMANT, pour une mise à jour décrite à Apple :
+# seule la porte se ferme. Le site et Android gardent tout. Rouvrir = passer ces drapeaux à True (avec la page servie).
+GAMES_IN_APP = False
+MUSIC_IN_APP = False
+# Routes refusées à l'app (404 neutre « Introuvable », jamais de renvoi au site) : la route ou ses sous-chemins.
+# Hôte : la soirée Musique et ses jeux se gèrent sur le site ; « Retours », « Annonce et maintenance » et les
+# notifications de l'hôte (/api/admin/notify, /api/admin/push) restent à l'app.
+GAME_ROUTES = ("/api/games", "/api/brain", "/api/purity", "/api/presence", "/qr/game", "/api/tv/game",
+               "/api/admin/games")
+MUSIC_ROUTES = ("/api/join", "/api/leave", "/api/state", "/api/search", "/api/hello", "/api/message", "/api/queue",
+                "/api/activity", "/api/spotify",
+                "/api/admin/pin", "/api/admin/rooms", "/api/admin/start", "/api/admin/stop", "/api/admin/playlists",
+                "/api/admin/playlist", "/api/admin/spotify", "/api/admin/guest-gate", "/api/admin/mode",
+                "/api/admin/remove", "/api/admin/ban", "/api/admin/unban", "/api/admin/rename", "/api/admin/kick",
+                "/api/admin/purge", "/api/admin/playback", "/api/admin/volume", "/api/admin/speakers",
+                "/api/admin/skip", "/api/admin/search", "/api/admin/add", "/api/admin/state", "/api/admin/queue",
+                "/api/admin/undo", "/api/admin/messages", "/api/admin/event")
+# Seulement ces chemins exacts : écran de la soirée (TV), pochettes, QR du code (/api/tv/zicou garde le refus de Zicou).
+MUSIC_PAGES = ("/tv", "/api/tv", "/art", "/qr.svg")
+# Fichiers de /static/ (et /static-store/) des jeux et de la musique : jamais servis à l'app (début du chemin).
+GAME_FILES = ("games.", "games-admin.", "game-audio.", "president.", "president-fx.", "neon.", "island.", "island-scene.",
+              "heist.", "heist-scene.", "quiz.", "likely.", "debate.", "psy.", "reflet.", "guest-gate.",
+              "guest-gate-admin.", "profile-card.", "brain/")
+MUSIC_FILES = ("music.", "music-admin.", "people-admin.", "now-progress.", "tv.")
+CLOSED = "Introuvable"
+
+
+def closed(path: str) -> bool:
+    """Route refusée à l'app App Store (Jeux, Musique : porte fermée)."""
+    routes = (() if GAMES_IN_APP else GAME_ROUTES) + (() if MUSIC_IN_APP else MUSIC_ROUTES)
+    return any(path == r or path.startswith(r + "/") for r in routes) or (not MUSIC_IN_APP and path in MUSIC_PAGES)
+
+
+def closed_file(rel: str) -> bool:
+    """Fichier de /static/ (chemin relatif, résolu) jamais servi à l'app App Store (Jeux, Musique : porte fermée)."""
+    rel = rel.lower().lstrip("/")
+    files = (() if GAMES_IN_APP else GAME_FILES) + (() if MUSIC_IN_APP else MUSIC_FILES)
+    return rel.startswith(files) if files else False
+
+
 def drinky(text) -> bool:
     return _drinky(str(text or ""))
 

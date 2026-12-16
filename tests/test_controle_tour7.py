@@ -1,5 +1,6 @@
 """Contrôle Apple, tour 7 (27.11) : prénoms de la Musique masqués dans l'app App Store, photos de profil effacées avant le
 compte, accord IA qui cite « Modifier avec l'IA » (version 4)."""
+import pytest
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -19,6 +20,7 @@ def test_the_store_app_never_shows_who_asked_for_a_song_except_my_own():
     assert [t["by"] for t in hidden["upcoming"]] == [None, "Moi"]
 
 
+@pytest.mark.usefixtures("store_doors_open")  # app App Store 1.0 (16.12) : Musique / Jeux dormants, porte rouverte
 def test_the_guest_state_of_the_store_app_hides_names_and_the_web_keeps_them(admin):  # noqa: F811
     main.store.session.played = [
         {"track_id": "p" * 22, "title": "Avant", "artist": "A", "art": "", "by": "Noé", "at": 0},
@@ -97,6 +99,7 @@ def test_the_ai_consent_names_the_event_edit_everywhere_and_asks_again():
         assert "pour modifier un événement avec l" in text and "prix et infos de paiement" in text, path
 
 
+@pytest.mark.usefixtures("store_doors_open")  # app App Store 1.0 (16.12) : Musique / Jeux dormants, porte rouverte
 def test_the_guest_state_hides_names_even_when_the_music_is_unreachable(admin, monkeypatch):  # noqa: F811
     """Relecture du 27.11 : la Musique injoignable renvoyait « Déjà passés » avec les prénoms des autres à l'app."""
     main.store.session.played = [

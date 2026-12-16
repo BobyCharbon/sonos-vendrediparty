@@ -10,7 +10,7 @@ import pytest
 pytest.importorskip("playwright.sync_api")
 
 from app import store_app
-from tests.e2e.helpers import Server
+from tests.e2e.helpers import STORE_GAMES_OUT, Server
 
 UA = ("Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 "
       "PartyApp-iOS/1.0.0")
@@ -42,6 +42,7 @@ def drinks_in(text: str) -> list[str]:
                   | set(re.findall(r"(?i)bonbons?", text)))
 
 
+@STORE_GAMES_OUT
 def test_store_app_games_screen_rules_and_room_have_no_drinking(browser, server):
     ctx, page = open_games(browser, server, store=True)
     # Toutes les cartes (sections cachées comprises : la salle les recopie) et leurs réglages.
@@ -86,6 +87,7 @@ def test_the_browser_keeps_its_games(browser, server):
     ctx.close()
 
 
+@STORE_GAMES_OUT
 def test_store_app_refuses_pyramid_even_by_code(browser, server):
     """Pyramide créée sur le web (ou dans l'app) : refusée à l'app, même par code ; message neutre, retour à l'accueil."""
     import httpx
@@ -152,6 +154,7 @@ def open_store_app(browser, server):
     return ctx, page
 
 
+@STORE_GAMES_OUT
 def test_store_app_music_tab_appears_with_the_six_digit_code_and_leaves_with_the_party(browser, music_server):
     """Décision de l'admin du 27.11 : pas d'onglet Musique → code à 6 chiffres dans Jeux → l'onglet apparaît (barre web ET
     barre native) → « Quitter la soirée » → plus d'onglet, retour sur Jeux. Relancer l'app ne le ramène pas."""
@@ -188,6 +191,7 @@ def test_store_app_music_tab_appears_with_the_six_digit_code_and_leaves_with_the
     ctx.close()
 
 
+@STORE_GAMES_OUT
 def test_store_app_music_tab_leaves_when_the_host_removes_the_guest_changes_the_code_or_stops(browser, music_server):
     import httpx
     from tests.e2e.helpers import ADMIN_PIN
@@ -219,6 +223,7 @@ def test_store_app_music_tab_leaves_when_the_host_removes_the_guest_changes_the_
     assert not session["active"] and len(session["revoked"]) >= 1
 
 
+@STORE_GAMES_OUT
 def test_store_app_code_without_a_running_party_says_so_and_shows_no_tab(browser, server):
     """Bon code, mais aucune soirée en cours (serveur de test sans Sonos) : on reste sur Jeux, sans onglet, et on le dit."""
     ctx, page = open_store_app(browser, server)
@@ -231,15 +236,10 @@ def test_store_app_code_without_a_running_party_says_so_and_shows_no_tab(browser
 
 def test_store_app_game_stats_show_only_brain_and_the_browser_keeps_purify(browser, server):
     # Tour 3 (25.11) : « Mes stats de jeu » ouvert par un lien (?tab=stats) dans l'app : Méninges seul, aucun Purify Test.
-    for store in (True, False):
-        ctx, page = open_games(browser, server, store=store)
-        page.evaluate("showTab('stats')")
-        page.wait_for_selector('[data-view="stats"]:not(.hidden)')
-        purify = page.locator('[data-stats-tab="purity"]')
-        if store:
-            assert purify.count() == 0
-            assert page.locator("#purityStats").is_hidden() and page.locator("#brainStats").is_visible()
-            assert "Purify" not in page.evaluate("document.querySelector('[data-view=stats]').innerText")
-        else:
-            assert purify.count() == 1 and page.locator("#purityStats").is_visible()
-        ctx.close()
+    # Version 1.0 (16.12) : l'app n'a plus de stats de jeu (?tab=stats ouvre Événements :
+    # tests/e2e/test_store_sans_jeux_ni_musique.py) ; le navigateur garde Purify Test.
+    ctx, page = open_games(browser, server, store=False)
+    page.evaluate("showTab('stats')")
+    page.wait_for_selector('[data-view="stats"]:not(.hidden)')
+    assert page.locator('[data-stats-tab="purity"]').count() == 1 and page.locator("#purityStats").is_visible()
+    ctx.close()

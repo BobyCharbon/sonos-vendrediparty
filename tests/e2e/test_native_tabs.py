@@ -154,8 +154,9 @@ def test_music_is_native_for_everyone_and_the_host_keeps_his_tools(app):
 
 @pytest.mark.parametrize("store", [True, False])
 def test_store_app_hides_simulated_gambling_games(browser, server, store):
-    """App de l'App Store (« PartyStore » dans l'User-Agent) : ni Casino ni Blackjack, ni jeux à boire (25.11), ni onglet
-    Musique dans la barre native. BETA : tous les jeux et l'onglet Musique."""
+    """App de l'App Store (« PartyStore » dans l'User-Agent) : version 1.0 (16.12), ni Jeux ni Musique, ni dans la page ni
+    dans la barre native ; l'onglet Jeux touché (build précédent) ouvre Événements. Sans « PartyStore » : tous les jeux et
+    l'onglet Musique."""
     ua = IPHONE["user_agent"] + (" PartyStore" if store else "")
     ctx = browser.new_context(base_url=server.url, **{**IPHONE, "user_agent": ua})
     ctx.add_init_script(NATIVE_BRIDGE)
@@ -163,6 +164,13 @@ def test_store_app_hides_simulated_gambling_games(browser, server, store):
     page.goto("/")
     page.wait_for_function("window.__tabStates.length > 0")
     page.evaluate("PartyTabs.select('games')")
+    if store:
+        page.wait_for_timeout(150)
+        tabs = [t["id"] for t in page.evaluate("window.__tabStates.at(-1)")["tabs"]]
+        assert page.evaluate("document.body.dataset.tab") == "events"
+        assert "games" not in tabs and "music" not in tabs and page.locator("#gHome").count() == 0
+        ctx.close()
+        return
     # Les jeux à plusieurs se lancent dans la salle de jeux (accueil du 15.11.2026).
     page.locator('#gHome [data-create="room"]').click()
     page.wait_for_selector('[data-room-pick="quiz"]', state="visible")

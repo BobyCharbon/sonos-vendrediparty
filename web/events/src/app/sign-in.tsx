@@ -58,8 +58,8 @@ export default function SignIn() {
           </Title>
           <T muted>{fromInvite
             ? 'Pour envoyer ta réponse, entre ton numéro : tu reçois un code par SMS. Ensuite, tu reviens tout seul à l’invitation.'
-            : storeApp  // la vue de jeu de l'app App Store ne montre aucune photo (contrôle Apple du 15.12)
-              ? 'Connecte-toi par SMS : ton surnom te suit dans les jeux, et tu retrouves les événements où tu es invité.'
+            : storeApp  // version 1.0 de l'app App Store (16.12) : ni Jeux ni Musique
+              ? 'Connecte-toi par SMS : tu retrouves les événements où tu es invité.'
               : 'Connecte-toi par SMS : ton surnom et ta photo te suivent dans les jeux, et tu retrouves les événements où tu es invité.'}</T>
         </View>
 

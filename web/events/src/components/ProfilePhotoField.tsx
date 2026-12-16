@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Image, View } from 'react-native';
 
+import { storeApp } from '@/lib/features';
 import { MAX_SOURCE_PHOTO } from '@/lib/photos';
 import { PhotoCropper } from './PhotoCropper';
 import { Avatar, Button, ErrorText, T } from './ui';
@@ -37,7 +38,9 @@ export function ProfilePhotoField({ userId, name, currentPhoto, photo, onChange,
           ? <Image accessibilityLabel="Aperçu de ta photo de profil" source={{ uri: photo }} style={{ width: 96, height: 96, borderRadius: 48 }} />
           : <Avatar id={userId} name={name || '?'} photo={currentPhoto} size={96} profile={false} />}
       </View>
-      <T muted size={13}>Facultative, mais vivement conseillée : les autres te reconnaissent, dans les jeux comme dans les événements. Tu la recadres juste après l’avoir choisie.</T>
+      <T muted size={13}>{storeApp  // app App Store, version 1.0 (16.12) : ni Jeux ni Musique
+        ? 'Facultative, mais vivement conseillée : les autres te reconnaissent dans les événements. Tu la recadres juste après l’avoir choisie.'
+        : 'Facultative, mais vivement conseillée : les autres te reconnaissent, dans les jeux comme dans les événements. Tu la recadres juste après l’avoir choisie.'}</T>
       <input ref={gallery} type="file" accept="image/*,.heic,.heif" hidden onChange={picked} />
       <input ref={camera} type="file" accept="image/*" capture="user" hidden onChange={picked} />
       <Button label={photo || currentPhoto ? 'Changer de photo' : 'Choisir une photo'} variant="secondary" disabled={disabled} onPress={() => gallery.current?.click()} />

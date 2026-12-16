@@ -7,7 +7,9 @@ import httpx
 import pytest
 pytest.importorskip("playwright.sync_api")
 
-from tests.e2e.helpers import IGNORED_CONSOLE, Server, show_game_cards
+from tests.e2e.helpers import STORE_GAMES_OUT, IGNORED_CONSOLE, Server, show_game_cards
+
+pytestmark = STORE_GAMES_OUT
 
 UA = ("Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 "
       "PartyApp-iOS/1.0.0 PartyStore")

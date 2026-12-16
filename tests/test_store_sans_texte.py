@@ -16,6 +16,10 @@ from fastapi.testclient import TestClient
 from app import games, main, quiz, store_app
 from tests.test_features import admin  # noqa: F401 (fixture)
 
+# Version 1.0 de l'app App Store (16.12) : ni Jeux ni Musique dans l'app ; leur code « en mode App Store » reste,
+# dormant : porte rouverte ici pour le vérifier (tests/conftest.py, store_doors_open).
+pytestmark = pytest.mark.usefixtures("store_doors_open")
+
 STORE_UA = "Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 PartyApp-iOS/1.0.0 PartyStore"
 WEB_UA = "Mozilla/5.0 Safari"
 SENT = "Zorblax"  # sentinelle : lettres seules, sous 20 signes (roulette), passe le filtre de l'app d'avant le 28.11
@@ -290,7 +294,8 @@ def test_the_store_page_asks_a_typed_name_again():
     for text in (js, html):
         assert "data-name-pick" not in text and "pickGameName" not in text and "/api/games/names" not in text
     assert 'id="gNameInput" class="grow" type="text"' in js and 'name="manualName"' in js and "<select" not in js
-    assert 'id="nameInput" class="grow" type="text"' in html and "data-wguess" in js and "masque.js" not in html
+    # Version 1.0 (16.12) : la page de l'app n'a plus la Musique (ni son champ prénom) ; les jeux dormants gardent le leur.
+    assert 'id="nameInput"' not in html and "data-wguess" in js and "masque.js" not in html
     # Compte Party : le surnom du compte est le prénom des jeux, sans question (useIdentity, champ caché).
     assert "if (name) { guestName = name;" in html and 'party-store")) { guestName' not in html
     assert '$("gNameForm").classList.toggle("hidden", named);' in js

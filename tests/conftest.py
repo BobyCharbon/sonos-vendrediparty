@@ -42,3 +42,15 @@ def fresh_pin_limiters():
     for lim in (main.admin_limiter, main.guest_limiter):
         lim.__init__(lim.per_ip, lim.ip_lock, lim.global_max, lim.global_window, lim.global_lock, lim.cooldown)
     yield
+
+
+@pytest.fixture
+def store_doors_open(monkeypatch):
+    """Version 1.0 de l'app App Store (16.12) : ni Jeux ni Musique, porte fermée par store_app.GAMES_IN_APP /
+    MUSIC_IN_APP. Le code des jeux et de la Musique « en mode App Store » reste en place, dormant : les tests qui le
+    vérifient (filtres, jeux cachés, prénoms, gorgées, hôte natif…) rouvrent la porte, comme le fera une mise à jour
+    décrite à Apple. La porte fermée elle-même : tests/test_store_sans_jeux_ni_musique.py."""
+    from app import store_app
+    monkeypatch.setattr(store_app, "GAMES_IN_APP", True)
+    monkeypatch.setattr(store_app, "MUSIC_IN_APP", True)
+    yield

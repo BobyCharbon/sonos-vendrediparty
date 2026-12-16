@@ -14,6 +14,10 @@ from fastapi.testclient import TestClient
 
 from app import games, main, store_static
 
+# Version 1.0 de l'app App Store (16.12) : ni Jeux ni Musique dans l'app ; leur code « en mode App Store » reste,
+# dormant : porte rouverte ici pour le vérifier (tests/conftest.py, store_doors_open).
+pytestmark = pytest.mark.usefixtures("store_doors_open")
+
 STORE_UA = "Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 PartyApp-iOS/1.0.0 PartyStore"
 BETA_UA = "Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 PartyApp-iOS/1.0.0"
 WEB_UA = "Mozilla/5.0 Safari"
@@ -32,10 +36,16 @@ def client(ua):
 
 
 def served(ua) -> dict[str, str]:
-    """La page et tout ce qu'elle charge, de proche en proche (scripts chargés plus tard compris)."""
+    """La page et tout ce qu'elle charge, de proche en proche (scripts chargés plus tard compris). App App Store : plus,
+    depuis la version 1.0 (16.12, la page de l'app ne charge plus ni Jeux ni Musique), la version App Store dormante de
+    chaque script et style que charge la page du site, telle qu'une mise à jour qui rouvre la porte la servirait."""
     c = client(ua)
     html = c.get("/").text
     out, todo = {"/": html}, set(ASSET.findall(html))
+    if ua == STORE_UA:
+        web = client(WEB_UA).get("/").text
+        todo |= {f"/static-store/{p}" for p in re.findall(r"""/static/([\w./-]+\.(?:js|css))(?=["'?])""", web)
+                 if not store_static.blocked(p)}
     while todo:
         path = todo.pop()
         if path in out:

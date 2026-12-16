@@ -71,7 +71,9 @@ def blocked(path: str) -> bool:
         rel = (STATIC / raw.lstrip("/")).resolve().relative_to(STATIC).as_posix()
     except ValueError:
         return True
-    return bool(BLOCKED.match(rel) or BLOCKED.match(posixpath.normpath("/" + raw).lstrip("/")))
+    norm = posixpath.normpath("/" + raw).lstrip("/")
+    # Version 1.0 (16.12) : ni Jeux ni Musique dans l'app, leurs fichiers non plus (store_app.closed_file).
+    return bool(BLOCKED.match(rel) or BLOCKED.match(norm) or store_app.closed_file(rel) or store_app.closed_file(norm))
 
 
 def js(text: str) -> str:

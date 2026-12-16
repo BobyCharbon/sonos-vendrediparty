@@ -27,6 +27,7 @@ def test_join_with_pin_then_regenerate_logs_out(client):
     assert client.get("/api/state").status_code == 401
 
 
+@pytest.mark.usefixtures("store_doors_open")  # app App Store 1.0 (16.12) : Musique / Jeux dormants, porte rouverte
 def test_host_uses_guest_routes_without_the_party_code(client):
     # App native (onglet Musique, extension « Partager ») : l'hôte connecté n'a pas à saisir le code des invités.
     assert client.post("/api/admin/login", json={"pin": "9999"}).status_code == 200

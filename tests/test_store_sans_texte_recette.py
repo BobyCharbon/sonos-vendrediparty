@@ -3,6 +3,11 @@
 from app import games, main
 from tests.test_store_sans_texte import STORE_UA, Reader, body, isolated  # noqa: F401 (fixture)
 
+import pytest
+# Version 1.0 de l'app App Store (16.12) : ni Jeux ni Musique dans l'app ; leur code « en mode App Store » reste,
+# dormant : porte rouverte ici pour le vérifier (tests/conftest.py, store_doors_open).
+pytestmark = pytest.mark.usefixtures("store_doors_open")
+
 
 def test_only_the_ghost_receives_the_six_words():
     app = Reader(STORE_UA)

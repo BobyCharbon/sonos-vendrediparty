@@ -8,6 +8,10 @@ import pytest
 
 from app import games, main, moderation
 
+# Version 1.0 de l'app App Store (16.12) : ni Jeux ni Musique dans l'app ; leur code « en mode App Store » reste,
+# dormant : porte rouverte ici pour le vérifier (tests/conftest.py, store_doors_open).
+pytestmark = pytest.mark.usefixtures("store_doors_open")
+
 HATE = [
     "Mort aux juifs", "Sale juive", "Sales juifs", "Sales arabes", "Sales noirs", "Négresse", "Sale négresse",
     "Mort aux arabes", "Mort aux noirs", "Mort aux musulmans", "Mort aux gays", "Gazer les juifs", "Les juifs au four",

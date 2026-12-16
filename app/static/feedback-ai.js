@@ -8,8 +8,10 @@ window.FeedbackAI = (() => {
   const AI_MIN = 8;  // FEEDBACK_AI_MIN_LENGTH (app/main.py)
   const KIND = { idea: "💡 Idée", bug: "🐞 Bug", other: "💬 Autre" };
   const AREA = { music: "🎵 Musique", games: "🎲 Jeux", pet: "🐾 Zicou", events: "📅 Événements", calendar: "🗓️ Calendrier", // <store-cut/>
-  // <store> const AREA = { music: "🎵 Musique", games: "🎲 Jeux", pet: "🌐 Général", events: "📅 Événements", calendar: "🗓️ Calendrier",
-    chats: "💬 Discussions", account: "⚙️ Réglages", admin: "🛠️ Retours", tv: "📺 Apple TV", general: "🌐 Général" };
+  // App App Store, version 1.0 (16.12) : ni Jeux, ni Musique, ni écran de la soirée (ai_feedback.areas_for).
+  // <store> const AREA = { music: "🌐 Général", games: "🌐 Général", pet: "🌐 Général", events: "📅 Événements", calendar: "🗓️ Calendrier",
+    chats: "💬 Discussions", account: "⚙️ Réglages", admin: "🛠️ Retours", tv: "📺 Apple TV", general: "🌐 Général" }; // <store-cut/>
+  // <store>   chats: "💬 Discussions", account: "⚙️ Réglages", admin: "🛠️ Retours", tv: "🌐 Général", general: "🌐 Général" };
   const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
   let status = null;  // { configured, consent: "" | "accepted" | "declined", remaining }
   let turns = [], draft = null, context = {}, busy = false;

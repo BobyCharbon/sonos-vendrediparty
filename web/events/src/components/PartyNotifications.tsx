@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 import { useQuery } from '@/lib/data';
+import { storeApp } from '@/lib/features';
 import { ErrorText, Section, T, ToggleRow } from './ui';
 
 /** Types de notifications de la soirée (GUEST_NOTIFY_DEFAULTS dans app/party.py), même ordre que l'app iOS. */
@@ -23,8 +24,14 @@ async function call(path: string, init?: RequestInit): Promise<GuestNotify | 'co
   return (await r.json()) as GuestNotify;
 }
 
-/** Réglages › Notifications › Soirée : musique et réponses aux avis (serveur Party, pas Supabase). */
+/** Réglages › Notifications › Soirée : musique et réponses aux avis (serveur Party, pas Supabase).
+ * App App Store, version 1.0 (décision de l'admin du 16.12) : ni Musique ni Jeux, donc pas cette section (le code de la
+ * soirée n'existe pas dans l'app). */
 export function PartyNotifications() {
+  return storeApp ? null : <SoireeNotifications />;
+}
+
+function SoireeNotifications() {
   const id = guestId();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);

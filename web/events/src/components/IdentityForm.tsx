@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import { useAuth } from '@/lib/auth';
+import { storeApp } from '@/lib/features';  // app App Store, version 1.0 (16.12) : ni Jeux ni Musique
 import { PROFILE_PHOTOS, uploadProfilePhoto } from '@/lib/photos';
 import { NICKNAME_MAX, hasCompleteIdentity } from '@/lib/profile';
 import { check, supabase } from '@/lib/supabase';
@@ -93,7 +94,7 @@ export function IdentityForm({ profile, submitLabel, onSaved }: { profile: Profi
         </View>
       </View>
       <T muted size={13}>🔒 Ton prénom et ton nom ne sont visibles que par toi et les admins.</T>
-      <Field label="Surnom" hint={`👀 Ce que tout le monde voit : jeux, événements, discussions. ${nickname.length} / ${NICKNAME_MAX}`} value={nickname} onChangeText={(v) => { setNickname(v); setSaved(false); }} maxLength={NICKNAME_MAX} editable={!busy} />
+      <Field label="Surnom" hint={`👀 Ce que tout le monde voit : ${storeApp ? 'événements, discussions' : 'jeux, événements, discussions'}. ${nickname.length} / ${NICKNAME_MAX}`} value={nickname} onChangeText={(v) => { setNickname(v); setSaved(false); }} maxLength={NICKNAME_MAX} editable={!busy} />
       <ProfilePhotoField userId={profile.id} name={nickname} currentPhoto={profile.avatar_url} photo={photo} onChange={(uri) => { setPhoto(uri); setSaved(false); }} disabled={busy} />
       <ErrorText error={error} />
       {saved && !changed ? <T size={14} weight="semibold">✓ Enregistré</T> : null}

@@ -2,6 +2,11 @@ from fastapi.testclient import TestClient
 from tests.test_controle_tour7 import admin  # noqa: F401
 from app import main
 
+import pytest
+# Version 1.0 de l'app App Store (16.12) : ni Jeux ni Musique dans l'app ; leur code « en mode App Store » reste,
+# dormant : porte rouverte ici pour le vérifier (tests/conftest.py, store_doors_open).
+pytestmark = pytest.mark.usefixtures("store_doors_open")
+
 def test_native_music_screen_hides_other_guests_names(admin):  # noqa: F811
     main.store.session.played = [
         {"track_id": "p" * 22, "title": "Avant", "artist": "A", "art": "", "by": "Noé", "at": 0},

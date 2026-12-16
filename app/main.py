@@ -285,19 +285,34 @@ def guest_prefs(guest_id: str) -> dict:
     return {kind: saved.get(kind, on) for kind, on in GUEST_NOTIFY_DEFAULTS.items()}
 
 
+# Version 1.0 (décision de l'admin du 16.12) : ni Jeux ni Musique dans l'app App Store et sa BETA. Leurs notifications
+# (« Ton titre passe », message d'un invité de la soirée, nouvelle partie, signalement dans un jeu) ne partent jamais vers
+# l'app : abonnements APNs (apns.TOPICS = nos deux apps, App Store et BETA). Le Web Push (site, Android) les garde.
+MUSIC_PUSH, GAME_PUSH = ("track", "messages"), ("games",)
+
+
+def push_targets(subs, kind: str) -> list:
+    if (kind in MUSIC_PUSH and not store_app.MUSIC_IN_APP) or (kind in GAME_PUSH and not store_app.GAMES_IN_APP):
+        return [sub for sub in subs if "apns" not in sub]
+    return list(subs)
+
+
 def notify_guest(guest_id: str, payload: dict, kind: str):
     """kind : un type de GUEST_NOTIFY_DEFAULTS ; l'invité ne reçoit que ce qu'il a choisi (Réglages › Notifications).
     Pendant la lune de son compte (Réglages), elle arrive sans son ni vibration."""
-    subs = store.session.push.get(guest_id)
+    subs = push_targets(store.session.push.get(guest_id) or [], kind)
     if subs and guest_prefs(guest_id)[kind]:
-        push.send(list(subs), quiet_if(payload, accounts.paused(guest_id)), on_gone=lambda sub: store.remove_push(sub["endpoint"]))
+        push.send(subs, quiet_if(payload, accounts.paused(guest_id)), on_gone=lambda sub: store.remove_push(sub["endpoint"]))
 
 
 def notify_admin(payload: dict, kind: str = "messages"):
     """kind : un type de ADMIN_NOTIFY_DEFAULTS, selon ce que l'hôte a choisi de recevoir. Lune d'un compte admin :
-    en silence aussi (« le mode nuit coupe tout », admin compris)."""
-    if {**ADMIN_NOTIFY_DEFAULTS, **store.session.admin_notify}[kind] and store.session.admin_push:
-        push.send(list(store.session.admin_push), quiet_if(payload, accounts.admin_paused()),
+    en silence aussi (« le mode nuit coupe tout », admin compris). Signalement dans un jeu (étiquette « report-<code> »,
+    log_game_report) : une notification des jeux."""
+    game = str(payload.get("tag", "")).startswith("report-")
+    subs = push_targets(store.session.admin_push, "games" if game else kind)
+    if {**ADMIN_NOTIFY_DEFAULTS, **store.session.admin_notify}[kind] and subs:
+        push.send(subs, quiet_if(payload, accounts.admin_paused()),
                   on_gone=lambda sub: store.remove_push(sub["endpoint"]))
 
 
@@ -371,7 +386,8 @@ def live_slots(data: dict) -> list[live_activity.Slot]:
 def refresh_live_activities(data: dict, now: float | None = None):
     """À chaque tour de suivi de la file : pousse aux Live Activities ce qui a changé (app fermée comprise)."""
     s = store.session
-    if push.apns is None or not (s.activities or s.activity_start_tokens):
+    # Version 1.0 (16.12) : pas de Musique dans l'app App Store / BETA, donc aucune Live Activity (seules nos deux apps).
+    if push.apns is None or not store_app.MUSIC_IN_APP or not (s.activities or s.activity_start_tokens):
         return
     now = now or time.time()
     slots = live_slots(data)
@@ -5652,13 +5668,17 @@ def sse_open(ip: str) -> tuple[object, asyncio.Event]:
 
 @app.get("/api/events")
 async def events(request: Request):
-    """Flux SSE : envoie un signal dès que l'état change, la page se rafraîchit aussitôt."""
+    """Flux SSE : envoie un signal dès que l'état change, la page se rafraîchit aussitôt. App App Store, version 1.0
+    (16.12) : ni Musique ni Jeux, donc ni leur version ni les codes des parties ; seulement la version du site et le
+    message pour tout le monde."""
+    app_store = store_app.is_store(request)
+
     async def stream():
         key, stop = sse_open(client_ip(request))
         try:
             last, last_ping, last_notice = None, time.time(), None
             while not stop.is_set() and not await request.is_disconnected():
-                version = events_version()
+                version = "-" if app_store else events_version()
                 current = notices.current()
                 notice_id = current.id if current else ""
                 if notice_id != last_notice:
@@ -5704,6 +5724,10 @@ async def no_cache_static(request: Request, call_next):
     # Pages HTML brutes (index.html, admin.html, tv.html… lues telles quelles) et /admin : jamais pour l'app App Store
     # (contrôle Apple, tour 4) ; sa page vient de « / », rendue pour elle.
     raw = unquote(request.scope.get("raw_path", b"").decode("latin-1")).lower()
+    # Version 1.0 (décision de l'admin du 16.12) : ni Jeux ni Musique dans l'app App Store et sa BETA. Leurs routes (jeux,
+    # salles, codes, QR, Méninges, soirée Musique de l'invité et de l'hôte) : 404 neutre, avant toute autre réponse.
+    if store_app.is_store(request) and (store_app.closed(path) or store_app.closed(raw)):
+        return JSONResponse({"detail": store_app.CLOSED}, status_code=404, headers=NO_CACHE)
     if store_app.is_store(request) and (
             (path.startswith(("/static/", "/static-store/")) and (".htm" in path.lower() or ".htm" in raw))
             or path.lower().startswith("/admin") or raw.startswith("/admin")):
@@ -6100,9 +6124,11 @@ IOS_BETA_APP_ID = "GS2B6GA9JA.ch.bobycharbon.party.beta"
 def features(request: Request):
     """Fonctions en bêta pour les apps natives (la page web les lit sur <html data-compagnon> / data-discussions) :
     Compagnon (Zicou) et Discussions (groupes, messages directs). App App Store : ni bar, ni Pronos, ni Agenda, quel que
-    soit le réglage du site (seule une version revue par Apple pourra les ouvrir)."""
+    soit le réglage du site (seule une version revue par Apple pourra les ouvrir). Version 1.0 (16.12) : ni Jeux ni
+    Musique dans l'app (« games », « music » : false), le site les garde."""
     store = store_app.is_store(request)
-    return JSONResponse({"compagnon": compagnon_enabled(request), "discussions": discussions_enabled(),
+    return JSONResponse({"games": not store or store_app.GAMES_IN_APP, "music": not store or store_app.MUSIC_IN_APP,
+                         "compagnon": compagnon_enabled(request), "discussions": discussions_enabled(),
                          "invites_v2": invites_v2_enabled(), "bar": bar_enabled() and not store,
                          "patates": patates_enabled() and pronos_enabled() and not store,
                          "agenda": agenda_enabled() and not store, "pronos": pronos_enabled() and not store,

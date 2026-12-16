@@ -9,6 +9,10 @@ from fastapi.testclient import TestClient
 
 from app import debate, games, likely, main, quiz, store_app
 
+# Version 1.0 de l'app App Store (16.12) : ni Jeux ni Musique dans l'app ; leur code « en mode App Store » reste,
+# dormant : porte rouverte ici pour le vérifier (tests/conftest.py, store_doors_open).
+pytestmark = pytest.mark.usefixtures("store_doors_open")
+
 STORE_UA = "Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 PartyApp-iOS/1.0.0 PartyStore"
 BETA_UA = "Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 PartyApp-iOS/1.0.0"
 WEB_UA = "Mozilla/5.0 Safari"
@@ -1307,14 +1311,15 @@ GAMES_REPORT_STORE = "sur le prénom de chaque joueur dans les jeux"
 
 
 def test_the_sign_in_page_of_the_app_promises_no_photo_in_the_games():
-    """Contrôle Apple du 15.12 : la vue de jeu de l'app ne montre aucune photo ; sa page de connexion (module Événements,
-    storeApp) dit « ton surnom te suit dans les jeux » ; le site garde « ton surnom et ta photo »."""
+    """Contrôle Apple du 15.12 : la vue de jeu de l'app ne montre aucune photo ; version 1.0 (16.12) : l'app n'a plus de
+    jeux, sa page de connexion (module Événements, storeApp) ne parle que des événements ; le site garde « ton surnom et
+    ta photo te suivent dans les jeux »."""
     import re
     src = (_root() / "web/events/src/app/sign-in.tsx").read_text(encoding="utf-8")
     assert "import { storeApp } from '@/lib/features';" in src
-    assert re.search(r"storeApp\b[^?]*\?\s*'Connecte-toi par SMS : ton surnom te suit dans les jeux, et tu retrouves les "
-                     r"événements où tu es invité\.'\s*:\s*'Connecte-toi par SMS : ton surnom et ta photo te suivent dans les "
-                     r"jeux, et tu retrouves les événements où tu es invité\.'", src)
+    assert re.search(r"storeApp\b[^?]*\?\s*'Connecte-toi par SMS : tu retrouves les événements où tu es invité\.'\s*:\s*"
+                     r"'Connecte-toi par SMS : ton surnom et ta photo te suivent dans les jeux, et tu retrouves les "
+                     r"événements où tu es invité\.'", src)
 
 
 def test_store_terms_no_longer_name_the_games_hidden_in_the_app():

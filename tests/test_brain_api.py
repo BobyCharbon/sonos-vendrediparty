@@ -7,6 +7,10 @@ from fastapi.testclient import TestClient
 
 from app import accounts as accounts_mod, brain, main
 
+# Version 1.0 de l'app App Store (16.12) : ni Jeux ni Musique dans l'app ; leur code « en mode App Store » reste,
+# dormant : porte rouverte ici pour le vérifier (tests/conftest.py, store_doors_open).
+pytestmark = pytest.mark.usefixtures("store_doors_open")
+
 TOK_A, TOK_B, TOK_BANNED = 'a' * 40, 'b' * 40, 'c' * 40
 TARGET = '407eb502-c0b8-45f3-8d3a-be471b72c4b5'
 NEVER_PLAYED = '5d1f7f0e-3a1b-4c6e-9d2a-0b8e1c2d3f40'

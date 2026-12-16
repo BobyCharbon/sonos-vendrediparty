@@ -1,4 +1,5 @@
 """Live Activity poussée par le serveur : ce qui part vers l'iPhone selon la file (app fermée)."""
+import pytest
 from app.live_activity import START_GRACE, SWIFT_EPOCH, Slot, plan, starts
 
 NOW = 1_800_000_000.0
@@ -124,6 +125,7 @@ def live(admin, monkeypatch):  # noqa: F811
     return fake
 
 
+@pytest.mark.usefixtures("store_doors_open")  # app App Store 1.0 (16.12) : Musique / Jeux dormants, porte rouverte
 def test_app_registers_its_activity_and_the_server_keeps_it_up_to_date(live):
     guest = guest_client("guest-live-1")
     body = {"guest_id": "guest-live-1", "request_id": "rq-trois", "token": TOKEN, "topic": BETA}
@@ -136,6 +138,7 @@ def test_app_registers_its_activity_and_the_server_keeps_it_up_to_date(live):
     assert len(live.sent) == 1  # rien de nouveau : rien d'envoyé
 
 
+@pytest.mark.usefixtures("store_doors_open")  # app App Store 1.0 (16.12) : Musique / Jeux dormants, porte rouverte
 def test_someone_elses_track_or_an_unknown_app_is_refused(live):
     other = guest_client("guest-live-2")
     body = {"guest_id": "guest-live-2", "request_id": "rq-trois", "token": TOKEN, "topic": BETA}
@@ -145,6 +148,7 @@ def test_someone_elses_track_or_an_unknown_app_is_refused(live):
     assert mine.post("/api/activity", json={**body, "guest_id": "guest-live-1", "token": "xyz"}).status_code == 422
 
 
+@pytest.mark.usefixtures("store_doors_open")  # app App Store 1.0 (16.12) : Musique / Jeux dormants, porte rouverte
 def test_my_track_plays_in_green_then_the_activity_goes_away_when_it_ends(live):
     guest_client("guest-live-1").post("/api/activity", json={"guest_id": "guest-live-1", "request_id": "rq-trois", "token": TOKEN, "topic": BETA})
     data = snap()
@@ -160,6 +164,7 @@ def test_my_track_plays_in_green_then_the_activity_goes_away_when_it_ends(live):
     assert "rq-trois" not in main.store.session.activities
 
 
+@pytest.mark.usefixtures("store_doors_open")  # app App Store 1.0 (16.12) : Musique / Jeux dormants, porte rouverte
 def test_a_track_added_app_closed_starts_its_activity_by_push_once(live):
     guest = guest_client("guest-live-1")
     assert guest.post("/api/activity/start", json={"guest_id": "guest-live-1", "token": TOKEN, "topic": BETA}).status_code == 200
