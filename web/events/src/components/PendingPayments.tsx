@@ -7,7 +7,7 @@ import { colors, radius } from '@/lib/theme';
 import { chf, confirmPayment, fetchCheckins, setPaid, type TicketPerson } from '@/lib/tickets';
 
 import { PersonName } from './PersonName';
-import { Avatar, Button, ErrorText, Section, T } from './ui';
+import { Avatar, Button, ConfirmButton, ErrorText, Section, T } from './ui';
 
 /**
  * Organisateur d'un événement payant : qui dit avoir payé (« en attente »), à confirmer « Reçu ✓ » ou « Pas reçu ».
@@ -53,7 +53,7 @@ export function PendingPayments({ eventId, price, refreshKey, onConfirmed, onlin
   const paid = payers.length;
 
   return (
-    <Section title="Paiements" right={<T size={13} weight="bold" color={colors.mint}>{paid} / {present.length} payé{paid > 1 ? 's' : ''}</T>}>
+    <Section title="Paiements" right={present.length ? <T size={13} weight="bold" color={colors.mint}>{paid} / {present.length} payé{paid > 1 ? 's' : ''}</T> : undefined}>
       {online ? (
         <T muted size={13}>{paid ? 'Paiement en ligne : rien à confirmer.' : 'Paiement en ligne : quand quelqu’un touche « J’ai payé », il apparaît ici. Rien à confirmer.'}</T>
       ) : pending.length ? (
@@ -69,7 +69,7 @@ export function PendingPayments({ eventId, price, refreshKey, onConfirmed, onlin
             <T size={12} muted>{p.pay_declared_at ? `Dit avoir payé · ${formatShort(p.pay_declared_at)}` : 'Dit avoir payé'}</T>
           </View>
           <Button small label="Reçu ✓" loading={busy === `${p.user_id}:true`} onPress={() => confirm(p, true)} />
-          <Button small variant="ghost" label="Pas reçu" loading={busy === `${p.user_id}:false`} onPress={() => confirm(p, false)} />
+          <ConfirmButton small label="Pas reçu" confirmLabel="Oui, pas reçu (la personne est prévenue)" onConfirm={() => confirm(p, false)} />
         </View>
       ))}
       {payers.length ? (
@@ -80,7 +80,7 @@ export function PendingPayments({ eventId, price, refreshKey, onConfirmed, onlin
               <Avatar id={p.user_id} name={p.display_name} photo={p.avatar_url} size={24} />
               <PersonName id={p.user_id} pseudo={p.display_name} weight="semibold" />
               <T size={12} muted>{p.paid ? (p.pay_declared_at ? `payé · ${formatShort(p.pay_declared_at)}` : 'payé') : `en ligne · ${formatShort(p.pay_declared_at!)}`}</T>
-              {p.paid ? <Button small variant="ghost" label="Annuler" loading={busy === `${p.user_id}:false`} onPress={() => confirm(p, false, true)} /> : null}
+              {p.paid ? <ConfirmButton small label="Annuler le paiement" confirmLabel="Oui, pas payé" onConfirm={() => confirm(p, false, true)} /> : null}
             </View>
           ))}
         </View>

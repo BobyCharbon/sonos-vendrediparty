@@ -167,6 +167,18 @@ def test_arrival_and_payment_show_on_the_pass_with_a_change_message():
     assert aux["pay"]["value"] == "Payé ✓" and "%@" in aux["pay"]["changeMessage"]
 
 
+def test_a_place_noted_paid_online_says_so_on_the_pass_never_to_pay():
+    """Paiement en ligne (19.11) : « J'ai payé » noté → « Payé en ligne » comme la fiche, plus « À payer » (contrôle Apple
+    du 16.12). « On me paie » noté mais pas reçu : toujours « À payer ». Base qui ne rend pas encore ces champs : inchangé."""
+    pay = lambda event, ticket: fields(wl.ticket_pass(origin="https://p.ch", event=event, user_id=ME, holder="Léa",  # noqa: E731
+                                                      ticket=ticket), "auxiliaryFields")["pay"]
+    assert pay({**EVENT_ROW, "payment_mode": "online"}, {**TICKET, "pay_pending": True}) == "Payé en ligne"
+    assert pay({**EVENT_ROW, "payment_mode": "organizer"}, {**TICKET, "pay_pending": True}) == "À payer : 20 CHF"
+    assert pay({**EVENT_ROW, "payment_mode": "online"}, {**TICKET, "pay_pending": False}) == "À payer : 20 CHF"
+    assert pay({**EVENT_ROW, "payment_mode": "online"}, {**TICKET, "paid": True, "pay_pending": False}) == "Payé ✓"
+    assert pay(EVENT_ROW, TICKET) == "À payer : 20 CHF"
+
+
 def test_pass_without_https_origin_does_not_promise_updates():
     data = wl.ticket_pass(origin="http://127.0.0.1:8000", event=EVENT_ROW, user_id=ME, holder="Léa", ticket=TICKET, auth_token=PASS_AUTH)
     assert "webServiceURL" not in data and "authenticationToken" not in data

@@ -80,7 +80,7 @@ def test_a_new_invite_only_event_from_the_form_opens_the_invite_sheet_right_away
         fill_date(frame, 'Début', '2030-12-12', '20:00')
         frame.get_by_role('button', name='Sur invitation', exact=True).click()
         frame.get_by_role('button', name='Publier', exact=True).click()
-        pw.expect(frame.get_by_text('Choisis qui inviter : le groupe Vendredi Party, un groupe ou des personnes', exact=True)).to_have_count(0)
+        pw.expect(frame.get_by_text('choisis qui inviter : le groupe Vendredi Party, un groupe ou des personnes', exact=False)).to_have_count(0)
         pw.expect(frame.get_by_text('C’est en ligne : envoie le lien à tes invités').first).to_be_visible(timeout=10000)
         (_, row), = base.wrote('POST', 'events')
         assert (row['visibility'], row['public_link']) == ('invited', False)

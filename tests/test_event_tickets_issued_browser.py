@@ -151,7 +151,7 @@ def test_handed_out_ticket_shows_the_qr_and_apple_wallet(browser, origin):
 def test_the_organizer_switches_tickets_on_and_hands_them_out(browser, origin):
     context, page, frame, state, errors = launch(browser, origin, [LEA_YES], mine='none', enabled=False)
     try:
-        switch = frame.get_by_role('switch', name='Billets QR', exact=True)
+        switch = frame.get_by_role('switch', name='Billets à scanner à l’entrée', exact=True)
         pw.expect(switch).to_be_visible(timeout=15000)
         switch.click()
         pw.expect(frame.get_by_text('Billet pas encore remis', exact=True)).to_be_visible(timeout=10000)

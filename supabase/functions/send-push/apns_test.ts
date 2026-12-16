@@ -134,6 +134,18 @@ Deno.test('app App Store et BETA : aucune notification du bar', () => {
   assertEquals(storeAppSkips('ch.bobycharbon.party.other', 'bar_served'), false);
 });
 
+Deno.test('app App Store et BETA : ni Zicou, ni Pronos, ni Agenda, ni Souvenirs (contrôle Apple du 16.12)', () => {
+  for (const kind of ['pet_daily', 'pet_alert', 'pet_gift', 'pet_streak', 'pet_bar', 'prono_new', 'prono_result', 'prono_due',
+    'prono_soon', 'prono_contest', 'booking_request', 'booking_cancelled', 'souvenirs_revealed', 'souvenir_reported']) {
+    assertEquals(storeAppSkips('ch.bobycharbon.party.beta', kind), true);
+    assertEquals(storeAppSkips('ch.bobycharbon.party', kind), true);
+    assertEquals(storeAppSkips('ch.bobycharbon.party.other', kind), false);
+  }
+  for (const kind of ['event_changed', 'reminder', 'message', 'group_message', 'direct_message', 'ticket_issued', 'poll_new']) {
+    assertEquals(storeAppSkips('ch.bobycharbon.party', kind), false);
+  }
+});
+
 Deno.test('app App Store et BETA : texte neutre quand la notification parle de boisson', () => {
   assertEquals(storeAppText('ch.bobycharbon.party', 'Soirée', 'Le nouveau lieu de l\'événement est Bar du Port.'), STORE_NEUTRAL);
   assertEquals(storeAppText('ch.bobycharbon.party', '🍻 Apéro', 'Demain'), STORE_NEUTRAL);

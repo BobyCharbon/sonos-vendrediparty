@@ -57,7 +57,7 @@ export function visibilitySentence(kind: Visibility, groupNames: string[], propo
       : 'Coche un ou plusieurs groupes, puis publie.';
   }
   return proposing
-    ? 'Seules les personnes que tu invites le voient. Le lien à partager arrive dès qu’un admin a validé.'
+    ? 'Seules les personnes que tu invites le voient. Le lien à partager arrive dès que l’équipe de Vendredi Party a validé.'
     : 'Seules les personnes que tu invites le voient. Le lien à partager s’ouvre tout de suite : WhatsApp, Messages, QR code.';
 }
 

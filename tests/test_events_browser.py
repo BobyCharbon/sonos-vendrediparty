@@ -226,6 +226,10 @@ def test_new_account_is_told_it_is_signed_in_without_join_request(browser,events
     """Première connexion SMS : plus de demande d'adhésion ; le Guest voit la confirmation et ses sorties."""
     context=browser.new_context(viewport={'width':390,'height':844})
     page=context.new_page();calls=mock_services(page,pending=True)
+    # Aucune sortie pour lui : la confirmation ne s'affiche que sur une liste vide (16.12 : plus en tête de chaque liste).
+    page.route('https://gsuetixzobooggeaubvb.supabase.co/rest/v1/events?**',lambda route:route.fulfill(status=204 if route.request.method=='OPTIONS' else 200,
+               content_type='application/json',body='' if route.request.method=='OPTIONS' else '[]',
+               headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*','Access-Control-Allow-Methods':'GET, POST, PATCH, DELETE, OPTIONS'}))
     try:
         page.goto(events_origin,wait_until='domcontentloaded')
         page.get_by_role('button',name='Événements',exact=True).click()
@@ -388,7 +392,7 @@ def test_times_go_by_five_minutes_and_end_starts_from_start(browser,events_origi
         login(page)
         page.get_by_role('button',name='Proposer un événement').click()
         start_day=page.get_by_label('Début : jour',exact=True);start_time=page.get_by_label('Début : heure',exact=True)
-        end_day=page.get_by_label('Fin (optionnel) : jour',exact=True);end_time=page.get_by_label('Fin (optionnel) : heure',exact=True)
+        end_day=page.get_by_label('Fin (facultatif) : jour',exact=True);end_time=page.get_by_label('Fin (facultatif) : heure',exact=True)
         pw.expect(end_day).to_be_visible(timeout=15000)
         times=start_time.locator('option:not([disabled])').evaluate_all('els => els.map((o) => o.value)')
         assert len(times)==288 and times[:3]==['00:00','00:05','00:10'] and times[-1]=='23:55'
@@ -398,13 +402,13 @@ def test_times_go_by_five_minutes_and_end_starts_from_start(browser,events_origi
         pw.expect(start_time).to_have_value('19:00')
         start_time.select_option('20:35')
         pw.expect(end_day).to_have_attribute('min','2030-11-14')
-        pw.expect(page.get_by_role('button',name='Effacer : Fin (optionnel)')).to_have_count(0)
+        pw.expect(page.get_by_role('button',name='Effacer : Fin (facultatif)')).to_have_count(0)
         end_day.focus()
         pw.expect(end_day).to_have_value('2030-11-14')
         pw.expect(end_time).to_have_value('20:35')
-        page.get_by_role('button',name='Effacer : Fin (optionnel)').click()
+        page.get_by_role('button',name='Effacer : Fin (facultatif)').click()
         pw.expect(end_day).to_have_value('')
-        pw.expect(page.get_by_role('button',name='Effacer : Fin (optionnel)')).to_have_count(0)
+        pw.expect(page.get_by_role('button',name='Effacer : Fin (facultatif)')).to_have_count(0)
     finally: context.close()
 
 
@@ -419,18 +423,18 @@ def test_event_form_simple_mode_shows_the_essentials_and_tells_about_hidden_sett
         page.get_by_role('button',name='Proposer un événement').click()
         pw.expect(page.get_by_label('Titre',exact=True)).to_be_visible(timeout=15000)
         pw.expect(page.get_by_role('tab',name='Simple')).to_have_attribute('aria-selected','true')
-        for hidden in ('Adresse','Nombre de places (vide = illimité)','Nouveau tag'):
+        for hidden in ('Adresse','Nombre de places','Nouvelle étiquette'):
             pw.expect(page.get_by_label(hidden,exact=True)).to_have_count(0)
         pw.expect(page.get_by_text('Mini-sondages',exact=True)).to_have_count(0)
         page.get_by_role('button',name='Plus d’options : passer en mode avancé').click()
         # Nouvel événement : accompagnants (+1) autorisés d'office, sans limite.
         pw.expect(page.get_by_role('switch',name='Accompagnants (+1)')).to_be_checked()
-        pw.expect(page.get_by_label('Accompagnants max par personne (vide = illimité)',exact=True)).to_have_value('')
-        # Rappels : plus choisis par l'organisateur, chacun les règle dans ses Réglages → Notifications.
+        pw.expect(page.get_by_label('Accompagnants max par personne',exact=True)).to_have_value('')
+        # Rappels : plus choisis par l'organisateur, chacun les règle dans ses Réglages › Notifications.
         for chip in ('J-7','J-1','H-2','Au début','✓ H-2','✓ Au début'):
             pw.expect(page.get_by_role('button',name=chip,exact=True)).to_have_count(0)
-        pw.expect(page.get_by_text('Les rappels avant l’événement, chacun les choisit dans ses Réglages → Notifications.',exact=True)).to_be_visible()
-        places=page.get_by_label('Nombre de places (vide = illimité)',exact=True)
+        pw.expect(page.get_by_text('Les rappels avant l’événement, chacun les choisit dans ses Réglages › Notifications.',exact=True)).to_be_visible()
+        places=page.get_by_label('Nombre de places',exact=True)
         places.fill('12')
         pw.expect(page.get_by_text('Mini-sondages',exact=True)).to_be_visible()
         page.get_by_role('tab',name='Simple').click()

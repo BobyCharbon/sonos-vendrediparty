@@ -1,5 +1,5 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { AIEventSteps } from '@/components/AIEventSteps';
@@ -39,11 +39,11 @@ import { useLivePing, useQuery, useRealtime } from '@/lib/data';
 import { GONE_TEXT, isGoneError, isNetworkError } from '@/lib/errors';
 import { eventPeopleIds, undecidedNames } from '@/lib/eventPeople';
 import { useLiveRefresh, useOnline, usePaymentsTick, useSlowLoad } from '@/lib/connectivity';
-import { safeHref } from '@/lib/links';
-import { createdLine, formatLongDay, formatShort, formatTime, plural, relativeDay } from '@/lib/format';
+import { mapsHref } from '@/lib/links';
+import { createdLine, formatLongDay, formatShort, formatTime, formatUntil, plural, relativeDay } from '@/lib/format';
 import { onBlocksChanged, type ReportTarget } from '@/lib/moderation';
 import { must, supabase } from '@/lib/supabase';
-import { openEventChat, sendEventToFriend } from '@/lib/nativeChat';
+import { NATIVE_CHAT_CLOSED, openEventChat, sendEventToFriend } from '@/lib/nativeChat';
 import { repeatLabel, type Series } from '@/lib/recurrence';
 import { CHAT_FOR_GUESTS, CHAT_FOR_VOTERS } from '@/lib/chats';
 import { colors, radius } from '@/lib/theme';
@@ -112,7 +112,7 @@ export default function EventScreen() {
   // Campagne 2 (07.11) : seul l'événement est obligatoire (must) ; le reste (sondages, profils, messages…) se lit avec un
   // repli, et seulement pour CET événement (avant : tous les profils, résultats et votes de Party à chaque ouverture).
   const { data: loaded, reload, error: loadError } = useQuery(async () => {
-    const [ev, messages, mute, links, attendance, groupNames] = await Promise.all([
+    const [ev, messages, mute, links, attendance, groupNames, blocks] = await Promise.all([
       supabase
         .from('events')
         .select(
@@ -120,7 +120,9 @@ export default function EventScreen() {
         )
         .eq('id', id)
         .single(),
-      supabase.from('messages').select('*').eq('event_id', id).is('deleted_at', null).order('created_at', { ascending: false }).limit(2),
+      // Contrôle Apple du 16.12 (1.2) : jamais le dernier message d'une personne bloquée ; on garde le premier permis
+      // parmi les 10 derniers (comme la discussion et la liste des Discussions).
+      supabase.from('messages').select('*').eq('event_id', id).is('deleted_at', null).order('created_at', { ascending: false }).limit(10),
       supabase.from('event_mutes').select('event_id').eq('event_id', id).eq('user_id', me.id),
       // Invités (lisibles par les organisateurs et les admins) : ceux arrivés par le lien sont en orange dans « Qui vient ? »,
       // et tous, même sans réponse, se trouvent dans Présences › « Ajouter quelqu'un » (test réel du bar, 10.11).
@@ -129,6 +131,8 @@ export default function EventScreen() {
       fetchAttendance([id]).catch(() => new Map()),
       // Noms des groupes invités : lisibles par qui voit l'événement, même sans faire partie du groupe.
       supabase.rpc('event_group_names', { e: id }),
+      // Personnes que j'ai bloquées (RLS : les miennes seulement) ; en cas d'échec, aucune (la base reste la garde).
+      supabase.from('direct_blocks').select('blocked_id').then((r) => (r.data ?? []) as { blocked_id: string }[], () => []),
     ]);
     const event = must(ev) as unknown as Full;
     const pollIds = event.polls.map((p) => p.id);
@@ -145,7 +149,8 @@ export default function EventScreen() {
         : Promise.resolve(false),
     ]);
     const votes = (allVotes.data ?? []) as { option_id: string; user_id: string }[];
-    const msgs = (messages.data ?? []) as Message[];
+    const blocked = new Set(blocks.map((b) => b.blocked_id));
+    const msgs = ((messages.data ?? []) as Message[]).filter((m) => !blocked.has(m.user_id)).slice(0, 1);
     const invites = (links.data ?? []) as { user_id: string; via_link: boolean }[];
     // Noms déjà connus (moi, l'auteur, lu avec l'événement) : pas de requête de plus pour eux. Un événement tout juste
     // publié n'a qu'eux ; la lecture des profils, lente pour un Guest (règle d'accès qui parcourt tous les événements),
@@ -176,8 +181,20 @@ export default function EventScreen() {
       loadedAt: Date.now(),
     };
   }, [id, me.id]);
-  // Bloquer / débloquer l'auteur depuis son mini-profil : la fiche se relit aussitôt.
+  // Bloquer / débloquer l'auteur depuis son mini-profil : la fiche se relit aussitôt. Discussion native refermée (on a pu y
+  // bloquer quelqu'un) : relue aussi, la carte « Discussion » ne garde jamais son dernier message.
   useEffect(() => onBlocksChanged(reload), [reload]);
+  // Retour sur la fiche (Modifier › Enregistrer revient à elle, 16.12) : relue aussitôt, sans attendre le temps réel.
+  const focused = useRef(false);
+  useFocusEffect(useCallback(() => {
+    if (focused.current) reload();
+    focused.current = true;
+  }, [reload]));
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    window.addEventListener(NATIVE_CHAT_CLOSED, reload);
+    return () => window.removeEventListener(NATIVE_CHAT_CLOSED, reload);
+  }, [reload]);
 
   // App iPhone : les membres de mon répertoire sous le nom de mes contacts (« Nom · pseudo »), partout sur la page.
   const contacts = useContactNames();
@@ -322,7 +339,7 @@ export default function EventScreen() {
   // Lien du lieu saisi librement : seulement http(s) (jamais javascript:/data:), sinon la recherche Plans.
   // « Lieu à définir » (avis 2237524ab14b) : la date est réservée, pas encore d'itinéraire.
   const placeLater = ev.location_name === PLACE_LATER && !ev.location_address;
-  const mapsUrl = placeLater ? null : safeHref(ev.location_url) ?? (ev.location_address || ev.location_name ? `https://maps.apple.com/?q=${encodeURIComponent(ev.location_address ?? ev.location_name!)}` : null);
+  const mapsUrl = placeLater ? null : mapsHref(ev.location_url, ev.location_address);
   const mine = ev.rsvps.find((r) => r.user_id === me.id);
   // Sondage de dates : le même bouton abonne l'agenda ; les dates votées Oui / Si besoin y arrivent ensuite toutes seules.
   const myDateVotes = Object.fromEntries(ev.date_options.map((o) => [o.id, o.date_votes.find((v) => v.user_id === me.id)?.vote ?? null]));
@@ -332,7 +349,7 @@ export default function EventScreen() {
 
   const infoRows = [
     ev.price_chf != null ? { k: 'Prix', v: ev.price_chf === 0 ? 'Gratuit' : `${chf(ev.price_chf)} / personne`,
-      sub: [ev.price_chf > 0 ? PAY_MODE_LINE[ev.payment_mode ?? 'organizer'] : null,
+      sub: ev.status === 'cancelled' ? null : [ev.price_chf > 0 ? PAY_MODE_LINE[ev.payment_mode ?? 'organizer'] : null,
         ev.price_chf > 0 && ev.payment_mode !== 'on_site' && ev.payment_open === false ? 'paiement bientôt possible' : null, ev.payment_info].filter(Boolean).join(' · ') || null } : null,
     ev.max_participants
       ? { k: 'Places', v: `${heads} / ${ev.max_participants}`, sub: heads >= ev.max_participants ? (ev.waitlist_enabled ? 'Complet · liste d’attente ouverte' : 'Complet') : plural(ev.max_participants - heads, 'place libre', 'places libres') }
@@ -405,7 +422,7 @@ export default function EventScreen() {
         ) : null}
         {/* Discussions v2 (18.11) : la carte de la soirée dans un message à un ami (« Nouveau message », natif dans l'app iPhone). */}
         {published && discussionsOn ? (
-          <Button small variant="secondary" label="💬 Envoyer à un ami" accessibilityLabel="Envoyer à un ami" style={{ alignSelf: 'flex-start' }}
+          <Button small variant="secondary" label="📨 Envoyer à un ami" accessibilityLabel="Envoyer à un ami" style={{ alignSelf: 'flex-start' }}
             onPress={() => sendEventToFriend(ev.id, (path) => router.push(path))} />
         ) : null}
 
@@ -415,7 +432,7 @@ export default function EventScreen() {
             <View style={{ flex: 1 }}>
               <T weight="bold" size={16}>{formatLongDay(ev.starts_at)} · {formatTime(ev.starts_at)}</T>
               <T muted size={13}>
-                {relativeDay(ev.starts_at)}{ev.ends_at ? ` · jusqu’à ${formatShort(ev.ends_at)}` : ''}
+                {relativeDay(ev.starts_at)}{ev.ends_at ? ` · ${formatUntil(ev.starts_at, ev.ends_at)}` : ''}
               </T>
               {series && !series.stopped_at ? (
                 <T size={13} color={colors.textSoft}>🔁 {repeatLabel(series, ev.starts_at)} · la suivante s’affiche après celle-ci</T>
@@ -547,6 +564,7 @@ export default function EventScreen() {
       {/* Événement de groupe : où en est l'annonce (« Prévenir le groupe », validation de l'admin du groupe, 06.11). */}
       {canManage && published && !ev.public_link && ((ev.event_groups ?? []).length || ev.visibility === 'all') ? (
         <AnnounceStatusCard eventId={ev.id} groupIds={(ev.event_groups ?? []).map((g) => g.group_id)} vip={ev.visibility === 'all'}
+          names={data.groupNames || (ev.visibility === 'all' ? 'Membres Vendredi Party' : undefined)}
           announceOn={!!ev.announce_group} refreshKey={ev.updated_at} onChanged={reload} />
       ) : null}
       {invitesV2On && !canManage && published ? (
@@ -609,8 +627,10 @@ export default function EventScreen() {
       {canManage && published ? (
         <View style={st.orgZone}>
           <T muted size={12} weight="bold">ZONE ORGANISATEUR</T>
-          {ev.date_mode === 'fixed' ? (
+          {ev.date_mode === 'fixed' && ev.tickets_enabled ? (
             <Button label="📷 Scanner les billets" onPress={() => router.push(`/event/${ev.id}/scan`)} />
+          ) : ev.date_mode === 'fixed' && (ev.price_chf ?? 0) > 0 && ev.payment_mode === 'on_site' ? (
+            <Button label="Entrée : arrivées et paiements" variant="secondary" onPress={() => router.push(`/event/${ev.id}/scan`)} />
           ) : null}
           {barOn ? <BarEntry eventId={ev.id} zone="organizer" /> : null}
           {/* La base exige le droit de modifier pour annuler, sauf pour le créateur (campagne 2, lot A) : un co-organisateur
@@ -639,7 +659,7 @@ export default function EventScreen() {
       {!canManage && published && ev.date_mode === 'fixed' && (can('tickets.scan') || can('tickets.pay')) ? (
         <View style={st.orgZone}>
           <T muted size={12} weight="bold">ENTRÉE</T>
-          <Button label="📷 Scanner les billets" onPress={() => router.push(`/event/${ev.id}/scan`)} />
+          <Button label={ev.tickets_enabled ? '📷 Scanner les billets' : 'Entrée : arrivées et paiements'} onPress={() => router.push(`/event/${ev.id}/scan`)} />
         </View>
       ) : null}
       {/* Annulé : l'admin (events.manage_all) le rouvre ; son créateur ou un admin le supprime (base : 20261106200000). */}
@@ -654,7 +674,7 @@ export default function EventScreen() {
             onConfirm={async () => {
               const { error: failed } = await supabase.from('events').delete().eq('id', ev.id);
               if (failed) return setError(failed.message);
-              void coverDeleted(ev.id);
+              if (coversOn) void coverDeleted(ev.id);
               if (router.canGoBack()) router.back();
               else router.replace('/');
             }} />
@@ -666,7 +686,7 @@ export default function EventScreen() {
           confirmLabel="Oui, supprimer"
           onConfirm={async () => {
             await run(supabase.from('events').delete().eq('id', ev.id));
-            void coverDeleted(ev.id);
+            if (coversOn) void coverDeleted(ev.id);
             if (router.canGoBack()) router.back();
             else router.replace('/');
           }}

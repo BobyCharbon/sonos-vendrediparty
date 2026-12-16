@@ -27,7 +27,7 @@ class Resp:
 
 
 class FakeAccounts:
-    def __init__(self, perms=("ai.use", "events.create", "events.publish_direct")):
+    def __init__(self, perms=("ai.use", "events.create", "events.publish_direct", "polls.create")):
         self.perms, self.calls, self.in_vip = set(perms), [], True
 
     def _uid(self, token):
@@ -70,7 +70,7 @@ class FakeClient:
                                content=[SimpleNamespace(type="text", text=json.dumps(self.answer))])
 
 
-def make(tmp_path, answer=READY, perms=("ai.use", "events.create", "events.publish_direct")):
+def make(tmp_path, answer=READY, perms=("ai.use", "events.create", "events.publish_direct", "polls.create")):
     accounts = FakeAccounts(perms)
     client = FakeClient(answer)
     base = ai.Assistant(accounts, ai.UsageLog(tmp_path / "ai.json"), lambda: client, 3.0, ("CHF",))
@@ -490,3 +490,102 @@ def test_a_said_place_still_needs_its_full_address_and_says_how_to_skip_it(tmp_p
     d = a.draft("ok", ["Soirée chez moi samedi"], None)
     assert d["status"] == "needs_info"
     assert any("adresse complète" in q and "lieu à définir" in q for q in d["questions"])
+
+
+def drink_tags(accounts):
+    """La base a aussi l'étiquette « bar » (active en prod et sur la base de TEST, contrôle Apple du 16.12)."""
+    original = accounts._get
+
+    def _get(method, path, token, json=None, headers=None):
+        if path.startswith("/rest/v1/tags"):
+            accounts.calls.append((method, path, json))
+            return Resp(200, [{"id": "t-fondue", "name": "fondue"}, {"id": "t-bar", "name": "bar"}])
+        return original(method, path, token, json, headers)
+    accounts._get = _get
+
+
+def test_in_the_app_store_app_the_ai_never_offers_nor_keeps_a_drink_tag(tmp_path):
+    """Contrôle Apple du 16.12 (1.4.3) : comme le formulaire de l'app (fetchTaxonomy), l'IA de l'app App Store ne propose
+    ni ne rattache une étiquette à boisson (« #bar ») ; le site les garde."""
+    a, accounts, client = make(tmp_path, {**READY, "tags": ["bar", "fondue"]})
+    drink_tags(accounts)
+    d = a.draft("ok", ["Afterwork samedi à 19h"], None, store=True)
+    assert client.calls[0]["output_config"]["format"]["schema"]["properties"]["tags"]["items"]["enum"] == ["fondue"]
+    assert d["tags"] == ["fondue"]
+    # Brouillon renvoyé par l'app avec « bar » (réponse d'avant) : écarté à l'enregistrement, sans erreur.
+    a.save_draft("ok", {**READY, "tags": ["bar", "fondue"]}, None, store=True)
+    assert next(j for m, p, j in accounts.calls if p == "/rest/v1/event_tags") == [{"event_id": "e1", "tag_id": "t-fondue"}]
+    # Le site (et « Modifier avec l'IA », absent de l'app) gardent l'étiquette.
+    d = a.draft("ok", ["Afterwork samedi à 19h"], None)
+    assert "bar" in client.calls[1]["output_config"]["format"]["schema"]["properties"]["tags"]["items"]["enum"]
+    assert d["tags"] == ["bar", "fondue"]
+
+
+def test_in_the_app_store_app_a_drink_page_never_becomes_the_cover(tmp_path, monkeypatch):
+    """Comme l'image officielle (event_covers.official) : dans l'app App Store, l'image d'une page « à boisson » n'est
+    jamais reprise (capture, sinon affiche). Le site la garde."""
+    page = {"title": "Happy hour au port", "description": "Pintes à 5 CHF", "image": "https://exemple.ch/affiche.jpg"}
+    monkeypatch.setattr(ev.link_reader, "find_urls", lambda text: ["https://exemple.ch/soiree"])
+    monkeypatch.setattr(ev.link_reader, "read", lambda url: page)
+    monkeypatch.setattr(ev.link_reader, "as_prompt", lambda url, info, error=None: "page lue")
+    a, _, _ = make(tmp_path, {**READY, "title": "Soirée au port", "description": "On se retrouve au port."})
+    assert a._sources(["https://exemple.ch/soiree"], None, store=True)[1] == ""
+    assert a._sources(["https://exemple.ch/soiree"], None)[1] == "https://exemple.ch/affiche.jpg"
+    assert a.draft("ok", ["https://exemple.ch/soiree"], None, store=True)["cover_url"] == ""
+    assert a.draft("ok", ["https://exemple.ch/soiree"], None)["cover_url"] == "https://exemple.ch/affiche.jpg"
+    # Page neutre, mais l'événement compris par l'IA parle de boisson : pas d'image de page non plus.
+    page.update(title="Soirée au port", description="Concert")
+    a, _, _ = make(tmp_path, {**READY, "title": "Apéro au port"})
+    assert a.draft("ok", ["https://exemple.ch/soiree"], None, store=True)["cover_url"] == ""
+    assert a.draft("ok", ["https://exemple.ch/soiree"], None)["cover_url"] == "https://exemple.ch/affiche.jpg"
+
+
+class StoreSpy:
+    def __init__(self):
+        self.seen = []
+
+    def draft(self, token, turns, previous, images=None, store=False):
+        self.seen.append(("draft", store))
+        return {}
+
+    def save_draft(self, token, draft, place, store=False):
+        self.seen.append(("save", store))
+        return {}
+
+    def create(self, token, draft, place, store=False):
+        self.seen.append(("create", store))
+        return {}
+
+
+def test_the_routes_tell_the_assistant_when_the_app_store_app_asks(monkeypatch):
+    """Écrans natifs (« X-Party-Native: ios ») et vue web de l'app (« PartyStore ») : mode App Store ; le site : non."""
+    from fastapi.testclient import TestClient
+
+    from app import main
+    spy = StoreSpy()
+    monkeypatch.setattr(main, "event_assistant", spy)
+    client = TestClient(main.app)
+    native, store_ua = {"X-Party-Native": "ios"}, {"User-Agent": "Mozilla/5.0 (iPhone) PartyApp-iOS/1.0.0 PartyStore"}
+    assert client.post("/api/account/ai/event/draft", json={"token": "t", "turns": ["Afterwork"]}, headers=native).status_code == 200
+    client.post("/api/account/ai/event/draft/save", json={"token": "t", "draft": {}}, headers=native)
+    client.post("/api/account/ai/event/create", json={"token": "t", "draft": {}}, headers=store_ua)
+    client.post("/api/account/ai/event/draft", json={"token": "t", "turns": ["Afterwork"]})
+    assert spy.seen == [("draft", True), ("save", True), ("create", True), ("draft", False)]
+
+
+def test_without_the_right_to_create_polls_the_ai_never_proposes_nor_writes_one(tmp_path):
+    """Contrôle du 16.12 : Guest et Guest+ (comptes de démo d'Apple) n'ont pas « Créer des sondages » (polls.create) ; la
+    base refusait le mini-sondage proposé par l'IA (« le sondage … » n'a pas pu être ajouté). L'IA n'en propose plus, n'en
+    parle pas, et un brouillon venu de l'app qui en contient un ne l'écrit pas."""
+    guest_plus = ("ai.use", "events.create", "chat.write", "events.rsvp")
+    a, accounts, client = make(tmp_path, FONDUE, perms=guest_plus)
+    d = a.draft("ok", ["Fondue au Café de Collex samedi, avec un sondage sur le plat"], None)
+    assert d["polls"] == [] and ev.NO_POLLS in client.calls[0]["system"]
+    out = a.save_draft("ok", FONDUE, None)
+    assert out["problems"] == [] and not any(p.startswith("/rest/v1/polls") for _, p, _ in accounts.calls)
+    # Avec le droit (organisateur) : le sondage est proposé et écrit, comme avant.
+    a, accounts, client = make(tmp_path, FONDUE)
+    assert a.draft("ok", ["Fondue samedi, avec un sondage"], None)["polls"][0]["question"] == "Tu prends quoi ?"
+    assert ev.NO_POLLS not in client.calls[0]["system"]
+    a.save_draft("ok", FONDUE, None)
+    assert any(p.startswith("/rest/v1/polls") for _, p, _ in accounts.calls)

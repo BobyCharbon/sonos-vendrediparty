@@ -173,7 +173,8 @@ export default function Privacy() {
         .map((p) => p.replace('(Quiz, Méninges, Purify Test)', '(Quiz, Méninges)')
           .replace(' Bar de la soirée : 6 mois après sa fermeture.', '')
           .replace(' Pronos (réponses, confettis lancés, contestations, réactions) : jusqu’à la suppression du prono, de son groupe ou de son événement. Ton sac de confettis et son historique : jusqu’à la suppression de ton compte.', '')
-          .replace(', pronos et confettis,', ',')) }))
+          .replace(', pronos et confettis,', ',')
+          .replace(', et la dictée vocale dans Chrome (transcription de ta voix, seulement quand tu dictes)', '')) }))
     : BLOCKS;
   return (
     <Screen edges={[]}>

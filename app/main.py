@@ -2905,11 +2905,13 @@ def account_event_cover_deleted(body: CoverRef):
 
 
 @app.post("/api/account/ai/event/draft")
-def account_ai_event_draft(body: AiEventDraft):
-    """Ce que la personne a dit (description, puis ses réponses) → brouillon d'événement et questions de l'IA."""
+def account_ai_event_draft(body: AiEventDraft, request: Request):
+    """Ce que la personne a dit (description, puis ses réponses) → brouillon d'événement et questions de l'IA.
+    App App Store (écran natif, « X-Party-Native: ios ») : jamais d'étiquette ni d'image de page « à boisson » (1.4.3)."""
     if sum(len(t) for t in body.turns) > AI_EVENT_MAX_TEXT * AI_EVENT_MAX_TURNS:
         raise HTTPException(400, "Description trop longue")
-    return account_call(lambda: event_assistant.draft(body.token, body.turns, body.draft, images=body.images))
+    store = store_app.is_store(request)
+    return account_call(lambda: event_assistant.draft(body.token, body.turns, body.draft, images=body.images, store=store))
 
 
 class AiEventCreate(MemberToken):
@@ -2918,16 +2920,18 @@ class AiEventCreate(MemberToken):
 
 
 @app.post("/api/account/ai/event/create")
-def account_ai_event_create(body: AiEventCreate):
+def account_ai_event_create(body: AiEventCreate, request: Request):
     """Brouillon confirmé dans l'app (compte à rebours de 5 s) → événement publié ou proposé."""
-    return account_call(lambda: event_assistant.create(body.token, body.draft, body.place))
+    store = store_app.is_store(request)
+    return account_call(lambda: event_assistant.create(body.token, body.draft, body.place, store=store))
 
 
 @app.post("/api/account/ai/event/draft/save")
-def account_ai_event_draft_save(body: AiEventCreate):
+def account_ai_event_draft_save(body: AiEventCreate, request: Request):
     """Étape 1 « La soirée » confirmée (« Oui, continuer ») → événement en brouillon, sans invité ; l'app ouvre ensuite
     l'étape 2 « Les invités » (/events/event/<id>/invite), où la personne invite elle-même puis publie."""
-    return account_call(lambda: event_assistant.save_draft(body.token, body.draft, body.place))
+    store = store_app.is_store(request)
+    return account_call(lambda: event_assistant.save_draft(body.token, body.draft, body.place, store=store))
 
 
 EVENT_ID = r"^[0-9a-f-]{36}$"

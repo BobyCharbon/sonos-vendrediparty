@@ -8,9 +8,12 @@ export const APNS_TOKEN = /^apns:([0-9a-f]{64,200})$/;
 /** App VendrediParty de l'App Store ET Party BETA, sa copie exacte (décision de l'admin du 27.11). */
 const STORE_TOPICS = new Set(['ch.bobycharbon.party', 'ch.bobycharbon.party.beta']);
 
-/** Aucune notification du bar à l'app (refus Apple 1.4.3, 25.11 : le bar n'existe pas dans l'app) ; le Web Push les garde. */
+/** Fonctions absentes de l'app (et de la BETA) : bar (refus Apple 1.4.3, 25.11), Zicou (pet_*), Pronos (prono_*), Agenda
+ *  (booking_*), Souvenirs (souvenirs_revealed, souvenir_reported) ; contrôle Apple du 16.12. Même liste que la cloche
+ *  (STORE_HIDDEN_KINDS, web/events/src/lib/activityBadge.ts). Le Web Push les garde. */
+const STORE_HIDDEN_KIND = /^(?:bar_|pet_|prono_|booking_|souvenir)/;
 export function storeAppSkips(topic: string, kind: string): boolean {
-  return STORE_TOPICS.has(topic) && kind.startsWith('bar_');
+  return STORE_TOPICS.has(topic) && STORE_HIDDEN_KIND.test(kind);
 }
 /** Mots de boisson, d'ivresse ou de drogue : EXACTEMENT DRINK_RE d'app/store_app.py (test tests/test_store_app.py). */
 const DRINK_PY = String.raw`gorg[ée]es?|\bboire\b|\bboi[st]\b|\bboivent\b|\bbuvez\b|\bbu\b|\bshots?\b|alcool|bi[èe]res?\b|\bvins?\b|vodka|tequila|whisky|\brhums?\b|\bgin\b|\btourn[ée]es?\b|\bcuites?\b|\bivres?\b|ivresse|bourr[ée]e?s?\b|gueule de bois|ap[ée]ro|cocktail|champagne|mojito|ca[iï]pirinha|sangria|spritz|pastis|j[äa]germeister|liqueur|\bbars?\b|\bverres?\b|drogue|cannabis|coca[iï]ne|\bjoint\b|ecstasy|mdma|\blsd\b|cigarette|nicotine|\bvomi|tchin|\bbeer\b|bouteilles?\b|ap[ée]ritif|arros[ée]|pot de d[ée]part|buvette|\bboirai|cuv[ée]e|vigneron|vendange|viticole|vignoble|c[ée]page|absinthe|tabac|casino|poker|blackjack|cidre|\bkir\b|kirsch|cognac|calvados|armagnac|grappa|\bsak[ée]\b|prosecco|\bcava\b|guinness|eau-de-vie|eaux-de-vie|damassine|fendant|chasselas|merlot|pinot|chouchen|soju|baijiu|limoncello|ouzo|campari|aperol|cacha[çc]a|bourbon|cervoise|[ée]thanol|porto\b|bordeaux|bourgogne|beaujolais|chardonnay|sauvignon|riesling|lambrusco|chianti|rioja|brasserie|brasseur|houblon|malt\b|distill|spiritueux|digestif|\braki\b|mezcal|chartreuse|fernet|pimm|\bkvas\b|barolo|gamay|syrah|cornalin|humagne|d[ée]zaley|\bperlan\b|johannisberg|arvine|perdrix|amaretto|poire williams|ros[ée] de provence|gin-tonic|trafiquant|narcos|escobar|\bweeds\b|breaking bad|trainspotting|\bcoke\b|h[ée]ro[iï]ne\b|\bcrack\b|opium|dealer|happy hour|after-?work|\bpintes?\b|oktoberfest|ti-?punch|binouze|pub crawl|margarita|\bshooters?\b|\bricard\b|heineken|chicha|narguil[ée]|\bvapot|\bvape\b|\bpuffs?\b|\bj[äa]ger\b|\bpils\b|\bipa\b|verknipt|asbak|pi[ñn]a[ -]?colada|mescal|\bcalvas?\b|sizzurp|\bteuchis?\b|\boinjs?\b|\bcokeurs?\b|\bcokeuses?\b|\bgitanes\b|\bgauloises\b|\bmarlboros?\b|🍻|🍺|🥃|🍸|🍹|🍷|🍾|🥂`;

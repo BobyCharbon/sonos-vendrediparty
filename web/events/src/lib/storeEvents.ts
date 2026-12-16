@@ -44,7 +44,8 @@ export const STORE_EVENT_EXTRA = ', polls(question, poll_options(label)), bring_
 
 export function drinkyEvent(e: EventListItem & StoreFields): boolean {
   // Adresse comprise (« Rue de la Brasserie ») ; texte ramené en NFC (« apéro » écrit en lettres décomposées) : contrôle Apple tour 7.
-  const texts = [e.title, e.description, e.location_name, e.location_address,
+  const texts = [e.title, e.description, e.location_name, e.location_address, e.payment_info,
+    (e as { chat_description?: string | null }).chat_description,
     ...(e.polls ?? []).flatMap((p) => [p.question, ...(p.poll_options ?? []).map((o) => o.label)]),
     ...(e.bring_items ?? []).map((b) => b.label)];
   return texts.some((t) => !!t && DRINK_RE.test(t.normalize('NFC')));

@@ -65,7 +65,7 @@ export function TicketsManager({ eventId, enabled, canToggle, onToggled, refresh
       {canToggle ? (
         <ToggleRow
           disabled={busy === 'toggle'}
-          label="Billets QR"
+          label="Billets à scanner à l’entrée"
           hint={enabled ? 'Remets son billet à chaque présent : il voit alors son QR (et peut l’ajouter à Apple Wallet).'
             : 'Éteint : personne n’a de QR. Allume-le pour remettre des billets à scanner à l’entrée.'}
           value={enabled}

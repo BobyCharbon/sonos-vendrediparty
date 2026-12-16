@@ -48,7 +48,8 @@ export function DateTimeField({ label, value, onChangeText, hint, optional, min 
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 20 }}>
         <T muted size={13} weight="medium">{label}</T>
         {optional && value ? (
-          <Pressable accessibilityRole="button" accessibilityLabel={`Effacer : ${label}`} onPress={() => onChangeText('')} hitSlop={12}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Effacer : ${label}`} onPress={() => onChangeText('')} hitSlop={12}
+            style={{ minHeight: 44, minWidth: 44, alignItems: 'flex-end', justifyContent: 'center' }}>
             <T size={13} weight="semibold" color={colors.accent}>✕ Effacer</T>
           </Pressable>
         ) : null}

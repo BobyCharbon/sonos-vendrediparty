@@ -14,6 +14,18 @@ export function formatShort(iso: string | null | undefined): string {
   return `${cap(dayFmt.format(d))} · ${timeFmt.format(d)}`;
 }
 
+const dayKeyFmt = new Intl.DateTimeFormat('fr-CH', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' });
+/** Fin d'un événement en milieu de phrase (16.12) : « jusqu'à 23:00 » le même jour, « jusqu'à minuit » à 00:00 le
+ * lendemain, sinon « jusqu'au mer. 6 janv. · 02:00 » (minuscule, jamais « jusqu'à Mer. … · 00:00 »). */
+export function formatUntil(start: string, end: string): string {
+  const s = new Date(start);
+  const e = new Date(end);
+  const time = timeFmt.format(e);
+  if (dayKeyFmt.format(s) === dayKeyFmt.format(e)) return `jusqu’à ${time}`;
+  if (time === '00:00' && dayKeyFmt.format(new Date(s.getTime() + 86_400_000)) === dayKeyFmt.format(e)) return 'jusqu’à minuit';
+  return `jusqu’au ${formatShort(end).toLowerCase()}`;
+}
+
 /** « Vendredi 6 novembre » */
 export function formatLongDay(iso: string): string {
   return cap(longDayFmt.format(new Date(iso)));

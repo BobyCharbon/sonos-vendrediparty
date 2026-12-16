@@ -10,7 +10,7 @@ import { useQuery } from '@/lib/data';
 import { formatShort } from '@/lib/format';
 import {
   UNLIMITED_SEATS, copyText, createInvite, inviteLinkUrl, inviteMessage, invitePeople, openMessages, openWhatsApp, ruleSentence, shareInvite,
-  type GuestList,
+  unlimited, type GuestList, type SentLink,
 } from '@/lib/invites';
 import { pressTransition } from '@/lib/motion';
 import { supabase } from '@/lib/supabase';
@@ -25,6 +25,18 @@ type Group = { id: string; name: string; created_by: string | null; system_key: 
 
 const MAX_PLACES = 50;
 const RESULTS_SHOWN = 12;
+/** Réglage changé (nom, places) : le lien « Plusieurs » se prépare après une courte pause de saisie. */
+const PREPARE_AFTER_MS = 700;
+type How = 'share' | 'whatsapp' | 'sms' | 'copy' | 'qr';
+const HOW_LABEL: Record<How, string> = { share: 'Partager le lien…', whatsapp: 'WhatsApp', sms: 'Messages', copy: 'Copier', qr: 'QR code' };
+
+/** Un lien « Plusieurs » à moi, jamais ouvert, aux mêmes réglages : repris tel quel (« le même lien, jamais un nouveau »),
+ * plutôt qu'un lien de plus dans « Liens envoyés » à chaque ouverture de la feuille. */
+function reusableLink(links: SentLink[], me: string, guest: boolean, places: number, label: string): SentLink | null {
+  const name = label.trim() || null;
+  return links.find((l) => (guest || l.created_by_id === me) && l.state === 'pending' && l.uses === 0 && l.max_uses > 1
+    && (l.label?.trim() || null) === name && (places === UNLIMITED_SEATS ? unlimited(l.max_uses) : l.max_uses === places)) ?? null;
+}
 
 /**
  * Feuille « Inviter » (bêta invites_v2, maquette A) : en haut le lien prêt à partager (feuille de partage du téléphone,
@@ -45,7 +57,10 @@ export function InviteSheet({ visible, event, me, list, onClose, onInvited, head
   // Sans limite par défaut (retour de l'admin, 11.11) ; − / + pour choisir un nombre de places.
   const [places, setPlaces] = useState(UNLIMITED_SEATS);
   const [label, setLabel] = useState('');
-  const [link, setLink] = useState<string | null>(null);
+  // Le lien prêt et les réglages pour lesquels il a été créé : un réglage changé, ce n'est plus le bon lien.
+  const [ready, setReady] = useState<{ url: string; key: string } | null>(null);
+  const settings = `${mode}|${mode === 'one' ? 1 : places}|${label.trim()}`;
+  const link = ready?.key === settings ? ready.url : null;
   const [qr, setQr] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -56,8 +71,8 @@ export function InviteSheet({ visible, event, me, list, onClose, onInvited, head
     setErrorAt(at);
     setError(dbMessage(message, message));
   };
-  // Double toucher : un seul lien créé, une seule invitation envoyée.
-  const creating = useRef(false);
+  // Double toucher : un seul lien créé, une seule invitation envoyée (le lien en cours de création est attendu).
+  const creating = useRef<{ key: string; made: Promise<string | null> } | null>(null);
   const inviting = useRef(false);
   const [note, setNote] = useState<string | null>(null);
   const [search, setSearch] = useState('');
@@ -94,44 +109,83 @@ export function InviteSheet({ visible, event, me, list, onClose, onInvited, head
   const host = me.display_name.trim() || 'Moi';
   const when = event.starts_at ? formatShort(event.starts_at).toLowerCase() : null;
   const message = (url: string) => inviteMessage({ name: mode === 'one' ? label : null, host, title: event.title, when, url });
-  const reset = () => setLink(null);  // un réglage change : le prochain envoi crée un nouveau lien
+  const reset = () => setReady(null);  // « Nouveau lien » : le prochain envoi en crée un autre, même aux mêmes réglages
 
-  /** Le lien se crée au premier envoi, avec les réglages choisis (jamais de bouton « Créer un lien »). */
-  async function ensureLink(): Promise<string | null> {
-    if (link) return link;
-    if (creating.current) return null;
-    creating.current = true;
-    setBusy(true);
-    setError(null);
-    try {
-      // Valable jusqu'à la fin de l'événement (la base suit sa date) ; l'organisateur peut l'arrêter à tout moment.
-      // Un nom pour chaque lien, « Plusieurs » compris (« Groupe foot ») : on sait à qui on l'a donné (11.11).
-      const made = await createInvite(event.id, mode === 'one' ? 1 : places, null, label.trim() || null);
-      const url = inviteLinkUrl(made.token);
-      setLink(url);
+  /** Le lien des réglages choisis (jamais de bouton « Créer un lien ») : créé une fois, le même attendu par tous.
+   * background : préparé d'avance (ouverture, réglage changé) ; un échec n'y est pas affiché, le toucher réessaiera. */
+  function ensureLink(background = false): Promise<string | null> {
+    if (link) return Promise.resolve(link);
+    const key = settings;
+    if (creating.current?.key === key) return creating.current.made;
+    if (!background) {
+      setBusy(true);
+      setError(null);
+    }
+    // Valable jusqu'au lendemain de l'événement (la base suit sa date) ; l'organisateur peut l'arrêter à tout moment.
+    // Un nom pour chaque lien, « Plusieurs » compris (« Groupe foot ») : on sait à qui on l'a donné (11.11).
+    const made = createInvite(event.id, mode === 'one' ? 1 : places, null, label.trim() || null).then((r) => {
+      const url = inviteLinkUrl(r.token);
+      fresh.current = false;
+      setReady({ url, key });
       onInvited();
       return url;
-    } catch (e) {
-      fail('link', e);
+    }, (e: unknown) => {
+      if (!background) fail('link', e);
       return null;
-    } finally {
-      creating.current = false;
-      setBusy(false);
-    }
+    }).finally(() => {
+      if (creating.current?.key === key) creating.current = null;
+      if (!background) setBusy(false);
+    });
+    creating.current = { key, made };
+    return made;
   }
 
-  async function send(how: 'share' | 'whatsapp' | 'sms' | 'copy' | 'qr') {
-    const url = await ensureLink();
-    if (!url) return;
-    const text = message(url);
-    if (how === 'whatsapp') openWhatsApp(text);
-    else if (how === 'sms') openMessages(text);
-    else if (how === 'qr') setQr(true);
-    else if (how === 'copy') setNote((await copyText(url)) ? 'Lien copié' : 'Copie impossible : touche le lien pour le sélectionner');
-    else {
-      const done = await shareInvite(text, url, event.title);
-      if (done === 'copied') setNote('Message copié : colle-le où tu veux');
+  // Le lien « Plusieurs » (réglage par défaut) est prêt AVANT le toucher : Safari et l'app iPhone refusent le partage,
+  // la copie et l'ouverture de WhatsApp / Messages après une attente du réseau (contrôle Apple du 16.12 : le premier
+  // toucher de « Partager le lien… » restait sans effet). Repris s'il existe déjà ; « Une personne » : au toucher.
+  const links = useRef(list.links);
+  links.current = list.links;
+  const fresh = useRef(false);  // « Nouveau lien (pour quelqu'un d'autre) » : jamais le lien repris
+  useEffect(() => {
+    if (!visible || mode !== 'several' || link) return undefined;
+    const again = fresh.current ? null : reusableLink(links.current, me.id, guest, places, label);
+    if (again) {
+      setReady({ url: inviteLinkUrl(again.token), key: settings });
+      return undefined;
     }
+    const timer = setTimeout(() => { void ensureLink(true); }, label.trim() || places !== UNLIMITED_SEATS ? PREPARE_AFTER_MS : 0);
+    return () => clearTimeout(timer);
+  }, [visible, settings, link]);  // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** Toujours dans le toucher quand le lien est prêt (aucune attente avant le partage). */
+  function act(how: How, url: string): Promise<boolean> | boolean {
+    const text = message(url);
+    if (how === 'whatsapp') { openWhatsApp(text); return true; }
+    if (how === 'sms') { openMessages(text); return true; }
+    if (how === 'qr') { setQr(true); return true; }
+    if (how === 'copy') {
+      return copyText(url).then((ok) => { if (ok) setNote('Lien copié'); return ok; });
+    }
+    return shareInvite(text, url, event.title).then((done) => {
+      if (done === 'copied') setNote('Message copié : colle-le où tu veux');
+      return done !== 'failed';
+    });
+  }
+
+  function send(how: How) {
+    if (link) {
+      void Promise.resolve(act(how, link)).then((ok) => {
+        if (!ok) setNote(how === 'copy' ? 'Copie impossible : touche le lien pour le sélectionner' : 'Partage impossible : essaie « Copier » ou WhatsApp');
+      });
+      return;
+    }
+    // Lien pas encore prêt (« Une personne », réseau lent) : il se crée, puis on essaie ; hors du toucher, le téléphone
+    // peut refuser : jamais un bouton muet, on dit de toucher encore (le lien est prêt, le même servira).
+    void ensureLink().then(async (url) => {
+      if (!url) return;
+      const done = how === 'qr' || how === 'share' || how === 'copy' ? await act(how, url) : false;
+      if (!done) setNote(`Lien prêt : touche encore « ${HOW_LABEL[how]} »`);
+    });
   }
 
   // Ajouter des gens de Party : déjà invités signalés, membres du groupe Vendredi Party aussi.
@@ -185,7 +239,7 @@ export function InviteSheet({ visible, event, me, list, onClose, onInvited, head
           <View style={st.head}>
             <View style={{ flex: 1 }}>
               <T weight="bold" size={20} numberOfLines={1}>Inviter</T>
-              <T muted size={13} numberOfLines={1}>À {event.title}, et seulement à cet événement.</T>
+              <T muted size={13} numberOfLines={2}>À {event.title}, et seulement à cet événement.</T>
             </View>
             <SheetClose onPress={onClose} />
           </View>
@@ -212,7 +266,7 @@ export function InviteSheet({ visible, event, me, list, onClose, onInvited, head
                 <View style={{ gap: 4 }}>
                   <Input accessibilityLabel="Nom du lien (facultatif)" placeholder="Nom du lien, ex. Groupe foot (facultatif)" value={label} maxLength={40}
                     onChangeText={(v) => { setLabel(v); reset(); }} autoCapitalize="sentences" />
-                  <T muted size={12}>Pour savoir à qui tu l’as donné. Visible par toi et les organisateurs.</T>
+                  <T muted size={12}>Pour savoir à qui tu l’as donné. Il s’affiche aussi sur l’invitation.</T>
                 </View>
                 <View style={st.stepperRow}>
                   <View style={{ flex: 1 }}>
@@ -223,7 +277,7 @@ export function InviteSheet({ visible, event, me, list, onClose, onInvited, head
                 </View>
                 </View>
               )}
-              <T muted size={12}>Valable jusqu’à la fin de l’événement. Tu peux le recopier ou l’arrêter à tout moment dans {guest ? '« Mes liens »' : 'la liste des invités'}.</T>
+              <T muted size={12}>Valable jusqu’au lendemain de l’événement. Tu peux le recopier ou l’arrêter à tout moment dans {guest ? '« Mes liens »' : 'la liste des invités'}.</T>
               {guest && !list.public ? (
                 <T size={12} weight="semibold" color={colors.coralSoft}>Chaque personne que tu invites attend l’accord de l’organisateur avant de voir l’événement.</T>
               ) : null}
@@ -242,14 +296,14 @@ export function InviteSheet({ visible, event, me, list, onClose, onInvited, head
                 ))}
               </View>
               {errorAt === 'link' ? <ErrorText error={error} /> : null}
-              {link ? <Button small variant="ghost" label="Nouveau lien (pour quelqu’un d’autre)" onPress={() => { reset(); setLabel(''); }} /> : null}
+              {link ? <Button small variant="ghost" label="Nouveau lien (pour quelqu’un d’autre)" onPress={() => { fresh.current = true; reset(); setLabel(''); }} /> : null}
             </View>
 
             {/* 2. Des gens de Party, même hors du groupe, ou un groupe (organisateurs seulement) */}
             {guest ? null : <>
             <View style={{ gap: 10 }}>
               <T weight="bold" size={17}>Ajouter des gens de Party</T>
-              <Input accessibilityLabel="Chercher une personne ou un groupe" placeholder="🔍 Un prénom, un surnom, un groupe…" value={search} onChangeText={setSearch} />
+              <Input accessibilityLabel="Chercher une personne ou un groupe" placeholder="🔍 Un surnom ou un groupe…" value={search} onChangeText={setSearch} />
               {picked ? (
                 <View style={st.chips}>
                   {groups.map((g) => <PickedChip key={g.id} label={`👥 ${g.name}`} onRemove={() => setGroups(groups.filter((x) => x.id !== g.id))} />)}

@@ -236,7 +236,7 @@ export function MiniProfileSheet({ userId, onClose }: { userId: string; onClose:
                   </Pressable>
                 </View>
                 {confirmBlock ? (
-                  <Text style={[st.note, { marginTop: 0 }]}>{first} ne pourra plus t’écrire, te citer ni t’inviter ; {first} n’en est pas prévenu·e.</Text>
+                  <Text style={[st.note, { marginTop: 0 }]}>{name || first} ne pourra plus t’écrire, te citer ni t’inviter ; {name || first} n’en est pas prévenu·e. Les modérateurs sont prévenus.</Text>
                 ) : null}
               </>
             ) : null}

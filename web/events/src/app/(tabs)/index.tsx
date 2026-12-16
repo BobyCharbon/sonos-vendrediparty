@@ -259,7 +259,7 @@ export default function Home() {
           </Pressable>
         ) : null}
 
-        {!can('events.view') ? (
+        {!can('events.view') && data && visible.length === 0 && !search.trim() ? (
           <SignedIn note={storeApp ? 'Tu vois ici les événements publics et ceux où on t’invite.' : 'Tu vois ici les événements publics et ceux où on t’invite. Les jeux et la musique sont ouverts avec ton compte.'} />
         ) : null}
 

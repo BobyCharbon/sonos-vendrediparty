@@ -96,7 +96,7 @@ def test_validate_confirms_then_subscribes_the_agenda_to_my_voted_dates(browser,
     try:
         valider = page.get_by_role('button', name='Valider mes dates', exact=True)
         pw.expect(valider).to_be_disabled(timeout=15000)  # rien voté : on dit quoi faire
-        pw.expect(page.get_by_text('Réponds Oui, Si besoin ou Non pour chaque date, puis valide.')).to_be_visible()
+        pw.expect(page.get_by_text('Réponds Oui, Si besoin ou Non pour chaque date, puis valide', exact=False)).to_be_visible()
         _vote_yes(page, pw, 3)  # la date passée n'ira pas dans l'agenda
         valider.click()
         pw.expect(page.get_by_text('C’est validé !', exact=True)).to_be_visible()

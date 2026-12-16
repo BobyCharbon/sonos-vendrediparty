@@ -130,7 +130,7 @@ export function AudiencePicker({ value, onChange, groups, people, meId, allGroup
       <T muted size={13}>Qui est invité ?</T>
       <View style={s.wrap} accessibilityRole="radiogroup" accessibilityLabel="Qui est invité">
         <Chip label="Sur invitation" selected={value.audience === 'invite'} onPress={() => set({ audience: 'invite' })} />
-        <Chip label="Publique + lien" selected={value.audience === 'public'} onPress={() => set({ audience: 'public' })} />
+        <Chip label="Public + lien" selected={value.audience === 'public'} onPress={() => set({ audience: 'public' })} />
       </View>
       {value.audience === 'public' ? (
         <T muted size={13}>Tous les comptes Party le voient, même les tout nouveaux, ainsi que toute personne qui a le lien : elle voit l’essentiel et peut répondre après connexion par SMS. Un événement public ne prévient personne : partage le lien.</T>
@@ -142,8 +142,9 @@ export function AudiencePicker({ value, onChange, groups, people, meId, allGroup
             selected={value.vip}
             onPress={() => set({ vip: !value.vip })}
           />
-          <T muted size={13}>Tous les Membres VIP et au-dessus. Ajoute d’autres groupes ou des personnes en plus si tu veux.</T>
-          </>) : <T muted size={13}>Choisis un de tes groupes ou des personnes.</T>}
+          <T muted size={13}>{invitesV2On ? 'Tous les Membres VIP et au-dessus. Ajoute d’autres groupes en plus si tu veux.'
+            : 'Tous les Membres VIP et au-dessus. Ajoute d’autres groupes ou des personnes en plus si tu veux.'}</T>
+          </>) : <T muted size={13}>{invitesV2On ? 'Choisis un ou plusieurs de tes groupes.' : 'Choisis un de tes groupes ou des personnes.'}</T>}
           {choosable.length ? (
             <View style={s.wrap}>
               {choosable.map((g) => (

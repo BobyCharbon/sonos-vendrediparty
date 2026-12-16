@@ -161,7 +161,7 @@ export function inviteLinkUrl(token: string): string {
 
 /** Le message prêt à envoyer (le lien seul suffit : l'aperçu montre l'événement). */
 export function inviteMessage(opts: { name?: string | null; host: string; title: string; when: string | null; url: string; nudge?: boolean }): string {
-  const hello = opts.name?.trim() ? `Hello ${opts.name.trim()} !` : 'Hello !';
+  const hello = opts.name?.trim() ? `Salut ${opts.name.trim()} !` : 'Salut !';
   const what = `« ${opts.title} »${opts.when ? `, ${opts.when}` : ''}`;
   const body = opts.nudge ? `Petit rappel : tu viens à ${what} ?` : `${opts.host} t’invite à ${what}.`;
   return `${hello} ${body} Réponds ici, sans app : ${opts.url}`;

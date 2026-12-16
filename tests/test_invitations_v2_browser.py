@@ -147,7 +147,7 @@ def test_organizer_sees_who_comes_filters_nudges_and_invites(browser, v2_origin)
         card = open_event(page, v2_origin)
         # Vue d'ensemble : la règle, les compteurs, qui a invité qui, les liens envoyés.
         pw.expect(card.get_by_text('Vendredi Party + 4 invités', exact=True)).to_be_visible()
-        for label in ('3 Viennent', '2 Peut-être', '1 Absents', '2 Pas répondu', '1 Lien pas ouvert'):
+        for label in ('3 Présents', '2 Peut-être', '1 Absents', '2 Pas répondu', '1 Lien pas ouvert'):
             pw.expect(card.get_by_role('tab', name=label)).to_be_visible()
         pw.expect(card.get_by_text('Ajouté par toi', exact=True)).to_be_visible()
         pw.expect(card.get_by_text('Par le lien « Léa » · de toi', exact=True)).to_be_visible()
@@ -185,18 +185,19 @@ def test_organizer_sees_who_comes_filters_nudges_and_invites(browser, v2_origin)
         shot(page, '03-organisateur-feuille-inviter')
         sheet.get_by_role('tab', name='Une personne').click()
         sheet.get_by_label('Pour qui ? (facultatif)').fill('Léa')
-        pw.expect(sheet.get_by_text('Hello Léa !', exact=False)).to_be_visible()
+        pw.expect(sheet.get_by_text('Salut Léa !', exact=False)).to_be_visible()
         sheet.get_by_role('button', name='Copier').click()
         pw.expect(sheet.get_by_text('✓ Lien prêt', exact=False)).to_be_visible(timeout=5000)
+        # Le lien « Plusieurs » se prépare à l'ouverture (partage dans le toucher, 16.12) ; celui de Léa au toucher.
         created = [c for c in calls if c[0] == 'create_event_invite']
-        assert created == [('create_event_invite', {'e': EVENT, 'places': 1, 'until': None, 'label': 'Léa'})]
+        assert created[-1] == ('create_event_invite', {'e': EVENT, 'places': 1, 'until': None, 'label': 'Léa'})
         shot(page, '04-organisateur-lien-une-personne')
         # Pour plusieurs (retour de l'admin du 11.11) : sans limite par défaut, jusqu'à la fin de l'événement, sans durée
         # à choisir ; − / + pour un nombre de places, + au-delà de 50 revient à ∞. QR code.
         sheet.get_by_role('tab', name='Plusieurs').click()
         pw.expect(sheet.get_by_label('Sans limite', exact=True).first).to_be_visible()
         pw.expect(sheet.get_by_text('Sans limite : tous ceux qui ont le lien peuvent répondre.', exact=True)).to_be_visible()
-        pw.expect(sheet.get_by_text('Valable jusqu’à la fin de l’événement', exact=False)).to_be_visible()
+        pw.expect(sheet.get_by_text('Valable jusqu’au lendemain de l’événement', exact=False)).to_be_visible()
         shot(page, '04b-organisateur-lien-plusieurs-sans-limite')
         assert sheet.get_by_role('radio', name='7 jours').count() == 0 and sheet.get_by_role('radio', name='3 jours').count() == 0
         sheet.get_by_role('button', name='Une place de moins').click()

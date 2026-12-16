@@ -199,7 +199,7 @@ export function InviteStep({ eventId, preset }: { eventId: string; preset: Prese
         <ErrorText error={error} />
       </Card>
 
-      <Button variant="ghost" small label="Ouvrir l’événement (finir à la main)" disabled={busy} onPress={openEvent} />
+      <Button variant="ghost" small label="Plus tard : ouvrir la fiche sans publier" disabled={busy} onPress={openEvent} />
     </Screen>
   );
 }

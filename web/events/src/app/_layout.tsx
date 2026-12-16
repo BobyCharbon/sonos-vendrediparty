@@ -232,6 +232,7 @@ function Gate() {
         <Stack.Screen name="group/[id]/right" options={{ title: 'Qui peut…' }} />
         <Stack.Screen name="group/[id]/invite" options={{ title: 'Inviter' }} />
         {/* Agenda (17.11, maquettes A validées) : semaine, jour, mois ; calendriers ; partage ; qui est libre ; liens ; demandes. */}
+        <Stack.Protected guard={agendaOn}>
         <Stack.Screen name="agenda/index" options={{ headerShown: false, title: 'Agenda' }} />
         <Stack.Screen name="agenda/item" options={{ headerShown: false, title: 'Rendez-vous', presentation: 'modal' }} />
         <Stack.Screen name="agenda/calendars" options={{ headerShown: false, title: 'Calendriers' }} />
@@ -243,6 +244,14 @@ function Gate() {
         <Stack.Screen name="agenda/links/[id]" options={{ headerShown: false, title: 'Lien de dispo' }} />
         <Stack.Screen name="agenda/requests/index" options={{ headerShown: false, title: 'Demandes reçues' }} />
         <Stack.Screen name="agenda/requests/[id]" options={{ headerShown: false, title: 'Demande reçue' }} />
+        </Stack.Protected>
+        <Stack.Protected guard={pronosOn}>
+          <Stack.Screen name="pronos" />
+          <Stack.Screen name="prono-sac" />
+          <Stack.Screen name="prono/new" />
+          <Stack.Screen name="prono/[id]" />
+          <Stack.Screen name="group/[id]/pronos" />
+        </Stack.Protected>
         <Stack.Screen name="chats/index" options={{ title: 'Discussions', headerShown: !inPartyShell() }} />
         <Stack.Screen name="chats/[id]" options={{ title: 'Discussion' }} />
         <Stack.Screen name="chats/requests" options={{ headerShown: false, title: 'Demandes' }} />
@@ -280,6 +289,9 @@ function Gate() {
       <Stack.Screen name="group-invite/[token]" options={{ title: 'Invitation' }} />
       {/* Lien personnel d'invitation dans Party (« X t'invite sur Party ») : lisible avant connexion. */}
       <Stack.Screen name="join/[token]" options={{ title: 'Invitation' }} />
+      <Stack.Protected guard={pronosOn}>
+        <Stack.Screen name="prono-invite/[token]" />
+      </Stack.Protected>
       <Stack.Screen name="privacy" options={{ title: 'Confidentialité' }} />
       {/* Conditions d'utilisation : lisibles par tous, même sans compte (Apple 1.2, Google UGC). */}
       <Stack.Screen name="terms" options={{ title: 'Conditions d’utilisation' }} />

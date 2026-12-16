@@ -9,7 +9,7 @@ import { Badge, Button, Card, Loading, Screen, s, T, Title } from '@/components/
 import { useAuth } from '@/lib/auth';
 import { SUPPORT_EMAIL } from '@/lib/contact';
 import { useQuery } from '@/lib/data';
-import { safeHref } from '@/lib/links';
+import { mapsHref } from '@/lib/links';
 import { type ReportTarget } from '@/lib/moderation';
 import { formatLongDay, formatShort, formatTime, plural, relativeDay } from '@/lib/format';
 import { hasCompleteIdentity } from '@/lib/profile';
@@ -18,6 +18,7 @@ import { supabase } from '@/lib/supabase';
 import { chf } from '@/lib/tickets';
 import { colors } from '@/lib/theme';
 import type { EventRow, Profile, Rsvp } from '@/lib/types';
+import { discoverLabel } from '@/lib/installPrompt';
 import { openInParty } from '@/lib/partyShell';
 import { storeApp } from '@/lib/features';
 import { drinkyEvent } from '@/lib/storeEvents';
@@ -101,7 +102,7 @@ export default function PublicEventScreen() {
             <T muted>{validId ? 'Cet événement n’existe plus ou n’est plus partagé publiquement.' : 'Ce lien n’est pas complet. Copie-le en entier depuis le message reçu.'}</T>
           </>
         )}
-        <Button label="Découvrir Party" variant="secondary" onPress={() => openInParty('/')} />
+        <Button label={discoverLabel()} variant="secondary" onPress={() => openInParty('/')} />
       </Screen>
     );
   }
@@ -114,13 +115,13 @@ export default function PublicEventScreen() {
         <Stack.Screen options={{ title: '' }} />
         <Title>Lien indisponible</Title>
         <T muted>Cet événement n’est pas disponible dans l’app.</T>
-        <Button label="Découvrir Party" variant="secondary" onPress={() => openInParty('/')} />
+        <Button label={discoverLabel()} variant="secondary" onPress={() => openInParty('/')} />
       </Screen>
     );
   }
 
   const ev = data;
-  const mapsUrl = safeHref(ev.location_url) ?? (ev.location_address || ev.location_name ? `https://maps.apple.com/?q=${encodeURIComponent(ev.location_address ?? ev.location_name!)}` : null);
+  const mapsUrl = mapsHref(ev.location_url, ev.location_address);
   const poll = ev.date_mode === 'poll';
   const closed = ev.status !== 'published' || rsvpClosed(ev);
   const voters = ev.voters ?? 0;

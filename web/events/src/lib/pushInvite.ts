@@ -4,7 +4,7 @@
  * propose, dans le module Événements seulement (pas dans Musique ni Jeux). iPhone : la demande système n'est permise
  * qu'en app web installée et sur un toucher : la fenêtre a donc son bouton « Activer ».
  */
-import { insideInstalledApp } from './installPrompt';
+import { insideInstalledApp, insideIosApp } from './installPrompt';
 
 const KEY = 'vp_push_invite';
 export const LATER_DAYS = 7;
@@ -58,6 +58,7 @@ export function shouldInvite(s: Situation): boolean {
 }
 
 function nativeApp(): boolean {
+  if (insideIosApp()) return true;  // app iPhone : jamais l'invitation aux notifications de la webapp
   const has = (w: Window | null | undefined) => !!(w as (Window & { PartyNative?: unknown }) | null | undefined)?.PartyNative;
   try { return has(window) || has(window.parent); } catch { return has(window); }
 }

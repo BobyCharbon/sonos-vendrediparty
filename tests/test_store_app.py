@@ -2,6 +2,7 @@
 refus Apple 1.4.3 du 25.11, sans jeu à boire, gorgée, boisson, drogue ni mode Hot. C'est le SERVEUR qui le garantit
 (app/store_app.py) : création, salle, code / QR, lecture. Le site, l'app BETA et Android gardent tout."""
 import random
+import re
 
 import pytest
 from fastapi.testclient import TestClient
@@ -229,8 +230,48 @@ def test_push_of_the_beta_is_the_app_store_one():
     """BETA = copie exacte de l'app App Store : ni notification du bar ni texte « à boisson » pour ses deux topics."""
     ts = (__import__("pathlib").Path(main.__file__).resolve().parents[1] / "supabase/functions/send-push/apns.ts").read_text()
     assert "const STORE_TOPICS = new Set(['ch.bobycharbon.party', 'ch.bobycharbon.party.beta']);" in ts
-    assert "return STORE_TOPICS.has(topic) && kind.startsWith('bar_');" in ts
+    assert "return STORE_TOPICS.has(topic) && STORE_HIDDEN_KIND.test(kind);" in ts
     assert "if (!STORE_TOPICS.has(topic) || !DRINK_RE" in ts and "topic === 'ch.bobycharbon.party'" not in ts
+
+
+# Contrôle Apple du 16.12 : types de notification des fonctions absentes de l'app (migrations et base de TEST).
+HIDDEN_KINDS = ["bar_served", "bar_changed", "bar_refund_declared", "bar_refund_confirmed", "pet_daily", "pet_alert", "pet_gift",
+                "pet_streak", "pet_bar", "prono_new", "prono_result", "prono_due", "prono_soon", "prono_contest", "booking_request",
+                "booking_cancelled", "souvenirs_revealed", "souvenir_reported"]
+SHOWN_KINDS = ["event_changed", "reminder", "message", "group_message", "direct_message", "private_invite", "new_event", "rsvp",
+               "ticket_issued", "ticket_pay_declared", "poll_new", "date_fixed", "group_added", "report_new", "member_signup"]
+
+
+@pytest.mark.skipif(__import__("shutil").which("node") is None, reason="Node absent")
+def test_no_push_of_zicou_pronos_agenda_or_souvenirs_reaches_the_app_store_app_nor_the_beta():
+    """Contrôle Apple du 16.12 : seul le bar était filtré ; des notifications Zicou (pet_daily…), Pronos, Agenda et Souvenirs
+    arrivaient dans la BETA (base de TEST). La fonction de send-push est exécutée pour de vrai (node)."""
+    import json
+    import subprocess
+    root = __import__("pathlib").Path(main.__file__).resolve().parents[1]
+    script = ("const m = await import('./supabase/functions/send-push/apns.ts');"
+              f"const kinds = {json.dumps(HIDDEN_KINDS + SHOWN_KINDS)};"
+              "console.log(JSON.stringify(['ch.bobycharbon.party', 'ch.bobycharbon.party.beta', 'ch.bobycharbon.party.other']"
+              ".map((t) => kinds.map((k) => m.storeAppSkips(t, k)))));")
+    out = subprocess.run(["node", "--no-warnings", "--input-type=module", "-e", script], cwd=root, capture_output=True,
+                         text=True, timeout=30, check=True)
+    store, beta, other = json.loads(out.stdout)
+    expected = [True] * len(HIDDEN_KINDS) + [False] * len(SHOWN_KINDS)
+    assert store == expected and beta == expected and other == [False] * len(expected)
+
+
+def test_the_bell_of_the_app_store_app_hides_the_same_kinds_as_its_push():
+    """La cloche (Activité) écarte les mêmes types que send-push, et aucune pastille ne les compte (IMPORTANT_KINDS)."""
+    root = __import__("pathlib").Path(main.__file__).resolve().parents[1]
+    ts = (root / "supabase/functions/send-push/apns.ts").read_text()
+    badge = (root / "web/events/src/lib/activityBadge.ts").read_text()
+    push = re.search(r"const STORE_HIDDEN_KIND = /\^\(\?:([^)]*)\)/;", ts).group(1).split("|")
+    bell = re.findall(r"'([a-z_]+)%'", re.search(r"STORE_HIDDEN_KINDS = \[([^\]]*)\]", badge).group(1))
+    assert push == bell == ["bar_", "pet_", "prono_", "booking_", "souvenir"]
+    important = re.findall(r"'([a-z_]+)'", re.search(r"IMPORTANT_KINDS = \[(.*?)\] as const", badge, re.S).group(1))
+    assert important and not [k for k in important if k.startswith(tuple(bell))]
+    activity = (root / "web/events/src/app/(tabs)/activity.tsx").read_text()
+    assert "if (storeApp) for (const kind of STORE_HIDDEN_KINDS) q = q.not('kind', 'like', kind);" in activity
 
 
 def test_events_module_page_has_no_bar_for_the_store_app(monkeypatch, tmp_path):

@@ -23,12 +23,17 @@ const LABELS: Record<AgendaChoice, { label: string; hint: string }> = {
  * Choix de l'agenda (avis du 19.11) : sous Android, tout partait dans Google Agenda. Chacun choisit le sien ; « Samsung ou
  * autre » copie le lien du calendrier « Vendredi Party » (à coller dans l'agenda, ou dans l'app ICSx⁵ pour Samsung).
  */
-export function AgendaChoices({ token, onPick, file = false }: { token: string | null; onPick: (choice: AgendaChoice) => void; file?: boolean }) {
+export function AgendaChoices({ token, onPick, file = false, fileHint }: {
+  token: string | null; onPick: (choice: AgendaChoice) => void; file?: boolean;
+  /** Ce que fait vraiment « Juste cet événement » quand ce n'est pas un fichier (sondage dans l'app iPhone). */
+  fileHint?: string;
+}) {
   const [copied, setCopied] = useState<boolean | null>(null);
   const feed = token && typeof window !== 'undefined' ? subscribeLink(token, window.location.origin, 'copy') : null;
   // iPhone / iPad (app App Store comprise, Apple 2.3.10) : ni Samsung ni l'app Android ICSx⁵, un « autre agenda » neutre.
   const apple = storeApp || calendarPlatform() === 'ios';
-  const labels = apple ? { ...LABELS, copy: { label: 'Autre agenda (copier le lien)', hint: 'Le lien à coller dans ton agenda' } } : LABELS;
+  const base = apple ? { ...LABELS, copy: { label: 'Autre agenda (copier le lien)', hint: 'Le lien à coller dans ton agenda' } } : LABELS;
+  const labels = fileHint ? { ...base, file: { ...base.file, hint: fileHint } } : base;
   const choices: AgendaChoice[] = [...(token ? agendaApps() : (['google'] as AgendaApp[])), ...(file ? (['file'] as const) : [])];
 
   const pick = (choice: AgendaChoice) => {

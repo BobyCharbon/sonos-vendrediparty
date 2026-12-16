@@ -6,7 +6,7 @@ import { Button, Chip, Empty, ErrorText, Reveal, Screen, T, Title } from '@/comp
 import { Announcements } from '@/components/Announcements';
 import { CLOSE, Icon } from '@/components/HomeHeader';
 import { GroupRequests } from '@/components/GroupRequests';
-import { BADGE_RED, HIDDEN_KIND, isImportant } from '@/lib/activityBadge';
+import { BADGE_RED, HIDDEN_KIND, isImportant, STORE_HIDDEN_KINDS } from '@/lib/activityBadge';
 import { useMe } from '@/lib/auth';
 import { useQuery } from '@/lib/data';
 import { formatMessageTime } from '@/lib/format';
@@ -35,8 +35,9 @@ export default function Activity() {
       .from('notifications')
       .select('id, kind, title, body, event_id, created_at, read_at, data')
       .neq('kind', HIDDEN_KIND);
-    // App App Store (refus Apple 1.4.3) : le bar y est caché, ses notifications (« 🍹 Barman… ») aussi.
-    if (storeApp) q = q.not('kind', 'like', 'bar_%');
+    // App App Store et BETA : bar (refus 1.4.3, « 🍹 Barman… »), Zicou, Pronos, Agenda et Souvenirs y sont absents,
+    // leurs notifications aussi (contrôle Apple du 16.12 ; send-push fait de même).
+    if (storeApp) for (const kind of STORE_HIDDEN_KINDS) q = q.not('kind', 'like', kind);
     const res = await q.order('created_at', { ascending: false }).limit(100);
     const items = must(res) as Item[];
     // Même règle que send-push : dans l'app App Store, un texte qui parle de boisson devient neutre (1.4.3).

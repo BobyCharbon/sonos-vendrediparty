@@ -524,10 +524,17 @@ export function DatePollSection({
       style={!closed && !voters.has(me) && options.length ? { borderColor: colors.accent, borderWidth: 2, backgroundColor: '#22152A' } : undefined}
       right={!closed && !voters.has(me) && options.length ? <View style={st.pill}><T size={12} weight="bold" color={colors.accentSoft}>À répondre</T></View> : <T muted size={12}>{voters.size} votant{voters.size > 1 ? 's' : ''}</T>}
     >
-      {!closed && !voters.has(me) && options.length ? <T size={14} color={colors.textSoft}>Indique pour chaque date si tu es dispo : l’organisateur fixera celle qui arrange le plus de monde.</T> : null}
-      <T muted size={13}>
-        {event.status !== 'published' ? 'Les votes seront disponibles lorsque l’événement sera publié.' : closed ? 'Le vote est terminé.' : event.poll_deadline ? `Vote jusqu’au ${formatShort(event.poll_deadline)}` : 'Pour chaque date : Oui, Si besoin ou Non.'}
-      </T>
+      {!closed && !voters.has(me) && options.length ? (
+        <T size={14} color={colors.textSoft}>
+          {canManage ? 'Réponds Oui, Si besoin ou Non pour chaque date, puis valide : tu fixeras celle qui arrange le plus de monde.'
+            : 'Réponds Oui, Si besoin ou Non pour chaque date, puis valide : l’organisateur fixera celle qui arrange le plus de monde.'}
+        </T>
+      ) : null}
+      {event.status !== 'published' || closed || event.poll_deadline ? (
+        <T muted size={13}>
+          {event.status !== 'published' ? 'Les votes seront disponibles lorsque l’événement sera publié.' : closed ? 'Le vote est terminé.' : `Vote jusqu’au ${formatShort(event.poll_deadline).toLowerCase()}`}
+        </T>
+      ) : null}
       {canManage && undecided.length ? (
         // Avis 39f148377a8f (10.11) : ces personnes avaient répondu « Présent » sur la page publique d'un sondage ;
         // invisibles dans les votes, l'organisateur les voit ici pour leur demander leurs dates.
@@ -585,7 +592,7 @@ export function DatePollSection({
         );
       })}
       {!closed && event.status === 'published' && options.length ? (
-        <ValidateDates event={event} dates={options} votes={Object.fromEntries(options.map((o) => [o.id, myVote.value(o.id)]))} />
+        <ValidateDates event={event} dates={options} votes={Object.fromEntries(options.map((o) => [o.id, myVote.value(o.id)]))} explained />
       ) : null}
       {!closed && event.members_can_propose_dates ? (
         <View style={{ gap: 8 }}>
@@ -653,9 +660,10 @@ export function PollSection({
 }) {
   const [error, setError] = useState<string | null>(null);
   const [newOption, setNewOption] = useState('');
-  // Choix proposé par une personne que j'ai bloquée : masqué (comme ses messages dans la discussion).
+  // Choix proposé par une personne que j'ai bloquée : masqué (comme ses messages dans la discussion), sauf ceux de l'auteur
+  // du sondage : sans eux, le sondage d'un organisateur bloqué devenait une carte vide (l'événement, lui, reste visible).
   const blocked = useBlockedIds();
-  const options = allOptions.filter((o) => !o.created_by || !blocked.has(o.created_by));
+  const options = allOptions.filter((o) => !o.created_by || o.created_by === poll.created_by || !blocked.has(o.created_by));
   // CGU avant le premier choix proposé (contenu lu par les autres invités) ; « Signaler » un choix ou la question.
   const terms = useTermsGate();
   const [report, setReport] = useState<ReportTarget | null>(null);
@@ -725,7 +733,7 @@ export function PollSection({
       ) : null}
       {canParticipate && !closed && !canVote ? (
         <T size={13} weight="semibold" color={colors.accentSoft}>Réponds Présent ou Peut-être pour voter.</T>
-      ) : !results ? <T muted size={12}>Les résultats s’affichent après ton vote.</T> : null}
+      ) : !results ? <T muted size={12}>{options.some((o) => picked.value(o.id)) ? '✓ Ton vote est enregistré.' : 'Les résultats s’affichent après ton vote.'}</T> : null}
       {!poll.anonymous && results
         ? options.filter((o) => voters.get(o.id)?.length).map((o) => (
             <NameLinks key={o.id} prefix={`${o.label} : `} people={voters.get(o.id)!} testID="poll-voter" />
@@ -857,7 +865,7 @@ const st = StyleSheet.create({
   viaLink: { borderWidth: 1, borderColor: colors.coral },
   pollFill: { position: 'absolute', left: 0, top: 0, bottom: 0, right: 0, borderRadius: 0 },
   pressed: { transform: [{ scale: 0.98 }] },
-  reportLink: { alignSelf: 'flex-end', marginLeft: 'auto', paddingVertical: 2, paddingHorizontal: 4 },
+  reportLink: { alignSelf: 'flex-end', marginLeft: 'auto', paddingVertical: 2, paddingHorizontal: 4, minHeight: 44, minWidth: 44, justifyContent: 'center' },
   note: { padding: 10, borderRadius: radius.sm, backgroundColor: colors.bg, borderLeftWidth: 3, borderLeftColor: colors.lineStrong },
   radio: { width: 18, height: 18, borderRadius: 9, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   radioDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.accent },

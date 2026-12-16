@@ -19,9 +19,9 @@ import { groupLabel } from '@/lib/guestGroup';
 import { openInParty } from '@/lib/partyShell';
 import { potNotice } from '@/lib/rsvp';
 import { PotPaymentToggle } from './PotPaymentToggle';
-import { canInstallWebApp, insideInstalledApp, installWebApp, isAndroid } from '@/lib/installPrompt';
+import { canInstallWebApp, discoverLabel, insideInstalledApp, installWebApp, isAndroid } from '@/lib/installPrompt';
 import { enter, pressTransition } from '@/lib/motion';
-import { safeHref } from '@/lib/links';
+import { mapsHref } from '@/lib/links';
 import { dbMessage, isTermsError } from '@/lib/moderation';
 import { hasCompleteIdentity } from '@/lib/profile';
 import { colors, radius, rsvpColors } from '@/lib/theme';
@@ -116,7 +116,7 @@ function Closed({ text, title = 'Lien indisponible', onRetry }: { text: string; 
       <T muted>{text}</T>
       {onRetry ? <Button label="Réessayer" onPress={onRetry} /> : null}
       {/* Jamais une impasse (demande de l'admin du 19.11) : on peut toujours découvrir Party. */}
-      <Button label="Découvrir Party" variant="secondary" onPress={() => openInParty('/')} />
+      <Button label={discoverLabel()} variant="secondary" onPress={() => openInParty('/')} />
     </Screen>
   );
 }
@@ -263,7 +263,7 @@ function Waiting({ title, host, group }: { title: string; host: string | null; g
       </T>
       {group ? <T size={14} color={colors.lavender} style={{ textAlign: 'center' }}>👥 Tu entreras aussi dans le groupe « {group} » à ce moment-là.</T> : null}
       {/* En attendant : Party et ses autres événements (jamais une impasse, retour de l'admin du 19.11). */}
-      <Button label="Découvrir Party" variant="secondary" onPress={() => openInParty('/')} />
+      <Button label={discoverLabel()} variant="secondary" onPress={() => openInParty('/')} />
       <InviteReportLine subject={`invitation à « ${title} »`} />
     </Screen>
   );
@@ -408,7 +408,7 @@ function Answered({ card, done, onChange }: { card: InviteCard; done: Accepted &
   const first = profile?.first_name?.trim() || (profile?.display_name ?? '').split(' ')[0];  // le prénom (profil complet)
   const host = card.inviter || 'L’organisateur';
   const place = done.location_address ?? done.location_name;
-  const maps = safeHref(done.location_url) ?? (place ? `https://maps.apple.com/?q=${encodeURIComponent(place)}` : null);
+  const maps = mapsHref(done.location_url, done.location_address);
   const download = appDownload();
   // Android : jamais l'App Store d'Apple ; la page s'installe si Chrome le propose, sinon pas de bouton.
   const android = isAndroid();
@@ -437,15 +437,12 @@ function Answered({ card, done, onChange }: { card: InviteCard; done: Accepted &
       {coming ? (
         <View style={{ gap: 10 }}>
           {place ? <Line icon="📍" title={done.location_name ?? place} hint={done.location_address && done.location_name ? done.location_address : undefined} /> : null}
-          <View style={{ flexDirection: 'row', gap: 10 }}>
-            {done.starts_at ? (
-              <View style={{ flex: 1 }}>
-                <CalendarButton event={{ id: done.event_id, title: done.title, description: done.description ?? '', starts_at: done.starts_at,
-                  ends_at: done.ends_at, location_name: done.location_name, location_address: done.location_address }} />
-              </View>
-            ) : null}
-            {maps ? <Button label="📍 Itinéraire" variant="secondary" style={{ flex: 1 }} onPress={() => void Linking.openURL(maps)} /> : null}
-          </View>
+          {/* L'un sous l'autre, en pleine largeur : côte à côte, « Autre agenda… » décalait les deux boutons (16.12). */}
+          {done.starts_at ? (
+            <CalendarButton event={{ id: done.event_id, title: done.title, description: done.description ?? '', starts_at: done.starts_at,
+              ends_at: done.ends_at, location_name: done.location_name, location_address: done.location_address }} />
+          ) : null}
+          {maps ? <Button label="📍 Itinéraire" variant="secondary" onPress={() => void Linking.openURL(maps)} /> : null}
         </View>
       ) : null}
       {!later && !insideInstalledApp() ? (

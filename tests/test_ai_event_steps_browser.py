@@ -252,7 +252,7 @@ def test_invitations_off_public_publishes_in_one_touch_and_invites_nobody(browse
         mock_services(page, people=PEOPLE)
         writes = draft_event(page)
         open_step_two(page, events_origin)
-        pw.expect(page.get_by_role('button', name='Ouvrir l’événement (finir à la main)')).to_be_visible()
+        pw.expect(page.get_by_role('button', name='Plus tard : ouvrir la fiche sans publier')).to_be_visible()
         page.get_by_role('button', name='🌍 Public + lien public : Publier').click()
         pw.expect(page.get_by_text('C’est en ligne !', exact=True)).to_be_visible(timeout=10000)
         assert not [w for w in writes if w[1] == 'event_invites' and w[0] == 'POST']
@@ -296,7 +296,7 @@ def test_only_the_groups_the_organizer_is_in_are_offered(browser, events_origin)
         pw.expect(page.get_by_role('button', name='Foot · 1')).to_have_count(0)  # créé par lui, mais il n'en fait pas partie
         # Formulaire classique : pas de « Vendredi Party », seulement ses groupes, public par défaut.
         page.goto(f'{events_origin}/events/event/new', wait_until='domcontentloaded')
-        pw.expect(page.get_by_role('button', name='Publique + lien')).to_be_visible(timeout=15000)
+        pw.expect(page.get_by_role('button', name='Public + lien')).to_be_visible(timeout=15000)
         page.get_by_role('button', name='Sur invitation').click()
         pw.expect(page.get_by_role('button', name='👥 Vendredi Party', exact=False)).to_have_count(0)
         pw.expect(page.get_by_role('button', name='Ski · 2')).to_be_visible()

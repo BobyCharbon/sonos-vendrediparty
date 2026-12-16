@@ -18,7 +18,7 @@ import re
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from . import covers as covers_mod, link_reader, moderation
+from . import covers as covers_mod, link_reader, moderation, store_app
 from .accounts import AccountError, db_refusal
 
 # Créer un événement demande de vraiment comprendre ce qui est dit (dates relatives, lieux, personnes) : le modèle le
@@ -132,6 +132,14 @@ Personnes : {people}"""
 # Ce que l'IA lit à la place de l'annuaire (les noms restent chez nous).
 PEOPLE_HINT = ("(les noms ne te sont pas donnés : écris les personnes telles qu'elles sont dites ; « P1 », « P2 »… sont "
                "des personnes déjà choisies)")
+
+
+# Sans le droit « Créer des sondages » (polls.create : Guest, Guest+, dont les comptes de démo d'Apple), la base refuse
+# tout mini-sondage : l'IA n'en propose ni n'en annonce jamais (contrôle du 16.12 ; le formulaire cache aussi le bouton).
+NO_POLLS = """
+
+Cette personne ne peut pas créer de mini-sondage : polls reste toujours vide, et tu n'en parles ni dans summary ni dans
+description. Si elle en demande un, ajoute à not_understood : « Les mini-sondages ne sont pas ouverts à ton compte. »"""
 
 
 EDITING = """
@@ -440,11 +448,13 @@ class EventAssistant:
         rows = r.json() if r.status_code == 200 else []
         return [x for x in rows if isinstance(x, dict)] if isinstance(rows, list) else []
 
-    def _options(self, token: str, keep: str | None = None) -> Options:
+    def _options(self, token: str, keep: str | None = None, store: bool = False) -> Options:
         """keep : le public actuel d'un événement modifié (ai_event_edit), gardé même hors de ses groupes, pour ne
-        jamais changer la visibilité sans que la personne le demande."""
+        jamais changer la visibilité sans que la personne le demande. store : app App Store (refus Apple 1.4.3), jamais
+        une étiquette à boisson (« #bar »…), comme le formulaire de l'app (fetchTaxonomy, web/events/src/lib/data.ts)."""
         categories = {c["name"]: c["id"] for c in self._rows(token, "/rest/v1/categories?select=id,name&archived=eq.false&order=sort")}
-        tags = {t["name"]: t["id"] for t in self._rows(token, "/rest/v1/tags?select=id,name&archived=eq.false&order=name")}
+        tags = {t["name"]: t["id"] for t in self._rows(token, "/rest/v1/tags?select=id,name&archived=eq.false&order=name")
+                if not (store and store_app.DRINK_RE.search(t["name"]))}
         mine = self.accounts.groups(token)
         # Seulement les groupes dont la personne fait partie, Vendredi Party compris (question de l'admin, 06.11 ;
         # la base le garantit : migration 20261106090000) ; un admin (events.manage_all) garde tous ses groupes.
@@ -473,8 +483,9 @@ class EventAssistant:
             raise AccountError("Ton compte ne peut pas créer d'événement.")
         return perms
 
-    def _sources(self, turns: list[str], images: list[str] | None) -> tuple[list[dict], str]:
-        """Liens collés (pages lues, cf. link_reader) et captures d'écran → blocs pour Claude, et l'image de couverture."""
+    def _sources(self, turns: list[str], images: list[str] | None, store: bool = False) -> tuple[list[dict], str]:
+        """Liens collés (pages lues, cf. link_reader) et captures d'écran → blocs pour Claude, et l'image de couverture.
+        store : app App Store, jamais l'image d'une page « à boisson » (comme l'image officielle, event_covers.official)."""
         blocks, infos = [], []
         for url in link_reader.find_urls("\n".join(turns)):
             try:
@@ -490,25 +501,30 @@ class EventAssistant:
                 blocks.append({"type": "image", "source": {"type": "base64", "media_type": kind, "data": b64}})
         if any(b["type"] == "image" for b in blocks):
             blocks.append({"type": "text", "text": "[Captures d'écran jointes : lis-y toutes les infos de l'événement.]"})
+        if store:
+            infos = [i for i in infos if not store_app.drinky(f"{i.get('title') or ''}\n{i.get('description') or ''}")]
         return blocks, link_reader.cover(infos)
 
     def draft(self, token: str, turns: list[str], previous: dict | None, editing: bool = False,
-              images: list[str] | None = None) -> dict:
+              images: list[str] | None = None, store: bool = False) -> dict:
         """Ce que la personne a dit (description, puis ses réponses et corrections) → brouillon complet et questions.
         editing : previous est un événement déjà publié, que la personne veut modifier (ai_event_edit).
-        Les liens cités sont lus et les captures d'écran (images, base64) regardées pour remplir la fiche."""
+        Les liens cités sont lus et les captures d'écran (images, base64) regardées pour remplir la fiche.
+        store : app App Store (refus Apple 1.4.3) : ni étiquette ni image de page « à boisson »."""
         uid = self.ai._check(token)
-        if not editing:
-            self._can_create(token)
+        # Modifier (editing) : les sondages déjà là restent tels quels (les retirer les effacerait de l'événement).
+        polls_ok = editing or "polls.create" in self._can_create(token)
         turns = [str(t).strip()[:MAX_TEXT] for t in turns if str(t).strip()][-MAX_TURNS:]
         if not turns:
             raise AccountError("Décris l'événement, à voix haute ou par écrit.")
-        o = self._options(token, keep=(previous or {}).get("audience") if editing else None)
+        o = self._options(token, keep=(previous or {}).get("audience") if editing else None, store=store)
         now = datetime.now(ZURICH)
         system = SYSTEM.format(now=f"{WEEKDAYS[now.weekday()]} {now:%d.%m.%Y %H:%M}", vip=VIP_AUDIENCE, public=PUBLIC_AUDIENCE, only=ONLY_INVITEES,
                                me=o.me or "La personne", first=o.me.split()[0] if o.me else "moi",
                                categories=", ".join(o.categories) or "(aucune)", tags=", ".join(o.tags) or "(aucun)",
                                audiences=", ".join(o.audiences), people=PEOPLE_HINT)
+        if not polls_ok:
+            system += NO_POLLS
         hidden, back = o.aliases(previous)
         # Conversation : la description, le brouillon renvoyé (avec ses questions), puis les réponses de la personne.
         messages = [{"role": "user", "content": turns[0]}]
@@ -522,7 +538,7 @@ class EventAssistant:
                          {"role": "user", "content": "\n".join(turns[1:])}]
         elif len(turns) > 1:
             messages[0]["content"] += "\n\nPuis : " + "\n".join(turns[1:])
-        sources, cover = self._sources(turns, images)
+        sources, cover = self._sources(turns, images, store)
         if sources:  # pages lues et captures : jointes au dernier message de la personne
             messages[-1]["content"] = [{"type": "text", "text": messages[-1]["content"]}, *sources]
         client = self.ai._client_or_error()
@@ -543,6 +559,10 @@ class EventAssistant:
             raise AccountError(NOT_UNDERSTOOD) from None
         o.resolve(raw, back)
         out = o.clean(raw, now)
+        if not polls_ok:
+            out["polls"] = []
+        if store and store_app.drinky(f"{out['title']}\n{out['description']}"):
+            cover = ""  # comme l'image officielle (event_covers.official) : capture, sinon affiche
         out["cover_url"] = self._cover(out, previous, cover, images if sources else None, bool(sources))
         return out
 
@@ -607,11 +627,11 @@ class EventAssistant:
             return None
         return r.json()[0] if one and r.json() else None
 
-    def save_draft(self, token: str, draft: dict, place: dict | None) -> dict:
+    def save_draft(self, token: str, draft: dict, place: dict | None, store: bool = False) -> dict:
         """Étape 1 confirmée (« Oui, continuer ») → l'événement complet en BROUILLON, public + lien public par défaut,
         sans groupe ni invité : à l'étape 2 « Qui est invité », la personne choisit qui le voit et qui est invité, puis
         publie. Ce qu'elle a dit spontanément n'est qu'un pré-réglage (preset) et des personnes cochées (suggested)."""
-        saved = self._store(token, draft, place, invite=False)
+        saved = self._store(token, draft, place, invite=False, store=store)
         d, o, uid = saved["draft"], saved["options"], saved["uid"]
         suggested = [{"id": o.people[n], "name": n} for n in d["invitees"] if o.people[n] != uid]
         if suggested:  # retenues avec le brouillon (cochées d'avance à l'étape 2 rouverte), jamais invitées ;
@@ -621,10 +641,10 @@ class EventAssistant:
         return {"id": saved["id"], "status": "draft", "title": d["title"], "problems": saved["problems"],
                 "suggested": suggested, "preset": preset(o.audiences.get(d["audience"]))}
 
-    def create(self, token: str, draft: dict, place: dict | None) -> dict:
+    def create(self, token: str, draft: dict, place: dict | None, store: bool = False) -> dict:
         """Ancien parcours (versions de l'app d'avant les deux étapes) : brouillon confirmé → événement publié ou proposé,
         avec les invités nommés."""
-        saved = self._store(token, draft, place, invite=True)
+        saved = self._store(token, draft, place, invite=True, store=store)
         eid = saved["id"]
         status = "published" if "events.publish_direct" in saved["perms"] else "pending"
         p = self.accounts._get("PATCH", f"/rest/v1/events?id=eq.{eid}&select=status", token, json={"status": status},
@@ -637,14 +657,17 @@ class EventAssistant:
             status = rows[0]["status"]
         return {"id": eid, "status": status, "title": saved["draft"]["title"], "problems": saved["problems"]}
 
-    def _store(self, token: str, draft: dict, place: dict | None, invite: bool) -> dict:
+    def _store(self, token: str, draft: dict, place: dict | None, invite: bool, store: bool = False) -> dict:
         """Brouillon de l'IA → événement en brouillon (status draft) et tout ce qui s'y rattache, écrit avec la session
-        de la personne. invite : les personnes nommées sont invitées (ancien parcours) ; sinon personne ne l'est."""
+        de la personne. invite : les personnes nommées sont invitées (ancien parcours) ; sinon personne ne l'est.
+        store : app App Store, une étiquette à boisson venue du brouillon de l'app est écartée (clean_draft)."""
         uid = self.ai.allowed(token)
         perms = self._can_create(token)
-        o = self._options(token)
+        o = self._options(token, store=store)
         now = datetime.now(ZURICH)
         d = o.clean({**draft, "questions": []}, now)
+        if "polls.create" not in perms:  # brouillon venu de l'app : jamais un sondage que la base refuserait
+            d = {**d, "polls": []}
         if d["status"] != "ready":
             raise AccountError("Il manque encore le titre, la date ou l'adresse complète.")
         if not invite:  # étape 2 : la visibilité se choisit avant de publier ; d'ici là, le défaut (public + lien)

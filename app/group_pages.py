@@ -198,7 +198,7 @@ class GroupPages:
         participants et organisateurs. Lecture impossible : on ne garde que les cartes sans boisson (jamais de fuite)."""
         ids = ",".join(by_id)
         rows = self._quiet(lambda: self._rows(
-            "/rest/v1/events?select=id,visibility,title,description,location_name,location_address,created_by,"
+            "/rest/v1/events?select=id,visibility,title,description,location_name,location_address,payment_info,chat_description,created_by,"
             f"event_organizers(user_id),event_invites(user_id),event_groups(group_id),polls(question,poll_options(label)),bring_items(label)&id=in.({ids})", token), [])
         info = {r["id"]: r for r in rows if isinstance(r, dict) and r.get("id")}
         # Membres Vendredi Party (lisible par ses seuls membres) : ses événements comptent comme publics (contrôle Apple tour 7).
@@ -214,7 +214,8 @@ class GroupPages:
                 return False
             texts = [card.get("title"), card.get("place")]
             if e:
-                texts += [e.get("title"), e.get("description"), e.get("location_name"), e.get("location_address")]
+                texts += [e.get("title"), e.get("description"), e.get("location_name"), e.get("location_address"),
+                          e.get("payment_info"), e.get("chat_description")]  # comme storeEvents.ts (16.12)
                 texts += [t for p in e.get("polls") or [] for t in [p.get("question")] + [o.get("label") for o in p.get("poll_options") or []]]
                 texts += [b.get("label") for b in e.get("bring_items") or []]
             # Texte ramené en NFC : « apéro » en lettres décomposées passait le filtre (contrôle Apple tour 7).
