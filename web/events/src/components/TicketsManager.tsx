@@ -66,7 +66,7 @@ export function TicketsManager({ eventId, enabled, canToggle, onToggled, refresh
         <ToggleRow
           disabled={busy === 'toggle'}
           label="Billets à scanner à l’entrée"
-          hint={enabled ? 'Remets son billet à chaque présent : il voit alors son QR (et peut l’ajouter à Apple Wallet).'
+          hint={enabled ? 'Remets son billet à chaque présent : il voit alors son QR (et peut l’ajouter à l’app Cartes).'
             : 'Éteint : personne n’a de QR. Allume-le pour remettre des billets à scanner à l’entrée.'}
           value={enabled}
           onChange={(v) => { void run('toggle', async () => { await setTicketsEnabled(eventId, v); onToggled(); }); }}
