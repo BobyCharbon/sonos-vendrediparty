@@ -4,8 +4,8 @@ Même parcours que la partie B de `notes-for-review.md` (en anglais, jointe en P
 chaque **📸** marque une capture utile (pour les captures App Store ou pour vérifier l'écran avant la revue).
 Vérifié dans le code le 16.11.2026 (develop) et sur la prod en lecture seule (`/api/features` : discussions et invites_v2
 allumés ; Zicou éteint ; `bar: false` pour l'app App Store, 25.11). Ce qui ne l'est pas porte la marque **À VÉRIFIER**.
-Partie Événements (§ 3) revérifiée le 16.12.2026 contre le code servi à l'app App Store (develop 7eb4a945,
-`data-store="1"`) et la prod en lecture seule (droits des rôles, Soirée démo, couvertures).
+Partie Événements (§ 3) revérifiée le 16.12.2026 contre le code servi à l'app App Store (develop a56d2283, libellés du
+lot web du 16.12, `data-store="1"`) et la prod en lecture seule (droits des rôles, Soirée démo, couvertures).
 
 ## 0. Avant la revue
 
@@ -61,10 +61,11 @@ l'en-tête (il flotte en bas à droite après défilement). 📸 (liste avec des
 De haut en bas : le bandeau « Ne rate rien de cet événement » tant que les notifications de l'iPhone sont éteintes ; la
 couverture (seulement si l'événement en a une, posée par l'assistant IA : § 3.4) ; le titre, avec
 **💬 Discussion** juste dessous pour ceux qui sont dans la discussion (organisation, **Présent** / **Peut-être**) ;
-**💬 Envoyer à un ami** ; la date ; le lieu (« Itinéraire › » seulement si le lieu a une adresse : son lien, Plans ou
-Google Maps, hors de l'app ; la Soirée démo n'a pas d'adresse, donc pas d'« Itinéraire ») ; « À propos » ; **Ajouter à
-mon agenda** ; la réponse (« Tu viens ? », « Ta présence » pour l'organisation, donc pour Apple-test sur la Soirée démo) ; le billet (et le paiement d'un événement payant) ; les sondages de
-l'événement ; la carte **Discussion** ; la carte **Invités** ; le covoiturage ; les infos (prix, places) ; les
+**📨 Envoyer à un ami** ; la date ; le lieu (« Itinéraire › » seulement si le lieu a une adresse ou un lien de carte :
+ce lien, sinon Plans sur l'adresse, hors de l'app ; la Soirée démo n'a ni l'un ni l'autre, donc pas d'« Itinéraire ») ;
+« À propos » ; **Ajouter à mon agenda** ; la réponse (« Tu viens ? », « Ta présence » pour l'organisation, donc pour Apple-test sur la Soirée
+démo) ; le billet (et le paiement d'un événement payant) ; les mini-sondages s'il y en a (aucun sur la Soirée démo :
+§ 3.6) ; la carte **Discussion** ; la carte **Invités** ; le covoiturage ; les infos (prix, places) ; les
 participants (« Qui vient ? ») ; côté organisation, **Présences** et **Billets QR** ; « Qui amène quoi » ; **Signaler
 cet événement** ; puis la **ZONE ORGANISATEUR** (organisateurs).
 En-tête : **🔔 Sourdine**, et **Modifier** pour le créateur de l'événement ou un rôle qui a le droit de modifier (« ✨ IA »
@@ -104,7 +105,9 @@ prod y sont, vérifié le 16.12) ; décrit en mots seulement, l'événement n'en
 
 ### 3.5 Inviter
 Carte **Invités** › **+ Inviter** › **Une personne** ou **Plusieurs** (sans limite par défaut, − / + pour les places),
-nom du lien facultatif › **Partager le lien…**. Chaque invité voit les **chiffres** seulement et gère ses propres liens.
+nom du lien facultatif › **Partager le lien…** (ou WhatsApp, Messages, QR code, Copier). Le lien « Plusieurs » est prêt
+dès l'ouverture de la feuille ; « Une personne » : le premier toucher crée le lien et peut dire « Lien prêt : touche
+encore « Partager le lien… » », le second partage. Chaque invité voit les **chiffres** seulement et gère ses propres liens.
 Événement non public : la personne venue par le lien d'un invité attend : la carte **Invités** affiche « … attend ton accord » (**Accepter** / **Refuser**). Groupes : Réglages ›
 Groupes › un groupe › **Inviter** › **Le lien du groupe** (WhatsApp, Copier, Autre, code QR). Amis : Réglages › **Mes amis dans Party** (facultatif, Contacts
 demandé après une explication) : contacts déjà sur Party (empreinte des numéros faite sur l'iPhone, aucun nom ne sort),
@@ -118,6 +121,11 @@ présente ni ajoutée en co-organisatrice ; co-organisateurs proposés seulement
 
 ### 3.6 Répondre
 **Présent** · **Peut-être** · **Absent** (le libellé à l'écran est « Absent »). L'heure de chaque réponse s'affiche.
+Mini-sondages (juste après la réponse et le billet) : créés dans le formulaire par un rôle qui a le droit « polls.create »
+(jamais Guest ni Guest+, donc pas les comptes de démo) ; **aucun sur la Soirée démo** (vérifié par l'agent SQL le 16.12).
+Un invité y vote (date fixe : après Présent ou Peut-être, sinon « Réponds Présent ou Peut-être pour voter. »). Résultats
+visibles tout de suite, sauf avec « Résultats après vote » : le sondage dit « Les résultats s'affichent après ton vote. »,
+puis, une fois le vote fait, « ✓ Ton vote est enregistré. » jusqu'à l'arrivée des résultats.
 
 ### 3.7 Sondage de dates
 Aucun sondage n'est préparé pour la démo (B4.7) : en créer un (formulaire, « Date à définir »), puis **Sondages** ›
@@ -130,8 +138,9 @@ s'abonner, sans autorisation Calendriers) ; l'événement y est, suit ensuite to
 Peut-être y ajoute l'événement toute seule. Sondage : après **Valider mes dates**, « Ajouter les N dates à mon agenda »
 passe par le même abonnement. Le petit lien sous le bouton (« Autre agenda : Google, Outlook… », puis « Pas dans ton
 agenda ? Le rajouter ») propose les autres agendas (Google et Outlook dans Safari), le lien à copier ou **Juste cet
-événement** ; sur un sondage, ce dernier met les dates votées directement dans le calendrier de l'iPhone (seul cas où
-l'autorisation Calendriers est demandée) et retire les autres une fois la date fixée.
+événement** ; sur un sondage (« Les dates vont directement dans ton calendrier »), ce dernier met les dates votées
+directement dans le calendrier de l'iPhone (seul cas où l'autorisation Calendriers est demandée) et retire les autres une
+fois la date fixée.
 
 ### 3.9 Covoiturage
 Carte **Covoiturage** (option de l'organisateur) : **🚗 Je conduis** / **🙋 Je cherche une place**, ville de départ
@@ -141,16 +150,20 @@ facultative, **Monter** / **Prendre**. Aucun argent.
 Option « Billets QR » (allumée sur la Soirée démo, AUCUN billet remis d'avance : répondre **Présent**, puis carte
 **Billets QR** de la fiche, côté organisateur › **Remettre à tous les présents** ; Apple-test est co-organisateur) :
 carte **Ton billet** › **Afficher ›** › QR + badge **Ajouter à l'app Cartes Apple** (feuille PassKit native).
-L'organisateur : **Remettre le billet** (une personne) ou **Remettre à tous les présents**, ou billet remis tout seul
-quand il confirme un paiement ;
-**📷 Scanner les billets** dans la ZONE ORGANISATEUR. 📸 (billet + badge Cartes)
+L'organisateur : **Remettre le billet** (une personne) ou **Remettre à tous les présents** (carte **Billets QR**, dont
+l'interrupteur s'appelle « Billets à scanner à l'entrée »), ou billet remis tout seul quand il confirme un paiement ;
+**📷 Scanner les billets** dans la ZONE ORGANISATEUR, seulement billets allumés (c'est le cas de la Soirée démo). Sans
+billets, un événement payant réglé sur place montre à la place **Entrée : arrivées et paiements** (page « Entrée », sans
+appareil photo : arrivées et paiements sur place). 📸 (billet + badge Cartes)
 
 ### 3.11 Paiement d'un événement (hors de l'app)
 Prix par personne d'un événement réel ; mode choisi par l'organisateur dans le formulaire (l'IA ne le choisit jamais :
 un prix lu par l'IA garde le mode par défaut, **On me paie**) : **On me paie** (son lien
 Revolut, Twint ou IBAN), **Paiement en ligne** (lien https d'une billetterie), **Sur place** (rien dans l'app).
 Côté invité, après **Présent** : **Payer [organisateur] · 10 CHF** (en ligne : **Payer en ligne · 10 CHF ↗**) › le lien
-s'ouvre hors de l'app › **J'ai payé** (simple note). Côté organisateur : **Reçu ✓** / **Pas reçu**. « Paiement ouvert » éteint : « ⏳ 10 CHF · paiement bientôt possible ».
+s'ouvre hors de l'app › **J'ai payé** (simple note). Côté organisateur : **Reçu ✓** / **Pas reçu** (qui demande « Oui,
+pas reçu (la personne est prévenue) ») ; carte **Paiements** : **A payé ✓** pour qui a payé sans le noter, annulable par
+**Annuler le paiement** › « Oui, pas payé ». « Paiement ouvert » éteint : « ⏳ 10 CHF · paiement bientôt possible ».
 Règle Apple : **3.1.3(e)** (biens et services réels consommés hors de l'app ; pas d'achat intégré). NB : la règle 3.1.5
 citée dans la demande concerne aujourd'hui les cryptomonnaies ; ne pas la citer à Apple.
 
@@ -158,7 +171,7 @@ citée dans la demande concerne aujourd'hui les cryptomonnaies ; ne pas la citer
 **Caché dans l'app App Store** (refus 1.4.3, 25.11) : ni menu, ni commande, ni notification du bar. Le site le garde.
 
 ### 3.13 Discussion d'un événement
-Option « Forum de l'événement » : **💬 Discussion** sous le titre, ou la carte **Discussion** plus bas (ligne façon
+Option « Discussion de l'événement » (formulaire, ex-« Forum de l'événement ») : **💬 Discussion** sous le titre, ou la carte **Discussion** plus bas (ligne façon
 WhatsApp : dernier message, non-lus, cloche des notifications ; toucher la ligne ouvre l'écran natif) ; mêmes règles que
 les Discussions. Réservée
 à l'organisation et aux **Présent** / **Peut-être** ; sondage de dates : ouverte une fois la date fixée.

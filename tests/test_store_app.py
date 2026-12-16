@@ -1489,11 +1489,14 @@ def test_events_part_of_the_review_notes_matches_the_app_store_event_page():
     at = [page.index(x) for x in order]
     assert at == sorted(at), order
     b42 = part_b.split("#### B4.2", 1)[1].split("#### B4.3", 1)[0]
-    words = ["your answer", "your ticket", "the event's polls", "the **Discussion** card", "the **Invités** card", "carpool",
+    words = ["your answer", "your ticket", "the event's mini-polls", "the **Discussion** card", "the **Invités** card", "carpool",
              '("Qui vient ?")', "**Billets QR**", '"Qui amène quoi"', "**Signaler cet événement**", "**ZONE ORGANISATEUR**"]
     pos = [b42.index(w) for w in words]
     assert pos == sorted(pos), words
-    assert "directions in Maps" not in guide and "for a place with an address, **Itinéraire ›**" in b42
+    assert "directions in Maps" not in guide and "for a place with an address or a map link, **Itinéraire ›**" in b42
+    # mapsHref (lib/links.ts) : le lien du lieu, sinon Plans sur l'ADRESSE ; ni l'un ni l'autre : pas d'itinéraire.
+    links = (web / "lib/links.ts").read_text(encoding="utf-8")
+    assert "return safeHref(url) ?? (where ? `https://maps.apple.com/?q=${encodeURIComponent(where)}` : null);" in links
     # Un nom ouvre le mini-profil ; « Signaler le profil » est sur la fiche complète.
     assert "(**Envoyer un message**, **Fiche**, **Bloquer** · **Signaler**)" in b42 and "**Signaler le profil**" in b42
     mini = (web / "components/chats/people/MiniProfileSheet.tsx").read_text(encoding="utf-8")
@@ -1520,3 +1523,47 @@ def test_events_part_of_the_review_notes_matches_the_app_store_event_page():
     assert "Pot commun et covoiturage : tu ne les actives JAMAIS" in (root / "app/ai_events.py").read_text(encoding="utf-8")
     assert 'tickets, carpool, a "Pot commun" or group announcements' in part_b and "covoiturage, pot commun ou annonce" in flat_tuto
     assert "label={`Payer en ligne · ${chf(price)} ↗`}" in (web / "components/PayOrganizer.tsx").read_text(encoding="utf-8")
+
+
+def test_review_dossier_follows_the_event_labels_of_the_16_12_web_batch():
+    """Deuxième passe du 16.12 (lot web a56d2283) : chaque libellé changé est cité à l'identique, jamais l'ancien ; la
+    Soirée démo n'a aucun mini-sondage (un Guest / Guest+ n'a pas polls.create) et le guide le dit."""
+    root = _root()
+    guide = (root / "docs/app-store/notes-for-review.md").read_text(encoding="utf-8")
+    part_b = " ".join(guide.split("## PART B", 1)[1].split())
+    flat_tuto = " ".join((root / "docs/app-store/tutoriel-reviewer-fr.md").read_text(encoding="utf-8").split())
+    web = root / "web/events/src"
+
+    def code(path):
+        return (web / path).read_text(encoding="utf-8").replace("’", "'")
+
+    labels = {  # libellé cité par le guide → fichier qui l'affiche
+        "📨 Envoyer à un ami": "app/event/[id]/index.tsx",
+        "Discussion de l'événement": "components/EventForm.tsx",
+        "Billets à scanner à l'entrée": "components/TicketsManager.tsx",
+        "Entrée : arrivées et paiements": "app/event/[id]/index.tsx",
+        "Oui, pas reçu (la personne est prévenue)": "components/PendingPayments.tsx",
+        "Annuler le paiement": "components/PendingPayments.tsx",
+        "Oui, pas payé": "components/PendingPayments.tsx",
+        "A payé ✓": "components/PendingPayments.tsx",
+        "✓ Ton vote est enregistré.": "components/EventSections.tsx",
+        "Réponds Présent ou Peut-être pour voter.": "components/EventSections.tsx",
+        "Les résultats s'affichent après ton vote.": "components/EventSections.tsx",
+        "Les dates vont directement dans ton calendrier": "components/CalendarButton.tsx",
+        "Étiquettes": "components/EventForm.tsx",
+    }
+    for label, path in labels.items():
+        assert label in code(path), (label, path)
+        assert label in part_b, label
+    assert "Lien prêt : touche encore « ${HOW_LABEL[how]} »" in code("components/InviteSheet.tsx")
+    assert "share: 'Partager le lien…'" in code("components/InviteSheet.tsx")
+    assert "Lien prêt : touche encore « Partager le lien… »" in part_b and "Lien prêt : touche encore" in flat_tuto
+    for old in ("💬 Envoyer à un ami", '"Forum de l\'événement"', "Publique + lien", "Tags"):
+        assert old not in part_b and old not in flat_tuto.replace("ex-« Forum de l'événement »", ""), old
+    assert "« Discussion de l'événement »" in flat_tuto and "Entrée : arrivées et paiements" in flat_tuto
+    # Aucun mini-sondage sur la Soirée démo, et les comptes de démo ne peuvent pas en créer.
+    b42 = part_b.split("#### B4.2", 1)[1].split("#### B4.3", 1)[0]
+    b46 = part_b.split("#### B4.6", 1)[1].split("#### B4.7", 1)[0]
+    assert "none on the demo event" in b42 and "not by the demo accounts" in b46 and "the demo event has none" in b46
+    assert "aucun sur la soirée démo" in flat_tuto.lower()
+    assert "can('polls.create') ? <Button" in code("components/EventForm.tsx")

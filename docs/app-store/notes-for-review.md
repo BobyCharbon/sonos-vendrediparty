@@ -16,8 +16,8 @@
 >    remis (le nettoyage n'en remet aucun) : B2, B4.10 et la partie A disent à Apple de répondre **Présent** puis de se
 >    remettre son billet par « Remettre à tous les présents » (carte **Billets QR**, côté organisateur de la fiche).
 >    Contrôle après le nettoyage : `tickets_enabled = true` sur la Soirée démo ; sinon remettre « off » dans B2, B4.10 et
->    la partie A et régénérer le PDF. « Forum de
->    l'événement » allumé.
+>    la partie A et régénérer le PDF. « Discussion de l'événement » (ex-« Forum de l'événement ») allumée. Aucun
+>    mini-sondage sur la démo (un Guest / Guest+ ne peut pas en créer : droit polls.create) : B4.2 et B4.6 le disent.
 > 2. Refus Apple 1.4.3 (25.11) : le bar est **caché dans l'app App Store** ; la démo n'a plus aucun article alcoolisé ni
 >    texte « commander au bar » (`supabase/prod/2026-11-25-demo-sans-alcool-apply.sql`, à appliquer avant l'envoi).
 > 3. Groupe **« Démo Apple »** : Apple-test + un admin, **quelques messages** (un vocal et une photo neutre si possible).
@@ -174,19 +174,20 @@ Tab **Événements**:
 - Tap a card to open the event page. Top to bottom: the banner "Ne rate rien de cet événement" while this iPhone's
   notifications are off (B4.18); the event's picture (its cover, if it has one: B4.4); the title,
   with **💬 Discussion** right under it for those in the event chat (organisers, **Présent** / **Peut-être**);
-  **💬 Envoyer à un ami**; date; place (for a place with an address, **Itinéraire ›** opens the place's link outside the
-  app, usually Apple Maps or Google Maps); "À propos"; **Ajouter à mon agenda**; your answer ("Tu viens ?";
-  "Ta présence" for organisers); your ticket (and the payment of a priced event); the event's polls; the
-  **Discussion** card; the **Invités** card; carpool; details (price, places); participants ("Qui vient ?"); for
-  organisers, **Présences** and **Billets QR**; "Qui amène quoi" (who brings what); **Signaler cet événement**; and for
-  organisers the **ZONE ORGANISATEUR**. The page updates live (answers, arrivals, carpool).
+  **📨 Envoyer à un ami**; date; place (for a place with an address or a map link, **Itinéraire ›** opens that link,
+  else Apple Maps on the address, outside the app; with neither, no **Itinéraire ›**); "À propos";
+  **Ajouter à mon agenda**; your answer ("Tu viens ?"; "Ta présence" for organisers); your ticket (and the payment of a priced event);
+  the event's mini-polls, if it has any (none on the demo event, B4.6); the **Discussion** card; the **Invités** card;
+  carpool; details (price, places); participants ("Qui vient ?"); for organisers, **Présences** and **Billets QR**;
+  "Qui amène quoi" (who brings what); **Signaler cet événement**; and for organisers the **ZONE ORGANISATEUR**. The page
+  updates live (answers, arrivals, carpool).
 - Tap any name to open that person's mini-profile (**Envoyer un message**, **Fiche**, **Bloquer** · **Signaler**);
   **Fiche** opens the full profile, with **Signaler le profil** and **Signaler la photo**.
 
 #### B4.3 Create an event with the form
 
 1. Événements › **+ Proposer**.
-2. Choose **Simple** or **Avancé** (advanced: tags, places, price, date poll, who brings what, forum…).
+2. Choose **Simple** or **Avancé** (advanced: tags ("Étiquettes"), places, price, date poll, who brings what, event discussion…).
 3. Fill in **Titre**, **Description**, **Quand** (date), **Où** (place search or text).
 4. To publish at once: in **Qui** (**Participants** in Avancé) › "Qui est invité ?", tap **Sur invitation**, then tick **Démo Apple · 2**, then **Publier**.
    The form opens on "Public + lien": a public event, or an invitation-only event with no group, shows
@@ -233,7 +234,9 @@ this app. A picture is reported with its event (**Signaler cet événement**).
 On an online event you organise (e.g. one you create), card **Invités** › **+ Inviter**:
 
 - **Une personne** (one person) or **Plusieurs** (several people: unlimited by default, − / + to set places), optional
-  link name ("Nom du lien"), then **Partager le lien…** (iOS share sheet: Messages, WhatsApp…) or copy it.
+  link name ("Nom du lien"), then **Partager le lien…** (iOS share sheet), **WhatsApp**, **Messages**, **QR code** or
+  **Copier**. A **Plusieurs** link is ready as soon as the sheet opens; a **Une personne** link is created by the first
+  tap, which may then ask to tap again ("Lien prêt : touche encore « Partager le lien… »").
 - The person opens the link, signs in with their phone like everyone, and answers.
 - Each guest has the same "Invités" card with **counts only** (never names) and can create, copy and stop **their own**
   links. On a non-public event, someone who comes through a *guest's* link waits for the organiser: the
@@ -259,8 +262,12 @@ On an online event you organise (e.g. one you create), card **Invités** › **+
 #### B4.6 Answer an event
 
 On an event page: **Présent** (going), **Peut-être** (maybe), **Absent** (not going). Each answer shows its time.
-Absent removes you from the carpool. The event's polls come right after the answer (and your ticket, if you have one); on
-an event with a fixed date, voting in them is open once you answered **Présent** or **Peut-être**.
+Absent removes you from the carpool. An event may also have mini-polls (questions with choices), right after the answer
+(and your ticket): they are created in the form by accounts whose role allows it, not by the demo accounts, and the
+demo event has none. A guest votes in them (on an event with a fixed date, once they answered **Présent** or
+**Peut-être**; until then "Réponds Présent ou Peut-être pour voter."). The results are visible at once, unless the
+organiser chose "Résultats après vote": the poll then says "Les résultats s'affichent après ton vote.", and once the
+guest has voted, "✓ Ton vote est enregistré." until the results appear.
 
 #### B4.7 Vote on a date poll
 
@@ -275,8 +282,8 @@ change on its own, and each later **Présent** or **Peut-être** adds that event
 permission. After **Valider mes dates**, a date poll offers to add the voted dates the same way. The small link under
 the button ("Autre agenda : Google, Outlook…", later "Pas dans ton agenda ? Le rajouter") offers other calendars
 (Google Agenda and Outlook open in Safari), a link to copy, or **Juste cet événement**: a one-off copy of the event; in
-a date poll, this puts the voted dates straight into the iPhone calendar (Calendars permission asked at that moment)
-and removes the unused ones once the date is fixed.
+a date poll ("Les dates vont directement dans ton calendrier"), this puts the voted dates straight into the iPhone
+calendar (Calendars permission asked at that moment) and removes the unused ones once the date is fixed.
 
 #### B4.9 Carpool
 
@@ -290,9 +297,11 @@ On an event with the option "Billets QR" (on for the demo event: answer **Prése
 **Remettre à tous les présents** in the organiser card **Billets QR** of the event page), once your ticket is handed to
 you, card **Ton billet** › **Afficher ›**: the QR code to show at the door, and Apple's badge **Ajouter à l'app Cartes
 Apple** (native PassKit sheet). Organisers hand a ticket with **Remettre le billet** (one guest) or **Remettre à tous les
-présents** (card **Billets QR**, also on the entry screen), or it arrives automatically when they confirm a payment; they check tickets at the door with
-**📷 Scanner les billets** (ZONE ORGANISATEUR, Apple's native QR reader). A ticket never exists unless the organiser
-turned tickets on.
+présents** (card **Billets QR**, whose switch reads "Billets à scanner à l'entrée"; also on the entry screen), or it
+arrives automatically when they confirm a payment; they check tickets at the door with **📷 Scanner les billets**
+(ZONE ORGANISATEUR, shown only while tickets are on; Apple's native QR reader). A ticket never exists unless the
+organiser turned tickets on. Without tickets, a priced event paid on site shows **Entrée : arrivées et paiements**
+instead: an "Entrée" page, without camera, to note arrivals and on-site payments.
 
 #### B4.11 Paying for a real-world event (outside the app)
 
@@ -305,7 +314,9 @@ people pay:
 
 Guest side, on a priced event after **Présent** (the demo event is free): **Payer [organiser] · 10 CHF** opens the organiser's details
 (**Payer en ligne · 10 CHF ↗** opens the ticketing page); a payment link opens **outside the app (Safari or the provider's app)**. Back in Party, **J'ai payé** is only a note to the organiser.
-With **On me paie**, the organiser confirms it: **Reçu ✓** / **Pas reçu**. With **Paiement en ligne**, the organiser
+With **On me paie**, the organiser confirms it: **Reçu ✓** / **Pas reçu** (which asks first: "Oui, pas reçu (la personne
+est prévenue)"); in the **Paiements** card, the organiser can also note **A payé ✓** for someone who paid without
+noting it, and undo it with **Annuler le paiement** › "Oui, pas payé". With **Paiement en ligne**, the organiser
 simply sees who noted they paid (the third-party site is not theirs to check). While "Paiement ouvert" is off, guests only see "paiement bientôt possible".
 
 Party never sells anything, never processes, holds or transfers money, and offers no digital goods: these are payments
@@ -341,7 +352,7 @@ Tab **Discussions** (signed-in accounts):
 9. Read receipts ("Vu") in direct chats only if both people keep **Confirmations de lecture** on; "écrit…" is a live
    signal, never stored. Neither appears in a request or with a blocked person.
 
-Each event can also have its own **Discussion** (organiser's option "Forum de l'événement"), with the same rules: on the
+Each event can also have its own **Discussion** (organiser's option "Discussion de l'événement"), with the same rules: on the
 event page, **💬 Discussion** under the title or the **Discussion** card opens it (native screen). Only
 the organisers and guests who answered **Présent** or **Peut-être** are in it; on a date poll, it opens once the date
 is fixed (the page says so). **@toutlemonde** and announcements (📣, pinned) are for the organisers only.
