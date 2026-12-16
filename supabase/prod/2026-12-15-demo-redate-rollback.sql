@@ -5,7 +5,9 @@ update public.events set starts_at = '2026-12-12 19:00:00+01', ends_at = '2026-1
  where id = '82ea0ad6-ac8b-43c2-b4ee-548afd21b243';
 delete from public.notifications where event_id = '82ea0ad6-ac8b-43c2-b4ee-548afd21b243' and created_at = now() and sent_at is null;
 -- La demande d'Apple-test 2, refaite par le fichier, reste telle quelle (même texte qu'au 20.11, seule sa date change) ;
--- aucune réponse ni billet d'Apple-test n'existait en prod le 15.12 : rien à remettre.
+-- aucune réponse ni billet d'Apple-test n'existait en prod le 15.12 : rien à remettre. La notification « veut t'écrire »
+-- de l'ancienne demande, effacée par le fichier, n'est pas remise : elle menait à une conversation effacée, et le texte
+-- d'une notification n'entre jamais dans ce dépôt public.
 update public.group_messages set body = 'Salut ! Ici on prépare la Soirée démo du 12 décembre 🎉'
  where id = '260f1866-0a88-41bf-800a-a7a24884b2a9' and body = 'Salut ! Ici on prépare la Soirée démo 🎉';
 delete from supabase_migrations.schema_migrations where version = '20261215090000';

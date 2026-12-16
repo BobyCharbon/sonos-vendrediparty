@@ -10,11 +10,13 @@
 --    (« Présent », puis « Remettre à tous les présents » en co-organisateur).
 -- 3. Discussions › Demandes (1) chez Apple-test : la conversation entre Apple-test et Apple-test 2 est refaite comme le
 --    20.11 (un seul texte, écrit au nom d'Apple-test 2, CGU de la version en vigueur acceptées), quel que soit son état
---    (en attente, refusée, acceptée, purgée après 30 jours) ; tout blocage entre les deux comptes de démo est retiré.
+--    (en attente, refusée, acceptée, purgée après 30 jours) ; tout blocage entre les deux comptes de démo est retiré ;
+--    la notification « veut t'écrire » de l'ancienne demande part (16.12 : sinon la cloche en montrait deux).
 -- 3 bis. Apple-test n'a pas accepté les CGU en vigueur (la revue voit la feuille au premier contenu, B4.3).
 -- 4. Le message du groupe « Démo Apple » « …la Soirée démo du 12 décembre 🎉 » perd sa date (« …la Soirée démo 🎉 »).
 -- La fin vérifie ce que verra la revue (soirée à venir, billets allumés, pas de réponse d'Apple-test, une demande en
--- attente avec son message) : sinon tout est annulé. Retour arrière : 2026-12-15-demo-redate-rollback.sql.
+-- attente avec son message, une seule « veut t'écrire » dans sa cloche) : sinon tout est annulé. Retour arrière :
+-- 2026-12-15-demo-redate-rollback.sql.
 begin;
 do $$
 declare
@@ -48,6 +50,12 @@ begin
   insert into public.direct_messages (chat_id, user_id, body) values (c, apple2, 'Salut, on s''est croisés à la soirée démo ?');
   execute 'reset role';
   perform set_config('request.jwt.claims', '', true);
+  -- Une seule « Apple-test 2 veut t'écrire » dans la cloche (contrôle du 16.12) : la notification de l'ancienne demande
+  -- (conversation effacée plus haut) part tout de suite, par la règle de chat_requests_tick (type et data->>'chat_id',
+  -- jamais le texte), qui ne passe qu'une fois par heure.
+  delete from public.notifications n where n.user_id = apple and n.kind = 'message_request'
+     and not exists (select 1 from public.direct_chats d where d.id::text = n.data ->> 'chat_id' and d.status = 'request'
+                     and d.declined_at is null);
 
   -- Ce que la revue verra, sinon rien n'est fait.
   if (select starts_at from public.events where id = e) < now() + interval '14 days' then
@@ -63,6 +71,11 @@ begin
   if (select count(*) from public.direct_chats where id = c and status = 'request' and requested_by = apple2 and declined_at is null) <> 1
      or (select count(*) from public.direct_messages where chat_id = c and user_id = apple2) <> 1 then
     raise exception 'Démo : la demande d''Apple-test 2 n''est pas prête (Demandes (1)), rien n''est fait.';
+  end if;
+  if (select count(*) from public.notifications where user_id = apple and kind = 'message_request') <> 1
+     or not exists (select 1 from public.notifications where user_id = apple and kind = 'message_request'
+                    and data ->> 'chat_id' = c::text) then
+    raise exception 'Démo : la cloche d''Apple-test doit avoir une seule demande de message, celle d''Apple-test 2 (une autre personne lui en a envoyé une ? la refuser d''abord), rien n''est fait.';
   end if;
 end $$;
 insert into supabase_migrations.schema_migrations (version, name) values ('20261215090000', 'demo_redate')

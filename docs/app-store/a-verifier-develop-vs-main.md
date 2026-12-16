@@ -107,6 +107,8 @@ Les prénoms reviennent comme avant (1.1). Le reste de ce choix est encore en pl
 
 ## 10. Rien à voir à l'écran (base et serveur)
 
-Les 19 fichiers de prod (`checklist-envoi.md`) : blocage dans le Pot commun et les invitations, filtres (sosies, phrases de
+Les 20 fichiers de prod (`checklist-envoi.md`) : blocage dans le Pot commun et les invitations, filtres (sosies, phrases de
 haine), journal d'un compte supprimé anonymisé, purges (recherches 1 h, photos et vocaux 90 jours, soirées Musique 3 jours).
+Le 20e (16.12) se voit : un Guest invité voit les résultats d'un mini-sondage après son vote, la carte « Rejoindre aussi le
+groupe » montre le surnom de l'organisateur (plus son prénom), l'adresse et la précision du prix passent le filtre.
 Tout est déjà actif sur la base de TEST, donc testé par les points ci-dessus ; en prod seulement après ton « Ok prod ».

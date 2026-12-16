@@ -17,8 +17,9 @@ l'envoi à Apple reste un accord à part :
    navigateur (`tests/e2e` + `tests/*browser*.py`, module construit) tourne sur le Mac au même commit, verte.
 1. Le jour même, en LECTURE SEULE (`sbq.py prod`) : ancres des fichiers et conditions de données du nettoyage de la démo
    (bar : 3 articles, 5 lignes de journal hors « closed » automatique, aucune commande ; Paintball ; billets éteints).
-2. Maintenance ON (emplacement « admin », voir la mémoire « maintenance-avant-prod »), puis les **19 fichiers** (§ 1, dans
-   l'ordre), puis `2026-12-15-demo-redate-apply.sql` (APRÈS le nettoyage de la démo : il vérifie les billets allumés),
+2. Maintenance ON (emplacement « admin », voir la mémoire « maintenance-avant-prod »), puis les **20 fichiers** (§ 1, dans
+   l'ordre ; le 20e, `2026-12-16-evenements-finitions`, du 16.12), puis `2026-12-15-demo-redate-apply.sql` (APRÈS le
+   nettoyage de la démo : il vérifie les billets allumés),
    puis send-push et send-web-push redéployées (`SUPABASE_ACCESS_TOKEN=… npx supabase@latest functions deploy <nom>
    --project-ref gsuetixzobooggeaubvb --use-api --no-verify-jwt --yes`), puis une notification de contrôle reçue.
 3. Fusion develop → main (avance rapide : main est un ancêtre de develop depuis la fusion du 15.12), push sur main.
@@ -32,6 +33,10 @@ l'envoi à Apple reste un accord à part :
    `/support`, `/events/terms?app=ios`, `/events/privacy?app=ios`, et `/.well-known/apple-app-site-association` de la
    prod (identifiant `GS2B6GA9JA.ch.bobycharbon.party`, exclusions /zicou, /events/terms, /events/privacy, /support…). Ne jamais poser SOUVENIRS_ENABLED / COVERS_ENABLED /
    AGENDA_ENABLED / PRONOS_ENABLED / COMPAGNON_ENABLED en prod (leurs migrations n'y sont pas).
+5 bis. Après le déploiement en prod et AVANT l'envoi à Apple : https://app-site-association.cdn-apple.com/a/v1/party.bobycharbon.ch
+   (la copie que lit l'iPhone, pas celle du serveur) doit servir le NOUVEAU fichier des liens universels, avec les
+   exclusions `/events/terms*`, `/events/privacy*` et `/support*` (sinon ces pages s'ouvrent dans l'app au lieu de Safari).
+   Le CDN d'Apple peut garder l'ancien plusieurs heures : revérifier jusqu'à les voir, ne pas envoyer avant.
 6. Le push sur main lance SEUL la CI TestFlight : build iPhone de l'app App Store ET build Apple TV — **ne jamais joindre
    de build tvOS à la 1.0.0**. Il lance aussi « Android → Play » (piste interne ; échoue sans SDK Android sur le Mac,
    rien ne part chez Google) : annuler cette exécution ; ne jamais passer la piste en « production ». BETA lancée à la main depuis **main** (Actions › App iOS → TestFlight › « Use workflow
@@ -46,7 +51,7 @@ l'envoi à Apple reste un accord à part :
    recette : soirée à 28 jours, aucune réponse ni billet d'Apple-test, « Demandes (1) » refaite) ; il refuse si un point
    n'est pas prêt.
 9. App Store Connect : build du point 6, partie A = `ios/appstore/review-notes.txt` recollée (celle en ligne a 3 763
-   caractères, ancienne), guide PDF du 15.12 joint, `socialMedia` = oui (aligné), compte de démo inchangé ; puis l'envoi
+   caractères, ancienne), guide PDF du 16.12 (14 pages) joint, `socialMedia` = oui (aligné), compte de démo inchangé ; puis l'envoi
    (accord à part). Pendant la revue : rien en prod, et develop GELÉ (un push sur develop change ce que sert la BETA ;
    pas de « Envoyer à Claude » non plus : claude-fix pousse sur develop).
 Prénoms dans les jeux (décision du 30.11) : compte = surnom, invité = prénom tapé et filtré, « 🚩 Signaler ce prénom » ; la
@@ -163,6 +168,16 @@ après la fusion de fix-143 » veut dire désormais : depuis main après la fusi
          du fichier 6) permet « Signaler » le groupe à qui a une invitation en attente. Apple 1.2 : sous chaque invitation
          reçue (web `/groups`, iPhone Réglages › Groupes, nouveau build), « 🚩 Signaler · Traité sous 24 h · support@… » ;
          sans ce fichier, la base refuse et l'écran propose le signalement par e-mail.
+      20. `2026-12-16-evenements-finitions` (20261216100000) : **PRÊT** (apply + rollback, testés sur TEST le 16.12 :
+         `tests/supabase_live/test_evenements_finitions_live.py`, cas permis et refusés ; retour arrière essayé (md5 de la
+         prod du 16.12 retrouvés à l'octet) puis migration rejouée). Réécrit EN ENTIER `private.poll_result_rows`,
+         `private.guest_group_card`, `public.take_group_join_note`, `private.moderate_event_place` et le déclencheur
+         `events_place_moderation` ; aucun des fichiers 1 à 19 n'y touche (n'importe quel ordre parmi eux), mais AVANT
+         `2026-12-15-demo-redate`. Le fichier compare les md5 de la prod à ceux du 16.12 (lecture seule) : s'ils ont changé,
+         rien n'est fait. Mini-sondages : un Guest / Guest+ (comptes de démo) invité voit enfin les résultats, selon
+         « résultats après le vote » (« Les résultats s'affichent après ton vote. » disparaît après le vote, sans changement
+         web) ; carte « Rejoindre aussi le groupe » : le surnom de l'organisateur, plus son prénom (sauf s'il montre son
+         nom) ; adresse du lieu et précision du prix passent le filtre commun (seulement un texte nouveau ou modifié).
 - [ ] **Revérifier les ancres contre la prod avant d'appliquer** (150000 a réécrit event_changed, event_guest_list,
       apply_waitlist, event_attendance, public_event, chat_event_cards, invite_preview).
       **Fait le 27.11 en LECTURE SEULE** (`sbq.py prod`, `pg_get_functiondef` de la prod ; photo du 27.11, à refaire si
@@ -257,7 +272,7 @@ après la fusion de fix-143 » veut dire désormais : depuis main après la fusi
       - [ ] captures 6,9" et Duo REFAITES sur le nouveau build App Store (barre à 4 onglets, 09 = Méninges ou la Salle
             de jeux, données fictives, aucune boisson) ; ancienne vidéo d'aperçu SUPPRIMÉE dans App Store Connect
             (aucune nouvelle vidéo) ; vérifier qu'aucune ancienne image ne reste en ligne ;
-      - [ ] guide PDF joint = celui du **15.12** (régénéré depuis la partie B après le contrôle du 14.12) ; notes recopiées (3977 caractères ; 3991 depuis le tour 7 du 27.11 ; 3969 depuis le contrôle du 28.11 ; **3951 depuis le 15.12**, prénoms tapés) ;
+      - [ ] guide PDF joint = celui du **16.12** (14 pages, régénéré depuis la partie B) ; notes recopiées (3977 caractères ; 3991 depuis le tour 7 du 27.11 ; 3969 depuis le contrôle du 28.11 ; 3951 depuis le 15.12, prénoms tapés ; **3964 depuis le 16.12**) ;
       - [ ] clé `storage_secret_key` AJOUTÉE par l'admin dans le coffre de prod (contrôle : `private.chat_files_gc_runs`) ;
       - [ ] dépôt GitHub `BobyCharbon/sonos-vendrediparty` passé en PRIVÉ (ou `GITHUB_REPO` sur un dépôt privé à part) ;
       - [ ] nouveau build iPhone : la politique native (`SignInView.swift`) est celle du 26.11, mot pour mot la page web.
@@ -266,7 +281,9 @@ après la fusion de fix-143 » veut dire désormais : depuis main après la fusi
       en cours de partie ; B4.16 : Pot commun aussi pour qui est noté Présent par l'organisateur, dépenses et photos de
       tickets avec CGU et « Signaler » ; numérotation B4.12 corrigée) ; plus aucune Activité en direct promise (musique
       impossible à essayer sans l'hôte, 2.1) ; la Musique reste décrite, sans démo, pour ne rien cacher (2.3.1) ; aucune
-      mention de Souvenirs ni de la couverture d'événement (éteints dans l'app App Store). RESTE À FAIRE avant l'envoi :
+      mention de Souvenirs (éteints dans l'app App Store). Couverture d'événement : la fiche AFFICHE la couverture posée
+      par l'assistant IA (gardée sur notre serveur) ; seul l'ÉDITEUR de couverture est absent de l'app App Store. RESTE À
+      FAIRE avant l'envoi :
       - [ ] captures 6,9" et Duo REFAITES sur le nouveau build : les 4 onglets (**Jeux, Événements, Discussions,
             Réglages**), la 09 remplacée par **Méninges** ou la **Salle de jeux** ; aucune boisson, données fictives ;
       - [ ] vidéo d'aperçu SUPPRIMÉE dans App Store Connect (6,9" ET iPhone Duo) ;
@@ -334,7 +351,7 @@ après la fusion de fix-143 » veut dire désormais : depuis main après la fusi
       - [ ] fonctions **send-push** ET **send-web-push** redéployées (dernière version de develop / main) ;
       - [ ] avant toute archive locale : `xcodegen` dans `ios/` (sinon le projet Xcode garde l'ancien manifeste et les
             anciens fichiers) ;
-      - [ ] notes (3951 caractères depuis le 15.12) recopiées dans App Store Connect = `ios/appstore/review-notes.txt` ; guide PDF du
+      - [ ] notes (3964 caractères depuis le 16.12) recopiées dans App Store Connect = `ios/appstore/review-notes.txt` ; guide PDF du
             tour 2 joint (B4.4 sans sous-liste, « Mes amis dans Party », Activité en direct facultative, Pot commun aux
             moyens de paiement cachés par défaut, « Signaler le groupe », Souvenirs dans « Not in this version »).
 - [ ] **Contrôle Apple, tour 3 (26.11, textes de soumission)** :
@@ -419,7 +436,7 @@ après la fusion de fix-143 » veut dire désormais : depuis main après la fusi
 - [ ] **Sign-in required** : coché.
 - [ ] **User name** : `+41 79 000 09 99` (compte « Apple-test »).
 - [ ] **Password** : le code fixe à 6 chiffres (Supabase prod › Authentication › Phone › Test OTP). **Jamais dans le dépôt.**
-- [ ] **Notes** : la partie A de `notes-for-review.md` (3951 caractères depuis le 15.12, limite 4 000 ; = `ios/appstore/review-notes.txt`). La recopier aussi dans
+- [ ] **Notes** : la partie A de `notes-for-review.md` (3964 caractères depuis le 16.12, limite 4 000 ; = `ios/appstore/review-notes.txt`). La recopier aussi dans
       `ios/appstore/review-notes.txt` avant d'utiliser `tools/appstore_submit.py` (il envoie ce fichier), puis lancer
       `.venv/bin/python -m pytest -q tests/test_ios_app.py -p no:cacheprovider` (la partie A contient les mots exigés).
 - [ ] **Pronos, Agenda, compagnon : PAS dans cette version** (jamais ouverts par ce build, quoi que dise le serveur) : les notes le disent (« Not in this version »),
