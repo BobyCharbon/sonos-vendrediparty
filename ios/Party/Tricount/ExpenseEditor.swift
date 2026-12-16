@@ -293,7 +293,8 @@ struct ExpenseEditor: View {
     }
 }
 
-/// Mon profil de paiement : ce que voient les membres de mes tricounts pour me rembourser.
+/// Mon profil de paiement : ce que voient les membres de mes pots communs pour me rembourser, et les présents de mes
+/// événements payants en « On me paie » pour me payer leur place.
 struct PaymentProfileView: View {
     @ObservedObject var store: TricountStore
     @State private var p = TC.Payment.empty
@@ -323,7 +324,8 @@ struct PaymentProfileView: View {
                 .disabled(store.busy)
                 .accessibilityIdentifier("tc-payment-save")
             } footer: {
-                Text("Visible seulement des personnes qui partagent un pot commun avec toi, quand elles te remboursent.")
+                // Qui le voit (base) : tc_members.show_payment et event_pay_info (« On me paie » seulement, 26.11).
+                Text("Visible des membres des pots communs où tu le montres et, pour tes événements payants en « On me paie », de l'organisation et des personnes qui répondent Présent.")
             }
         }
         .scrollContentBackground(.hidden)

@@ -113,7 +113,7 @@ struct ChatsView: View {
                                     titleVisibility: .visible, presenting: blocking) { chat in
                     Button("Bloquer", role: .destructive) { Task { await store.block(chat) } }
                 } message: { _ in
-                    Text("Elle ne pourra plus t'écrire. Tu pourras la débloquer dans les infos de la discussion.")
+                    Text("Elle ne pourra plus t'écrire. Les modérateurs sont prévenus. Tu pourras la débloquer dans les infos de la discussion.")
                 }
         }
         .tint(Color(uiColor: AppConfig.uiAccent))

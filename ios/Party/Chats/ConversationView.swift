@@ -240,9 +240,12 @@ struct ConversationView: View {
                     footNote("Tu peux lire la discussion ; tu pourras écrire une fois l'événement publié et ta place confirmée.")
                 }
             } else if let error = store.error {
-                Text(error).foregroundStyle(ConvNeon.t2).padding().frame(maxHeight: .infinity).transition(.opacity)
+                // Toute la largeur : sinon le fond de la conversation ne couvrait qu'une colonne au milieu de l'écran.
+                Text(error).foregroundStyle(ConvNeon.t2).padding().frame(maxWidth: .infinity, maxHeight: .infinity).transition(.opacity)
             } else {
-                ProgressView().tint(ConvNeon.lav).frame(maxHeight: .infinity).transition(.opacity)
+                // Aussi pendant que la page charge la session (notification touchée app fermée, ChatsStore.tokenWait).
+                ProgressView { Text("Chargement…").font(.subheadline).foregroundStyle(ConvNeon.t2) }
+                    .tint(ConvNeon.lav).frame(maxWidth: .infinity, maxHeight: .infinity).transition(.opacity)
             }
         }
         // Chargement → conversation : fondu ; message épinglé ou désépinglé : le bandeau se déplie.

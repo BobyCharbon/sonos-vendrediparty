@@ -161,7 +161,7 @@ struct AIEventView: View {
                 tip("calendar", "Quand", "« samedi à 19h », « le 14 novembre de 20h à minuit »")
                 tip("mappin.and.ellipse", "Où", "une adresse ou un lieu : « au Fun Planet de Villeneuve »")
                 tip("person.badge.plus", "Qui est invité", "pas besoin de le dire : juste après, tu choisis toi-même qui voit l'événement et qui est invité")
-                tip("plus.circle", "En plus", "prix, nombre de places, quoi amener, « avec un pot commun »")
+                tip("plus.circle", "En plus", "prix, nombre de places, quoi amener")
                 tip("link", "Déjà en ligne ?", "colle le lien de l'événement, une affiche ou une capture d'écran : l'IA y lit tout")
             }
             .padding(14)
@@ -170,7 +170,8 @@ struct AIEventView: View {
                 Text("Par exemple").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
                 example("Raclette chez moi samedi à 19 heures, chemin des Vignes 4 à Lutry, chacun amène une salade.")
                 example("Bowling au Fun Planet de Villeneuve vendredi 14 novembre à 20 heures, 25 francs, 12 places.")
-                example("Soirée jeux pour le groupe Ski dimanche à 15 heures chez Léa, avec un pot commun.")
+                // Jamais le pot commun ni les billets : l'IA ne les ouvre pas (app/ai_events.py), l'organisateur le fait lui-même.
+                example("Soirée jeux pour le groupe Ski chez Léa, le 14 ou le 21 décembre à 15 heures : on vote pour la date.")
             }
         }
     }

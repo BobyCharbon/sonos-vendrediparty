@@ -48,10 +48,12 @@ struct MiniProfileSheet: View {
             if let people { MemberCardView(store: people.privacy, memberID: userID).environment(\.writeDirect, nil) }
         }
         .sheet(item: $reporting) { target in if let people { ReportSheet(store: people.moderation, target: target) } }
-        .confirmationDialog("Bloquer \(shownName) ?", isPresented: $confirmBlock, titleVisibility: .visible) {
+        // Comme le web (MiniProfileSheet.tsx, 16.12) : le nom entier, et les modérateurs prévenus (set_direct_block signale
+        // d'office la personne bloquée).
+        .confirmationDialog("Bloquer \(blockName) ?", isPresented: $confirmBlock, titleVisibility: .visible) {
             Button("Bloquer", role: .destructive) { Task { await setBlocked(true) } }
         } message: {
-            Text("Elle ne pourra plus t'écrire, te citer ni t'inviter ; elle n'en est pas prévenue.")
+            Text("\(blockName) ne pourra plus t'écrire, te citer ni t'inviter ; \(blockName) n'en est pas prévenu·e. Les modérateurs sont prévenus.")
         }
         .accessibilityIdentifier("mini-profile")
     }
@@ -66,6 +68,9 @@ struct MiniProfileSheet: View {
         let shown = contacts.label(for: mini.id, pseudo: mini.person.short).primary
         return shown.isEmpty ? "cette personne" : shown
     }
+
+    /// Confirmation de « Bloquer » : le nom entier du titre de la fiche (jamais un surnom coupé).
+    private var blockName: String { mini.map { title($0) } ?? shownName }
 
     /// Titre : le nom de mon répertoire s'il existe, sinon son nom complet (ou son surnom).
     private func title(_ m: MemberMini) -> String {

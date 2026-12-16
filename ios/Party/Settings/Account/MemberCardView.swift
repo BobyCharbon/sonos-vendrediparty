@@ -361,7 +361,7 @@ private struct MemberSafetySection: View {
         .confirmationDialog("Bloquer \(name) ?", isPresented: $confirmBlock, titleVisibility: .visible) {
             Button("Bloquer", role: .destructive) { Task { await setBlocked(true) } }
         } message: {
-            Text("Tu pourras la débloquer ici ou dans Réglages › Confidentialité › Personnes bloquées.")
+            Text("Les modérateurs sont prévenus. Tu pourras la débloquer ici ou dans Réglages › Confidentialité › Personnes bloquées.")
         }
         .sheet(item: $reporting) { ReportSheet(store: moderation, target: $0) }
     }

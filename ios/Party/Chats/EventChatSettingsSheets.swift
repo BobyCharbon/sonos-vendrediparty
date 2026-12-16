@@ -193,6 +193,8 @@ struct EventChatSettingsView: View {
     @State private var error: String?
     /// Choix touché, montré tout de suite.
     @State private var pickedWrite: String?
+    /// La base exige les CGU avant une description (contenu montré aux invités) : feuille, puis nouvel essai.
+    @State private var askTerms = false
     @FocusState private var editing: Bool
 
     static let maxDescription = 500
@@ -288,6 +290,12 @@ struct EventChatSettingsView: View {
             loaded = true
             draft = current
         }
+        .sheet(isPresented: $askTerms) {
+            TermsAcceptSheet(store: store.moderation) { accepted in
+                if accepted { Task { await saveDescription() } }
+                else { error = TermsLater.message("enregistrer la description", button: "Enregistrer") }
+            }
+        }
     }
 
     private func writeRow(_ mode: String, title: String, detail: String, icon: String) -> some View {
@@ -296,8 +304,7 @@ struct EventChatSettingsView: View {
             Haptics.selection()
             Motion.animate { pickedWrite = mode }
             Task {
-                let ok = await store.saveSettings(write: mode, description: nil)
-                if !ok { fail() }
+                if await store.saveSettings(write: mode, description: nil) != .saved { fail() }
                 pickedWrite = nil
             }
         } label: {
@@ -325,12 +332,15 @@ struct EventChatSettingsView: View {
         editing = false
         saving = true
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        let ok = await store.saveSettings(write: nil, description: text)
+        let result = await store.saveSettings(write: nil, description: text)
         saving = false
-        if ok {
+        switch result {
+        case .saved:
             Haptics.success()
             saved = true
-        } else {
+        case .terms:
+            askTerms = true  // CGU d'abord (comme le premier message), puis la description repart toute seule
+        case .refused:
             fail()
         }
     }

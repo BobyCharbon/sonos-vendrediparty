@@ -4,9 +4,11 @@ import XCTest
 /// la base de TEST avec les drapeaux de la prod (Agenda, Pronos et Zicou éteints). Chaque écran est photographié avec son
 /// arbre d'accessibilité dans EXAM_DIR ; tout texte suspect (« undefined », « NaN », « Bientôt », Agenda / Pronos / Zicou,
 /// message d'erreur brut en anglais) fait échouer le test et s'écrit dans anomalies.txt.
-///   TEST_RUNNER_EXAM_DIR=… [TEST_RUNNER_EXAM_PHONE=0790000008] xcodebuild test -configuration Release ENABLE_TESTABILITY=YES
+///   TEST_RUNNER_EXAM_DIR=… [TEST_RUNNER_EXAM_PHONE=0790000301] xcodebuild test -configuration Release ENABLE_TESTABILITY=YES
 ///   PARTY_SWIFT_CONDITIONS=E2E_HOOKS PARTY_BASE_URL=http://127.0.0.1:<port> -only-testing:PartyUITests/ParcoursExaminateurUITests
-/// testNewAccount crée un compte (numéro de test à code fixe), le complète, puis le SUPPRIME (Réglages › Gérer mon compte).
+/// testNewAccount crée un compte (numéro de test à code fixe), le complète, puis le SUPPRIME (Réglages › Gérer mon compte) ;
+/// profil déjà complet (pas un compte neuf) : arrêt, rien n'est supprimé. Compléter le profil prévient les admins de TEST.
+/// Seuls les numéros à code fixe de TestPhones sont tapés (0790000008 n'en a pas : un code lui partirait par vrai SMS).
 final class ParcoursExaminateurUITests: XCTestCase {
     private let env = ProcessInfo.processInfo.environment
     private var dir: URL!
@@ -97,6 +99,7 @@ final class ParcoursExaminateurUITests: XCTestCase {
     }
 
     private func signIn(_ phone: String) {
+        guard TestPhones.check(phone) else { return }
         let settings = app.buttons.matching(NSPredicate(format: "label IN {'Réglages', 'Se connecter'}")).firstMatch
         XCTAssertTrue(settings.waitForExistence(timeout: 30), "onglet Réglages / Se connecter")
         settings.tap()
@@ -146,7 +149,7 @@ final class ParcoursExaminateurUITests: XCTestCase {
     // MARK: 1. Compte neuf : premier lancement, connexion SMS, profil, CGU, onglets, suppression du compte
 
     func testNewAccount() {
-        let phone = env["EXAM_PHONE"] ?? "0790000008"
+        let phone = env["EXAM_PHONE"] ?? "0790000301"  // compte neuf des recettes (code fixe)
         launch(fresh: true)
         sleep(8)
         record("premier-lancement")
@@ -182,7 +185,8 @@ final class ParcoursExaminateurUITests: XCTestCase {
             sleep(1)
         } else {
             record("profil-introuvable")
-            XCTFail("« Profil à compléter » absent après la connexion d'un compte neuf")
+            // Pas un compte neuf (profil déjà complet) : on s'arrête, jamais de suppression d'un compte de recette existant.
+            return XCTFail("« Profil à compléter » absent après la connexion d'un compte neuf : compte gardé, test arrêté")
         }
         for (label, name) in [("Jeux", "membre-jeux"), ("Événements", "membre-evenements"),
                               ("Discussions", "membre-discussions"), ("Réglages", "membre-reglages")] {
@@ -224,8 +228,10 @@ final class ParcoursExaminateurUITests: XCTestCase {
         openSignInRow()
         let field = app.textFields["login-phone"]
         guard field.waitForExistence(timeout: 15) else { return XCTFail("champ du numéro (déjà connecté ?)") }
+        let phone = "0790000003"  // VIP de test : jamais le compte Admin des recettes (un code par minute et par numéro)
+        guard TestPhones.check(phone) else { return }
         field.tap()
-        app.typeText("0790000003")  // VIP de test : jamais le compte Admin des recettes (un code par minute et par numéro)
+        app.typeText(phone)
         app.sendLoginCode()
         let code = app.textFields["login-code"]
         XCTAssertTrue(code.waitForExistence(timeout: 30), "champ du code")

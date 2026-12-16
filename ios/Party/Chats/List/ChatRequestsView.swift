@@ -46,7 +46,7 @@ struct ChatRequestsView: View {
                             titleVisibility: .visible, presenting: blocking) { chat in
             Button("Bloquer", role: .destructive) { Task { await store.blockRequest(chat) } }
         } message: { _ in
-            Text("La demande disparaît. Cette personne ne pourra plus t'écrire, ni te citer, t'inviter ou voir ta fiche ; elle n'en est pas prévenue.")
+            Text("La demande disparaît. Cette personne ne pourra plus t'écrire, ni te citer, t'inviter ou voir ta fiche ; elle n'en est pas prévenue. Les modérateurs sont prévenus.")
         }
     }
 }

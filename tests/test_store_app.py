@@ -1112,7 +1112,8 @@ def test_store_privacy_and_terms_show_the_same_text_without_compiling_the_bar_pu
     cuts = [("(Quiz, Méninges, Purify Test)", "(Quiz, Méninges)"), (" Bar de la soirée : 6 mois après sa fermeture.", ""),
             (" Pronos (réponses, confettis lancés, contestations, réactions) : jusqu'à la suppression du prono, de son groupe "
              "ou de son événement. Ton sac de confettis et son historique : jusqu'à la suppression de ton compte.", ""),
-            (", pronos et confettis,", ",")]
+            (", pronos et confettis,", ","),
+            (", et la dictée vocale dans Chrome (transcription de ta voix, seulement quand tu dictes)", "")]  # 16.12
     shown = []
     for p in full:  # PrivacyView.shown de la BETA (et privacy.tsx, storeApp)
         if not p.startswith(("Bar de la soirée", "Purify Test", "Pronos :")):

@@ -193,6 +193,7 @@ struct PrivacyView: View {
             (" Bar de la soirée : 6 mois après sa fermeture.", ""),
             (" Pronos (réponses, confettis lancés, contestations, réactions) : jusqu'à la suppression du prono, de son groupe ou de son événement. Ton sac de confettis et son historique : jusqu'à la suppression de ton compte.", ""),
             (", pronos et confettis,", ","),
+            (", et la dictée vocale dans Chrome (transcription de ta voix, seulement quand tu dictes)", ""),
         ]
         return sections.map { title, paragraphs in
             (title, paragraphs.filter { !$0.hasPrefix("Bar de la soirée") && !$0.hasPrefix("Purify Test") && !$0.hasPrefix("Pronos :") }
@@ -281,7 +282,7 @@ struct PrivacyView: View {
             "GitHub : garde le code de Party ; y sont publiés, visibles par tous et sans ton prénom, les avis confiés à l'IA de développement, seulement avec ton accord pour l'IA.",
             "Spotify : recherche et lecture des titres de la soirée.",
             "Apple : notifications de l'iPhone (APNs), billets Apple Wallet, app Apple TV, et la dictée vocale sur iPhone (transcription de ta voix, seulement quand tu dictes).",
-            "Google : la recherche d'un lieu, dans l'assistant et dans le formulaire d'un événement (le texte tapé et l'adresse IP de ton appareil), et la dictée vocale dans Chrome (transcription de ta voix, seulement quand tu dictes).",
+            "Google : la recherche d'un lieu, dans l'assistant et dans le formulaire d'un événement (le texte tapé et l'adresse IP de ton appareil)" + betaDictation + ".",
             "Infomaniak (Suisse) : messagerie de l'adresse de contact, quand tu nous écris.",
             "Le serveur de Party est hébergé en France, chez l'éditeur lui-même (hébergeur : l'éditeur) ; la base de données (Supabase) est à Zurich, en Suisse. Supabase, société américaine, ainsi que Twilio, Anthropic, GitHub, Spotify, Apple et Google peuvent traiter des données hors de l'Union européenne et de Suisse, notamment aux États-Unis, avec les garanties prévues par le RGPD et la nLPD (Data Privacy Framework ou clauses contractuelles types).",
             "Chacun de ces sous-traitants est tenu, par contrat, d'offrir à tes données une protection au moins égale à celle décrite dans cette politique.",
@@ -359,7 +360,8 @@ struct PrivacyView: View {
 
 /// Le bar, le Purify Test et les Pronos dans la politique : texte complet du site (privacy.tsx), compilé dans la BETA
 /// seulement, qui les retire à l'écran (`shown`). Le binaire de l'App Store n'en contient rien et montre le même texte
-/// (contrôle Apple, 2.5.19).
+/// (contrôle Apple, 2.5.19). Même chose pour la dictée dans Chrome (16.12) : l'app n'est jamais Chrome, privacy.tsx la
+/// retire aussi dans l'app (storeApp).
 extension PrivacyView {
     #if BETA
     static let betaBar = [
@@ -372,11 +374,13 @@ extension PrivacyView {
     ]
     static let betaRetention = " Bar de la soirée : 6 mois après sa fermeture. Pronos (réponses, confettis lancés, contestations, réactions) : jusqu'à la suppression du prono, de son groupe ou de son événement. Ton sac de confettis et son historique : jusqu'à la suppression de ton compte."
     static let betaRights = ", pronos et confettis"
+    static let betaDictation = ", et la dictée vocale dans Chrome (transcription de ta voix, seulement quand tu dictes)"
     #else
     static let betaBar: [String] = []
     static let betaStats = ""
     static let betaGames: [String] = []
     static let betaRetention = ""
     static let betaRights = ""
+    static let betaDictation = ""
     #endif
 }

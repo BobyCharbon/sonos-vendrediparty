@@ -820,21 +820,29 @@ final class ChatsStore: ObservableObject {
         try? await api.readEventChat(token: token, event: chat.id)
     }
 
+    /// Réglages de la discussion : enregistrés, refusés (raison dans notice), ou CGU à accepter d'abord (la base les exige
+    /// pour une nouvelle description, guard_event_chat) : l'écran ouvre la feuille des CGU, puis réessaie.
+    enum SettingsSave { case saved, refused, terms }
+
     /// Organisation de l'événement : qui peut écrire ("all" | "staff") et description ; nil = inchangé.
-    func saveSettings(write: String?, description: String?) async -> Bool {
-        guard forEvents, let chat = conversation else { return false }
-        var saved = false
+    func saveSettings(write: String?, description: String?) async -> SettingsSave {
+        guard forEvents, let chat = conversation else { return .refused }
+        var result = SettingsSave.refused
         await run { token in
-            try await api.eventChatSettings(token: token, event: chat.id, write: write, description: description)
-            saved = true
+            do {
+                try await api.eventChatSettings(token: token, event: chat.id, write: write, description: description)
+                result = .saved
+            } catch PartyAPIError.termsRequired {
+                result = .terms
+            }
         }
-        guard saved else { return false }
+        guard result == .saved else { return result }
         if conversation?.id == chat.id {
             if let write { conversation?.writeMode = write }
             if let description { conversation?.description = description }
         }
         await open(chat.id)
-        return true
+        return .saved
     }
 
     /// Photos, vocaux et liens, les plus récents d'abord ; `before` : page suivante (date du dernier élément reçu).
@@ -890,9 +898,28 @@ final class ChatsStore: ObservableObject {
         if done { await open(group) }
     }
 
+    /// Lancement à froid (notification touchée app fermée) : l'écran s'ouvre avant que la page ait chargé la session.
+    /// Le premier chargement relit le jeton (toutes les `tokenPoll`, au plus `tokenWait`) avant de dire « Connecte-toi » :
+    /// avant, « Connecte-toi pour discuter avec les invités » restait 6 à 8 s alors qu'on était connecté (recette du 16.12).
+    var tokenWait: Duration = .seconds(10)
+    var tokenPoll: Duration = .milliseconds(500)
+
+    private func accountToken(waiting: Bool) async -> String? {
+        if let token = await web?.accountToken() { return token }
+        guard waiting else { return nil }
+        let clock = ContinuousClock()
+        let deadline = clock.now + tokenWait
+        while clock.now < deadline, !Task.isCancelled {
+            try? await Task.sleep(for: tokenPoll)
+            if let token = await web?.accountToken() { return token }
+        }
+        return nil
+    }
+
     /// loading : premier chargement, l'erreur prend la place de l'écran ; sinon bandeau.
     private func run(loading: Bool = false, _ work: (String) async throws -> Void) async {
-        guard let token = await web?.accountToken() else {
+        guard let token = await accountToken(waiting: loading) else {
+            if Task.isCancelled { return }  // écran quitté pendant l'attente : rien à dire
             error = forEvents ? "Connecte-toi pour discuter avec les invités" : "Connecte-toi pour discuter avec tes groupes"
             return
         }

@@ -5,7 +5,9 @@ import XCTest
 ///   1. ce test ferme l'app (notifications déjà autorisées) ;
 ///   2. pendant qu'il attend, `xcrun simctl push <appareil> <bundle> charge.apns` avec `"url": "/?tab=events&event=<id>"` (adresse de send-push) ;
 ///   3. ce test touche la notification dans le Centre de notifications, puis attend le titre de l'événement dans l'app.
-/// TEST_RUNNER_NOTIF_TITLE = titre de la notification, TEST_RUNNER_NOTIF_EXPECT = texte attendu sur la page ouverte.
+/// TEST_RUNNER_NOTIF_TITLE = titre de la notification, TEST_RUNNER_NOTIF_EXPECT = texte attendu sur la page ouverte ;
+/// TEST_RUNNER_NOTIF_CHAT=1 pour un message de la discussion d'un événement (« &chat=1 » : écran natif attendu) ;
+/// TEST_RUNNER_NOTIF_SHOTS = dossier des captures (2 s après l'ouverture, puis page ouverte).
 final class NotificationColdStartUITests: XCTestCase {
     private let env = ProcessInfo.processInfo.environment
 
@@ -30,12 +32,24 @@ final class NotificationColdStartUITests: XCTestCase {
         note.tap()
 
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 20), "l'app ne s'est pas ouverte")
-        let page = app.webViews.descendants(matching: .any)
-            .matching(NSPredicate(format: "label CONTAINS %@", expected)).firstMatch
-        let opened = page.waitForExistence(timeout: 30)
-        if let dir = env["NOTIF_SHOTS"] {
-            try? app.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: dir).appendingPathComponent("notif-froid.png"))
+        // Message d'une discussion d'événement (« &chat=1 », NOTIF_CHAT=1) : la discussion NATIVE s'ouvre par-dessus la fiche
+        // (la page derrière sort alors de l'arbre d'accessibilité) ; on attend son champ « Message ».
+        let page = env["NOTIF_CHAT"] == "1"
+            ? app.descendants(matching: .any).matching(identifier: "chat-message").firstMatch
+            : app.webViews.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", expected)).firstMatch
+        // Compte connecté : jamais « Connecte-toi pour discuter » pendant que la page charge la session (recette du 16.12 :
+        // affiché de 2 à 8 s, 3 fois sur 3 ; ChatsStore relit désormais le jeton, « Chargement… » en attendant).
+        let signIn = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Connecte-toi pour discuter'")).firstMatch
+        let shots = env["NOTIF_SHOTS"].map { URL(fileURLWithPath: $0) }
+        var seen: [Int] = []
+        var opened = false
+        for second in 0..<30 where !opened {
+            if signIn.exists { seen.append(second) }
+            if second == 2 { try? shots.map { try app.screenshot().pngRepresentation.write(to: $0.appendingPathComponent("notif-froid-2s.png")) } }
+            opened = page.waitForExistence(timeout: 1)
         }
+        try? shots.map { try app.screenshot().pngRepresentation.write(to: $0.appendingPathComponent("notif-froid.png")) }
         XCTAssertTrue(opened, "la page de la notification (« \(expected) ») ne s'est pas ouverte")
+        XCTAssertTrue(seen.isEmpty, "« Connecte-toi pour discuter » affiché (\(seen) s après l'ouverture) alors que le compte est connecté")
     }
 }
