@@ -155,6 +155,13 @@ def test_a_named_several_link_is_never_created_while_typing(browser, v2_origin):
         mock_invites(page)
         created = []
         slow_invite(page, created)
+        revoked = []
+
+        def stop(route):
+            if route.request.method != 'OPTIONS':
+                revoked.append(json.loads(route.request.post_data or '{}'))
+            fulfill(route, None)
+        page.route(f'{SUPA}/rest/v1/rpc/revoke_invite_link', stop)
         open_fiche(page, v2_origin)
         page.get_by_label('Invités', exact=True).get_by_role('button', name='Inviter', exact=True).click()
         sheet = page.get_by_label(f'Inviter à {TITLE}')
@@ -166,6 +173,15 @@ def test_a_named_several_link_is_never_created_while_typing(browser, v2_origin):
         sheet.get_by_role('button', name='Partager le lien…', exact=True).click()
         pw.expect(page.get_by_text('Lien prêt : touche encore « Partager le lien… »', exact=True)).to_be_visible(timeout=10000)
         assert created[-1] == {'e': EVENT, 'places': 0, 'until': None, 'label': 'Collègues'} and len(created) == 2
+        # Feuille fermée : le lien par défaut, préparé d'avance et jamais envoyé, est arrêté (il ne traîne pas dans
+        # « Mes liens ») ; le lien nommé, lui, reste.
+        assert revoked == []
+        sheet.get_by_role('button', name='Fermer').first.click()
+        page.wait_for_function('true', timeout=100)
+        deadline = time.monotonic() + 10
+        while not revoked and time.monotonic() < deadline:
+            page.wait_for_timeout(200)
+        assert revoked == [{'tok': f'{TOKEN[:-2]}01'}], revoked
     finally:
         ctx.close()
 

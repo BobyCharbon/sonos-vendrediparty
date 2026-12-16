@@ -5,6 +5,7 @@ nommé « Collègues », le retrouve dans « Mes liens » et le recopie (le mêm
 Lancement : SUPABASE_LIVE_TESTS=1 PARTY_TEST_EVENTS_DIST=<module construit contre la base de test> python -m pytest <ce fichier>
 Captures dans $PARTAGE_SHOTS si la variable est définie."""
 import os
+import time
 from pathlib import Path
 
 import pytest
@@ -75,10 +76,19 @@ def test_a_guest_sees_numbers_only_creates_his_named_link_and_copies_it_again(br
                     f"and created_by = '{guest.uid}'")[0]['token']
         sheet.get_by_role('button', name='Fermer').first.click()
 
-        # Un seul lien : celui que l'invité a nommé et envoyé. Le 16.12 (a56d2283), la feuille prépare aussi un lien
-        # « Plusieurs » à l'ouverture, puis un par pause de saisie du nom : régression signalée, ce test la montre.
-        mine = sql(f"select label from private.invite_links where target = '{e}' and created_by = '{guest.uid}'")
+        # Un seul lien VISIBLE : celui que l'invité a nommé et envoyé. Depuis le 16.12, la feuille prépare d'avance le lien
+        # « Plusieurs » par défaut (premier toucher qui marche) ; resté sans usage, il est arrêté à la fermeture, et un
+        # lien arrêté jamais ouvert n'apparaît nulle part (event_guest_list) ni dans les limites. Jamais un lien par pause.
+        deadline = time.monotonic() + 15
+        while True:
+            mine = sql(f"select label from private.invite_links where target = '{e}' and created_by = '{guest.uid}' "
+                       f"and (revoked_at is null or uses > 0 or used_by is not null)")
+            if [r['label'] for r in mine] == ['Collègues'] or time.monotonic() > deadline:
+                break
+            time.sleep(0.5)
         assert [r['label'] for r in mine] == ['Collègues'], mine
+        made = sql(f"select count(*) as n from private.invite_links where target = '{e}' and created_by = '{guest.uid}'")
+        assert made[0]['n'] <= 2, made  # le lien nommé + au plus le lien par défaut préparé (arrêté)
         pw.expect(card.get_by_text('MES LIENS · 1', exact=True)).to_be_visible(timeout=15000)
         pw.expect(card.get_by_text('Lien pour Collègues', exact=True)).to_be_visible()
         page.evaluate('navigator.clipboard.writeText("")')

@@ -9,7 +9,7 @@ import { dbMessage } from '@/lib/moderation';
 import { useQuery } from '@/lib/data';
 import { formatShort } from '@/lib/format';
 import {
-  UNLIMITED_SEATS, copyText, createInvite, inviteLinkUrl, inviteMessage, invitePeople, openMessages, openWhatsApp, ruleSentence, shareInvite,
+  UNLIMITED_SEATS, copyText, createInvite, inviteLinkUrl, inviteMessage, invitePeople, openMessages, openWhatsApp, ruleSentence, shareInvite, stopLink,
   unlimited, type GuestList, type SentLink,
 } from '@/lib/invites';
 import { pressTransition } from '@/lib/motion';
@@ -99,6 +99,17 @@ export function InviteSheet({ visible, event, me, list, onClose, onInvited, head
   // pendant le rendu : règle du compilateur React, CI du 16.12).
   const links = useRef(list.links);
   useEffect(() => { links.current = list.links; }, [list.links]);
+  // Lien « Plusieurs » préparé d'avance par CETTE feuille : arrêté s'il n'a servi à rien (feuille fermée, « Nouveau lien »).
+  // Un lien arrêté jamais ouvert n'apparaît plus dans « Mes liens » ni dans les limites (tests réels du 16.12).
+  const prepared = useRef<{ url: string; token: string; used: boolean } | null>(null);
+  function dropPrepared() {
+    const p = prepared.current;
+    prepared.current = null;
+    if (p && !p.used) void stopLink(p.token).then(() => onInvited(), () => undefined);
+  }
+  useEffect(() => {
+    if (!visible) dropPrepared();
+  }, [visible]);  // eslint-disable-line react-hooks/exhaustive-deps
   // Glisser vers le bas (poignée, titre, ou contenu tout en haut) ferme la feuille, comme sur iPhone ; le QR se ferme pareil.
   useSheetDrag(visible, onClose, sheetRef, scrollRef);
   const top = useSheetTop();
@@ -130,6 +141,7 @@ export function InviteSheet({ visible, event, me, list, onClose, onInvited, head
     const made = createInvite(event.id, mode === 'one' ? 1 : places, null, label.trim() || null).then((r) => {
       const url = inviteLinkUrl(r.token);
       fresh.current = false;
+      if (background) prepared.current = { url, token: r.token, used: false };
       setReady({ url, key });
       onInvited();
       return url;
@@ -164,6 +176,7 @@ export function InviteSheet({ visible, event, me, list, onClose, onInvited, head
 
   /** Toujours dans le toucher quand le lien est prêt (aucune attente avant le partage). */
   function act(how: How, url: string): Promise<boolean> | boolean {
+    if (prepared.current?.url === url) prepared.current.used = true;  // envoyé, copié ou montré : il reste
     const text = message(url);
     if (how === 'whatsapp') { openWhatsApp(text); return true; }
     if (how === 'sms') { openMessages(text); return true; }
@@ -301,7 +314,7 @@ export function InviteSheet({ visible, event, me, list, onClose, onInvited, head
                 ))}
               </View>
               {errorAt === 'link' ? <ErrorText error={error} /> : null}
-              {link ? <Button small variant="ghost" label="Nouveau lien (pour quelqu’un d’autre)" onPress={() => { fresh.current = true; reset(); setLabel(''); }} /> : null}
+              {link ? <Button small variant="ghost" label="Nouveau lien (pour quelqu’un d’autre)" onPress={() => { fresh.current = true; dropPrepared(); reset(); setLabel(''); }} /> : null}
             </View>
 
             {/* 2. Des gens de Party, même hors du groupe, ou un groupe (organisateurs seulement) */}
