@@ -41,7 +41,9 @@ def test_the_organizer_accepts_someone_invited_by_a_guest(browser, v2_origin):  
         card = open_event(page, v2_origin)
         # Tout en haut de la carte, avant tout le reste : l'organisateur le voit tout de suite.
         pw.expect(card.get_by_text('Nina attend ton accord', exact=True)).to_be_visible()
-        pw.expect(card.get_by_text('Invité par Julien · lien « Collègues » · Viendrait', exact=True)).to_be_visible()
+        # La réponse d'abord, sur sa propre ligne (jamais coupée), puis d'où vient la personne (revue graphisme du 16.12).
+        pw.expect(card.get_by_text('Viendrait', exact=True)).to_be_visible()
+        pw.expect(card.get_by_text('Invité par Julien · lien « Collègues »', exact=True)).to_be_visible()
         assert page.get_by_text('Nina attend ton accord', exact=True).bounding_box()['y'] < 844
         shot(page, '30-accord-a-accepter')
 
