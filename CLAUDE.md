@@ -626,6 +626,30 @@ l'admin. Toujours :
   `tests/supabase_live/test_discussions_vitesse_browser_live.py` ; tests `tests/test_chats_send_browser.py`,
   `ChatsSendTests` (iOS), `test_group_chats_native.py` (jointure, préchargement, déjà enregistré).
 
+## Contrôle Apple du 16.12 (partie Événements) — à garder
+- Résultats d'un mini-sondage : quiconque voit l'événement (`can_see_event`), Guest et Guest+ compris (comptes de démo),
+  règle « résultats après le vote » intacte ; jamais `is_active()` seul (`private.poll_result_rows`, migration
+  20261216100000). Nom d'un organisateur montré à d'autres : `private.shows_name`, sinon le surnom, jamais le prénom
+  d'office (carte « Rejoindre aussi le groupe »). Tout texte libre d'un événement, adresse et précision du prix
+  (`payment_info`) comprises, passe le filtre commun, seulement quand il CHANGE. Test : `test_evenements_finitions_live.py`.
+- Une fonction absente de l'app App Store a ses préfixes de notification à la fois dans `storeAppSkips`
+  (send-push/apns.ts) et dans `STORE_HIDDEN_KINDS` (cloche) : bar_, pet_, prono_, booking_, souvenir. Les fonctions Edge
+  ne suivent pas develop toutes seules : redéployer send-push / send-web-push sur TEST quand elles changent.
+- Feuille Inviter : le lien « Plusieurs » se prépare à l'OUVERTURE (jamais créé au toucher : Safari et l'app refusent
+  le partage après une attente du réseau) ; « Une personne » : premier toucher = « Lien prêt : touche encore ».
+- Sans le droit `polls.create`, l'IA ne propose ni ne crée de mini-sondage. Dans l'app App Store, l'IA ne pose aucune
+  étiquette ni couverture « à boisson » (DRINK_RE).
+- Fiche : la couverture d'un événement s'AFFICHE dans l'app (posée par l'assistant, gardée sur notre serveur) ; seul
+  l'éditeur de couverture est absent, et les notes de revue le disent ainsi.
+- Écran natif ouvert avant la page (notification touchée app fermée) : jamais « Connecte-toi » pendant que la page
+  charge la session ; `ChatsStore` relit le jeton (10 s au plus, « Chargement… »). Tests : `NotificationColdStartUITests`,
+  `ChatsColdStartTests`.
+- Recettes XCUITest : seuls les numéros de `ios/PartyUITests/TestPhones.swift` (code fixe de la base de TEST) ;
+  0790000005 et 0790000008 n'en ont pas (vrai SMS). Recette réelle (serveur local, base de TEST) : module construit par
+  `sh tests/bots/build_events.sh`, jamais web/events/dist (il vise la prod, exprès, pour les tests simulés).
+- Avant de pousser un changement de web/events : `npm run typecheck` et `npm run lint` (la CI de l'image les exige ;
+  la suite pytest ne lance pas eslint).
+
 ## Tests
 `python -m pytest -q --ignore=tests/e2e` avant tout commit.
 
