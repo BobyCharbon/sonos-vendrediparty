@@ -145,6 +145,31 @@ def test_share_the_link_works_on_the_first_tap_and_is_never_silent(browser, v2_o
         ctx.close()
 
 
+def test_a_named_several_link_is_never_created_while_typing(browser, v2_origin):  # noqa: F811
+    """Tests réels du 16.12 : un nom tapé pour un lien « Plusieurs » créait un lien à chaque pause de la saisie, jamais
+    envoyé mais gardé dans « Mes liens » et compté dans les limites. Seul le lien par défaut se prépare d'avance."""
+    ctx, page = new_page(browser)
+    page.add_init_script(GESTURE)
+    try:
+        mock_services(page)
+        mock_invites(page)
+        created = []
+        slow_invite(page, created)
+        open_fiche(page, v2_origin)
+        page.get_by_label('Invités', exact=True).get_by_role('button', name='Inviter', exact=True).click()
+        sheet = page.get_by_label(f'Inviter à {TITLE}')
+        pw.expect(sheet.get_by_text('✓ Lien prêt', exact=False)).to_be_visible(timeout=10000)
+        assert len(created) == 1  # le lien par défaut, sans nom
+        sheet.get_by_label('Nom du lien (facultatif)').press_sequentially('Collègues', delay=250)
+        page.wait_for_timeout(2500)  # bien plus que l'ancienne pause de 700 ms
+        assert len(created) == 1, created  # aucun lien pendant la saisie
+        sheet.get_by_role('button', name='Partager le lien…', exact=True).click()
+        pw.expect(page.get_by_text('Lien prêt : touche encore « Partager le lien… »', exact=True)).to_be_visible(timeout=10000)
+        assert created[-1] == {'e': EVENT, 'places': 0, 'until': None, 'label': 'Collègues'} and len(created) == 2
+    finally:
+        ctx.close()
+
+
 def test_the_app_store_app_never_mounts_the_agenda_nor_the_pronos_pages(browser, events_origin):  # noqa: F811
     ctx, page = new_page(browser, user_agent=STORE_UA)
     try:

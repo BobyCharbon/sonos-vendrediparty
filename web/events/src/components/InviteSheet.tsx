@@ -25,8 +25,6 @@ type Group = { id: string; name: string; created_by: string | null; system_key: 
 
 const MAX_PLACES = 50;
 const RESULTS_SHOWN = 12;
-/** Réglage changé (nom, places) : le lien « Plusieurs » se prépare après une courte pause de saisie. */
-const PREPARE_AFTER_MS = 700;
 type How = 'share' | 'whatsapp' | 'sms' | 'copy' | 'qr';
 const HOW_LABEL: Record<How, string> = { share: 'Partager le lien…', whatsapp: 'WhatsApp', sms: 'Messages', copy: 'Copier', qr: 'QR code' };
 
@@ -156,8 +154,12 @@ export function InviteSheet({ visible, event, me, list, onClose, onInvited, head
       setReady({ url: inviteLinkUrl(again.token), key: settings });
       return undefined;
     }
-    const timer = setTimeout(() => { void ensureLink(true); }, label.trim() || places !== UNLIMITED_SEATS ? PREPARE_AFTER_MS : 0);
-    return () => clearTimeout(timer);
+    // Seul le lien par défaut (« Plusieurs », sans nom, sans limite) se prépare d'avance. Un nom tapé ou un nombre de places
+    // créait un lien à chaque pause de la saisie, jamais envoyé mais gardé dans « Mes liens » et compté dans les limites
+    // (tests réels du 16.12) : ces liens-là se créent au toucher, puis « Lien prêt : touche encore… ».
+    if (label.trim() || places !== UNLIMITED_SEATS) return undefined;
+    void ensureLink(true);
+    return undefined;
   }, [visible, settings, link]);  // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Toujours dans le toucher quand le lien est prêt (aucune attente avant le partage). */

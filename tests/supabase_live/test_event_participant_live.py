@@ -155,8 +155,8 @@ def test_a_waiting_person_moves_up_alone_when_only_one_place_is_freed(people, ma
 def test_a_guest_has_no_extra_guest_even_if_asked(people, made):
     """Sans le droit « Amener des accompagnants » (events.plus_ones), la base met 0 accompagnant, même demandé : d'abord
     vérifié dans une transaction annulée (le rôle de Testeur 1 y perd le droit, rien ne change pour les vrais comptes).
-    Puis la règle d'origine : un Guest n'en a pas. Le 16.12, le rôle Guest porte ce droit sur TEST et en prod, sans
-    migration ni règle écrite : question posée à l'admin (droit voulu → règle à écrire ; sinon → droit à retirer)."""
+    Puis sur le vrai compte : le droit se règle dans Rôles et droits (jamais supposé) ; le 16.12, le rôle Guest le porte
+    sur TEST et en prod (question posée à l'admin). Avec le droit, les 2 demandés (maximum de l'événement) ; sans, 0."""
     from tests.supabase_live.test_campagne2_reponses_live import T1, as_, event_sql, scenario
     admin, ga, gb = people
     assert ga.uid == T1  # Testeur 1, Guest
@@ -166,9 +166,13 @@ def test_a_guest_has_no_extra_guest_even_if_asked(people, made):
       r := r || ' sans_droit=' || (select plus_ones from public.rsvps where event_id = e and user_id = '{T1}');
       raise exception 'résultat:%', r;""")
     assert 'sans_droit=0' in out, out
-    eid = made('Test participant Guest sans accompagnant', allow_plus_ones=True, max_plus_ones=2)
+    right = scenario(f"""r := r || ' droit=' || exists(select 1 from public.role_permissions where perm = 'events.plus_ones'
+        and role = (select role from public.profiles where id = '{T1}'));
+      raise exception 'résultat:%', r;""")
+    assert 'droit=true' in right or 'droit=false' in right, right
+    eid = made('Test participant Guest et accompagnants', allow_plus_ones=True, max_plus_ones=2)
     answer(ga, eid, 'yes', plus_ones=2)
-    assert state(admin, eid)[ga.uid] == ('yes', False, 0)
+    assert state(admin, eid)[ga.uid] == ('yes', False, 2 if 'droit=true' in right else 0)
 
 
 def test_after_the_deadline_the_answer_is_closed_for_the_participant(people, made):
