@@ -17,8 +17,9 @@ l'envoi à Apple reste un accord à part :
    navigateur (`tests/e2e` + `tests/*browser*.py`, module construit) tourne sur le Mac au même commit, verte.
 1. Le jour même, en LECTURE SEULE (`sbq.py prod`) : ancres des fichiers et conditions de données du nettoyage de la démo
    (bar : 3 articles, 5 lignes de journal hors « closed » automatique, aucune commande ; Paintball ; billets éteints).
-2. Maintenance ON (emplacement « admin », voir la mémoire « maintenance-avant-prod »), puis les **20 fichiers** (§ 1, dans
-   l'ordre ; le 20e, `2026-12-16-evenements-finitions`, du 16.12), puis `2026-12-15-demo-redate-apply.sql` (APRÈS le
+2. Maintenance ON (emplacement « admin », voir la mémoire « maintenance-avant-prod »), puis les **22 fichiers** (§ 1, dans
+   l'ordre ; les 20e à 22e, `2026-12-16-evenements-finitions`, `2026-12-16-filtre-menaces` et
+   `2026-12-16-invitations-numero-purge`, du 16.12), puis `2026-12-15-demo-redate-apply.sql` (APRÈS le
    nettoyage de la démo : il vérifie les billets allumés),
    puis send-push et send-web-push redéployées (`SUPABASE_ACCESS_TOKEN=… npx supabase@latest functions deploy <nom>
    --project-ref gsuetixzobooggeaubvb --use-api --no-verify-jwt --yes`), puis une notification de contrôle reçue.
@@ -178,6 +179,26 @@ après la fusion de fix-143 » veut dire désormais : depuis main après la fusi
          « résultats après le vote » (« Les résultats s'affichent après ton vote. » disparaît après le vote, sans changement
          web) ; carte « Rejoindre aussi le groupe » : le surnom de l'organisateur, plus son prénom (sauf s'il montre son
          nom) ; adresse du lieu et précision du prix passent le filtre commun (seulement un texte nouveau ou modifié).
+      21. `2026-12-16-filtre-menaces` (20261216110000) : **PRÊT** (apply + rollback, testés sur TEST le 16.12 :
+         `tests/supabase_live/test_filtre_menaces_live.py`, verdicts de la base = verdicts Python ligne à ligne, nom et
+         message ; retour arrière essayé (131 motifs, même empreinte) puis migration rejouée deux fois). À appliquer APRÈS
+         le 15 (`haine-suicide-phrases`) : le fichier attend ses 131 motifs (empreinte `131:30cbd2f5…`, contrôlée), sinon rien
+         n'est fait ; AVANT `2026-12-15-demo-redate`. Ne redéfinit aucune fonction : réécrit seulement
+         `private.moderation_patterns` (131 → 153 motifs). Filtre COMMUN (surnoms, groupes, messages et demandes de message,
+         événements, Pot commun, jeux) : menaces (« je vais te tuer / te violer », « on va la violer »), incitation au
+         suicide (« kys », « kill yourself », « suicide-toi », « Tue-toi » / « Va te pendre » quand ils font tout le texte),
+         propositions sexuelles (« plan cul », « photo nue », « montre tes seins ») et vente de drogue (« je vends de la
+         coke », « ecsta dispo ») refusées ; les faux refus du lot 15b restent acceptés. Serveur (`app/moderation_terms.py`)
+         déployé avec. Le refus dit « propos haineux » pour une menace ou une vente de drogue (la base ne connaît que haine /
+         sexuel / insulte).
+      22. `2026-12-16-invitations-numero-purge` (20261216120000) : **PRÊT** (apply + rollback, testés sur TEST le 16.12 :
+         `tests/supabase_live/test_invitations_numero_purge_live.py`, comptes et numéros fictifs dans une transaction
+         annulée ; retour arrière essayé puis migration rejouée deux fois). Nouvelles fonctions et déclencheurs seulement
+         (aucune ancre) : n'importe quel ordre après 1 à 20, AVANT `2026-12-15-demo-redate`. « Inviter le numéro » d'un
+         groupe : à l'inscription avec ce numéro, l'invitation passe sur le compte et le numéro est effacé ; effacé aussi
+         avec le groupe, avec le compte de qui a invité, dès que l'invitation n'est plus en attente et au plus tard 90 jours
+         après (pg_cron `group-invites-phone-purge`, chaque heure). Prod lue le 16.12 : `private.group_invitations` vide.
+         AVEC la phrase de la politique de confidentialité (web et iPhone, nouveau build).
 - [ ] **Revérifier les ancres contre la prod avant d'appliquer** (150000 a réécrit event_changed, event_guest_list,
       apply_waitlist, event_attendance, public_event, chat_event_cards, invite_preview).
       **Fait le 27.11 en LECTURE SEULE** (`sbq.py prod`, `pg_get_functiondef` de la prod ; photo du 27.11, à refaire si

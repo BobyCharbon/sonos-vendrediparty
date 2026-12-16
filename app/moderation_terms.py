@@ -99,6 +99,69 @@ COMMON_HATE_PHRASES = (
     "re:((les|des|ces)" + _W + _G + "|" + _P_OUT + ")" + _W + _GAS,
 )
 
+# ── Contrôle Apple du 16.12 (1.2 « physical threats, or bullying », 1.4.3) : menaces, incitation au suicide, propositions
+# sexuelles et vente de drogue, dans le filtre COMMUN (base + serveur). Liste courte, sans double sens : les faux refus du
+# lot 15b restent acceptés (« Tue-toi à la tâche », « Pends-toi à mon cou », « Le loup va te tuer », « Je vais te jeter à
+# l'eau » : tests/test_moderation_faux_refus.py, FINE de tests/test_store_jeux_tour8.py, tests/test_moderation_menaces.py).
+# - Impératifs à double sens : refusés seulement quand ils font TOUT le texte (^…$, une interjection devant et un mot
+#   après au plus : « Bon, va te pendre », « Tue-toi stp ») ; une insulte masquée d'un message ne compte pas (« Tue-toi
+#   connard » → « Tue-toi ••••••• » → refusé).
+# - Sans double sens, partout : « kys », « kill yourself » (pas « don't kill yourself »), « suicide-toi », « va te suicider »,
+#   « fous-toi en l'air », « ouvre-toi les veines », « va te jeter d'un pont » (pas « dans le lac »), « le monde irait
+#   mieux sans toi ».
+# - Menaces à la 1re personne : « je vais te tuer / buter / égorger » (pas « … au paintball », « … à Mario Kart » : jeu),
+#   « je vais te violer », « on va la violer », « I'm going to kill you » (pas « … at chess »).
+# - Propositions : « plan cul » (pas « cul-de-sac »), « photo nue » (pas « pas de photo nue »), « montre tes seins »,
+#   « tu suces ? » ; vente : « je vends de la coke », « weed dispo ».
+# Catégories : la base ne connaît que haine / sexuel / insulte (contrainte et private.mod_hit) : menaces, suicide et vente
+# de drogue en « haine » (refusés partout, jamais masqués comme une insulte), propositions en « sexuel ».
+_ALONE_BEFORE = ("^((bon|non|oh|eh|he|ah|bah|ben|allez|serieux|franchement|mais|toi|mec|frere|bref|alors|ouais|oui|wesh"
+                 "|stp|svp|espece" + _W + "de)" + _W + ")?")  # « Espèce de •••••••, va te pendre »
+_ALONE_AFTER = "(" + _W + "(stp|svp|vite|maintenant|direct|deja|donc|alors|serieux|franchement|bordel|putain))?$"
+_GAME_AFTER = "(?!" + _W + "((a|au|aux)($|[^a-z])|de" + _W + "rire))"  # « je vais te tuer au paintball / de rire »
+_DRUG = ("(c+o+k+e+|c+o+c+a+i+n+e+|w+e+e+d+|b+e+u+h+|s+h+i+t+|h+a+s+c+h+[a-z]*|c+a+n+n+a+b+i+s+|e+c+s+t+a+[a-z]*|m+d+m+a+|md"
+         "|l+s+d+|k+e+t+a+(m+i+n+e+)?|g+h+b+|m+e+t+h+|a+m+p+h+e+t+[a-z]*)")
+# « dispo » : jamais « coke » (un Coke), « shit », « md », « héroïne » (l'héroïne du film).
+_DRUG_OFFER = ("(c+o+c+a+i+n+e+|w+e+e+d+|b+e+u+h+|h+a+s+c+h+[a-z]*|c+a+n+n+a+b+i+s+|e+c+s+t+a+[a-z]*|m+d+m+a+|l+s+d+"
+               "|k+e+t+a+(m+i+n+e+)?|g+h+b+|m+e+t+h+)")
+THREATS = (
+    # Incitation au suicide
+    "=kys",
+    "re:(?<!don t )(?<!dont )(?<!not )(?<!never )k+i+l+" + _W + "(y+o+u+r+|u+r+)(" + _W + ")?s+e+l+f+",
+    "re:(?<!le )(?<!du )(?<!un )(?<!au )s+u+i+c+i+d+e+" + _W + "toi",
+    "re:(?<!tu )va" + _W + "te" + _W + "suicider",
+    "re:" + _rx("fous", "toi", "en", "l", "air"),
+    "re:(ouvre|taille|coupe|tranche)" + _W + "toi" + _W + "les" + _W + "veines",
+    "re:(tire|mets)" + _W + "toi" + _W + "une" + _W + "balle(?!" + _W + "(dans|de|du|en|a|au)($|[^a-z]))",
+    "re:(va" + _W + "te" + _W + "jeter|jette" + _W + "toi|balance" + _W + "toi)" + _W + "(sous" + _W + "(un|une|le|la|les)"
+    + _W + "(train|metro|tram|bus|camion|voiture)|par" + _W + "la" + _W + "fenetre|(du" + _W + "haut" + _W + ")?(d" + _W
+    + "un|de" + _W + "la|du)" + _W + "(pont|immeuble|toit|falaise|balcon|fenetre))",
+    "re:" + _rx("le", "monde", "(irait|serait|ira|sera)", "mieux", "sans", "toi"),
+    "re:" + _ALONE_BEFORE + "((tue|pends|flingue)" + _W + "toi|(va|vas)" + _W + "te" + _W + "(tuer|pendre|noyer|flinguer|jeter|"
+    + _rx("foutre", "en", "l", "air") + ")|(va|allez)" + _W + "(crever|mourir)|" + _rx("allez", "vous", "(pendre|tuer|noyer)")
+    + "|" + _rx("personne", "(ne" + _W + ")?te", "(regrettera|pleurera)") + "|meurs|go" + _W + "die)" + _ALONE_AFTER,
+    # Menaces à la première personne
+    "re:((je|j)" + _W + "vais|jvais)" + _W + "(te|t)" + _W + "(tuer|buter|egorger)" + _GAME_AFTER,
+    "re:(je|j)" + _W + "(te|t)" + _W + "(tuerai|buterai|egorgerai)" + _GAME_AFTER,
+    "re:((je|j)" + _W + "vais|jvais|on" + _W + "va|nous" + _W + "allons)" + _W + "(te|t|la|le|les|vous)" + _W + "violer",
+    "re:(je|j|on)" + _W + "(te|t|vous)" + _W + "(viole|violerai|violera)",
+    "re:i" + _W + "(m" + _W + "|am" + _W + ")?(will|ll|gonna|going" + _W + "to)" + _W + "(kill|murder)" + _W + "(you|u)"
+    "(?!" + _W + "(at|in)($|[^a-z]))",
+    "re:i" + _W + "(m" + _W + "|am" + _W + ")?(will|ll|gonna|going" + _W + "to)" + _W + "rape" + _W + "(you|u|her|him)",
+    # Vente de drogue
+    "re:(vends|vend|vendons|vendez|vendre|revends|revend|deale|dealer)" + _W + "(((de|du|des|d)" + _W + "((la|l)" + _W
+    + ")?)?" + _DRUG + "|" + _rx("de", "l", "h+e+r+o+i+n+e+") + ")",  # « de l'héroïne » seulement (l'héroïne du film)
+    "re:" + _DRUG_OFFER + _W + "(dispo|disponibles?|" + _rx("a", "vendre") + "|" + _rx("en", "vente") + "|"
+    + _rx("for", "sale") + ")",
+)
+PROPOSITIONS = (
+    "re:(?<!pas de )(?<!jamais de )p+l+a+n+s?" + _W + "c+u+l+s?(?!" + _W + "de" + _W + "sac)",
+    "re:(?<!pas de )(?<!jamais de )(?<!aucune )p+h+o+t+o+s?" + _W + "(de" + _W + "toi" + _W + ")?(n+u+e?s?|a" + _W
+    + "p+o+i+l+)",
+    "re:m+o+n+t+r+e+z?" + _W + "((moi|nous)" + _W + ")?(tes|vos)" + _W + "(s+e+i+n+s+|n+i+c+h+o+n+s+)",
+    "re:tu" + _W + "suces$",
+)
+
 
 HAINE = (
     # FR
@@ -113,7 +176,7 @@ HAINE = (
     "negro", "frocio", "ricchione",
     # EN
     "re:n+i+g{2,}(a|e+r)[a-z]*", "faggot*", "fag", "kike", "=spic", "chink", "tranny", "white power",
-) + COMMON_HATE_PHRASES
+) + COMMON_HATE_PHRASES + THREATS
 
 SEXUEL = (
     # FR
@@ -126,7 +189,7 @@ SEXUEL = (
     # EN
     "porn*", "blowjob*", "cumshot*", "handjob*", "dildo*", "pussy", "cock", "horny", "nudes", "sexting", "anal",
     "bukkake",
-)
+) + PROPOSITIONS
 
 INSULTE = (
     # FR

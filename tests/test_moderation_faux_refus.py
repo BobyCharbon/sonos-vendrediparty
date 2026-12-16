@@ -1,6 +1,8 @@
 """Lot 15b (27.11) : le filtre COMMUN (app/moderation.py et la base : surnoms, noms, messages de tout Party) ne refuse
 aucune phrase ordinaire. Les tournures du tour 8 qui en refusaient (« dehors », « au four », « je déteste les », « tuer
-les », impératifs du suicide…) ne valent plus que pour les joueurs de l'app (STORE_ONLY, tests/test_store_jeux_tour8.py)."""
+les », impératifs du suicide…) ne valent plus que pour les joueurs de l'app (STORE_ONLY, tests/test_store_jeux_tour8.py).
+Contrôle Apple du 16.12 : le filtre commun refuse de nouveau leurs formes SANS double sens (« kys », « Tue-toi » ou « Va te
+pendre » qui font tout le texte, « je vais te tuer »…) ; ces faux refus restent acceptés (tests/test_moderation_menaces.py)."""
 import pytest
 
 from app import moderation
