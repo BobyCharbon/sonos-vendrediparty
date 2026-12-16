@@ -85,7 +85,13 @@ def test_a_guest_answers_and_writes_on_an_event_it_sees_but_not_on_others(world)
     admin, ga, gb, vip, ids = world
     ok = httpx.post(f'{TEST_URL}/rest/v1/rsvps', headers=ga.headers, json={'event_id': ids['publique'], 'user_id': ga.uid, 'status': 'yes'}, timeout=30)
     assert ok.status_code == 201, ok.text
-    msg = httpx.post(f'{TEST_URL}/rest/v1/messages', headers=ga.headers, json={'event_id': ids['vip+A'], 'user_id': ga.uid, 'body': 'Je viens !'}, timeout=30)
+    # Discussion réservée à ceux qui viennent (décision du 19.11) : invité sans réponse, refusé ; Présent, il écrit.
+    said = {'event_id': ids['vip+A'], 'user_id': ga.uid, 'body': 'Je viens !'}
+    early = httpx.post(f'{TEST_URL}/rest/v1/messages', headers=ga.headers, json=said, timeout=30)
+    assert early.status_code >= 400, early.text
+    yes = httpx.post(f'{TEST_URL}/rest/v1/rsvps', headers=ga.headers, json={'event_id': ids['vip+A'], 'user_id': ga.uid, 'status': 'yes'}, timeout=30)
+    assert yes.status_code == 201, yes.text
+    msg = httpx.post(f'{TEST_URL}/rest/v1/messages', headers=ga.headers, json=said, timeout=30)
     assert msg.status_code == 201, msg.text
     no = httpx.post(f'{TEST_URL}/rest/v1/rsvps', headers=ga.headers, json={'event_id': ids['vip'], 'user_id': ga.uid, 'status': 'yes'}, timeout=30)
     assert no.status_code >= 400

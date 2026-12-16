@@ -257,7 +257,8 @@ def test_only_the_author_rewrites_a_message_deleted_text_is_erased_and_pinning_i
       {as_(ADMIN)} {attempt('orga_reecrit', "update public.messages set body = 'Réécrit par l''orga' where id = x")}
       {attempt('orga_epingle', 'update public.messages set pinned = true where id = x')}
       {as_(T1)} update public.messages set deleted_at = now() where id = x;
-      {as_(VIP)} r := r || ' texte=' || (select body from public.messages where id = x);
+      {SYSTEM} insert into public.rsvps (event_id, user_id, status) values (e, '{VIP}', 'yes');  -- discussion réservée à ceux qui viennent (19.11)
+      {as_(VIP)} r := r || ' texte=' || coalesce((select body from public.messages where id = x), '(illisible)');
       raise exception 'résultat:%', r;""")
     assert 'epingle_invite=ERR:' in out, out
     assert 'auteur_modifie=ok' in out, out

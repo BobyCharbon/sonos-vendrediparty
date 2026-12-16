@@ -153,7 +153,19 @@ def test_a_waiting_person_moves_up_alone_when_only_one_place_is_freed(people, ma
 
 
 def test_a_guest_has_no_extra_guest_even_if_asked(people, made):
+    """Sans le droit « Amener des accompagnants » (events.plus_ones), la base met 0 accompagnant, même demandé : d'abord
+    vérifié dans une transaction annulée (le rôle de Testeur 1 y perd le droit, rien ne change pour les vrais comptes).
+    Puis la règle d'origine : un Guest n'en a pas. Le 16.12, le rôle Guest porte ce droit sur TEST et en prod, sans
+    migration ni règle écrite : question posée à l'admin (droit voulu → règle à écrire ; sinon → droit à retirer)."""
+    from tests.supabase_live.test_campagne2_reponses_live import T1, as_, event_sql, scenario
     admin, ga, gb = people
+    assert ga.uid == T1  # Testeur 1, Guest
+    out = scenario(f"""{event_sql("allow_plus_ones=true; max_plus_ones=2")}
+      delete from public.role_permissions where perm = 'events.plus_ones' and role = (select role from public.profiles where id = '{T1}');
+      {as_(T1)} insert into public.rsvps (event_id, user_id, status, plus_ones) values (e, '{T1}', 'yes', 2);
+      r := r || ' sans_droit=' || (select plus_ones from public.rsvps where event_id = e and user_id = '{T1}');
+      raise exception 'résultat:%', r;""")
+    assert 'sans_droit=0' in out, out
     eid = made('Test participant Guest sans accompagnant', allow_plus_ones=True, max_plus_ones=2)
     answer(ga, eid, 'yes', plus_ones=2)
     assert state(admin, eid)[ga.uid] == ('yes', False, 0)
@@ -196,6 +208,9 @@ def test_a_guest_writes_in_the_forum_of_a_public_event(people, made):
     r = httpx.post(f'{TEST_URL}/rest/v1/messages', headers=ga.headers, timeout=30,
                    json={'event_id': eid, 'user_id': ga.uid, 'body': 'Message de test (participant)'})
     assert r.status_code == 201, r.text
+    # Discussion réservée à ceux qui viennent (décision du 19.11) : B la lit dès qu'il répond Peut-être, pas avant.
+    assert gb.get(f'messages?select=body&event_id=eq.{eid}').json() == []
+    answer(gb, eid, 'maybe')
     assert [m['body'] for m in gb.get(f'messages?select=body&event_id=eq.{eid}').json()] == ['Message de test (participant)']
 
 

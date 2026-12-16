@@ -75,7 +75,8 @@ def party(tmp_path_factory):
         else:
             raise AssertionError('Le serveur Party de recette ne démarre pas')
         assert httpx.get(f'{origin}/api/features').json() == {'compagnon': False, 'discussions': False, 'invites_v2': True, 'bar': False,
-                                                               'patates': False, 'agenda': False, 'pronos': False}
+                                                               'patates': False, 'agenda': False, 'pronos': False,
+                                                               'souvenirs': False, 'covers': False}
         yield origin
     finally:
         process.terminate()
@@ -143,12 +144,17 @@ def links():
     for s in (admin, guest):
         assert s.rpc('accept_terms', p_version=s.rpc('my_terms').json()['version']).status_code in (200, 204)
     event = create_event(admin, 'Recette liens cas limites', visibility='invited')
-    revoked = admin.rpc('create_event_invite', e=event, places=3, label='Arrêté').json()['token']
+
+    def invite(places: int, label: str) -> str:
+        r = admin.rpc('create_event_invite', e=event, places=places, label=label)
+        assert r.status_code == 200 and 'token' in r.json(), r.text
+        return r.json()['token']
+    revoked = invite(3, 'Arrêté')
     assert admin.rpc('revoke_invite_link', tok=revoked).status_code in (200, 204)
-    full = admin.rpc('create_event_invite', e=event, places=1, label='Une place').json()['token']
+    full = invite(1, 'Une place')
     r = guest.rpc('accept_invite', token=full, answer='maybe', first_name=None)
     assert r.status_code == 200, r.text
-    expired = admin.rpc('create_event_invite', e=event, places=2, label='Bientôt expiré').json()['token']
+    expired = invite(2, 'Bientôt expiré')
     yield {'revoked': revoked, 'full': full, 'expired': expired, 'event': event}
     httpx.delete(f'{TEST_URL}/rest/v1/events?id=eq.{event}', headers=admin.headers, timeout=30)
 

@@ -129,7 +129,7 @@ def party(tmp_path_factory):
             raise AssertionError('Le serveur Party de recette ne démarre pas')
         assert httpx.get(f'{origin}/api/features', timeout=10).json() == {
             'compagnon': False, 'discussions': False, 'invites_v2': True, 'bar': False,
-            'patates': False, 'agenda': False, 'pronos': False}
+            'patates': False, 'agenda': False, 'pronos': False, 'souvenirs': False, 'covers': False}
         yield origin
     finally:
         process.terminate()

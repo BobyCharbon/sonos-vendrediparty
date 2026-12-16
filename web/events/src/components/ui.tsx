@@ -346,10 +346,12 @@ export function ToggleRow({
         <T>{label}</T>
         {hint ? <T muted size={12}>{hint}</T> : null}
       </View>
-      <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {/* Dessin seulement : sur le web, seul aria-hidden cache l'interrupteur, et disabled ôte son <input> du focus (la
+          ligne est l'interrupteur ; axe : label, nested-interactive). Couleurs données : même rendu, désactivé ou non. */}
+      <View pointerEvents="none" aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         <Switch
           value={value}
-          disabled={disabled}
+          disabled
           trackColor={{ false: colors.fillStrong, true: colors.mint }}
           thumbColor="#FFFFFF"
           {...{ activeThumbColor: '#FFFFFF' }}
@@ -459,7 +461,8 @@ function AvatarFace({ id, name, size, photo }: { id: string; name: string; size:
 export function Loading() {
   return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg }}>
-      <ActivityIndicator color={colors.accent} />
+      {/* Nommé : sur le web, une barre de progression sans nom (axe aria-progressbar-name, page encore en chargement). */}
+      <ActivityIndicator color={colors.accent} accessibilityLabel="Chargement…" />
     </View>
   );
 }

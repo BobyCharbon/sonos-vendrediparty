@@ -58,7 +58,7 @@ def test_a_guest_sees_numbers_only_creates_his_named_link_and_copies_it_again(br
         card = page.get_by_label('Invités', exact=True)
         pw.expect(card.get_by_text('Invités · 3', exact=True)).to_be_visible(timeout=30000)
         expand_guests(card)  # carte repliée par défaut (12.11)
-        pw.expect(card.get_by_role('tab', name='1 Viennent')).to_be_visible()
+        pw.expect(card.get_by_role('tab', name='1 Présents')).to_be_visible()  # « Viennent » → « Présents » (16.12)
         pw.expect(card.get_by_role('tab', name='1 Lien pas ouvert')).to_be_visible()
         # Aucun nom : ni Testeur 2 (qui vient), ni le lien de l'admin.
         assert card.get_by_text('Testeur 2', exact=False).count() == 0
@@ -75,6 +75,10 @@ def test_a_guest_sees_numbers_only_creates_his_named_link_and_copies_it_again(br
                     f"and created_by = '{guest.uid}'")[0]['token']
         sheet.get_by_role('button', name='Fermer').first.click()
 
+        # Un seul lien : celui que l'invité a nommé et envoyé. Le 16.12 (a56d2283), la feuille prépare aussi un lien
+        # « Plusieurs » à l'ouverture, puis un par pause de saisie du nom : régression signalée, ce test la montre.
+        mine = sql(f"select label from private.invite_links where target = '{e}' and created_by = '{guest.uid}'")
+        assert [r['label'] for r in mine] == ['Collègues'], mine
         pw.expect(card.get_by_text('MES LIENS · 1', exact=True)).to_be_visible(timeout=15000)
         pw.expect(card.get_by_text('Lien pour Collègues', exact=True)).to_be_visible()
         page.evaluate('navigator.clipboard.writeText("")')
