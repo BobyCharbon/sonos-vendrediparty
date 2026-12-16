@@ -12,8 +12,13 @@ enum AppConfig {
     /// Le site de test (partytest…) ne s'ouvre DANS l'app que dans la BETA, jamais dans l'app de l'App Store
     /// (contrôle du 26.11 : Zicou et fonctions en essai y sont allumés).
     static var internalHosts: [String] {
-        !isBetaBundle ? ["party.bobycharbon.ch", "accounts.spotify.com"]
+        #if BETA
+        return !isBetaBundle ? ["party.bobycharbon.ch", "accounts.spotify.com"]
                    : ["party.bobycharbon.ch", "partytest.bobycharbon.ch", "accounts.spotify.com"]
+        #else
+        // Connexion Spotify de l'hôte (Musique) : BETA seulement (décision du 16.12) ; ici Spotify part dans Safari.
+        return !isBetaBundle ? ["party.bobycharbon.ch"] : ["party.bobycharbon.ch", "partytest.bobycharbon.ch"]
+        #endif
     }
     /// Base Supabase EXACTE (jamais n'importe quel `*.supabase.co`) : celle de la prod ; la BETA y ajoute la base de TEST.
     static var supabaseHosts: [String] {

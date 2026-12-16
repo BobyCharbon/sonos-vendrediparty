@@ -113,6 +113,8 @@ struct AnnouncementPage: Decodable, Equatable {
     let more: Bool
 }
 
+// Mes stats de jeu : BETA seulement (Jeux hors du binaire de l'App Store et de la BETA TestFlight, décision du 16.12).
+#if BETA
 /// Stats Purify Test du compte (POST /api/purity/me), pour son seul titulaire.
 struct PurityStats: Decodable, Equatable {
     struct Category: Decodable, Equatable, Identifiable {
@@ -158,6 +160,7 @@ struct PurityStats: Decodable, Equatable {
     }
     #endif
 }
+#endif
 
 /// Catégories et tags (POST /api/account/group-admin/taxonomy).
 struct Taxonomy: Decodable, Equatable {

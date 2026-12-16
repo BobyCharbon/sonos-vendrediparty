@@ -16,7 +16,9 @@ struct PartyApp: App {
                 // quel que soit l'onglet, et aussi pour l'hôte en « Gérer la soirée » (écran natif non affiché).
                 .onChange(of: scenePhase) { phase in
                     if phase == .active { model.refreshFeatures(); model.dropAccountIfGone() }
+                    #if BETA
                     if phase == .active { model.music?.start() } else if phase == .background { model.music?.stop() }
+                    #endif
                     // « Partager › Party › Créer un événement » : l'assistant IA démarre avec le lien mis de côté.
                     if phase == .active, let link = SharedSession.takePendingEvent() { model.startAIEvent(link: link) }
                     // Noms des contacts : accès changé dans Réglages, ou reconnaissance ancienne (12 h).
@@ -26,15 +28,18 @@ struct PartyApp: App {
                     if phase == .active, model.settings?.agendaOn == true, let agenda = model.settings?.agenda { Task { await agenda.appBecameActive() } }
                     #endif
                     // Action rapide de l'icône (lancement à froid compris) ; éclosion de Zicou finie app fermée.
-                    if phase == .active, let action = QuickAction.take() { model.perform(action) }
                     #if BETA
+                    if phase == .active, let action = QuickAction.take() { model.perform(action) }
                     if phase == .active { PetWidgetBridge.appBecameActive() }
                     #endif
                 }
                 #if DEBUG
+                .overlay { MotionDemo(model: model) }
+                #endif
+                // Musique et Zicou (Activité en direct, actions rapides) : BETA seulement (décision du 16.12).
+                #if DEBUG && BETA
                 .task { TrackActivities.startDemoIfAsked() }
                 .task { QuickAction.registerBase() }
-                .overlay { MotionDemo(model: model) }
                 #endif
                 // Zicou (éclosion de démonstration) : BETA seulement, jamais dans un Debug sans BETA (captures App Store).
                 #if DEBUG && BETA
@@ -43,16 +48,25 @@ struct PartyApp: App {
                 // Recette réelle (simulateur, serveur local, base de TEST) et tests d'interface en Release : aussi avec
                 // E2E_HOOKS, jamais dans l'app de l'App Store (le réglage n'est passé qu'en ligne de commande).
                 #if DEBUG || E2E_HOOKS
-                .overlay { HostDemo(model: model) }
                 .overlay { GroupAdminDemo(model: model) }
                 .overlay { AIEventDemo(model: model) }
+                #endif
+                // « Gérer la soirée » figé (Musique de l'hôte) : BETA seulement (décision du 16.12).
+                #if DEBUG && BETA
+                .overlay { HostDemo(model: model) }
                 #endif
                 .onReceive(NotificationCenter.default.publisher(for: .partyOpenURL)) { note in
                     if let url = note.object as? URL { model.open(url) }
                 }
+                #if BETA
                 .onReceive(NotificationCenter.default.publisher(for: .partyQuickAction)) { _ in
                     if let action = QuickAction.take() { model.perform(action) }
                 }
+                #else
+                // Aucune action rapide dans ce binaire : celles qu'une ancienne BETA a laissées sur l'icône (« Ajouter un
+                // titre », « Zicou »…) sont retirées au lancement.
+                .task { if UIApplication.shared.shortcutItems?.isEmpty == false { UIApplication.shared.shortcutItems = [] } }
+                #endif
         }
     }
 }
@@ -88,12 +102,14 @@ struct ContentView: View {
     }
     #endif
 
+    #if BETA
     /// « Gérer la soirée » (écran natif de l'hôte) / « Gérer les retours » (page) : réservé à l'hôte.
     private func hostTools(_ screen: String) -> (() -> Void)? {
         guard model.isHost else { return nil }
         if screen == "music" { return { [model] in Motion.animate(Motion.smooth) { model.hostNativeMusic = true } } }
         return { [model] in Motion.animate(Motion.smooth) { model.setHostManages(true, screen: screen) } }
     }
+    #endif
 
     var body: some View {
         GeometryReader { proxy in
@@ -104,6 +120,8 @@ struct ContentView: View {
                 VStack(spacing: 0) {
                     ZStack {
                         PartyWebView(model: model)
+                        // Musique (invité et hôte) : BETA seulement (décision du 16.12, 2.5.19).
+                        #if BETA
                         if model.nativeScreen == "music", let music = model.music {
                             if model.isHost && model.hostNativeMusic, let host = model.hostMusic {
                                 HostMusicView(store: host, topInset: proxy.safeAreaInsets.top,
@@ -119,25 +137,40 @@ struct ContentView: View {
                                     .transition(.opacity)
                             }
                         }
+                        #endif
                         if model.nativeScreen == "feedback", let feedback = model.feedback {
                             // Page des Réglages depuis le 4.11 (l'onglet Zicou a pris sa place) : « ‹ Réglages ».
+                            #if BETA
                             FeedbackView(store: feedback, topInset: proxy.safeAreaInsets.top, admin: model.isHost ? model.feedbackAdmin : nil,
                                          back: model.tabs?.isSubScreen == true ? { Motion.animate(Motion.smooth) { model.selectTab("account") } } : nil)
                                 .sideSafeArea(proxy)
+                            #else
+                            // Boîte « Retours » native de l'hôte : BETA seulement (l'hôte a la Boîte de réception de la page).
+                            FeedbackView(store: feedback, topInset: proxy.safeAreaInsets.top,
+                                         back: model.tabs?.isSubScreen == true ? { Motion.animate(Motion.smooth) { model.selectTab("account") } } : nil)
+                                .sideSafeArea(proxy)
+                            #endif
                         }
                         if model.nativeScreen == "chats", let chats = model.chats {
                             ChatsView(store: chats, topInset: proxy.safeAreaInsets.top)
                                 .sideSafeArea(proxy, ChatNeon.bg)
                         }
                         if model.nativeScreen == "account", let settings = model.settings {
+                            #if BETA
                             SettingsView(store: settings, topInset: proxy.safeAreaInsets.top, isHost: model.isHost, hostMusic: model.hostMusic,
                                          feedbackEntry: model.tabs?.feedback) { place in
                                 Motion.animate(Motion.smooth) { model.show(place) }
                             }
-                            #if BETA
                             .zicouBubbleSetting(model.zicouBubble != nil)
-                            #endif
                             .sideSafeArea(proxy)
+                            #else
+                            // « Gérer la soirée » de l'hôte (Musique) : BETA seulement (décision du 16.12).
+                            SettingsView(store: settings, topInset: proxy.safeAreaInsets.top, isHost: model.isHost,
+                                         feedbackEntry: model.tabs?.feedback) { place in
+                                Motion.animate(Motion.smooth) { model.show(place) }
+                            }
+                            .sideSafeArea(proxy)
+                            #endif
                         }
                         if model.pageDetail != nil {
                             Button {
@@ -156,6 +189,7 @@ struct ContentView: View {
                             .accessibilityHint("Revient aux Réglages de l'app")
                             .motionTransition(.opacity.combined(with: .scale(scale: 0.9, anchor: .bottomLeading)))
                         }
+                        #if BETA
                         if let managed = model.hostManagedScreen {
                             Button {
                                 Motion.animate(Motion.smooth) { model.setHostManages(false, screen: managed) }
@@ -173,6 +207,7 @@ struct ContentView: View {
                             .accessibilityHint("Affiche l'écran Musique des invités ; le choix est retenu")
                             .motionTransition(.opacity.combined(with: .scale(scale: 0.9, anchor: .bottomTrailing)))
                         }
+                        #endif
                         #if BETA || E2E_HOOKS
                         // Pyramide : les cartes à mémoriser, en bas de l'écran de jeu, protégées des captures.
                         if let secret = model.secretCards {
@@ -336,6 +371,7 @@ struct ContentView: View {
 }
 
 #if DEBUG || E2E_HOOKS
+#if BETA
 /// Simulateur : PARTY_DEBUG_HOST_DEMO=<état JSON de /api/admin/state> affiche « Gérer la soirée » sur un état figé.
 private struct HostDemo: View {
     @ObservedObject var model: WebModel
@@ -357,6 +393,7 @@ private struct HostDemo: View {
         }
     }
 }
+#endif
 
 /// Simulateur : PARTY_DEBUG_GROUP_ADMIN=<GroupAdminStore.Demo en JSON> affiche Administration du groupe sur un état figé.
 private struct GroupAdminDemo: View {

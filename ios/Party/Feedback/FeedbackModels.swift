@@ -45,7 +45,12 @@ enum FeedbackKind: String, CaseIterable, Identifiable {
 
     var placeholder: String {
         switch self {
-        case .idea: return "Ex. : un mode d'équipe au Quiz, plus de cartes au Divan…"
+        case .idea:
+            #if BETA
+            return "Ex. : un mode d'équipe au Quiz, plus de cartes au Divan…"
+            #else
+            return "Ex. : un rappel de plus avant un événement, un tri des invités…"
+            #endif
         case .bug: return "Ce qui s'est passé, et sur quel écran"
         case .other: return "Ton message pour l'organisateur"
         }

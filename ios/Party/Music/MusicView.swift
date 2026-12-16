@@ -1,5 +1,8 @@
 import SwiftUI
 
+// Écran Musique : compilé dans la BETA seulement ; absent du binaire de l'App Store et de la BETA TestFlight (décision du
+// 16.12, 2.5.19). Palette et le style des cartes, plus bas, servent à toute l'app : compilés partout.
+#if BETA
 /// Onglet Musique natif (invités) : rejoindre, titre en cours, recherche, file, messages à l'hôte.
 /// Même contenu et mêmes règles que la page web (app/static/index.html, section data-view="music").
 struct MusicView: View {
@@ -305,6 +308,7 @@ struct MusicView: View {
         NoticeBanner(notice: store.notice.map { NoticeBanner.Notice(text: $0.text, isError: $0.isError) }) { store.notice = nil }
     }
 }
+#endif
 
 // MARK: - Éléments
 
@@ -325,6 +329,7 @@ extension View {
     func card(_ fill: Color = Palette.card) -> some View { modifier(CardStyle(fill: fill)) }
 }
 
+#if BETA
 private struct SectionTitle: View {
     let text: String
     var body: some View { Text(text).font(.title3.weight(.bold)).padding(.top, 4) }
@@ -471,3 +476,4 @@ private struct Artwork: View {
     }
 
 }
+#endif

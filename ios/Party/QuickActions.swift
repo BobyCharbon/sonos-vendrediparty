@@ -1,3 +1,6 @@
+// Musique (soirée de l'hôte) : compilée dans la BETA seulement ; absente du binaire de l'App Store et de la BETA TestFlight (décision du 16.12, 2.5.19).
+#if BETA
+
 import UIKit
 
 /// Actions rapides de l'icône (appui long). « Ajouter un titre » est déclarée dans Info.plist (UIApplicationShortcutItems,
@@ -137,3 +140,5 @@ extension Notification.Name {
     /// Action rapide « Ajouter un titre » : la recherche de Musique prend le clavier.
     static let partyMusicSearch = Notification.Name("partyMusicSearch")
 }
+
+#endif

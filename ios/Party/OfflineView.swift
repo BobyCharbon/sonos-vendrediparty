@@ -8,6 +8,12 @@ struct OfflineView: View {
     static let busyStatuses: Set<Int> = [502, 503, 504]
     static let busyRetry: Duration = .seconds(4)
     static let offlineRetry: Duration = .seconds(10)
+    // Jeux hors du binaire de l'App Store et de la BETA TestFlight (décision du 16.12) : plus de « partie » à garder.
+    #if BETA
+    static let busyText = "Party revient tout seul dans une minute. Ta partie est gardée."
+    #else
+    static let busyText = "Party revient tout seul dans une minute."
+    #endif
 
     var busy = false
     /// Essai automatique, sans quitter cet écran (il part quand la page a vraiment chargé) : pas de clignotement.
@@ -22,8 +28,7 @@ struct OfflineView: View {
                 .accessibilityHidden(true)  // décor : VoiceOver lit le titre, pas le nom du symbole
             Text(busy ? "Mise à jour en cours" : "Party ne répond pas")
                 .font(.title3.weight(.semibold))
-            Text(busy ? "Party revient tout seul dans une minute. Ta partie est gardée."
-                      : "Vérifie ta connexion. On réessaie tout seul.")
+            Text(busy ? Self.busyText : "Vérifie ta connexion. On réessaie tout seul.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)

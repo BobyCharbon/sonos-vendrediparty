@@ -113,11 +113,17 @@ struct TermsAcceptSheet: View {
     /// L'essentiel, en grand (demande de l'admin du 26.11 : « afficher les conditions en grand, que ce soit clair »).
     private static let points: [(String, String)] = [
         ("hand.raised.fill", "On se respecte : ni harcèlement, ni propos haineux, ni contenu sexuel."),
-        ("cart.badge.minus", "Pas d'arnaque ni de vente. Les points des jeux n'ont aucune valeur en argent."),
+        ("cart.badge.minus", Self.noSale),
         ("exclamationmark.shield.fill", "Tolérance zéro : un contenu choquant est retiré et son auteur peut être banni."),
         ("flag.fill", "Tout contenu peut être signalé ; un modérateur peut le masquer, avertir, suspendre ou bannir un compte."),
         ("banknote", "Party ne vend rien et ne touche jamais d'argent."),
     ]
+    // Jeux hors du binaire de l'App Store et de la BETA TestFlight (décision du 16.12) : ces textes ne les citent plus.
+    #if BETA
+    private static let noSale = "Pas d'arnaque ni de vente. Les points des jeux n'ont aucune valeur en argent."
+    #else
+    private static let noSale = "Pas d'arnaque ni de vente."
+    #endif
 
     var body: some View {
         NavigationStack {
@@ -212,7 +218,7 @@ struct TermsAcceptSheet: View {
                     }
                     .padding(.vertical, 6)
                     // Nouvel arrivant : il sait ce qu'il garde sans elles, rien ne le bloque (contrôle du 26.11).
-                    Text("Sans elles, tu gardes les jeux. Écrire, publier ou choisir ton surnom te les redemanderont.")
+                    Text(TermsLaterHint.text)
                         .font(.footnote).foregroundStyle(PronoTheme.t2).multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("terms-later-hint")
@@ -236,4 +242,14 @@ struct TermsAcceptSheet: View {
         .presentationDetents([.large])
         .preferredColorScheme(.dark)
     }
+}
+
+/// Ce que garde un nouvel arrivant sans les conditions (« Plus tard ») ; Jeux hors de l'app App Store et de la BETA
+/// TestFlight depuis le 16.12 : ce texte ne les cite plus.
+private enum TermsLaterHint {
+    #if BETA
+    static let text = "Sans elles, tu gardes les jeux. Écrire, publier ou choisir ton surnom te les redemanderont."
+    #else
+    static let text = "Sans elles, tu peux lire et répondre aux événements. Écrire, publier ou choisir ton surnom te les redemanderont."
+    #endif
 }

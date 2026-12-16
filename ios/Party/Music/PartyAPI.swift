@@ -15,7 +15,12 @@ enum PartyAPIError: LocalizedError, Equatable {
 
     var errorDescription: String? {
         switch self {
-        case .needsCode: return "Code de la soirée requis"
+        case .needsCode:
+            #if BETA
+            return "Code de la soirée requis"
+            #else
+            return "Connexion requise : reconnecte-toi avec ton numéro."
+            #endif
         case .server(let message), .duplicate(let message), .termsRequired(let message): return message
         // Jamais « injoignable » (avis eb710b132330) : réseau coupé ou serveur lent, on dit quoi faire.
         case .offline: return "Party ne répond pas pour l'instant : vérifie ta connexion, puis réessaie."
@@ -61,6 +66,8 @@ final class PartyAPI {
         URL(string: path, relativeTo: base)?.absoluteURL
     }
 
+    // Musique (soirée de l'hôte) : compilée dans la BETA seulement (décision du 16.12, 2.5.19).
+    #if BETA
     func state(guestID: String) async throws -> PartyState {
         try await get("/api/state", query: ["guest_id": guestID])
     }
@@ -90,12 +97,15 @@ final class PartyAPI {
                                                                              "guest_name": name])
         return added.zicou ?? []
     }
+    #endif
 
     /// Fonctions en bêta du serveur (app/features.py) : le Compagnon est éteint en production tant qu'il est en bêta.
     func features() async throws -> PartyFeatures {
         try await get("/api/features", query: [:])
     }
 
+    // Zicou et messages à l'hôte de la soirée (Musique) : BETA seulement.
+    #if BETA
     /// Réglages › Compagnon : « Réactions de Zicou » (on nil : simple lecture). Compte relié aux jeux seulement (acct-…).
     func zicouReactions(guestID: String, on: Bool? = nil) async throws -> ZicouReactionsPrefs {
         var body: [String: Any] = ["guest_id": guestID]
@@ -106,6 +116,7 @@ final class PartyAPI {
     func message(_ text: String, guestID: String, name: String) async throws {
         try await post("/api/message", body: ["guest_id": guestID, "guest_name": name, "text": text])
     }
+    #endif
 
     /// Notification « ton titre passe » : appareil inscrit chez Apple (APNs), comme push.js dans l'app.
     /// keepPrefs : abonnement depuis les Réglages, sans allumer « Mon titre passe » (sinon le serveur l'allume).
@@ -117,6 +128,8 @@ final class PartyAPI {
         try await post("/api/push/unsubscribe", body: ["endpoint": endpoint])
     }
 
+    // Activité en direct et file de la Musique : BETA seulement (décision du 16.12).
+    #if BETA
     /// Live Activity tenue à jour par le serveur : jeton de l'activité d'une demande (vide : plus suivie).
     func activityToken(guestID: String, requestID: String, token: String, environment: String) async throws {
         try await post("/api/activity", body: ["guest_id": guestID, "request_id": requestID, "token": token,
@@ -132,6 +145,7 @@ final class PartyAPI {
     func remove(requestID: String, guestID: String) async throws {
         try await post("/api/queue/remove", body: ["request_id": requestID, "guest_id": guestID])
     }
+    #endif
 
     // MARK: Réglages › Notifications
 
@@ -144,6 +158,8 @@ final class PartyAPI {
         try await postDecoding("/api/notify", body: ["guest_id": guestID, "kind": kind, "on": on])
     }
 
+    // Hôte de la soirée (messages de la Musique, parties, avis reçus) : BETA seulement (décision du 16.12).
+    #if BETA
     /// Hôte seulement (session vp_admin) : messages, nouvelles parties, nouveaux avis.
     func adminNotifyPrefs() async throws -> AdminNotifyState {
         try await get("/api/admin/notify", query: [:])
@@ -156,6 +172,7 @@ final class PartyAPI {
     func subscribeAdminPush(device: [String: Any]) async throws {
         try await post("/api/admin/push/subscribe", body: ["subscription": device])
     }
+    #endif
 
     /// Préférences des événements du compte (Supabase), avec le jeton de session du membre.
     func eventNotifyPrefs(token: String) async throws -> EventNotifyState {
@@ -167,6 +184,8 @@ final class PartyAPI {
         try await postDecoding("/api/account/notifications/update", body: ["token": token, "patch": patch])
     }
 
+    // Agenda et Pronos : absents du binaire de l'App Store (contrôle Apple du 26.11) ; BETA et recettes seulement.
+    #if BETA || E2E_HOOKS
     /// Agenda (17.11) : une fonction de la base par le relais du serveur ; réponse brute {"result": …} (+ "realtime" pour
     /// agenda_badge). Refus : PartyAPIError.server(phrase à montrer), termsRequired, needsCode (connexion expirée).
     func agendaRPC(token: String, fn: String, args: [String: Any] = [:]) async throws -> [String: Any] {
@@ -187,6 +206,7 @@ final class PartyAPI {
         request.httpBody = try JSONSerialization.data(withJSONObject: ["token": token, "fn": fn, "args": args])
         return (try JSONSerialization.jsonObject(with: try await send(request)) as? [String: Any]) ?? [:]
     }
+    #endif
 
     /// Pause des notifications : what = "all" (lune) ou "chats" (Discussions) ; span = 30m, 1h, 2h, morning ou off.
     func setNotificationPause(token: String, what: String, span: String) async throws -> EventNotifyState {
@@ -255,6 +275,8 @@ final class PartyAPI {
         try await post("/api/feedback/seen", body: ["guest_id": guestID, "token": token ?? ""])
     }
 
+    // Pochettes et flux en direct de la soirée (Musique) : BETA seulement (décision du 16.12).
+    #if BETA
     /// Pochette : les pochettes Sonos passent par /art, réservé aux invités (cookie de la session).
     func imageData(_ path: String) async -> Data? {
         guard let url = url(path) else { return nil }
@@ -270,6 +292,7 @@ final class PartyAPI {
         let (bytes, _) = try await session.bytes(for: request)
         return bytes
     }
+    #endif
 
     // MARK: Requêtes
 
@@ -321,17 +344,23 @@ final class PartyAPI {
         if !(200..<300).contains(status) {
             log.error("\(request.url?.path ?? "?", privacy: .public) : HTTP \(status)")
         }
+        #if BETA
         if status == 401 && request.url?.path != "/api/join" { throw PartyAPIError.needsCode }
+        #else
+        if status == 401 { throw PartyAPIError.needsCode }
+        #endif
         guard (200..<300).contains(status) else {
             let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
             let detail = json?["detail"]
             if json?["code"] as? String == "terms_required" {
                 throw PartyAPIError.termsRequired(detail as? String ?? "Accepte les conditions d'utilisation de Party pour publier.")
             }
+            #if BETA
             // Doublon (ajout de l'hôte) : {"duplicate": true, "message": …} ; l'hôte décide d'ajouter quand même.
             if let info = detail as? [String: Any], info["duplicate"] as? Bool == true {
                 throw PartyAPIError.duplicate(info["message"] as? String ?? "Ce titre est déjà dans la file")
             }
+            #endif
             throw PartyAPIError.server(detail as? String ?? (detail as? [String: Any])?["message"] as? String ?? "Erreur, réessaie")
         }
         return data

@@ -1,3 +1,6 @@
+// Musique (soirée de l'hôte) : compilée dans la BETA seulement ; absente du binaire de l'App Store et de la BETA TestFlight (décision du 16.12, 2.5.19).
+#if BETA
+
 import SwiftUI
 
 /// Code et QR des invités, invités connectés (avec leurs actions), nouveau code, événement lié.
@@ -269,3 +272,5 @@ struct HostModeSection: View {
         }
     }
 }
+
+#endif

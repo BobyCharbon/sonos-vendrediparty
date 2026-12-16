@@ -24,8 +24,10 @@ final class SettingsStore: ObservableObject {
     @Published private(set) var permission = "default"
     /// nil : code de la soirée pas encore saisi (le serveur refuse) ou hors ligne.
     @Published private(set) var guest: GuestNotifyState?
+    #if BETA
     /// nil : pas l'hôte.
     @Published private(set) var host: AdminNotifyState?
+    #endif
     /// Cet iPhone reçoit les notifications du COMPTE (événements, discussions…), même sans code de soirée (retour de
     /// l'admin du 19.11 : l'interrupteur du haut restait grisé en prod). Coupé seulement par l'interrupteur ; allumé sinon.
     @Published private(set) var accountOnDevice = UserDefaults.standard.object(forKey: SettingsStore.accountOnDeviceKey) as? Bool ?? true
@@ -44,7 +46,9 @@ final class SettingsStore: ObservableObject {
     @Published private(set) var agendaOn = false
     @Published private(set) var pronosOn = false
     @Published private(set) var events: EventsPhase = .signedOut
+    #if BETA
     @Published private(set) var liveActivities = LiveActivitySetting.isEnabled
+    #endif
     /// Mon profil ; nil tant qu'il n'est pas lu (ou pas connecté).
     @Published private(set) var profile: MemberProfile?
     @Published private(set) var profileError: String?
@@ -57,9 +61,11 @@ final class SettingsStore: ObservableObject {
 
     private let api: PartyAPI
     private weak var web: WebStorage?
+    #if BETA
     private let isHost: () -> Bool
     /// L'interrupteur de l'écran Musique suit le type « titre qui passe ».
     private let trackChanged: (Bool, Bool) -> Void
+    #endif
 
     /// Réglages › Groupes (même session de compte).
     private(set) lazy var groups = GroupsStore(api: api, web: web)
@@ -90,6 +96,7 @@ final class SettingsStore: ObservableObject {
     /// Réglages › Confidentialité › Discussions (18.11) : demandes de message, confirmations de lecture.
     private(set) lazy var chatPrefs = ChatPrefsStore(api: api, web: web)
 
+    #if BETA
     init(api: PartyAPI, web: WebStorage, isHost: @escaping () -> Bool, trackChanged: @escaping (Bool, Bool) -> Void) {
         self.api = api
         self.web = web
@@ -98,6 +105,15 @@ final class SettingsStore: ObservableObject {
     }
 
     var hostMode: Bool { host != nil }
+    #else
+    // Hôte de la soirée (Musique, parties, avis reçus) et « Ton titre arrive » : BETA seulement (décision du 16.12).
+    init(api: PartyAPI, web: WebStorage) {
+        self.api = api
+        self.web = web
+    }
+
+    var hostMode: Bool { false }
+    #endif
     var deviceSubscribed: Bool {
         permission == "granted" && (guest?.subscribed == true || (account != nil && accountOnDevice))
     }
@@ -137,7 +153,9 @@ final class SettingsStore: ObservableObject {
     func loadNotifications() async {
         await refreshAccount()
         permission = await PushRegistrar.shared.status()
+        #if BETA
         liveActivities = LiveActivitySetting.isEnabled
+        #endif
         async let party: Void = loadParty()
         async let member: Void = loadEvents()
         _ = await (party, member)
@@ -184,7 +202,9 @@ final class SettingsStore: ObservableObject {
                 ? (try? await api.zicouReactions(guestID: me.id))?.enabled : nil
             #endif
         }
+        #if BETA
         host = isHost() ? try? await api.adminNotifyPrefs() : nil
+        #endif
     }
 
     private func loadEvents() async {
@@ -284,7 +304,9 @@ final class SettingsStore: ObservableObject {
             }
             if let me { guest = try await api.notifyPrefs(guestID: me.id) }
             permission = await PushRegistrar.shared.status()
+            #if BETA
             trackChanged(guest?.prefs["track"] ?? true, deviceSubscribed)
+            #endif
         }
     }
 
@@ -293,6 +315,7 @@ final class SettingsStore: ObservableObject {
         UserDefaults.standard.set(on, forKey: Self.accountOnDeviceKey)
     }
 
+    #if BETA
     func setLiveActivities(_ on: Bool) {
         LiveActivitySetting.isEnabled = on
         liveActivities = on
@@ -300,6 +323,7 @@ final class SettingsStore: ObservableObject {
         notice = Notice(text: on ? "Le décompte de ton titre s'affichera dans la Dynamic Island"
                                  : "Plus de décompte dans la Dynamic Island", isError: false)
     }
+    #endif
 
     /// Bandeau « Active les notifications » d'un événement (avis c77d117ab172, 13.11) : la demande d'iOS, puis cet iPhone
     /// abonné (soirée et événements du compte) ; refusées avant : les Réglages d'iOS s'ouvrent (seul endroit pour les rallumer).
@@ -325,7 +349,9 @@ final class SettingsStore: ObservableObject {
         await save(kind) {
             if on && !deviceSubscribed { try await subscribeDevice(me) }
             guest = try await api.setNotify(guestID: me.id, kind: kind, on: on)
+            #if BETA
             if kind == "track" { trackChanged(on, deviceSubscribed) }
+            #endif
         }
     }
 
@@ -339,6 +365,7 @@ final class SettingsStore: ObservableObject {
     }
     #endif
 
+    #if BETA
     func setHost(_ kind: String, _ on: Bool) async {
         await save("host." + kind) {
             if on {
@@ -349,6 +376,7 @@ final class SettingsStore: ObservableObject {
             host = try await api.setAdminNotify(kind: kind, on: on)
         }
     }
+    #endif
 
     // MARK: Événements (compte)
 
@@ -407,7 +435,9 @@ final class SettingsStore: ObservableObject {
         let device = try await PushRegistrar.shared.device()
         try await api.subscribePush(guestID: me.id, device: device, keepPrefs: true)
         web?.writeLocal(PushRegistrar.pageKey, String(data: try JSONSerialization.data(withJSONObject: device), encoding: .utf8))
+        #if BETA
         if isHost() { try? await api.subscribeAdminPush(device: device) }
+        #endif
         permission = await PushRegistrar.shared.status()
     }
 
@@ -422,7 +452,11 @@ final class SettingsStore: ObservableObject {
         do {
             try await work()
         } catch PartyAPIError.needsCode {
+            #if BETA
             notice = Notice(text: AppConfig.isStoreApp ? "Entre d'abord le code de la soirée (champ Code de l'onglet Jeux)" : "Entre d'abord le code de la soirée (onglet Musique)", isError: true)
+            #else
+            notice = Notice(text: "Connecte-toi d'abord avec ton numéro, puis réessaie.", isError: true)
+            #endif
         } catch {
             notice = Notice(text: error.localizedDescription, isError: true)
         }

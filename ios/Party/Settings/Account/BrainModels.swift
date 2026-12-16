@@ -1,3 +1,6 @@
+// Jeux (Mes stats de jeu : Méninges) : compilés dans la BETA seulement ; absents du binaire de l'App Store et de la BETA TestFlight (décision du 16.12, 2.5.19).
+#if BETA
+
 import Foundation
 
 /// Profil Méninges du compte (POST /api/brain/me), pour son seul titulaire. Décodage tolérant : un champ absent ou
@@ -350,3 +353,5 @@ extension PartyAPI {
         try await get("/api/brain/catalog", query: [:])
     }
 }
+
+#endif

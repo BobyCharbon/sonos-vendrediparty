@@ -7,12 +7,15 @@ struct GuestNotifyState: Decodable, Equatable {
     var subscribed: Bool
 }
 
-/// Ce que l'hôte reçoit (GET /api/admin/notify) : ADMIN_NOTIFY_DEFAULTS dans app/party.py.
+#if BETA
+/// Ce que l'hôte reçoit (GET /api/admin/notify) : ADMIN_NOTIFY_DEFAULTS dans app/party.py. Hôte de la soirée (Musique,
+/// parties, avis reçus) : BETA seulement (décision du 16.12).
 struct AdminNotifyState: Decodable, Equatable {
     var prefs: [String: Bool]
 
     enum CodingKeys: String, CodingKey { case prefs = "admin_notify" }
 }
+#endif
 
 /// Préférences du compte pour les événements (table Supabase notification_prefs, via /api/account/notifications).
 struct EventNotificationPrefs: Codable, Equatable {
@@ -200,7 +203,9 @@ enum QuietTime {
     }
 }
 
-/// Live Activity « Ton titre arrive » (Dynamic Island, écran verrouillé) : réglage de cet iPhone.
+#if BETA
+/// Live Activity « Ton titre arrive » (Dynamic Island, écran verrouillé) : réglage de cet iPhone. Musique : BETA seulement
+/// (décision du 16.12).
 enum LiveActivitySetting {
     static let key = "liveActivitiesEnabled"
 
@@ -209,6 +214,7 @@ enum LiveActivitySetting {
         set { UserDefaults.standard.set(newValue, forKey: key) }
     }
 }
+#endif
 
 /// Compte Party relié (vp_account dans la page, écrit par index.html linkAccount).
 struct AccountSummary: Decodable, Equatable {

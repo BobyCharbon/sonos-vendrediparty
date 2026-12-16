@@ -80,6 +80,8 @@ struct AnnouncementsView: View {
     private func clean(_ text: String) -> String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
 }
 
+// Mes stats de jeu : BETA seulement (Jeux hors du binaire de l'App Store et de la BETA TestFlight, décision du 16.12).
+#if BETA
 /// Mes stats de jeu, pour le seul titulaire du compte : Purify Test (dernier score, record, profil par catégorie)
 /// ou Méninges (Température, domaines, évolution, classement : BrainStatsView.swift).
 /// App App Store (refus Apple 1.4.3, 25.11 ; contrôle du 26.11) : l'écran du Purify Test n'est compilé que dans la BETA
@@ -226,3 +228,4 @@ struct GameStatsView: View {
     }
     #endif
 }
+#endif

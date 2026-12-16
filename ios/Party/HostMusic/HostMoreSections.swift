@@ -1,3 +1,6 @@
+// Musique (soirée de l'hôte) : compilée dans la BETA seulement ; absente du binaire de l'App Store et de la BETA TestFlight (décision du 16.12, 2.5.19).
+#if BETA
+
 import SwiftUI
 
 /// Top playlists : lancer en aléatoire (remplace la file, garde les demandes), monter, retirer, ajouter.
@@ -196,3 +199,5 @@ struct HostRequestsSection: View {
         .card(request.status == "queued" ? Palette.mine.opacity(0.55) : Palette.card)
     }
 }
+
+#endif

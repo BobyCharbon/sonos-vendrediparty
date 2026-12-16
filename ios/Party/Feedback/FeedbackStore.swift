@@ -18,7 +18,9 @@ final class FeedbackStore: ObservableObject {
     @Published var notice: Notice?
     /// Hôte : son avis est classé dès l'envoi (statut, priorité, zone…) et 5 caractères suffisent.
     @Published var asAdmin = false
+    #if BETA
     @Published var draft = FeedbackDraft()
+    #endif
     /// Retours terminés depuis la dernière visite : mis en avant pendant cette visite, puis marqués « vus ».
     @Published private(set) var highlighted: Set<String> = []
     /// IA pour écrire l'avis (FeedbackAI.swift) : état, feuille d'accord, étape « C'est bien ça ? ».
@@ -59,6 +61,7 @@ final class FeedbackStore: ObservableObject {
     }
     var counterMinimum: Int { effectiveMinimum }
 
+    #if BETA
     /// Avis de l'hôte : créé déjà classé (POST /api/admin/feedback/new), puis « Mes retours » relus.
     func sendAsAdmin(_ admin: FeedbackAdminStore) async {
         guard canSend else { return }
@@ -71,6 +74,7 @@ final class FeedbackStore: ObservableObject {
             await appear()
         }
     }
+    #endif
 
     /// L'onglet s'affiche : ses retours, et les terminés passent « vus » (la pastille s'éteint aussi sur la page).
     func appear() async {

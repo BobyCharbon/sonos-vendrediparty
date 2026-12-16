@@ -1,6 +1,9 @@
 import CoreImage.CIFilterBuiltins
 import SwiftUI
 
+// « Gérer la soirée » (Musique de l'hôte) : compilé dans la BETA seulement ; absent du binaire de l'App Store et de la BETA
+// TestFlight (décision du 16.12, 2.5.19). QRCodeView, plus bas, sert aussi au QR des groupes : compilé partout.
+#if BETA
 /// Section repliable de « Gérer la soirée » : titre, compteur, chevron ; ouverte ou fermée, retenu d'une fois à l'autre.
 struct HostSection<Content: View>: View {
     let title: String
@@ -55,8 +58,9 @@ struct HostSection<Content: View>: View {
         .id(key)
     }
 }
+#endif
 
-/// QR code du lien invités (code inclus), dessiné sur l'iPhone.
+/// QR code d'un lien (lien d'un groupe), dessiné sur l'iPhone.
 struct QRCodeView: View {
     let text: String
 
@@ -68,7 +72,7 @@ struct QRCodeView: View {
                 .scaledToFit()
                 .padding(10)
                 .background(.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                .accessibilityLabel("QR code vers la page invités, code inclus")
+                .accessibilityLabel("QR code du lien")
         }
     }
 
@@ -82,6 +86,7 @@ struct QRCodeView: View {
     }
 }
 
+#if BETA
 /// Bouton plein, couleur de la soirée, avec état « en cours ».
 struct HostButton: View {
     let title: String
@@ -216,3 +221,4 @@ struct SpotifyAccountCard: View {
         }
     }
 }
+#endif

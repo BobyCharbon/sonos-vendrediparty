@@ -1,3 +1,6 @@
+// Jeux, Musique et Zicou : compilés dans la BETA seulement (décision du 16.12) ; ces tests aussi.
+#if BETA
+
 import Foundation
 import Testing
 @testable import Party
@@ -72,3 +75,5 @@ struct HostMusicTests {
         #expect(QueueOrder.stableIDs(twice) == ["\(state.queue[0].key)#0", "\(state.queue[0].key)#1"])
     }
 }
+
+#endif

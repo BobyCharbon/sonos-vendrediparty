@@ -131,7 +131,8 @@ struct AppStoreReadinessTests {
         // Exigence Apple du 09.11 : identifiant de l'appareil déclaré. Contrôle du 16.11 : messages vocaux des Discussions
         // (et de la discussion d'un événement) envoyés aux autres : audio déclaré, lié au compte, pour l'app seulement.
         #expect(types.contains("NSPrivacyCollectedDataTypeDeviceID"))
-        #expect(types.contains("NSPrivacyCollectedDataTypeGameplayContent"))
+        // 16.12 : stats de jeu sorties de l'app (Jeux hors du binaire) : plus de « Gameplay Content ».
+        #expect(!types.contains("NSPrivacyCollectedDataTypeGameplayContent"))
         #expect(types.contains("NSPrivacyCollectedDataTypeAudioData"))
     }
 
@@ -156,8 +157,9 @@ struct AppStoreReadinessTests {
         #expect(all.contains("traités sous 24 heures"))
     }
 
-    // ── Musique : limite invité ──
+    // ── Musique : limite invité ── (Musique et boîte « Retours » de l'hôte : BETA seulement, décision du 16.12)
 
+    #if BETA
     @Test("Limite invité atteinte (ou compte requis ce soir) : bouton « Créer mon compte » ; avant, la recherche")
     func guestLimitAsksForAnAccount() throws {
         let some: GuestTracks = try decode(#"{"used": 1, "limit": 3, "left": 2}"#)
@@ -184,6 +186,7 @@ struct AppStoreReadinessTests {
         let old: AdminFeedback.Item = try decode(#"{"id": "a3", "text": "x"}"#)
         #expect(old.ai == nil)
     }
+    #endif
 
     // ── Zicou : BETA seulement ──
 
@@ -192,7 +195,8 @@ struct AppStoreReadinessTests {
         #if BETA
         #expect(QuickAction.allCases == [.zicou, .gift, .addTrack])
         #else
-        #expect(QuickAction.allCases == [.addTrack])  // ni « Zicou » ni « Cadeau du jour » : Party/Pet non compilé
+        // 16.12 : plus aucune action rapide hors BETA (QuickActions.swift non compilé), Musique et Zicou absents.
+        #expect(WebModel.cutTabs(locked: false) == ["pet"] && WebModel.cutTabs(locked: true) == ["music", "games", "pet"])
         #endif
     }
 
@@ -201,7 +205,12 @@ struct AppStoreReadinessTests {
         #expect(AppConfig.mayUseBridge(AppConfig.baseURL))
         for page in ["https://accounts.spotify.com/authorize", "https://gsuetixzobooggeaubvb.supabase.co/auth/v1", "https://evil.example"] {
             let url = try #require(URL(string: page))
+            #if BETA
             #expect(AppConfig.isInternal(url) == !page.contains("evil"))  // ouvertes dans l'app, sans le pont
+            #else
+            // 16.12 : la connexion Spotify de l'hôte (Musique) part dans Safari ; Supabase reste dans l'app, sans le pont.
+            #expect(AppConfig.isInternal(url) == page.contains("supabase"))
+            #endif
             #expect(!AppConfig.mayUseBridge(url))
         }
         #expect(!NativeBridge.bridgeHostsJS.contains("spotify"))

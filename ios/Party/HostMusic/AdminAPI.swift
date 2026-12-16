@@ -1,3 +1,6 @@
+// Musique (soirée de l'hôte) : compilée dans la BETA seulement ; absente du binaire de l'App Store et de la BETA TestFlight (décision du 16.12, 2.5.19).
+#if BETA
+
 import Foundation
 
 /// Appels de l'hôte (session vp_admin de la vue web), mêmes routes que la page admin (app/static/music-admin.js).
@@ -111,3 +114,5 @@ struct AdminChange: Decodable {
         reordered = try c.decodeIfPresent(Int.self, forKey: .reordered)
     }
 }
+
+#endif

@@ -43,7 +43,12 @@ enum ReportReason: String, CaseIterable, Identifiable {
         case .harassment: return "Insultes, menaces, moqueries répétées"
         case .shocking: return "Haine, violence, contenu sexuel, photo intime ou prise sans accord"
         case .spam: return "Messages en masse, publicité"
-        case .scam: return "Demande d'argent, vente d'objets du jeu"
+        case .scam:
+            #if BETA
+            return "Demande d'argent, vente d'objets du jeu"
+            #else
+            return "Demande d'argent, vente, arnaque"
+            #endif
         case .other: return "Explique en quelques mots"
         }
     }
@@ -131,6 +136,7 @@ struct ModerationReport: Decodable, Equatable, Identifiable {
     var kindLabel: String { Self.kinds[kind] ?? kind }
     var banned: Bool { user?.status == "banned" }
 
+    #if BETA
     static let kinds = [
         "group_message": "Message de groupe", "direct_message": "Message direct", "event_message": "Discussion d'événement",
         "profile": "Profil", "profile_photo": "Photo de profil", "event": "Événement", "pet_name": "Nom du Zicou", "pet_item": "Objet de Zicou",
@@ -138,6 +144,15 @@ struct ModerationReport: Decodable, Equatable, Identifiable {
         "group": "Groupe (nom)", "group_photo": "Photo de groupe", "tc_expense": "Dépense du Pot commun",
         "tc_group": "Nom du Pot commun", "tc_member": "Prénom (Pot commun)",
     ]
+    #else
+    // Zicou (BETA seulement) : ses signalements gardent leur clé brute dans la liste des admins.
+    static let kinds = [
+        "group_message": "Message de groupe", "direct_message": "Message direct", "event_message": "Discussion d'événement",
+        "profile": "Profil", "profile_photo": "Photo de profil", "event": "Événement",
+        "group": "Groupe (nom)", "group_photo": "Photo de groupe", "tc_expense": "Dépense du Pot commun",
+        "tc_group": "Nom du Pot commun", "tc_member": "Prénom (Pot commun)",
+    ]
+    #endif
     static let resolutions = ["hide": "Contenu masqué", "warn": "Averti", "suspend": "Suspendu", "ban": "Banni",
                               "dismiss": "Classé sans suite"]
 }

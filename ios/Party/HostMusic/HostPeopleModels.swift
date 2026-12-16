@@ -1,3 +1,6 @@
+// Musique (soirée de l'hôte) : compilée dans la BETA seulement ; absente du binaire de l'App Store et de la BETA TestFlight (décision du 16.12, 2.5.19).
+#if BETA
+
 import Foundation
 
 /// Invités et messages, admin de la soirée : ce que /api/admin/state donne en plus de la musique.
@@ -167,3 +170,5 @@ extension PartyAPI {
         return try await get("/api/admin/audit", query: query)
     }
 }
+
+#endif

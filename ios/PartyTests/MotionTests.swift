@@ -26,6 +26,7 @@ struct MotionTests {
         #expect(NoticeBanner.Notice(text: "Enregistré").key == NoticeBanner.Notice(text: "Enregistré").key)
     }
 
+    #if BETA  // Musique : BETA seulement (décision du 16.12)
     @Test("Musique : l'état animé ne dépend pas du contenu (un rafraîchissement ne rejoue pas le fondu)")
     @MainActor
     func phaseKindIgnoresContent() throws {
@@ -35,4 +36,5 @@ struct MotionTests {
         #expect(MusicStore.Phase.loading.kind != MusicStore.Phase.ready(one).kind)
         #expect(MusicStore.Phase.offline("a").kind == MusicStore.Phase.offline("b").kind)
     }
+    #endif
 }

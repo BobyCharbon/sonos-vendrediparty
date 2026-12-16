@@ -62,10 +62,8 @@ targets:
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         PartyBaseURL: "$(PARTY_BASE_URL)"
         PartyKeychainGroup: "$(PARTY_KEYCHAIN_GROUP)"
-        # Live Activity « Ton titre arrive » (écran verrouillé, Dynamic Island).
-        NSSupportsLiveActivities: true
-        # Mises à jour par push fréquentes (file de la soirée qui bouge souvent).
-        NSSupportsLiveActivitiesFrequentUpdates: true
+        # Plus d'Activité en direct (16.12) : « Ton titre arrive » (Musique) n'est plus dans l'app, l'extension PartyWidgets
+        # n'est plus embarquée ; NSSupportsLiveActivities et …FrequentUpdates sont retirés.
         UILaunchScreen:
           UIColorName: LaunchBackground
         UIStatusBarStyle: UIStatusBarStyleLightContent
@@ -89,9 +87,8 @@ targets:
         NSCalendarsUsageDescription: "$(PARTY_USAGE_CALENDAR_$(PARTY_VARIANT))"
         NSContactsUsageDescription: "Pour afficher les membres Party qui sont dans tes contacts sous le nom que tu leur as donné, te les proposer quand tu écris un nouveau message, et lister dans « À inviter » ceux qui n'ont pas encore de compte, pour les inviter par SMS si tu le choisis. Seule une empreinte des numéros est comparée ; tes contacts restent sur ton iPhone."
         ITSAppUsesNonExemptEncryption: false
-        # Actions rapides de l'icône (appui long) : Party/QuickActions.swift, toutes ajoutées par l'app (aucune dans
-        # Info.plist) : « Ajouter un titre » dans l'app BETA seulement (Musique cachée dans l'app App Store, 25.11) ;
-        # « Zicou » et « Cadeau du jour » si le Compagnon est ouvert sur le site.
+        # Actions rapides de l'icône (appui long) : Party/QuickActions.swift, compilé dans la BETA locale seulement (16.12) :
+        # « Ajouter un titre », « Zicou » et « Cadeau du jour ». L'app App Store et la BETA TestFlight n'en ont aucune.
     entitlements:
       path: Party/Party.entitlements
       properties:
@@ -100,9 +97,10 @@ targets:
           - applinks:$(PARTY_HOST)
         keychain-access-groups:
           - $(PARTY_KEYCHAIN_GROUP)
+    # PartyWidgets n'est plus embarquée (16.12) : sa seule fonction hors BETA était l'Activité en direct de la Musique,
+    # sortie de l'app (une extension vide serait refusée, 4.4). La cible reste plus bas pour plus tard.
     dependencies:
       - target: PartyShare
-      - target: PartyWidgets
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: ch.bobycharbon.party$(PARTY_BUNDLE_SUFFIX)
@@ -110,8 +108,9 @@ targets:
         # Variante d'après PARTY_BUNDLE_SUFFIX (comme AppConfig.isStoreApp) : "" → STORE, ".beta" → BETA (Debug et
         # archive TestFlight, qui passe PARTY_BUNDLE_SUFFIX=.beta). Textes d'autorisation par variante :
         PARTY_VARIANT: "STORE$(PARTY_BUNDLE_SUFFIX:c99extidentifier)"
-        PARTY_USAGE_CAMERA_STORE: "Pour scanner un QR code (code de la soirée ou d'un jeu, billet) ou un ticket du Pot commun, et prendre une photo de profil, de groupe ou à envoyer dans une discussion."
-        PARTY_USAGE_CAMERA_STORE_beta: "Pour scanner un QR code (code de la soirée ou d'un jeu, billet) ou un ticket du Pot commun, et prendre une photo de profil, de groupe ou à envoyer dans une discussion."
+        # 16.12 : plus de code de soirée (Musique) ni de jeu à scanner dans l'app.
+        PARTY_USAGE_CAMERA_STORE: "Pour scanner le QR code d'un billet ou un ticket du Pot commun, et prendre une photo de profil, de groupe ou à envoyer dans une discussion."
+        PARTY_USAGE_CAMERA_STORE_beta: "Pour scanner le QR code d'un billet ou un ticket du Pot commun, et prendre une photo de profil, de groupe ou à envoyer dans une discussion."
         PARTY_USAGE_PHOTO_ADD_STORE: "Pour enregistrer dans tes photos une image que tu choisis de garder (photo d'un événement ou d'une discussion, billet QR)."
         PARTY_USAGE_PHOTO_ADD_STORE_beta: "Pour enregistrer dans tes photos une image que tu choisis de garder (photo d'un événement ou d'une discussion, billet QR)."
         PARTY_USAGE_CALENDAR_STORE: "Pour mettre les dates d'un sondage dans ton calendrier, puis retirer celles qui ne sont pas retenues. Party ne garde ni n'envoie rien d'autre ; rien ne quitte ton iPhone."
@@ -194,6 +193,8 @@ targets:
   # Extension WidgetKit : Live Activities « Ton titre arrive » et « Éclosion » (démarrées par l'app,
   # TrackActivities, HatchActivities) et widget Zicou (écran d'accueil, écran verrouillé). Le widget lit le dernier
   # état de Zicou dans le trousseau partagé (Party/Pet/PetWidgetStore.swift), écrit par l'app.
+  # Gardée pour plus tard, mais embarquée par AUCUNE app depuis le 16.12 (Musique hors de l'app ; sans BETA elle serait
+  # vide) ; elle ne se compile plus qu'avec PARTY_SWIFT_CONDITIONS=BETA.
   PartyWidgets:
     type: app-extension
     platform: iOS

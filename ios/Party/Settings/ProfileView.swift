@@ -54,7 +54,11 @@ struct ProfileView: View {
             } header: {
                 Text("Surnom")
             } footer: {
+                #if BETA
                 Text("👀 Ce que tout le monde voit : jeux, événements, discussions. \(nickname.count) / \(ProfileRules.nicknameLength)")
+                #else
+                Text("👀 Ce que tout le monde voit : événements, groupes, discussions. \(nickname.count) / \(ProfileRules.nicknameLength)")
+                #endif
             }
             if let profile = store.profile {
                 Section("Compte") {
@@ -123,7 +127,11 @@ struct ProfileView: View {
             .frame(maxWidth: .infinity)
             .padding(.vertical, 6)
         } footer: {
+            #if BETA
             Text("Facultative, mais vivement conseillée : elle aide les autres à te reconnaître, dans les jeux comme dans les événements. La photo est recadrée en carré.")
+            #else
+            Text("Facultative, mais vivement conseillée : elle aide les autres à te reconnaître dans les événements et les groupes. La photo est recadrée en carré.")
+            #endif
         }
     }
 

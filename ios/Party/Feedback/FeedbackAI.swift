@@ -97,9 +97,15 @@ enum FeedbackAI {
     static let consentFootnote = "Jamais ton numéro. Un seul accord pour toute l'IA de Party, que tu peux retirer à tout moment dans Réglages › Confidentialité. Sans accord, tout marche sans l'IA."
 
     static let kinds = ["idea": "💡 Idée", "bug": "🐞 Bug", "other": "💬 Autre"]
+    #if BETA
     static let areas = ["music": "🎵 Musique", "games": "🎲 Jeux", "pet": "🐾 Zicou", "events": "📅 Événements",
                         "calendar": "🗓️ Calendrier", "chats": "💬 Discussions", "account": "⚙️ Réglages",
                         "admin": "🛠️ Retours", "tv": "📺 Apple TV", "general": "🌐 Général"]
+    #else
+    // Jeux, Musique, Zicou, Apple TV et outils de l'hôte hors de cette app (décision du 16.12) : zones qu'elle peut montrer.
+    static let areas = ["events": "📅 Événements", "calendar": "🗓️ Calendrier", "chats": "💬 Discussions",
+                        "account": "⚙️ Réglages", "general": "🌐 Général"]
+    #endif
 
     /// Appareil rempli par l'app (jamais par l'IA) : « iPhone · iOS 26.1 · app 2.4 (51) » côté serveur.
     static func deviceContext(info: [String: Any]? = Bundle.main.infoDictionary,

@@ -80,10 +80,14 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         ChatNotificationActions.register()
         // Secouer le téléphone (Biskit, jeux) ne doit jamais ouvrir « Annuler la saisie » (avis 51dbdb4c1957).
         application.applicationSupportsShakeToEdit = false
+        // Musique (Activité en direct) et actions rapides de l'icône : BETA seulement (décision du 16.12).
+        #if BETA
         Task { @MainActor in TrackActivities.watchAtLaunch() }
+        #endif
         return true
     }
 
+    #if BETA
     /// Actions rapides de l'icône (QuickActions.swift) : reçues par la scène.
     func application(_ application: UIApplication, configurationForConnecting session: UISceneSession,
                      options: UIScene.ConnectionOptions) -> UISceneConfiguration {
@@ -91,6 +95,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         configuration.delegateClass = QuickActionSceneDelegate.self
         return configuration
     }
+    #endif
 
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken token: Data) {
         Task { @MainActor in PushRegistrar.shared.deliver(token: token) }

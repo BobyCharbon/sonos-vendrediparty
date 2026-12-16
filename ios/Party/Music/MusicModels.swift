@@ -1,5 +1,8 @@
 import Foundation
 
+// Modèles de la Musique : compilés dans la BETA seulement ; absents du binaire de l'App Store et de la BETA TestFlight
+// (décision du 16.12, 2.5.19). PartyFeatures, plus bas, sert à toute l'app.
+#if BETA
 /// État de la soirée vu par un invité (GET /api/state, app/main.py `state` + `public_sonos`).
 struct PartyState: Decodable, Equatable {
     let active: Bool
@@ -161,6 +164,7 @@ struct ZicouReaction: Decodable, Equatable {
     let kind: String
     let text: String
 }
+#endif
 
 /// GET /api/features : fonctions en bêta. Compagnon (Zicou) : allumé sur le site de test seulement. Discussions :
 /// fermées en production tant qu'Apple ne les a pas vues (onglet, « Écrire », conversations natives masqués).
@@ -194,7 +198,9 @@ struct PartyFeatures: Decodable, Equatable {
     private enum CodingKeys: String, CodingKey { case compagnon, discussions, bar, agenda, pronos }
 }
 
+#if BETA
 /// Réglages › Compagnon : « Réactions de Zicou » (bandeaux dans l'app, jamais une notification).
 struct ZicouReactionsPrefs: Decodable, Equatable {
     let enabled: Bool
 }
+#endif

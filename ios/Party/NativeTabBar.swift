@@ -10,6 +10,8 @@ struct NativeTabBar: UIViewRepresentable {
     /// Hauteur d'une barre d'onglets iOS, barre d'accueil en plus.
     static let height: CGFloat = 49
 
+    // Jeux, Musique et Zicou : BETA seulement (décision du 16.12) ; ailleurs l'app ne les montre jamais (WebModel.cutTabs).
+    #if BETA
     private static let symbols = [
         "music": "music.note",
         "games": "gamecontroller",
@@ -22,8 +24,17 @@ struct NativeTabBar: UIViewRepresentable {
     ]
     /// Symbole de l'onglet choisi, quand il diffère (sinon le même, teinté).
     private static let selectedSymbols = ["pet": "circle.hexagongrid.fill"]
-    private static let fallbackSymbol = "circle"
     private static let soonBadge = "Bientôt"
+    #else
+    private static let symbols = [
+        "events": "calendar",
+        "chats": "bubble.left.and.bubble.right",
+        "feedback": "bubble.left",
+        "account": "person.crop.circle",
+    ]
+    private static let selectedSymbols: [String: String] = [:]
+    #endif
+    private static let fallbackSymbol = "circle"
     /// Délai laissé à la page pour confirmer l'onglet touché avant de revenir à l'onglet affiché.
     private static let confirmDelay: TimeInterval = 0.4
 
@@ -46,8 +57,12 @@ struct NativeTabBar: UIViewRepresentable {
         for (item, tab) in zip(items, tabs) {
             item.title = tab.label
             label(item, tab.label)
+            #if BETA
             item.badgeValue = tab.soon ? soonBadge : tab.badge
             item.badgeColor = tab.soon ? .systemGray : nil
+            #else
+            item.badgeValue = tab.badge  // plus de « Bientôt » (fin du 04.11)
+            #endif
         }
     }
 

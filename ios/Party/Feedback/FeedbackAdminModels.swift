@@ -1,3 +1,6 @@
+// Boîte « Retours » native de l'hôte (outil admin) : compilée dans la BETA seulement ; l'hôte a la Boîte de réception de la page (02.12) ; absente du binaire de l'App Store et de la BETA TestFlight (décision du 16.12, 2.5.19).
+#if BETA
+
 import Foundation
 
 /// Retours reçus, côté hôte (GET/POST /api/admin/feedback) : mêmes états et mêmes mots que feedback-admin.js.
@@ -375,3 +378,5 @@ extension FeedbackAI.Draft {
         [FeedbackAI.kinds[kind], FeedbackAI.areas[area]].compactMap { $0 }.joined(separator: " · ")
     }
 }
+
+#endif

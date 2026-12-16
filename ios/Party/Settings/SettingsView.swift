@@ -6,7 +6,9 @@ struct SettingsView: View {
     @ObservedObject var store: SettingsStore
     let topInset: CGFloat
     let isHost: Bool
+    #if BETA
     var hostMusic: HostMusicStore?
+    #endif
     /// « Ton avis » / « Retours » (page, native-tabs.js) : libellé et pastille des avis à traiter ou des réponses.
     var feedbackEntry: TabBarState.FeedbackEntry?
     #if BETA
@@ -33,7 +35,7 @@ struct SettingsView: View {
                         NotificationSettingsView(store: store)
                     } label: {
                         SettingsRow(symbol: "bell.badge.fill", tint: .red, title: "Notifications",
-                                    hint: AppConfig.isStoreApp ? "Jeux, avis et événements ; catégories et tags suivis" : "Musique, jeux, avis et événements ; catégories et tags suivis")
+                                    hint: Self.notificationsHint)
                     }
                     if store.account != nil {
                         if let openGroupPage {
@@ -109,6 +111,7 @@ struct SettingsView: View {
                 #endif
                 if isHost || store.account?.admin == true || store.account?.groupAdmin == true {
                     Section("Administration") {
+                        #if BETA
                         if isHost || store.account?.admin == true {
                             if let hostMusic {
                                 NavigationLink { HostPeopleView(store: hostMusic) } label: {
@@ -123,6 +126,7 @@ struct SettingsView: View {
                                 }
                             }
                         }
+                        #endif
                         if store.account?.admin == true {
                             // Avis eb710b132330 : un message pour tout le monde (maintenance, information, annonce).
                             page(.tab("notice"), "megaphone.fill", .orange, "Annonce et maintenance",
@@ -148,6 +152,7 @@ struct SettingsView: View {
                     }
                 }
                 Section {
+                    #if BETA
                     if store.account != nil {
                         NavigationLink {
                             GameStatsView(store: store.session) { open(.tab("games")) }
@@ -156,6 +161,7 @@ struct SettingsView: View {
                                         hint: Self.statsHint)
                         }
                     }
+                    #endif
                     // « Ton avis » : l'hôte (« Retours »), et les comptes Guest+ et au-dessus (droit « Écrire un avis »).
                     // Sorti de la barre d'onglets le 4.11 (onglet Zicou) : sa pastille est reportée ici.
                     if Self.showsFeedback(isHost: isHost, account: store.account?.feedback == true, entry: feedbackEntry) {
@@ -179,7 +185,7 @@ struct SettingsView: View {
                         }
                         Button { confirmSignOut = true } label: {
                             SettingsRow(symbol: "rectangle.portrait.and.arrow.right", tint: .red, title: "Se déconnecter",
-                                        hint: "Cet iPhone oublie ton compte ; tu restes invité de la soirée")
+                                        hint: Self.signOutHint)
                         }
                         .foregroundStyle(.primary)
                         .disabled(store.session.busy)
@@ -264,7 +270,7 @@ struct SettingsView: View {
                         Avatar(photo: nil, name: "")
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Se connecter").font(.title3.weight(.semibold))
-                            Text("Avec ton numéro : événements, jeux à compte et tes stats sur tous tes appareils")
+                            Text(Self.signInHint)
                                 .font(.footnote).foregroundStyle(.secondary)
                         }
                     }
@@ -274,6 +280,19 @@ struct SettingsView: View {
         }
     }
 
+    // Jeux et Musique : hors du binaire de l'App Store et de la BETA TestFlight (décision du 16.12, 2.5.19) ; ces lignes ne
+    // les citent plus.
+    #if BETA
+    static let notificationsHint = AppConfig.isStoreApp ? "Jeux, avis et événements ; catégories et tags suivis" : "Musique, jeux, avis et événements ; catégories et tags suivis"
+    static let signInHint = "Avec ton numéro : événements, jeux à compte et tes stats sur tous tes appareils"
+    static let signOutHint = "Cet iPhone oublie ton compte ; tu restes invité de la soirée"
+    #else
+    static let notificationsHint = "Événements et avis ; catégories et tags suivis"
+    static let signInHint = "Avec ton numéro : tes événements et tes groupes sur tous tes appareils"
+    static let signOutHint = "Cet iPhone oublie ton compte"
+    #endif
+
+    #if BETA
     /// « Mes stats de jeu » : le Purify Test n'est pas compilé dans le binaire de l'App Store (e2e du 27.11).
     static var statsHint: String {
         #if BETA || E2E_HOOKS
@@ -282,6 +301,7 @@ struct SettingsView: View {
         "Méninges : scores, profil, records"
         #endif
     }
+    #endif
 
     #if BETA
     /// La page a décrit la bulle de Zicou : ligne « Bulle de Zicou » (BETA seulement, absente de l'App Store).

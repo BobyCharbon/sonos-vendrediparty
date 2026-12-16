@@ -1,3 +1,6 @@
+// Jeux, Musique et Zicou : compilés dans la BETA seulement (décision du 16.12) ; ces tests aussi.
+#if BETA
+
 import Foundation
 import SwiftUI
 import Testing
@@ -91,3 +94,5 @@ struct BrainQASnapshotTests {
         withExtendedLifetime(web) {}
     }
 }
+
+#endif

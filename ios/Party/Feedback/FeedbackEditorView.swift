@@ -1,3 +1,6 @@
+// Boîte « Retours » native de l'hôte (outil admin) : compilée dans la BETA seulement ; l'hôte a la Boîte de réception de la page (02.12) ; absente du binaire de l'App Store et de la BETA TestFlight (décision du 16.12, 2.5.19).
+#if BETA
+
 import SwiftUI
 
 /// Champs de classement d'un avis (création, « Mon avis » de l'hôte, Modifier) : mêmes valeurs que la page.
@@ -227,3 +230,5 @@ struct FeedbackCreator: View {
         }
     }
 }
+
+#endif

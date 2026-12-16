@@ -1,3 +1,6 @@
+// Jeux (Mes stats de jeu : Méninges) : compilés dans la BETA seulement ; absents du binaire de l'App Store et de la BETA TestFlight (décision du 16.12, 2.5.19).
+#if BETA
+
 import Charts
 import SwiftUI
 
@@ -298,3 +301,5 @@ private struct BrainDomainRow: View {
         }
     }
 }
+
+#endif

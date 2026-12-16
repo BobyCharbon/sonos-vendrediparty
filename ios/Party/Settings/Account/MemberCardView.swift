@@ -126,10 +126,13 @@ final class PrivacyStore: ObservableObject {
     }
     #endif
 
+    #if BETA
+    /// Méninges du membre face aux miens (Jeux : BETA seulement, décision du 16.12).
     func brainCompare(_ id: String) async -> BrainCompare? {
         guard let token = await web?.accountToken() else { return nil }
         return try? await api.brainCompare(token: token, target: id)
     }
+    #endif
 
     private func save(_ job: (String) async throws -> Privacy) async {
         guard let token = await web?.accountToken() else { return }
@@ -150,7 +153,9 @@ struct MemberCardView: View {
     let memberID: String
     @State private var card: MemberCard?
     @State private var error: String?
+    #if BETA
     @State private var brain: BrainCompare?
+    #endif
     /// « Invité par » : seulement avec le droit « Voir qui a invité qui » (admins) ; nil sinon.
     @State private var invitedBy: [InvitedBy]?
     @Environment(\.dismiss) private var dismiss
@@ -235,9 +240,11 @@ struct MemberCardView: View {
                     if let invitedBy, !invitedBy.isEmpty {
                         InvitedBySection(rows: invitedBy)
                     }
+                    #if BETA
                     if let brain, !card.me, !brain.isSelf {
                         BrainCompareSection(compare: brain)
                     }
+                    #endif
                     if !card.me {
                         MemberSafetySection(moderation: store.moderation, card: card) {
                             Task { self.card = try? await store.card(memberID) }
@@ -276,7 +283,9 @@ struct MemberCardView: View {
                 #if BETA
                 if card != nil { zicou = await store.zicou(memberID) }
                 #endif
+                #if BETA
                 if card?.me == false { brain = await store.brainCompare(memberID) }
+                #endif
                 if card?.me == false { invitedBy = await store.invitedBy(memberID) }
             }
         }

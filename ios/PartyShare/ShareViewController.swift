@@ -24,12 +24,14 @@ final class ShareViewController: UIViewController {
 
         Task { @MainActor in
             await model.start(shared: await sharedText())
+            #if BETA
             for await phase in model.$phase.values {
                 if case .added = phase {  // titre ajouté à la file : on referme aussitôt
                     finish()
                     break
                 }
             }
+            #endif
         }
     }
 
@@ -93,27 +95,35 @@ struct ShareView: View {
     @ViewBuilder
     private var content: some View {
         switch model.phase {
+        #if BETA
         case .loading:
             ProgressView("Recherche du titre…").frame(maxWidth: .infinity).padding(.top, 40)
         case .needsApp:
             message("music.note.house", "Ouvre Party ! une fois — avec le code de la soirée, ou connecté en hôte — puis partage à nouveau ce titre.")
-        case .failed(let reason):
-            message("exclamationmark.triangle", reason)
         case .added(let title):
             message("checkmark.circle.fill", "« \(title) » est dans la file 🎶")
+        #else
+        case .loading:
+            ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
+        #endif
+        case .failed(let reason):
+            message("exclamationmark.triangle", reason)
         case .eventOffer:
             message("sparkles", "Crée un événement à partir de ce lien : l'assistant de Party prépare la fiche, tu la relis avant de publier.")
         case .eventReady:
             message("sparkles", "C'est prêt ✨ Ouvre Party : l'assistant crée l'événement à partir de ce lien.")
+        #if BETA
         case .choose(let tracks):
             TextField("Ton prénom", text: $model.name)
                 .textInputAutocapitalization(.words)
                 .padding(12)
                 .background(Self.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             ForEach(tracks) { track in row(track) }
+        #endif
         }
     }
 
+    #if BETA
     private func row(_ track: SpotifyTrack) -> some View {
         HStack(spacing: 12) {
             AsyncImage(url: URL(string: track.image)) { image in
@@ -140,6 +150,7 @@ struct ShareView: View {
         .padding(12)
         .background(Self.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
+    #endif
 
     private func message(_ symbol: String, _ text: String) -> some View {
         VStack(spacing: 14) {

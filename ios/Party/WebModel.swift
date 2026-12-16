@@ -52,14 +52,17 @@ final class WebModel: ObservableObject {
     private(set) var eventChats: ChatsStore?
     private var ticketScanReply: CheckedContinuation<String?, Never>?
     private var chatsPreloaded = false
+    #if BETA
     /// « Ajouter un titre » choisi avant que la page ait décrit ses onglets (lancement à froid).
     private var musicSearchWanted = false
+    #endif
     /// Onglets de la page affichée ; nil sur une page sans barre d'onglets (admin, TV…).
     @Published private(set) var tabs: TabBarState?
     #if BETA
     /// Bulle de Zicou décrite par la page (pet/zicou-home.js) ; nil tant que la page n'en a rien dit (Zicou éteint).
     @Published private(set) var zicouBubble: ZicouBubbleState?
     #endif
+    #if BETA
     /// Écrans que l'hôte gère dans la page (« Gérer la soirée », « Gérer les retours ») plutôt qu'en vue invité
     /// native ; retenu écran par écran, d'une ouverture à l'autre. Sans effet pour un invité.
     @Published private(set) var hostManagedScreens = WebModel.savedManagedScreens() {
@@ -68,6 +71,7 @@ final class WebModel: ObservableObject {
     private static let hostScreensKey = "hostManagedScreens"
     /// Réglage de la version précédente (Musique seulement), repris une fois.
     private static let legacyMusicKey = "musicHostManages"
+    #endif
     /// Dernier onglet de contenu (Musique, Jeux…) : contexte d'une idée envoyée depuis « Ton avis ».
     private(set) var lastContentTab: String?
     private static let settingsTabs: Set<String> = ["feedback", "account", "host", "notice", "stats"]
@@ -85,12 +89,16 @@ final class WebModel: ObservableObject {
     }
 
     /// Onglets natifs (Musique, Ton avis), avec la même session que la page.
+    #if BETA
     private(set) var music: MusicStore?
+    #endif
     private(set) var feedback: FeedbackStore?
     private(set) var settings: SettingsStore?
+    #if BETA
     private(set) var hostMusic: HostMusicStore?
     /// Retours reçus (hôte), dans l'onglet « Retours » natif.
     private(set) var feedbackAdmin: FeedbackAdminStore?
+    #endif
     /// Discussions de groupe (avis n°10), onglet natif.
     private(set) var chats: ChatsStore?
     /// Discussions ouvertes sur ce site (/api/features.discussions ; absent ou hors ligne : fermées). Fermées : ni
@@ -99,10 +107,12 @@ final class WebModel: ObservableObject {
     private var api: PartyAPI?
     private var accountCheck: Task<Void, Never>?
 
+    #if BETA
     /// L'hôte gère la soirée dans l'écran natif (« Gérer la soirée ») plutôt qu'en vue invité ; retenu.
     @Published var hostNativeMusic = UserDefaults.standard.bool(forKey: "hostNativeMusic") {
         didSet { UserDefaults.standard.set(hostNativeMusic, forKey: "hostNativeMusic") }
     }
+    #endif
     private var cookieWatcher: CookieWatcher?
 
     /// Page du compte ouverte depuis les Réglages natifs (Mon profil, Confidentialité…) : la page s'affiche à la
@@ -113,10 +123,12 @@ final class WebModel: ObservableObject {
     enum PagePlace: Equatable {
         /// Écran du module Événements (/settings/profile…), dans l'onglet Réglages.
         case account(String)
-        /// Onglet de la page (host : Invités et messages, stats : Mes stats de jeu).
+        /// Onglet de la page (notice : Annonce et maintenance, feedback : Ton avis).
         case tab(String)
-        /// Page /admin de la soirée.
+        #if BETA
+        /// Page /admin de la soirée (Musique de l'hôte, BETA seulement).
         case admin
+        #endif
         /// Agenda (17.11) : /events/agenda dans l'onglet Événements (Réglages › Autres apps › Agenda).
         case agenda
     }
@@ -132,11 +144,15 @@ final class WebModel: ObservableObject {
         cookieWatcher = CookieWatcher(store: cookieStore) { [weak self] in
             Task { await self?.shareSession() }
         }
+        #if BETA
         music = MusicStore(api: api, web: self)
         music?.start()  // suivi de la file dès le lancement (PartyApp le relance au retour au premier plan)
+        #endif
         feedback = FeedbackStore(api: api, web: self) { [weak self] in self?.lastContentTab }
+        #if BETA
         hostMusic = HostMusicStore(api: api, web: self)
         feedbackAdmin = FeedbackAdminStore(api: api, web: self)
+        #endif
         chats = ChatsStore(api: api, web: self)
         // Discussions natives : la pastille de l'onglet (page, `chatsBadge`) suit la liste aussitôt (lu, nouveau message).
         chats?.onBadge = { [weak self] n in self?.webView?.evaluateJavaScript(Self.chatsBadgeScript(n)) }
@@ -162,10 +178,14 @@ final class WebModel: ObservableObject {
         #endif
         // Noms des contacts (« Nom · pseudo ») : reconnaissance au lancement, puis à chaque changement du répertoire.
         ContactNames.shared.configure(api: api, web: self)
+        #if BETA
         settings = SettingsStore(api: api, web: self, isHost: { [weak self] in self?.isHost ?? false },
                                  trackChanged: { [weak self] on, subscribed in
                                      self?.music?.trackPreferenceChanged(on, subscribed: subscribed)
                                  })
+        #else
+        settings = SettingsStore(api: api, web: self)
+        #endif
         webView.load(URLRequest(url: pending ?? start))
         pending = nil
     }
@@ -198,7 +218,9 @@ final class WebModel: ObservableObject {
         reply?.resume(returning: text)
     }
 
-    func open(_ url: URL) {
+    func open(_ requested: URL) {
+        // Jeux, Musique, Zicou (décision du 16.12) : un lien, un QR ou une notification vers eux ouvre Événements.
+        let url = Self.storeTarget(requested)
         // Lien d'un pot commun (/pot/<lien>, ancien /tricount/<lien>) : Réglages › Pot commun ouvre « Rejoindre », la page ne change pas.
         if AppConfig.isInternal(url), let link = Self.tricountLink(in: url) {
             settings?.tricount.pendingJoin = link
@@ -263,12 +285,22 @@ final class WebModel: ObservableObject {
         webView.load(URLRequest(url: target))
     }
 
-    func showTabs(_ state: TabBarState) {
+    func showTabs(_ described: TabBarState) {
         awaitingTabs = false
+        // Double verrou (décision du 16.12) : même décrits par la page, Jeux, Musique et Zicou n'ont ni bouton ni écran ;
+        // une page restée sur l'un d'eux repart sur Événements (une fois par description, jamais en boucle).
+        let cut = Self.cutTabs()
+        let state = described.removing(cut)
+        if described.shows(cut), described != cutRedirected {
+            cutRedirected = described
+            selectTab("events")
+        }
+        #if BETA
         if musicSearchWanted {
             musicSearchWanted = false
             selectTab("music")
         }
+        #endif
         if discussions && !chatsPreloaded {  // page chargée (session lisible) : la liste est prête avant l'onglet
             chatsPreloaded = true
             Task { [weak self] in await self?.chats?.preload() }
@@ -280,6 +312,36 @@ final class WebModel: ObservableObject {
         }
         if active != pageDetail { pageDetail = nil }
         tabs = state
+    }
+
+    /// Dernière description de la page renvoyée vers Événements (onglet coupé) : un seul renvoi par état.
+    private var cutRedirected: TabBarState?
+
+    /// Onglets que l'app ne montre jamais, même décrits par la page : Jeux et Musique hors de l'app App Store et de la BETA
+    /// TestFlight (décision du 16.12, `storeLocked` ; les recettes E2E_HOOKS les gardent), Zicou partout où il n'est pas
+    /// compilé (binaire sans BETA).
+    nonisolated static func cutTabs(locked: Bool = AppConfig.storeLocked) -> Set<String> {
+        #if BETA
+        return locked ? ["music", "games"] : []
+        #else
+        return locked ? ["music", "games", "pet"] : ["pet"]
+        #endif
+    }
+
+    /// Adresse vers un onglet coupé (?tab=games|music|pet, ?game= d'une partie, ?pin= de la soirée Musique, ?pet=) :
+    /// Événements à la place (lien universel, QR, notification), sans message ni renvoi au site.
+    nonisolated static func storeTarget(_ url: URL, cut: Set<String> = cutTabs()) -> URL {
+        guard !cut.isEmpty, var parts = URLComponents(url: url, resolvingAgainstBaseURL: true) else { return url }
+        let items = parts.queryItems ?? []
+        func has(_ name: String) -> Bool { items.contains { $0.name == name } }
+        let tab = items.first { $0.name == "tab" }?.value ?? ""
+        let gone = cut.contains(tab) || (cut.contains("games") && has("game")) || (cut.contains("music") && has("pin"))
+            || (cut.contains("pet") && has("pet"))
+        guard gone else { return url }
+        parts.path = "/"
+        parts.queryItems = [URLQueryItem(name: "tab", value: "events")]
+        parts.fragment = nil
+        return parts.url ?? url
     }
 
     var isHost: Bool { tabs?.host == true }
@@ -351,7 +413,11 @@ final class WebModel: ObservableObject {
     /// Onglet natif affiché (nil : la page). L'hôte qui gère cet écran garde la page.
     var nativeScreen: String? {
         guard let screen = visibleTabs?.nativeScreen, screen != pageDetail else { return nil }
+        #if BETA
         return isHost && hostManagedScreens.contains(screen) ? nil : screen
+        #else
+        return screen
+        #endif
     }
 
     func show(_ place: PagePlace) {
@@ -368,8 +434,10 @@ final class WebModel: ObservableObject {
             webView?.evaluateJavaScript(script)
         case .tab(let id):
             selectTab(id)
+        #if BETA
         case .admin:
             open(start.appendingPathComponent("admin"))
+        #endif
         case .agenda:
             openAgenda(booking: nil)
         }
@@ -382,6 +450,7 @@ final class WebModel: ObservableObject {
         Task { await settings?.refreshAccount() }
     }
 
+    #if BETA
     /// Écran natif que l'hôte gère en ce moment dans la page (bouton « Vue invité » pour revenir).
     var hostManagedScreen: String? {
         guard isHost, let screen = tabs?.nativeScreen, hostManagedScreens.contains(screen) else { return nil }
@@ -409,6 +478,7 @@ final class WebModel: ObservableObject {
         if let saved = defaults.stringArray(forKey: hostScreensKey) { return Set(saved).subtracting(["feedback"]) }
         return defaults.bool(forKey: legacyMusicKey) ? ["music"] : []
     }
+    #endif
 
     /// Nouvelle page : la barre actuelle reste jusqu'à ce que la page décrive la sienne (pas de clignement
     /// au rechargement) ; une page sans barre d'onglets (admin, TV…) la retire à la fin du chargement.
@@ -560,13 +630,21 @@ final class WebModel: ObservableObject {
     }
 
     /// Événement créé par l'assistant IA : l'onglet Événements l'ouvre.
-    /// souvenirsNative : la story native s'ouvre par-dessus ; la fiche le sait (pas de didacticiel d'office).
-    func openEvent(_ id: String, souvenirsNative: Bool = false) {
+    func openEvent(_ id: String) {
         guard id.range(of: "^[0-9a-fA-F-]{36}$", options: .regularExpression) != nil else { return }
         selectTab("events")
-        let query = souvenirsNative ? "?souvenirs=native" : ""
-        webView?.evaluateJavaScript("window.PartyEvents && PartyEvents.open('/events/event/\(id)\(query)')")
+        webView?.evaluateJavaScript("window.PartyEvents && PartyEvents.open('/events/event/\(id)')")
     }
+
+    #if BETA || E2E_HOOKS
+    /// Souvenirs : la fiche derrière la story native ; elle le sait (pas de didacticiel d'office).
+    func openEvent(_ id: String, souvenirsNative: Bool) {
+        guard souvenirsNative else { return openEvent(id) }
+        guard id.range(of: "^[0-9a-fA-F-]{36}$", options: .regularExpression) != nil else { return }
+        selectTab("events")
+        webView?.evaluateJavaScript("window.PartyEvents && PartyEvents.open('/events/event/\(id)?souvenirs=native')")
+    }
+    #endif
 
     /// « Créer avec l'IA », étape 2 : le brouillon vient d'être enregistré, la page « Qui est invité » s'ouvre dans
     /// Événements (pré-réglage de qui voit, personnes citées cochées d'avance) ; on y choisit soi-même puis on publie.
@@ -653,6 +731,7 @@ final class WebModel: ObservableObject {
         return true
     }
 
+    #if BETA
     /// Toucher d'un onglet natif : la page l'applique comme un toucher dans sa propre barre.
     /// Action rapide de l'icône : le Compagnon (adresse de la page) ou Musique avec la recherche prête.
     func perform(_ action: QuickAction) {
@@ -664,6 +743,7 @@ final class WebModel: ObservableObject {
             QuickAction.requestMusicSearch()
         }
     }
+    #endif
 
     #if BETA || E2E_HOOKS
     func showSecretCards(_ state: SecretCardsState?) {
@@ -697,7 +777,8 @@ final class WebModel: ObservableObject {
     #endif
 
     func selectTab(_ id: String) {
-        guard id.allSatisfy({ $0.isLetter }) else { return }  // identifiants de la page : music, games…
+        guard id.allSatisfy({ $0.isLetter }) else { return }  // identifiants de la page : events, chats…
+        guard !Self.cutTabs().contains(id) else { return }  // Jeux, Musique, Zicou : jamais ouverts (16.12)
         if id == pageDetail { closePageDetail() }
         webView?.evaluateJavaScript("window.PartyTabs && PartyTabs.select('\(id)')")
     }
@@ -806,9 +887,11 @@ extension WebModel: WebStorage {
         webView?.evaluateJavaScript("typeof loadFeedback === 'function' && loadFeedback(false)")
     }
 
+    #if BETA
     func musicChanged() {
         webView?.evaluateJavaScript("window.PartyMusic && window.PartyMusic.check(); true")
     }
+    #endif
 
     func writeLocal(_ key: String, _ value: String?) {
         let script = value.flatMap { Self.call("localStorage.setItem", key, $0) } ?? Self.call("localStorage.removeItem", key)

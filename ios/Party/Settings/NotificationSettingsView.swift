@@ -10,8 +10,11 @@ struct NotificationSettingsView: View {
             device
             // App App Store : pas d'onglet Musique, donc pas de section Musique (« Mon titre passe », Dynamic Island),
             // sauf pour l'hôte. `guest` ne dit rien : l'identité de joueur existe toujours (recette du 26.11, D2).
+            // Décision du 16.12 : Musique et Jeux hors du binaire de l'App Store et de la BETA TestFlight (BETA seulement).
+            #if BETA
             if !AppConfig.isStoreApp || store.hostMode { music }
             games
+            #endif
             feedback
             events
         }
@@ -43,19 +46,28 @@ struct NotificationSettingsView: View {
                 .foregroundStyle(.primary)
             }
             toggle("device", "iphone.radiowaves.left.and.right", .green, "Notifications sur cet iPhone",
-                   AppConfig.isStoreApp ? "Événements, discussions et jeux arrivent ici" : "Événements, discussions, musique et jeux arrivent ici", isOn: store.deviceSubscribed,
+                   Self.deviceHint, isOn: store.deviceSubscribed,
                    enabled: store.deviceToggleEnabled) { on in await store.setDevice(on) }
         } header: {
             Text("Général")
         } footer: {
             Text(store.guest == nil && !store.hostMode && store.account == nil
-                 ? (AppConfig.isStoreApp ? "Connecte-toi (Événements) ou entre le code à 6 chiffres de la soirée (champ Code de l'onglet Jeux) pour recevoir les notifications." : "Connecte-toi (Événements) ou entre le code de la soirée (onglet Musique) pour recevoir les notifications.")
+                 ? Self.signedOutFooter
                  : "Chaque type se choisit ci-dessous. Les événements ont leurs propres réglages, plus bas.")
         }
     }
 
+    #if BETA
+    private static let deviceHint = AppConfig.isStoreApp ? "Événements, discussions et jeux arrivent ici" : "Événements, discussions, musique et jeux arrivent ici"
+    private static let signedOutFooter = AppConfig.isStoreApp ? "Connecte-toi (Événements) ou entre le code à 6 chiffres de la soirée (champ Code de l'onglet Jeux) pour recevoir les notifications." : "Connecte-toi (Événements) ou entre le code de la soirée (onglet Musique) pour recevoir les notifications."
+    #else
+    private static let deviceHint = "Événements, discussions et réponses à tes avis arrivent ici"
+    private static let signedOutFooter = "Connecte-toi avec ton numéro (Réglages) pour recevoir les notifications de tes événements."
+    #endif
+
     // MARK: Soirée
 
+    #if BETA
     private var music: some View {
         Section {
             guestToggle("track", "music.note", .pink, "Mon titre passe", "Quand le titre que tu as ajouté démarre")
@@ -83,14 +95,17 @@ struct NotificationSettingsView: View {
             }
         }
     }
+    #endif
 
     private var feedback: some View {
         Section("💬 Ton avis") {
             guestToggle("feedback", "arrowshape.turn.up.left.fill", .green, "Réponse à mes avis",
                         "Ton idée ou ton bug est terminé, ou l'organisateur te répond")
+            #if BETA
             if store.hostMode {
                 hostToggle("feedback", "lightbulb.fill", .yellow, "Nouvel avis reçu", "Un invité envoie une idée ou signale un bug")
             }
+            #endif
         }
     }
 
@@ -166,6 +181,8 @@ struct NotificationSettingsView: View {
                             "L'organisateur t'a remis ton billet QR : il s'affiche sur l'événement", p.ticketIssued != false)
             }
             // Bar de la soirée : mêmes interrupteurs que le site (test réel du 10.11 : ils manquaient dans l'app).
+            // Bar, Agenda et Pronos : absents du binaire de l'App Store (BETA et recettes seulement, 16.12).
+            #if BETA || E2E_HOOKS
             if store.bar {
                 eventToggle("bar_served", "wineglass.fill", .purple, "Bar : verres servis",
                             "À chaque passage au bar : ce qui t'a été servi et ton solde à rembourser", p.barServed != false)
@@ -174,6 +191,7 @@ struct NotificationSettingsView: View {
                 eventToggle("bar_refund_confirmed", "checkmark.circle.fill", .green, "Bar : remboursement confirmé",
                             "L'organisateur a reçu (ou pas) ton remboursement", p.barRefundConfirmed != false)
             }
+            #endif
         }
 
         remindersSection(p)
@@ -203,6 +221,7 @@ struct NotificationSettingsView: View {
         }
 
         // Agenda (17.11) : le même interrupteur que « Me prévenir des demandes » d'un lien de dispo (allumé par défaut).
+        #if BETA || E2E_HOOKS
         if store.agendaOn {
             Section("📅 Agenda") {
                 eventToggle("booking_requests", "calendar.badge.clock", .purple, "Demandes de rendez-vous",
@@ -221,6 +240,7 @@ struct NotificationSettingsView: View {
                     .accessibilityIdentifier("notif-pronos")
             }
         }
+        #endif
 
         #if BETA || E2E_HOOKS
         // Souvenirs (24.11) : un seul interrupteur, comme sur le web (dévoilement ; photo signalée pour l'organisation).
@@ -288,10 +308,12 @@ struct NotificationSettingsView: View {
                 eventToggle("rsvp_mine", "person.3.fill", .blue, "Réponses à mes événements", "Quelqu'un répond Présent, Peut-être ou Absent", p.rsvpMine)
             }
             eventToggle("link_join", "link", .blue, "Quelqu'un rejoint ou demande à venir", "Une personne répond par un lien, ou attend ton accord", p.linkJoin != false)
+            #if BETA || E2E_HOOKS
             if store.bar {
                 eventToggle("bar_refund_declared", "banknote.fill", .purple, "Bar : quelqu'un dit avoir remboursé",
                             "Au bar d'une soirée que j'organise : à confirmer quand tu as reçu l'argent", p.barRefundDeclared != false)
             }
+            #endif
             if state.shows("ticket_pay_declared") {
                 eventToggle("ticket_pay_declared", "banknote.fill", .orange, "Quelqu'un dit avoir payé",
                             "Sur un événement payant que j'organise : à confirmer quand tu as reçu l'argent", p.ticketPayDeclared != false)
@@ -406,10 +428,12 @@ struct NotificationSettingsView: View {
                enabled: store.guest != nil) { on in await store.setGuest(kind, on) }
     }
 
+    #if BETA
     private func hostToggle(_ kind: String, _ symbol: String, _ tint: Color, _ title: String, _ hint: String) -> some View {
         toggle("host." + kind, symbol, tint, title, hint + " · hôte",
                isOn: store.permission == "granted" && store.host?.prefs[kind] == true) { on in await store.setHost(kind, on) }
     }
+    #endif
 
     private func eventToggle(_ key: String, _ symbol: String, _ tint: Color, _ title: String, _ hint: String, _ value: Bool) -> some View {
         toggle("events." + key, symbol, tint, title, hint, isOn: value) { on in await store.setEvents(key, on) }

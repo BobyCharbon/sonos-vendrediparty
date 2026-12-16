@@ -2,6 +2,9 @@ import Foundation
 import Testing
 @testable import Party
 
+// Musique (écran natif, QR de la soirée, Activité en direct, mode de l'hôte) : BETA seulement (décision du 16.12) ;
+// ces tests aussi. Barre d'onglets, liens partagés et « Ton avis » : partout.
+#if BETA
 /// Réponses du serveur (app/main.py) décodées comme l'écran natif les utilise.
 struct MusicModelsTests {
     private func decode<T: Decodable>(_ json: String) throws -> T {
@@ -74,6 +77,7 @@ struct MusicModelsTests {
         #expect(PassageTime.text(eta: nil, receivedAt: received) == "")
     }
 }
+#endif
 
 /// Barre d'onglets décrite par la page (app/static/native-tabs.js).
 struct TabBarStateTests {
@@ -133,6 +137,7 @@ struct SharedLinkTests {
 }
 
 
+#if BETA
 /// Mode de l'hôte pour la Musique : retenu d'une ouverture de l'app à l'autre.
 @MainActor
 struct HostModeTests {
@@ -147,6 +152,7 @@ struct HostModeTests {
         #expect(!WebModel(start: base).hostManages("music"))
     }
 }
+#endif
 
 /// « Ton avis » : réponses du serveur (app/feedback.py `mine`) et mots affichés.
 struct FeedbackTests {
@@ -172,6 +178,7 @@ struct FeedbackTests {
     }
 }
 
+#if BETA
 /// QR code de l'hôte (app/main.py : /qr.svg et QR d'une partie).
 struct PartyLinkTests {
     private let internalHost: (URL) -> Bool = { $0.host == "partytest.bobycharbon.ch" }
@@ -272,3 +279,4 @@ struct TrackActivityPlanTests {
         #expect(steps == [.end(requestID: "r1")])
     }
 }
+#endif

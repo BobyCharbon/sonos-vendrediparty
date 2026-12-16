@@ -4,8 +4,14 @@ import SwiftUI
 struct FeedbackView: View {
     @ObservedObject var store: FeedbackStore
     let topInset: CGFloat
+    #if BETA
     /// Hôte seulement : les retours reçus (états, réponses, envoi à Claude), à côté de « Mon avis ».
     var admin: FeedbackAdminStore?
+    private var hasAdmin: Bool { admin != nil }
+    #else
+    /// Boîte « Retours » native de l'hôte : BETA seulement (décision du 16.12) ; ici, toujours « Ton avis ».
+    private let hasAdmin = false
+    #endif
     /// Ouvert depuis Réglages (sorti de la barre d'onglets le 4.11 pour l'onglet Zicou) : « ‹ Réglages ».
     var back: (() -> Void)?
 
@@ -30,6 +36,7 @@ struct FeedbackView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 header
+                #if BETA
                 if let admin {
                     Picker("Partie", selection: $part) {
                         ForEach(Part.allCases) { Text($0.label).tag($0) }
@@ -47,6 +54,11 @@ struct FeedbackView: View {
                     aiRow
                     mine
                 }
+                #else
+                if store.aiStep == .none { form.transition(.opacity) } else { aiReview.transition(.opacity) }
+                aiRow
+                mine
+                #endif
             }
             // Retours reçus ↔ Mon avis : fondu enchaîné ; avis envoyé ou réponse reçue : la liste s'écarte.
             .motion(Motion.smooth, value: part)
@@ -61,15 +73,19 @@ struct FeedbackView: View {
         .scrollDismissesKeyboard(.interactively)
         .refreshable {
             await store.appear()
+            #if BETA
             if part == .received { await admin?.load() }
+            #endif
         }
         .background(AppConfig.background.ignoresSafeArea())
         .overlay(alignment: .bottom) {
+            #if BETA
             if let admin { AdminNoticeHost(store: admin) }
+            #endif
             noticeBanner
         }
         .task {
-            store.asAdmin = admin != nil
+            store.asAdmin = hasAdmin
             await store.appear()
             await store.refreshAI()
         }
@@ -94,8 +110,8 @@ struct FeedbackView: View {
                 .accessibilityHint("Revient aux Réglages de l'app")
                 .accessibilityIdentifier("feedback-back")
             }
-            Text(admin == nil ? "Ton avis" : "Retours").font(.largeTitle.weight(.heavy))
-            Text(admin == nil || part == .mine
+            Text(!hasAdmin ? "Ton avis" : "Retours").font(.largeTitle.weight(.heavy))
+            Text(!hasAdmin || part == .mine
                  ? "Une idée, un bug ? Dis ce que tu aimerais voir changer, ajouter ou corriger. L'organisateur lit chaque message."
                  : "Les idées et bugs envoyés par les invités : traite-les, confie-les à Claude, réponds-leur.")
                 .font(.subheadline).foregroundStyle(.secondary)
@@ -126,6 +142,7 @@ struct FeedbackView: View {
             .padding(8)
             .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
 
+            #if BETA
             if let admin {  // hôte : son avis est classé dès l'envoi, comme « ＋ Nouvel avis »
                 DisclosureGroup("Classement (statut, priorité, zone…)") {
                     VStack(alignment: .leading, spacing: 6) {
@@ -136,9 +153,10 @@ struct FeedbackView: View {
                 }
                 .tint(Palette.accent)
             }
+            #endif
 
             HStack {
-                Text(FeedbackRules.counter(store.trimmedText.count, minimum: admin != nil && !store.aiReady ? store.minimumLength : store.counterMinimum))
+                Text(FeedbackRules.counter(store.trimmedText.count, minimum: hasAdmin && !store.aiReady ? store.minimumLength : store.counterMinimum))
                     .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                 Spacer()
                 Button {
@@ -146,7 +164,11 @@ struct FeedbackView: View {
                     Haptics.tap()
                     Task {
                         // Hôte : avec l'IA, comme les invités ; sans elle, son avis classé d'office.
+                        #if BETA
                         if let admin, !store.aiReady { await store.sendAsAdmin(admin) } else { await store.submit() }
+                        #else
+                        await store.submit()
+                        #endif
                     }
                 } label: {
                     if store.sending { ProgressView().transition(.opacity) } else { Text("Envoyer").bold().transition(.opacity) }
@@ -154,7 +176,7 @@ struct FeedbackView: View {
                 .motion(Motion.snappy, value: store.sending)
                 .buttonStyle(.borderedProminent)
                 .tint(Palette.accent)
-                .disabled(admin != nil && !store.aiReady ? !store.canSend : !store.canSubmit)
+                .disabled(hasAdmin && !store.aiReady ? !store.canSend : !store.canSubmit)
             }
         }
         .card()
@@ -182,7 +204,11 @@ struct FeedbackView: View {
         if dictation.listening {
             Task {
                 _ = await dictation.stopAndCollect()
+                #if BETA
                 if dictatingExtra { await store.sendExtra() } else if let admin, !store.aiReady { await store.sendAsAdmin(admin) } else { await store.submit() }
+                #else
+                if dictatingExtra { await store.sendExtra() } else { await store.submit() }
+                #endif
             }
             return
         }
@@ -367,9 +393,11 @@ struct FeedbackView: View {
 
 }
 
+#if BETA
 /// Bandeau des retours reçus (le store de l'hôte est observé à part).
 private struct AdminNoticeHost: View {
     @ObservedObject var store: FeedbackAdminStore
 
     var body: some View { AdminNotice(notice: $store.notice) }
 }
+#endif

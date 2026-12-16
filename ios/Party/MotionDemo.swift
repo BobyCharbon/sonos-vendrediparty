@@ -12,8 +12,10 @@ struct MotionDemo: View {
         GeometryReader { proxy in
             Group {
                 switch scene {
+                #if BETA
                 case "music":
                     if let music = model.music { MusicView(store: music, topInset: proxy.safeAreaInsets.top) }
+                #endif
                 case "chat":
                     if let chats = model.chats {
                         NavigationStack { ConversationView(store: chats, group: "demo") }
@@ -39,7 +41,9 @@ struct MotionDemo: View {
             guard let wanted = ProcessInfo.processInfo.environment["PARTY_DEBUG_MOTION"] else { return }
             try? await Task.sleep(for: .seconds(1))
             switch wanted {
+            #if BETA
             case "music": await playMusic()
+            #endif
             case "chat": await playChat()
             case "chats": await playList()
             case "eventchat", "eventchat-top": playEventChat(top: wanted == "eventchat-top")
@@ -50,8 +54,9 @@ struct MotionDemo: View {
 
     private func pause(_ seconds: Double) async { try? await Task.sleep(for: .seconds(seconds)) }
 
-    // MARK: Musique
+    // MARK: Musique (BETA seulement, décision du 16.12)
 
+    #if BETA
     private func playMusic() async {
         guard let store = model.music else { return }
         store.showDemo(.loading)
@@ -92,6 +97,7 @@ struct MotionDemo: View {
         ]
         return decode(json)
     }
+    #endif
 
     // MARK: Conversation
 

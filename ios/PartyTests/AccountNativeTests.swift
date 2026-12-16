@@ -31,6 +31,7 @@ struct AccountNativeTests {
         #expect(back?["weak_password"] is NSNull)
     }
 
+    #if BETA  // Mes stats de jeu, hôte de la soirée, boîte Retours de l'hôte : BETA seulement (décision du 16.12)
     @Test("Purify : barème de la page, catégories de la plus impure à la plus sage")
     func purityStats() throws {
         #if BETA  // barème compilé dans la BETA locale seulement (jamais dans le binaire de l'App Store)
@@ -88,6 +89,7 @@ struct AccountNativeTests {
         let board: BrainBoard = try decode(#"{"board": [], "rank": null, "players": 0, "percentile": null, "target": null}"#)
         #expect(board.rank == nil && board.board.isEmpty)
     }
+    #endif
 
     @Test("Utilisateurs : filtres et tris comme le module web")
     func userList() throws {
@@ -111,6 +113,7 @@ struct AccountNativeTests {
         #expect(ids(UserList.arrange(unnamed.people, search: "", filter: .all, sort: .name, descending: false, now: now)) == ["z", "y", "x"])
     }
 
+    #if BETA
     @Test("Invités et messages : décodés avec l'état d'hôte ; bannis d'avant à part")
     func hostPeople() throws {
         let state: AdminState = try decode("""
@@ -137,6 +140,7 @@ struct AccountNativeTests {
         #expect(page.entries.map(\.text) == ["Boby a bloqué Tom (10 min)", "Boby a renommé Tom → « Thomas »",
                                              "Boby s'est connecté à l'admin (compte)", "Boby a bloqué Max (sans limite)"])
     }
+    #endif
 
     @Test("Catégories et tags : couleur suivante dans la palette du site")
     func taxonomy() throws {
@@ -145,6 +149,7 @@ struct AccountNativeTests {
         #expect(GroupTaxonomyView.next("#FF7A59") == "#D4F24A")
     }
 
+    #if BETA
     @Test("Retours reçus : vues, compteurs, d'où vient le retour ; un serveur sans « meta » utilise le secours")
     func feedbackAdmin() throws {
         let p: AdminFeedback = try decode("""
@@ -222,6 +227,7 @@ struct AccountNativeTests {
         let created = FeedbackDraft().fields(p.meta, creating: true)
         #expect(created["area"] == nil && created["reply"] == nil && (created["status"] as? String) == "new")
     }
+    #endif
 
     @Test("Ton avis : 30 caractères au moins, le compteur dit combien il en manque")
     func feedbackMinimum() {

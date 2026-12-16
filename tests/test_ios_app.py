@@ -86,8 +86,11 @@ def test_recette_hooks_never_reach_the_app_store_build():
         assert "E2E_HOOKS" not in workflow.read_text(encoding="utf-8"), workflow.name
     app = (root / "ios/Party/PartyApp.swift").read_text(encoding="utf-8")
     hooks = app.split("#if DEBUG || E2E_HOOKS\n", 1)[1].split("#endif", 1)[0]
-    for demo in ("HostDemo", "GroupAdminDemo", "AIEventDemo"):  # écrans figés des tests d'interface en Release
+    for demo in ("GroupAdminDemo", "AIEventDemo"):  # écrans figés des tests d'interface en Release
         assert f".overlay {{ {demo}(model: model) }}" in hooks, demo
+    # « Gérer la soirée » figé (Musique de l'hôte) : BETA locale seulement depuis le 16.12 (Musique hors de l'app).
+    host = app.split("#if DEBUG && BETA\n                .overlay { HostDemo", 1)
+    assert len(host) == 2 and ".overlay { HostDemo(model: model) }" not in hooks
 
 
 def test_testflight_builds_the_iphone_app_with_the_ios_27_1_sdk():

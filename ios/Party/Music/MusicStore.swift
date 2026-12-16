@@ -28,11 +28,16 @@ protocol WebStorage: AnyObject {
     func storeSession(key: String, json: String) async
     /// Déconnexion native : la page oublie la session (module Événements compris) et reprend l'identité d'invité.
     func clearSession() async
+    #if BETA
     /// La soirée Musique a changé pour ce téléphone (rejointe, quittée, fermée) : la page relit /api/state et
     /// montre ou retire l'onglet Musique de l'app App Store (index.html setMusicIn, décision du 27.11).
     func musicChanged()
+    #endif
 }
 
+// Musique : compilée dans la BETA seulement ; absente du binaire de l'App Store et de la BETA TestFlight (décision du
+// 16.12, 2.5.19). GuestIdentity et WebStorage, plus haut, servent à toute l'app.
+#if BETA
 extension WebStorage {
     func musicChanged() {}
 }
@@ -381,3 +386,4 @@ final class MusicStore: ObservableObject {
         notice = Notice(text: error.localizedDescription, isError: true)
     }
 }
+#endif

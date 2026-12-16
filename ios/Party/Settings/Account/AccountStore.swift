@@ -14,12 +14,15 @@ final class AccountStore: ObservableObject {
     @Published var error: String?
     @Published var notice: String?
     @Published private(set) var announcements: AnnouncementPage?
+    // Mes stats de jeu : BETA seulement (Jeux hors du binaire de l'App Store et de la BETA TestFlight, décision du 16.12).
+    #if BETA
     @Published private(set) var stats: PurityStats?
     @Published private(set) var statsError: String?
     @Published private(set) var brain: BrainStats?
     @Published private(set) var brainBoard: BrainBoard?
     @Published private(set) var brainCatalog = BrainCatalog.fallback
     @Published private(set) var brainError: String?
+    #endif
 
     private let api: PartyAPI
     private weak var web: WebStorage?
@@ -64,9 +67,11 @@ final class AccountStore: ObservableObject {
         await web?.clearSession()
         await settings?.accountSwitched()
         announcements = nil
+        #if BETA
         stats = nil
         brain = nil
         brainBoard = nil
+        #endif
         notice = "Tu es déconnecté"
     }
 
@@ -132,7 +137,7 @@ final class AccountStore: ObservableObject {
         return done
     }
 
-    // MARK: Mes stats de jeu
+    // MARK: Mes stats de jeu (BETA seulement)
 
     #if BETA
     /// Purify Test : seul son écran (GameStatsView, BETA) l'appelle ; absent du binaire de l'App Store (2.5.19).
@@ -150,7 +155,6 @@ final class AccountStore: ObservableObject {
             statsError = "Impossible de charger tes stats : \(error.localizedDescription)"
         }
     }
-    #endif
 
     /// Méninges : profil (indispensable), classement et libellés (facultatifs : l'écran s'affiche sans eux).
     func loadBrain() async {
@@ -171,6 +175,7 @@ final class AccountStore: ObservableObject {
         if let loaded = await board { brainBoard = loaded }
         if let loaded = await catalog { brainCatalog = loaded }
     }
+    #endif
 
     private func withToken(_ job: (String) async throws -> Void) async {
         guard let token = await web?.accountToken() else {

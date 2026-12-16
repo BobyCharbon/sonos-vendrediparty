@@ -1,3 +1,6 @@
+// Musique (soirée de l'hôte) : compilée dans la BETA seulement ; absente du binaire de l'App Store et de la BETA TestFlight (décision du 16.12, 2.5.19).
+#if BETA
+
 import Foundation
 
 /// État de la soirée vu par l'hôte (GET /api/admin/state, app/main.py admin_state) : ce que montre la page admin
@@ -271,3 +274,5 @@ enum QueueOrder {
 enum GuestPin {
     static func isValid(_ text: String) -> Bool { text.count == 4 && text.allSatisfy { $0.isASCII && $0.isNumber } }
 }
+
+#endif

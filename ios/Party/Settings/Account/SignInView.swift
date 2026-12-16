@@ -12,9 +12,15 @@ struct SignInView: View {
     var body: some View {
         Form {
             Section {
-                // App App Store : la vue de jeu ne montre aucune photo (contrôle Apple du 15.12).
+                // App App Store : la vue de jeu ne montre aucune photo (contrôle Apple du 15.12). Jeux hors du binaire de
+                // l'App Store et de la BETA TestFlight (16.12) : le texte ne les cite plus.
+                #if BETA
                 Text("Connecte-toi par SMS : ton surnom te suit dans les jeux, et tu retrouves les événements où tu es invité.")
                     .font(.subheadline).foregroundStyle(.secondary)
+                #else
+                Text("Connecte-toi par SMS : tu retrouves les événements où tu es invité.")
+                    .font(.subheadline).foregroundStyle(.secondary)
+                #endif
             }
             .listRowBackground(Color.clear)
             // Erreur (code faux ou expiré, numéro incomplet) AU-DESSUS du champ : sous le champ, le pavé numérique la
