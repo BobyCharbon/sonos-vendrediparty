@@ -95,6 +95,12 @@ export function InviteSheet({ visible, event, me, list, onClose, onInvited, head
   const sheetRef = useRef<View>(null);
   const scrollRef = useRef<ScrollView>(null);
   const qrRef = useRef<View>(null);
+  // « Nouveau lien (pour quelqu'un d'autre) » : jamais le lien repris.
+  const fresh = useRef(false);
+  // Liens de la carte, lus par la préparation du lien « Plusieurs » sans la relancer à chaque relecture (jamais écrits
+  // pendant le rendu : règle du compilateur React, CI du 16.12).
+  const links = useRef(list.links);
+  useEffect(() => { links.current = list.links; }, [list.links]);
   // Glisser vers le bas (poignée, titre, ou contenu tout en haut) ferme la feuille, comme sur iPhone ; le QR se ferme pareil.
   useSheetDrag(visible, onClose, sheetRef, scrollRef);
   const top = useSheetTop();
@@ -143,9 +149,6 @@ export function InviteSheet({ visible, event, me, list, onClose, onInvited, head
   // Le lien « Plusieurs » (réglage par défaut) est prêt AVANT le toucher : Safari et l'app iPhone refusent le partage,
   // la copie et l'ouverture de WhatsApp / Messages après une attente du réseau (contrôle Apple du 16.12 : le premier
   // toucher de « Partager le lien… » restait sans effet). Repris s'il existe déjà ; « Une personne » : au toucher.
-  const links = useRef(list.links);
-  links.current = list.links;
-  const fresh = useRef(false);  // « Nouveau lien (pour quelqu'un d'autre) » : jamais le lien repris
   useEffect(() => {
     if (!visible || mode !== 'several' || link) return undefined;
     const again = fresh.current ? null : reusableLink(links.current, me.id, guest, places, label);
