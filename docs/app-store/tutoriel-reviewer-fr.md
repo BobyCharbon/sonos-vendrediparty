@@ -4,6 +4,8 @@ Même parcours que la partie B de `notes-for-review.md` (en anglais, jointe en P
 chaque **📸** marque une capture utile (pour les captures App Store ou pour vérifier l'écran avant la revue).
 Vérifié dans le code le 16.11.2026 (develop) et sur la prod en lecture seule (`/api/features` : discussions et invites_v2
 allumés ; Zicou éteint ; `bar: false` pour l'app App Store, 25.11). Ce qui ne l'est pas porte la marque **À VÉRIFIER**.
+Partie Événements (§ 3) revérifiée le 16.12.2026 contre le code servi à l'app App Store (develop 7eb4a945,
+`data-store="1"`) et la prod en lecture seule (droits des rôles, Soirée démo, couvertures).
 
 ## 0. Avant la revue
 
@@ -56,18 +58,31 @@ petits iPhone ; il passe en bas à droite dès qu'on fait défiler), loupe et cl
 l'en-tête (il flotte en bas à droite après défilement). 📸 (liste avec des événements de démo, sans données réelles)
 
 ### 3.2 La fiche
-De haut en bas : titre, date, lieu (« Itinéraire › »), « À propos », **Ajouter à mon agenda**, la réponse, les sondages de
-l'événement (juste sous la réponse), le billet, la carte **Invités**, le covoiturage, les infos, les participants,
-« Qui amène quoi », la discussion, **Signaler cet événement**, puis la **ZONE ORGANISATEUR** (organisateurs).
-En-tête : **🔔 Sourdine** et **Modifier** (organisateurs ; « ✨ IA » n'est pas sur la fiche dans l'app App Store). La fiche se met à jour en direct ; un nom ouvre la
-fiche de la personne. 📸
+De haut en bas : le bandeau « Ne rate rien de cet événement » tant que les notifications de l'iPhone sont éteintes ; la
+couverture (seulement si l'événement en a une, posée par l'assistant IA : § 3.4) ; le titre, avec
+**💬 Discussion** juste dessous pour ceux qui sont dans la discussion (organisation, **Présent** / **Peut-être**) ;
+**💬 Envoyer à un ami** ; la date ; le lieu (« Itinéraire › » seulement si le lieu a une adresse : son lien, Plans ou
+Google Maps, hors de l'app ; la Soirée démo n'a pas d'adresse, donc pas d'« Itinéraire ») ; « À propos » ; **Ajouter à
+mon agenda** ; la réponse (« Tu viens ? », « Ta présence » pour l'organisation, donc pour Apple-test sur la Soirée démo) ; le billet (et le paiement d'un événement payant) ; les sondages de
+l'événement ; la carte **Discussion** ; la carte **Invités** ; le covoiturage ; les infos (prix, places) ; les
+participants (« Qui vient ? ») ; côté organisation, **Présences** et **Billets QR** ; « Qui amène quoi » ; **Signaler
+cet événement** ; puis la **ZONE ORGANISATEUR** (organisateurs).
+En-tête : **🔔 Sourdine**, et **Modifier** pour le créateur de l'événement ou un rôle qui a le droit de modifier (« ✨ IA »
+n'est jamais sur la fiche dans l'app App Store). Sur la Soirée démo, Apple-test est co-organisateur sans ce droit
+(guestplus, vérifié en prod le 16.12) : ni **Modifier** ni « Annuler l'événement » (voulu) ; il a **Modifier** sur les
+événements qu'il crée. La fiche se met à jour en direct. Un nom ouvre le mini-profil (**Envoyer un message**, **Fiche**,
+**Bloquer** · **Signaler**) ; **Fiche** ouvre la fiche complète, avec **Signaler le profil** et **Signaler la photo**. 📸
 
 ### 3.3 Créer avec le formulaire
-**+ Proposer** › **Simple** / **Avancé** › Titre, Description, Quand, Où. Le formulaire s'ouvre en « Publique + lien » :
+**+ Proposer** › **Simple** / **Avancé** › Titre, Description, Quand, Où. Le formulaire s'ouvre en « Public + lien » :
 pour publier aussitôt, dans **Qui** › « Qui est invité ? », toucher **Sur invitation**, cocher **Démo Apple · 2**, puis
 **Publier**. Public, ou sur invitation sans groupe : **Envoyer pour validation** (Guest+ ; un organisateur voit
 **Publier**). Sinon **Enregistrer en brouillon**. Premier contenu : feuille des **CGU** à accepter.
 La proposition attend dans **Brouillons** (« En attente de validation »).
+**Répéter** (sous la date, en Simple comme en Avancé) : seulement avec le droit « Créer des événements récurrents »
+(events.recurring : Admin, Co-admin, Modérateur, Organisateur, vérifié en prod le 16.12) ; Apple-test (guestplus) et
+Apple-test 2 (guest) ne le voient pas. Une date à la fois : la suivante est créée quand la précédente est finie, avec les
+mêmes réglages et invités (sans leurs réponses) ; la fiche affiche « 🔁 … ».
 
 ### 3.4 Créer avec l'IA
 **✨ Avec l'IA** › écran natif « Créer avec l'IA » (1 La soirée · 2 Qui est invité · 3 C'est en ligne) ›
@@ -76,9 +91,16 @@ La proposition attend dans **Brouillons** (« En attente de validation »).
 infos » › lieu à confirmer sur la carte › **C'est juste ?** › **Oui, continuer** › page web « Qui est invité » : un
 toucher sur **🌍 Public + lien public**, **👥 Des groupes** (cocher puis « Publier pour … ») ou **✉️ Sur invitation
 seulement** publie (ou « Envoyer pour validation »). L'IA ne choisit jamais qui est invité ni qui voit l'événement,
-n'allume jamais billets, covoiturage ou annonce au groupe, et ne choisit jamais le mode de paiement. L'IA reçoit
+n'allume jamais billets, covoiturage, pot commun ou annonce au groupe, et ne choisit jamais le mode de paiement (un prix
+lu par l'IA garde le mode par défaut, **On me paie**, que l'organisateur change dans **Modifier**). L'IA reçoit
 ton surnom, les noms de tes groupes, catégories et étiquettes, les personnes déjà choisies sous un alias (P1, P2…),
 jamais la liste des membres. 📸 (étape 1)
+Couverture : un événement préparé depuis un lien, une photo ou une capture reçoit une image (en haut du récapitulatif
+« C'est juste ? » et de la fiche) : l'image de la page, la photo / capture, sinon une affiche dessinée par notre serveur
+(titre, date, lieu). Réencodée (métadonnées retirées) et gardée sur notre serveur (`/covers/…` : les 6 couvertures de la
+prod y sont, vérifié le 16.12) ; décrit en mots seulement, l'événement n'en a pas. L'éditeur de couverture du site
+(photos proposées, image officielle, téléversement) n'est pas dans l'app ; une couverture se signale avec son événement
+(**Signaler cet événement**).
 
 ### 3.5 Inviter
 Carte **Invités** › **+ Inviter** › **Une personne** ou **Plusieurs** (sans limite par défaut, − / + pour les places),
@@ -103,9 +125,13 @@ l'événement › **Oui / Si besoin / Non** sur chaque date › **Valider mes da
 (« Fixer la soirée au … ? » demande confirmation). 📸
 
 ### 3.8 Agenda
-**Ajouter à mon agenda** : abonnement au calendrier personnel « Vendredi Party » (iOS propose de s'abonner), qui suit
-ensuite tout changement. Sondage : l'app peut aussi mettre les dates dans le calendrier de l'iPhone (autorisation
-demandée à ce moment-là).
+**Ajouter à mon agenda** : sur iPhone, abonnement au calendrier personnel « Vendredi Party » (iOS propose lui-même de
+s'abonner, sans autorisation Calendriers) ; l'événement y est, suit ensuite tout changement, et chaque réponse Présent /
+Peut-être y ajoute l'événement toute seule. Sondage : après **Valider mes dates**, « Ajouter les N dates à mon agenda »
+passe par le même abonnement. Le petit lien sous le bouton (« Autre agenda : Google, Outlook… », puis « Pas dans ton
+agenda ? Le rajouter ») propose les autres agendas (Google et Outlook dans Safari), le lien à copier ou **Juste cet
+événement** ; sur un sondage, ce dernier met les dates votées directement dans le calendrier de l'iPhone (seul cas où
+l'autorisation Calendriers est demandée) et retire les autres une fois la date fixée.
 
 ### 3.9 Covoiturage
 Carte **Covoiturage** (option de l'organisateur) : **🚗 Je conduis** / **🙋 Je cherche une place**, ville de départ
@@ -120,10 +146,11 @@ quand il confirme un paiement ;
 **📷 Scanner les billets** dans la ZONE ORGANISATEUR. 📸 (billet + badge Cartes)
 
 ### 3.11 Paiement d'un événement (hors de l'app)
-Prix par personne d'un événement réel ; mode choisi par l'organisateur (jamais par l'IA) : **On me paie** (son lien
+Prix par personne d'un événement réel ; mode choisi par l'organisateur dans le formulaire (l'IA ne le choisit jamais :
+un prix lu par l'IA garde le mode par défaut, **On me paie**) : **On me paie** (son lien
 Revolut, Twint ou IBAN), **Paiement en ligne** (lien https d'une billetterie), **Sur place** (rien dans l'app).
-Côté invité, après **Présent** : **Payer [organisateur] · 10 CHF** › le lien s'ouvre hors de l'app › **J'ai payé** (simple
-note). Côté organisateur : **Reçu ✓** / **Pas reçu**. « Paiement ouvert » éteint : « ⏳ paiement bientôt possible ».
+Côté invité, après **Présent** : **Payer [organisateur] · 10 CHF** (en ligne : **Payer en ligne · 10 CHF ↗**) › le lien
+s'ouvre hors de l'app › **J'ai payé** (simple note). Côté organisateur : **Reçu ✓** / **Pas reçu**. « Paiement ouvert » éteint : « ⏳ 10 CHF · paiement bientôt possible ».
 Règle Apple : **3.1.3(e)** (biens et services réels consommés hors de l'app ; pas d'achat intégré). NB : la règle 3.1.5
 citée dans la demande concerne aujourd'hui les cryptomonnaies ; ne pas la citer à Apple.
 
@@ -131,7 +158,9 @@ citée dans la demande concerne aujourd'hui les cryptomonnaies ; ne pas la citer
 **Caché dans l'app App Store** (refus 1.4.3, 25.11) : ni menu, ni commande, ni notification du bar. Le site le garde.
 
 ### 3.13 Discussion d'un événement
-Option « Forum de l'événement » : section **Discussion** › **Ouvrir ›** ; mêmes règles que les Discussions. Réservée
+Option « Forum de l'événement » : **💬 Discussion** sous le titre, ou la carte **Discussion** plus bas (ligne façon
+WhatsApp : dernier message, non-lus, cloche des notifications ; toucher la ligne ouvre l'écran natif) ; mêmes règles que
+les Discussions. Réservée
 à l'organisation et aux **Présent** / **Peut-être** ; sondage de dates : ouverte une fois la date fixée.
 **@toutlemonde** et les annonces (📣, épinglées) : organisation seulement.
 
@@ -214,8 +243,9 @@ pour ne rien cacher (2.3.1).
 
 ## 9. Ce qui vient du serveur (à assumer devant Apple)
 Événements et Jeux = le site `party.bobycharbon.ch` dans une WKWebView ; l'app App Store y reçoit toujours sa version à elle
-(sans jeux à boire, bar ni Casino / Blackjack ; onglet Musique seulement pendant une soirée rejointe), pour tous ses utilisateurs ; Pronos, Agenda, Zicou et
-Souvenirs ne s'ouvrent jamais dans ce build (« Not in this version » ; 2.5.19 : Pronos, Agenda, Souvenirs, Zicou (écrans, widgets, raccourcis, réglages), le panneau des cartes de la Pyramide et l'écran Purify Test des stats ne sont pas compilés ; ce qui reste dans le binaire sans jamais s'ouvrir est listé en B5 : interrupteurs de notification du bar, de l'Agenda et des Pronos, la Musique des invités (extension Partager, raccourci « Ajouter un titre », section Musique des Réglages : hôte seulement), le mode « Modifier avec l'IA », le bouton « Ouvrir l'admin du site (secours) » de l'hôte, la couverture d'événement du site ; quoi que dise le serveur) ; natif : barre d'onglets,
+(sans jeux à boire, bar ni Casino / Blackjack ; onglet Musique seulement pendant une soirée rejointe), pour tous ses utilisateurs ; Pronos, Agenda (partage des
+dispos, liens de réservation ; « Ajouter à mon agenda », l'abonnement au calendrier « Vendredi Party », est bien là), Zicou et
+Souvenirs ne s'ouvrent jamais dans ce build (« Not in this version » ; 2.5.19 : Pronos, Agenda, Souvenirs, Zicou (écrans, widgets, raccourcis, réglages), le panneau des cartes de la Pyramide et l'écran Purify Test des stats ne sont pas compilés ; ce qui reste dans le binaire sans jamais s'ouvrir est listé en B5 : interrupteurs de notification du bar, de l'Agenda et des Pronos, la Musique des invités (extension Partager, raccourci « Ajouter un titre », section Musique des Réglages : hôte seulement), le mode « Modifier avec l'IA », le bouton « Ouvrir l'admin du site (secours) » de l'hôte, l'éditeur de couverture du site (la fiche montre seulement la couverture posée par l'assistant IA, gardée sur notre serveur) ; quoi que dise le serveur) ; natif : barre d'onglets,
 écran Musique (onglet affiché après Jeux › Code, le temps de la soirée), Réglages, Discussions, Groupes, Ton avis, assistant IA, Pot commun, écran hors ligne, bandeau d'annonce, QR,
 Cartes, Calendrier, Contacts, extension Partager (« Party ! » dans le menu Partager), notifications. La page n'appelle que les fonctions
 natives prévues (`window.PartyNative`) ; tout autre site s'ouvre dans Safari. Toute grosse fonction livrée par le site

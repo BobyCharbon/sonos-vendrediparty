@@ -866,14 +866,27 @@ def test_apple_check_round_one_texts_promise_only_what_the_reviewer_can_try():
     assert "a first name changed during a game" in part_b and "list of 50" not in part_b
     assert "messages from a blocked person disappear at once" in notes and "Joindre les 10 messages précédents" in part_b
     assert "photo/voice copied" not in notes  # la copie des photos signalées : guide seulement
-    # 15.12 (2.5.19) : la couverture d'événement n'est jamais promise ; elle n'est nommée que comme ABSENTE de cette version.
-    allowed = ("Souvenirs, event covers.", "Souvenirs (event photos) and event covers are not available",
-               "Souvenirs or event covers.", "The event-cover editor of the website is also served but switched off for this app")
-    for text in (notes, guide):
-        flat_text = " ".join(text.split())
-        for phrase in allowed:
-            flat_text = flat_text.replace(phrase, "")
-        assert not re.search(r"\bcovers?\b", flat_text.lower())  # « Undercover » (L'Intrus) n'est pas une couverture
+    # 16.12 (2.3.1(a)) : la fiche MONTRE la couverture posée par l'assistant IA (EventCover, index.tsx) ; seul l'ÉDITEUR
+    # de couverture du site est absent de l'app, et il est déclaré absent (partie A, B4.4, B5, B9).
+    flat_guide = " ".join(guide.split())
+    assert "cover editor" in notes.split("Not in this version", 1)[1].split("\n", 1)[0]
+    b5 = flat_guide.split("### B5.", 1)[1].split("### B6.", 1)[0]
+    b9 = flat_guide.split("### B9.", 1)[1].split("### B10.", 1)[0]
+    assert "the event-cover editor are not available in this app" in b5 and "switched off for this app" in b5
+    assert "no event-cover editor" in b9 and "a cover only comes from the AI assistant" in b9
+    for gone in ("Souvenirs, event covers.", "Souvenirs (event photos) and event covers are not available",
+                 "Souvenirs or event covers."):
+        assert gone not in notes and gone not in flat_guide, gone
+    for label in ("Changer la couverture", "Ajouter une couverture"):  # libellés de l'éditeur : jamais donnés comme présents
+        assert label not in notes and label not in guide, label
+    for text in (notes, guide.split("## PART A", 1)[1]):  # sans l'encadré « À FAIRE » (français, pour l'admin)
+        for sentence in re.split(r"(?<=[.;])\s", " ".join(text.split())):
+            if "cover editor" in sentence:
+                assert re.search(r"\bnot\b|\bno\b|Not in this version|switched off", sentence), sentence
+    b44 = flat_guide.split("#### B4.4", 1)[1].split("#### B4.5", 1)[0]
+    assert "stored on our own server" in b44 and "a poster drawn by our server (title, date, place)" in b44
+    covers = (_root() / "app/covers.py").read_text(encoding="utf-8")
+    assert 'return f"{self.public_url}/covers/{name}"' in covers and "def poster(" in covers
     # Tour 2 : l'Activité en direct est dans le build (décrite, facultative) ; Souvenirs : « Not in this version ».
     assert "optional Live Activity for your song" in notes and "it ends by itself once the song has played" in part_b
     assert "Souvenirs" in notes.split("Not in this version", 1)[1].split("\n", 1)[0]
@@ -950,7 +963,7 @@ def test_apple_check_round_two_texts_say_what_the_build_really_does():
     assert '"Mes amis dans Party"' in notes  # l'invitation par SMS : partie B (B8, ci-dessous)
     assert "No select-all; Party sends nothing." in flat and '"Mes amis dans Party": numbers are hashed' in flat
     assert "Live Activity" in part_b.split("#### B4.15", 1)[1].split("#### B4.16", 1)[0]
-    assert "Pronos, Agenda, companion, Souvenirs, event covers." in notes
+    assert "Pronos, Agenda (availability, booking links), companion, Souvenirs, cover editor." in notes
     assert '"Montrer mes moyens de paiement dans ce pot"' in notes and '"Signaler" on expenses and receipts' in notes
     assert "**Montrer mes moyens de paiement dans ce pot**" in part_b
     assert "**Signaler le groupe**" in part_b.split("#### B4.13", 1)[1].split("#### B4.14", 1)[0]
@@ -1415,3 +1428,54 @@ def test_review_notes_after_the_apple_control_of_28_11():
             "and can ban a guest") in part_b
     tuto = (_root() / "docs/app-store/tutoriel-reviewer-fr.md").read_text(encoding="utf-8")
     assert "rien n'est montré à personne" not in tuto and "Un mot à l'hôte" in tuto
+
+
+def test_events_part_of_the_review_notes_matches_the_app_store_event_page():
+    """Contrôle Apple du 16.12 (2.3.1(a)) : la partie Événements du guide et du tutoriel suit la fiche servie à l'app :
+    ordre réel (index.tsx), « Signaler le profil » sur la fiche complète (« Fiche » du mini-profil), discussion ouverte
+    par « 💬 Discussion » (jamais « Ouvrir › »), « Ajouter à mon agenda » = abonnement, accès Calendriers seulement par
+    « Juste cet événement » sur un sondage, « Répéter » réservé, « Public + lien », pot commun jamais allumé par l'IA."""
+    root = _root()
+    guide = (root / "docs/app-store/notes-for-review.md").read_text(encoding="utf-8")
+    part_b = " ".join(guide.split("## PART B", 1)[1].split())
+    tuto = (root / "docs/app-store/tutoriel-reviewer-fr.md").read_text(encoding="utf-8")
+    flat_tuto = " ".join(tuto.split())
+    web = root / "web/events/src"
+    page = (web / "app/event/[id]/index.tsx").read_text(encoding="utf-8")
+    # Ordre de la fiche : d'abord dans le code, puis dans B4.2.
+    order = ["<RsvpCard", "<TicketCard", "<PollSection", "<EventChatEntry", "<GuestListCard", "<CarpoolCard",
+             "<ParticipantsSection", "<TicketsManager", "<BringSection", 'label="Signaler cet événement"', "ZONE ORGANISATEUR"]
+    at = [page.index(x) for x in order]
+    assert at == sorted(at), order
+    b42 = part_b.split("#### B4.2", 1)[1].split("#### B4.3", 1)[0]
+    words = ["your answer", "your ticket", "the event's polls", "the **Discussion** card", "the **Invités** card", "carpool",
+             '("Qui vient ?")', "**Billets QR**", '"Qui amène quoi"', "**Signaler cet événement**", "**ZONE ORGANISATEUR**"]
+    pos = [b42.index(w) for w in words]
+    assert pos == sorted(pos), words
+    assert "directions in Maps" not in guide and "for a place with an address, **Itinéraire ›**" in b42
+    # Un nom ouvre le mini-profil ; « Signaler le profil » est sur la fiche complète.
+    assert "(**Envoyer un message**, **Fiche**, **Bloquer** · **Signaler**)" in b42 and "**Signaler le profil**" in b42
+    mini = (web / "components/chats/people/MiniProfileSheet.tsx").read_text(encoding="utf-8")
+    assert 'label="Fiche"' in mini and ">Signaler</Text>" in mini
+    assert 'label="Signaler le profil"' in (web / "app/member/[id].tsx").read_text(encoding="utf-8")
+    # Discussion de l'événement : « 💬 Discussion » sous le titre, la carte « Discussion » plus bas ; pas de « Ouvrir › ».
+    assert "💬 Discussion</T>" in (web / "components/EventChatEntry.tsx").read_text(encoding="utf-8")
+    assert "**💬 Discussion** under the title" in part_b and "**Ouvrir ›**" not in tuto and "**💬 Discussion**" in tuto
+    # Agenda : abonnement au calendrier « Vendredi Party » ; Calendriers seulement par « Juste cet événement » (sondage).
+    b48 = part_b.split("#### B4.8", 1)[1].split("#### B4.9", 1)[0]
+    assert 'subscribe to a personal calendar "Vendredi Party"' in b48 and "**Juste cet événement**" in b48
+    calendars = next(l for l in guide.splitlines() if l.startswith("| Calendars |"))
+    assert "Only in a date poll" in calendars and "Juste cet événement" in calendars and "Add the poll dates" not in calendars
+    assert "label: 'Juste cet événement'" in (web / "components/AgendaChoices.tsx").read_text(encoding="utf-8")
+    assert "Agenda (availability sharing, booking links" in part_b.split("### B9.", 1)[1]
+    # « Répéter » : droit events.recurring seulement (jamais les comptes de démo), décrit en B4.3 et au tutoriel.
+    form = (web / "components/EventForm.tsx").read_text(encoding="utf-8")
+    assert "const canRepeat = can('events.recurring');" in form and "{canRepeat ? (<>" in form
+    b43 = part_b.split("#### B4.3", 1)[1].split("#### B4.4", 1)[0]
+    assert "**Répéter**" in b43 and "the demo accounts do not have it" in b43 and "**Répéter**" in tuto
+    # Libellés changés en parallèle (16.12) : jamais l'ancien « Publique + lien ».
+    assert "Publique + lien" not in guide and "Publique + lien" not in tuto and '"Public + lien"' in b43
+    # L'IA n'allume jamais le pot commun (ai_events.py) ; le guide et le tutoriel le disent.
+    assert "Pot commun et covoiturage : tu ne les actives JAMAIS" in (root / "app/ai_events.py").read_text(encoding="utf-8")
+    assert 'tickets, carpool, a "Pot commun" or group announcements' in part_b and "covoiturage, pot commun ou annonce" in flat_tuto
+    assert "label={`Payer en ligne · ${chf(price)} ↗`}" in (web / "components/PayOrganizer.tsx").read_text(encoding="utf-8")

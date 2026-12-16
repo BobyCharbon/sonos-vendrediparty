@@ -34,14 +34,14 @@
 >    « Bloquer » masque aussitôt les messages et prévient les modérateurs ; aucun jeu à boire, aucune gorgée, aucun mode Hot / Mix
 >    ni bar dans l'app App Store (refus 1.4.3, 25.11, `app/store_app.py`) ; CGU « 18 ans et plus ». Si l'une manque en prod : corriger ce
 >    texte avant l'envoi (Apple compare les notes et l'app).
-> 8. Copier la **partie A** dans App Store Connect › App Review Information › **Notes** (3951 caractères, limite 4 000 ; 15.12 : contrôle Apple du 14.12, prénoms des jeux du 30.11, marge gardée) ET
+> 8. Copier la **partie A** dans App Store Connect › App Review Information › **Notes** (3964 caractères, limite 4 000 ; 16.12 : « cover editor » absent (la fiche montre la couverture posée par l'IA), Agenda précisé ; 15.12 : contrôle Apple du 14.12, prénoms des jeux du 30.11, marge gardée) ET
 >    dans `ios/appstore/review-notes.txt` (même texte) (c'est ce fichier que `tools/appstore_submit.py` envoie ; la partie A garde tous
 >    les mots exigés par `tests/test_ios_app.py::test_review_notes_describe_every_big_feature_delivered_by_the_web`).
 > 9. Exporter la **partie B** en PDF (sans cet encadré) et la joindre dans App Review Information › **Attachment**.
 
 ---
 
-## PART A — Text for the "Notes" field (3,951 characters, limit 4,000)
+## PART A — Text for the "Notes" field (3,964 characters, limit 4,000)
 
 ```text
 ABOUT
@@ -63,7 +63,7 @@ NATIVE (4.2)
 Tab bar, SwiftUI Settings, Discussions, Groups, event chat, "Ton avis", AI assistant, "Pot commun", "Mes amis dans Party". Push, Wallet, QR scan, Calendar, Contacts (optional, hashed). Share extension: event from a link.
 
 WEB CONTENT (2.5.2)
-Events and Games: our site in a WKWebView. Other sites: Safari. Games > Code: 4 digits = a game; 6 digits = a host's music party (Music tab until you leave; needs the host's Sonos; we run one on request; optional Live Activity for your song). Not in this version (would need a new review): Pronos, Agenda, companion, Souvenirs, event covers. Other code in the binary is never opened by this build (2.5.19): see B5.
+Events and Games: our site in a WKWebView. Other sites: Safari. Games > Code: 4 digits = a game; 6 digits = a host's music party (Music tab until you leave; needs the host's Sonos; we run one on request; optional Live Activity for your song). Not in this version (would need a new review): Pronos, Agenda (availability, booking links), companion, Souvenirs, cover editor. Other compiled code is never opened by this build (2.5.19, B5).
 
 EVENTS
 Links for one person or "Plusieurs"; guests make and stop own links. Not public: a guest's guest waits ("… attend ton accord"). Date poll. Calendar feed. Carpool (no money), QR ticket + Wallet: organiser options. Groups: "Inviter" > "Le lien du groupe". Events need sign-in (nickname ≤ 12 characters); games need none. Updates live; tap a name to open the profile; each answer shows its time. Admins: "Nouveau compte", announcement or maintenance.
@@ -78,7 +78,7 @@ AI (5.1.2(i))
 "Avec l'IA", "Ton avis" and receipts go to Anthropic (Claude) only after "J'accepte" (withdraw in Settings).
 
 GAMES (18+)
-No drinking games; points only; first-party; no gambling, purchase, prize. Players first tick "J'ai 18 ans ou plus et j'accepte les conditions" (server-checked; "Plus tard": Méninges only). Name: account nickname or a guest's typed first name, server-filtered; "Signaler ce prénom" makes it "Joueur N" for all at once; answers shown to others are picked. Played in person, no account needed; the host removes or bans a player at once (B4.14).
+No drinking games; points only; first-party; no gambling, purchase, prize. Players first tick "J'ai 18 ans ou plus et j'accepte les conditions" (server-checked; "Plus tard": Méninges only). Name: account nickname or a guest's typed first name, server-filtered; "Signaler ce prénom" makes it "Joueur N" for all at once; answers shown to others are picked. Played in person, no account needed; the host removes or bans a player at once.
 
 DELETION
 Settings > "Gérer mon compte" > type SUPPRIMER > "Supprimer définitivement mon compte".
@@ -120,7 +120,7 @@ has a **fixed code** (also in "Sign-in information", Password field): no SMS is 
 | Item | What it is |
 |---|---|
 | Demo account | Nickname "Apple-test" (Apple Review), complete profile. Ordinary member role: an event reserved to the group "Démo Apple" is published at once (**Publier**); a public event, or an invitation-only event with no group, is sent to our moderators first (**Envoyer pour validation**, see B4.3). |
-| Event **"Soirée démo Vendredi Party"** (upcoming event, see Événements › **À venir**) | Organised by us, invitation only; the demo account is invited AND co-organiser: answer (**Présent**), see who comes, event discussion; organiser side: guests and their answers, ZONE ORGANISATEUR. QR tickets are on: answer **Présent**, then in the organiser card **Billets QR** of the event page tap **Remettre à tous les présents** (you are co-organiser) to get your own ticket (card **Ton billet**, Apple Wallet, B4.10); payment and carpool are off on this event (options of the organiser, described below for completeness). |
+| Event **"Soirée démo Vendredi Party"** (upcoming event, see Événements › **À venir**) | Organised by us, invitation only; the demo account is invited AND co-organiser: answer (**Présent**), see who comes, event discussion (**💬 Discussion**, under the title); organiser side: guests and their answers, ZONE ORGANISATEUR (**Modifier** only appears on the events the demo account creates itself). QR tickets are on: answer **Présent**, then in the organiser card **Billets QR** of the event page tap **Remettre à tous les présents** (you are co-organiser) to get your own ticket (card **Ton billet**, Apple Wallet, B4.10); payment and carpool are off on this event (options of the organiser, described below for completeness). |
 | Group **"Démo Apple"** | The demo account + one of our admins, with a few messages. |
 | Direct message | One message from our admin to the demo account. |
 | "Pot commun" | No pot is prepared: create one in Réglages › Pot commun › Nouveau pot commun; "Rembourser" appears on a transfer you owe: in the pot, ⋯ (top right) › **Membres** › "Ajouter quelqu'un" › type a first name › **Ajouter**, then **Ajouter une dépense** with "Payé par" that member, then tap the **Soldes** tab (the pot opens on Dépenses, where there is no "Rembourser") › **Rembourser**. A member added by hand has no payment details, so the "Rembourser" sheet says they have not filled in their payment profile yet; an IBAN or Revolut/Twint link only shows for a member who joined with their own account (link of the pot) and filled in "Mon profil de paiement". |
@@ -171,11 +171,17 @@ Tab **Événements**:
   **Passés** (past), **Filtres** (categories, tags).
 - Top right: **+ Proposer** (just "+" on small iPhones; it moves to the bottom right once you scroll), magnifier and bell.
   **✨ Avec l'IA**: a button under the header (it floats at the bottom right once you scroll).
-- Tap a card to open the event page. Its sections, top to bottom: title, date, place (tap: directions in Maps), "À propos",
-  **Ajouter à mon agenda**, your answer, the event's polls (right under the answer), your ticket, the "Invités" card,
-  carpool, details, participants, "Qui amène quoi" (who brings what), discussion, **Signaler cet événement**, and for organisers the
-  **ZONE ORGANISATEUR**. The page updates live (answers, arrivals, carpool).
-- Tap any name to open that person's profile (with **Envoyer un message**, **Bloquer**, **Signaler le profil**).
+- Tap a card to open the event page. Top to bottom: the banner "Ne rate rien de cet événement" while this iPhone's
+  notifications are off (B4.18); the event's picture (its cover, if it has one: B4.4); the title,
+  with **💬 Discussion** right under it for those in the event chat (organisers, **Présent** / **Peut-être**);
+  **💬 Envoyer à un ami**; date; place (for a place with an address, **Itinéraire ›** opens the place's link outside the
+  app, usually Apple Maps or Google Maps); "À propos"; **Ajouter à mon agenda**; your answer ("Tu viens ?";
+  "Ta présence" for organisers); your ticket (and the payment of a priced event); the event's polls; the
+  **Discussion** card; the **Invités** card; carpool; details (price, places); participants ("Qui vient ?"); for
+  organisers, **Présences** and **Billets QR**; "Qui amène quoi" (who brings what); **Signaler cet événement**; and for
+  organisers the **ZONE ORGANISATEUR**. The page updates live (answers, arrivals, carpool).
+- Tap any name to open that person's mini-profile (**Envoyer un message**, **Fiche**, **Bloquer** · **Signaler**);
+  **Fiche** opens the full profile, with **Signaler le profil** and **Signaler la photo**.
 
 #### B4.3 Create an event with the form
 
@@ -183,12 +189,16 @@ Tab **Événements**:
 2. Choose **Simple** or **Avancé** (advanced: tags, places, price, date poll, who brings what, forum…).
 3. Fill in **Titre**, **Description**, **Quand** (date), **Où** (place search or text).
 4. To publish at once: in **Qui** (**Participants** in Avancé) › "Qui est invité ?", tap **Sur invitation**, then tick **Démo Apple · 2**, then **Publier**.
-   The form opens on "Publique + lien": a public event, or an invitation-only event with no group, shows
+   The form opens on "Public + lien": a public event, or an invitation-only event with no group, shows
    **Envoyer pour validation** instead (our moderators check it first, 1.2).
    **Enregistrer en brouillon** keeps it as a draft.
 5. The first time you publish content, the **Terms of use** sheet appears: accept to continue.
 6. An event sent for approval waits in **Brouillons** with the badge "En attente de validation". Once a moderator
    approves it, it is online. We approve demo-account proposals quickly during the review.
+
+**Répéter** (repeat), under the date, only appears for accounts our team gives the right to create recurring events
+(our organiser roles); the demo accounts do not have it. A recurring event has one date at a time: once a date is
+over, the next one is created with the same settings and guests (not their answers), and the page shows "🔁 …".
 
 #### B4.4 Create an event with the AI assistant ("Créer avec l'IA")
 
@@ -205,9 +215,18 @@ Tab **Événements**:
    **✉️ Sur invitation seulement**. Tap **👥 Des groupes**, tick "Démo Apple", then "Publier pour …": the event is
    published at once. For the demo account, a public event or an invitation-only event with no group is sent for
    approval (moderators check it first). The AI never chooses who is invited or who sees the event, never turns on
-   tickets, carpool or group announcements, and never chooses a payment method. The AI receives your nickname, the names of
-   your groups, categories and tags, and people already chosen under an alias (P1, P2…), never the list of members.
+   tickets, carpool, a "Pot commun" or group announcements, and never chooses a payment method (a price it reads keeps
+   the default mode, **On me paie**, which the organiser can change with **Modifier**). The AI receives your nickname,
+   the names of your groups, categories and tags, and people already chosen under an alias (P1, P2…), never the list of
+   members.
 7. Step 3: the event page opens. To change it later, use **Modifier** (the form).
+
+**Event picture (cover).** An event drafted from a link, a photo or a screenshot gets a picture, shown at the top of
+the summary and of the event page: the linked page's picture or your photo / screenshot, otherwise a poster drawn by
+our server (title, date, place). Downloaded pictures and photos are re-encoded (metadata removed) and, like the
+posters, stored on our own server; the app loads them from there. An event described in words only has no picture.
+In this app, a cover only comes this way: the website's cover editor (photo search, official image, upload) is not in
+this app. A picture is reported with its event (**Signaler cet événement**).
 
 #### B4.5 Invite people
 
@@ -240,8 +259,8 @@ On an online event you organise (e.g. one you create), card **Invités** › **+
 #### B4.6 Answer an event
 
 On an event page: **Présent** (going), **Peut-être** (maybe), **Absent** (not going). Each answer shows its time.
-Absent removes you from the carpool. The event's polls sit right under the answer; on an event with a fixed date,
-voting in them is open once you answered **Présent** or **Peut-être**.
+Absent removes you from the carpool. The event's polls come right after the answer (and your ticket, if you have one); on
+an event with a fixed date, voting in them is open once you answered **Présent** or **Peut-être**.
 
 #### B4.7 Vote on a date poll
 
@@ -250,10 +269,14 @@ On an event whose date is still a poll (none is prepared in the demo data) › f
 
 #### B4.8 Add to calendar
 
-On an event: **Ajouter à mon agenda**. The first time, iOS asks to subscribe to a personal calendar "Vendredi Party"
-(a private feed for this account); afterwards the event follows any change on its own. In a date poll, the native app
-can also put the proposed dates in the iPhone calendar (permission asked at that moment) and remove the unused ones once
-the date is fixed.
+On an event: **Ajouter à mon agenda**. On iPhone, the first tap opens iOS's own prompt to subscribe to a personal
+calendar "Vendredi Party" (a private feed for this account), with the event in it; afterwards the event follows any
+change on its own, and each later **Présent** or **Peut-être** adds that event by itself. This asks for no Calendars
+permission. After **Valider mes dates**, a date poll offers to add the voted dates the same way. The small link under
+the button ("Autre agenda : Google, Outlook…", later "Pas dans ton agenda ? Le rajouter") offers other calendars
+(Google Agenda and Outlook open in Safari), a link to copy, or **Juste cet événement**: a one-off copy of the event; in
+a date poll, this puts the voted dates straight into the iPhone calendar (Calendars permission asked at that moment)
+and removes the unused ones once the date is fixed.
 
 #### B4.9 Carpool
 
@@ -280,8 +303,8 @@ people pay:
 - **Paiement en ligne**: a ticketing / payment page of a third party (https link);
 - **Sur place**: cash or card on the day — nothing to do in the app.
 
-Guest side, on a priced event after **Présent** (the demo event is free): **Payer [organiser] · 10 CHF** opens the organiser's details; a payment
-link opens **outside the app (Safari or the provider's app)**. Back in Party, **J'ai payé** is only a note to the organiser.
+Guest side, on a priced event after **Présent** (the demo event is free): **Payer [organiser] · 10 CHF** opens the organiser's details
+(**Payer en ligne · 10 CHF ↗** opens the ticketing page); a payment link opens **outside the app (Safari or the provider's app)**. Back in Party, **J'ai payé** is only a note to the organiser.
 With **On me paie**, the organiser confirms it: **Reçu ✓** / **Pas reçu**. With **Paiement en ligne**, the organiser
 simply sees who noted they paid (the third-party site is not theirs to check). While "Paiement ouvert" is off, guests only see "paiement bientôt possible".
 
@@ -318,7 +341,8 @@ Tab **Discussions** (signed-in accounts):
 9. Read receipts ("Vu") in direct chats only if both people keep **Confirmations de lecture** on; "écrit…" is a live
    signal, never stored. Neither appears in a request or with a blocked person.
 
-Each event can also have its own **Discussion** (organiser's option "Forum de l'événement"), with the same rules. Only
+Each event can also have its own **Discussion** (organiser's option "Forum de l'événement"), with the same rules: on the
+event page, **💬 Discussion** under the title or the **Discussion** card opens it (native screen). Only
 the organisers and guests who answered **Présent** or **Peut-être** are in it; on a date poll, it opens once the date
 is fixed (the page says so). **@toutlemonde** and announcements (📣, pinned) are for the organisers only.
 
@@ -484,8 +508,12 @@ the app never opens its games.
   opens in Safari** (no unrestricted web browsing).
 - Because the Events and Games tabs are web content, they can be improved without a new binary; any **major new
   feature** delivered this way is described in these notes before it is turned on in production (2.3.1(a)). Pronos,
-  Agenda, the companion, Souvenirs (event photos) and event covers are not available in this app, and the removed games stay removed for version 1.0.0. They
+  Agenda (availability sharing, booking links), the companion, Souvenirs (event photos) and the event-cover editor are
+  not available in this app, and the removed games stay removed for version 1.0.0. They
   would only come in a future app version submitted for review and approved, never for this version.
+- Event covers: an event page shows its cover when it has one. In this app, an event only gets one when the AI
+  assistant drafts it from a link, a photo or a screenshot (B4.4); the picture is stored on our own server and the app
+  loads it from there.
 - Documented here, not hidden (2.5.19): The screens of Pronos, Agenda and Souvenirs, the companion (screens, widgets,
   member-card section, icon shortcuts, settings), the private card panel of the removed Pyramide game and the Purify Test
   stats screen are not compiled into this build. Code that stays in the binary but is never opened by it (each switched
@@ -503,7 +531,8 @@ the app never opens its games.
   kept for server answers this app never receives (a companion reaction after adding a song, a companion feedback
   area, companion item names in moderation labels, the link of an Agenda booking notification), the Pronos and bar
   paragraphs of the full terms (removed from the screen by the app) and two drink emojis of the group emoji list
-  (never offered). The event-cover editor of the website is also served but switched off for this app (B9).
+  (never offered). The event-cover editor of the website (photo search, official image, upload) is also served but
+  switched off for this app (B9).
 
 ### B6. User-generated content and safety (1.2)
 
@@ -514,7 +543,7 @@ the app never opens its games.
 - **Word filter** on messages, nicknames, names, group names and places. In the games of the App Store app the only
   typed text shown to other players is a first name (the account's nickname, or a guest's typed first name, refused
   by our server if the filter rejects it); answers are picked among choices (B4.14).
-- **Signaler** (report) on every message, profile, profile photo, event and poll, on a player's first name in a game
+- **Signaler** (report) on every message, profile, profile photo, event (its picture included) and poll, on a player's first name in a game
   ("Joueur N" at once for everyone, logged for moderators), on group names and photos (**Signaler le groupe**), and on "Pot commun" expenses and receipt photos. In every game the host can remove or ban a player.
 - **Games and blocking**: a game needs no account and its view in the app shows no profile, so there is no "Bloquer"
   inside a game; a reported first name changes at once for the whole table and the host removes or bans. "Bloquer"
@@ -617,7 +646,7 @@ New build, and our server, permanent for this version of the App Store app:
 | Camera | Scanning a QR code (party, game, ticket) or a "Pot commun" receipt, or taking a profile, group or chat photo |
 | Photos | Choosing a photo; "Add to Photos" on a long-press of an image |
 | Microphone + Speech recognition | Only while you dictate (AI assistant, feedback) or record a voice message |
-| Calendars | "Add the poll dates to my calendar" in a date poll |
+| Calendars | Only in a date poll, if you choose **Juste cet événement** among the choices under **Ajouter à mon agenda**: the voted dates go into the iPhone calendar, and the unused ones are removed once the date is fixed. **Ajouter à mon agenda** itself asks for nothing: iOS offers to subscribe to the calendar "Vendredi Party" (B4.8) |
 | Contacts | Optional "Noms de mes contacts", "Tes contacts sur Party" in Nouveau message, or Réglages › "Mes amis dans Party": numbers are hashed on the iPhone, names never leave it; an SMS invitation is only one you send yourself from Messages |
 
 No location, no tracking, no App Tracking Transparency prompt (nothing to track).
@@ -626,7 +655,9 @@ No location, no tracking, no App Tracking Transparency prompt (nothing to track)
 
 No in-app purchase, no subscription, no ads, no tracking or analytics SDK, no gambling or simulated gambling, no loot
 box, no prize, sweepstake or lottery, no cryptocurrency, no virtual currency for sale, no rewards for ratings or reviews, no drinking game, no
-party bar, no Music tab outside a host's party, no Pronos, Agenda, companion, Souvenirs or event covers. Paying an organiser never unlocks anything in the app; the QR
+party bar, no Music tab outside a host's party, no Pronos, no Agenda (availability sharing, booking links;
+**Ajouter à mon agenda** only subscribes to the calendar "Vendredi Party", B4.8), no companion, no Souvenirs, no
+event-cover editor (in this app, a cover only comes from the AI assistant, B4.4). Paying an organiser never unlocks anything in the app; the QR
 ticket is for door entry only. No
 third-party sign-in (phone + SMS code only, so Sign in with Apple is not required by 4.8). The Apple TV app shares this
 record but is not part of this submission.

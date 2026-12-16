@@ -4,6 +4,8 @@ Textes à saisir dans App Store Connect › l'app › version 1.0.0 › Localisa
 script le 27.11.2026 (contrôle Apple, tour 6 : nom 14, sous-titre 27, texte promotionnel 161, description 2 408).
 Dans l'app App Store (« PartyStore ») : Discussions et invitations v2 allumées ; Zicou, bar, Agenda et Pronos éteints
 par le build lui-même (`SettingsStore.loadParty`) et par le serveur (`/api/features`). Rien sur Zicou, Casino, Blackjack.
+Souvenirs et éditeur de couverture absents de l'app (16.12) : la fiche d'un événement montre seulement la couverture posée
+par l'assistant IA (image de la page, photo ou capture, sinon affiche dessinée par le serveur), gardée sur notre serveur.
 
 ## Identité
 
