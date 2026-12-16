@@ -93,6 +93,21 @@ def test_recette_hooks_never_reach_the_app_store_build():
     assert len(host) == 2 and ".overlay { HostDemo(model: model) }" not in hooks
 
 
+def test_the_native_tab_bar_never_adds_the_keyboard_to_its_height():
+    """Bande sombre vide au-dessus du clavier (16.12) : la zone sûre du bas de `proxy` compte le clavier ouvert. La barre
+    d'onglets native gardait 49 pt PLUS la hauteur du clavier : page et écrans natifs de l'onglet 49 pt trop courts. Elle
+    garde sa hauteur (barre d'accueil lue hors clavier), reste en bas derrière le clavier, et seul l'espace réservé monte
+    jusqu'au haut du clavier. Jamais d'ignoresSafeArea(.keyboard) sur la racine : la discussion d'un événement y évite le
+    clavier. Essai réel : ios/PartyUITests/ClavierBandeUITests.swift (formulaire, Inviter, onglet Discussions)."""
+    from pathlib import Path
+    app = (Path(__file__).resolve().parents[1] / "ios/Party/PartyApp.swift").read_text(encoding="utf-8")
+    assert "NativeTabBar.height + proxy.safeAreaInsets.bottom" not in app
+    assert ".frame(height: NativeTabBar.height + homeBarInset)\n" in app
+    assert ".frame(height: max(NativeTabBar.height + homeBarInset, proxy.safeAreaInsets.bottom), alignment: .bottom)" in app
+    assert "Color.clear.preference(key: HomeBarInsetKey.self, value: home.safeAreaInsets.bottom)\n            }.ignoresSafeArea(.keyboard))" in app
+    assert app.count(".ignoresSafeArea(.keyboard)") == 1
+
+
 def test_testflight_builds_the_iphone_app_with_the_ios_27_1_sdk():
     """iPhone Duo (18.11) : compilée avec un SDK plus ancien, l'app y tourne en mode compatibilité (bandes noires, barre
     d'onglets en bas). Le job iPhone tourne sur le Mac de l'admin (runner « party-mac »), Xcode épinglé à 27.1 ou plus ;

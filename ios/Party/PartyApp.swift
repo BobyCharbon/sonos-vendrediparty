@@ -80,6 +80,8 @@ struct ContentView: View {
     @State private var barEdge: HorizontalEdge?
     /// Largeur que la barre verticale prend en plus de la zone sûre (souvent 0 : elle loge sous la barre d'état).
     @State private var barExtraInset: CGFloat = 0
+    /// Barre d'accueil : zone sûre du bas SANS le clavier (celle de `proxy` compte le clavier quand il est ouvert).
+    @State private var homeBarInset: CGFloat = 0
 
     private var sideBarVisible: Bool {
         barEdge != nil && model.visibleTabs.map { !$0.hidden } == true && !model.failed
@@ -232,8 +234,12 @@ struct ContentView: View {
                         #endif
                     }
                     if let tabs = model.visibleTabs, !tabs.hidden, barEdge == nil {
+                        // Clavier ouvert : la barre garde sa hauteur et sa place, derrière le clavier ; seul l'espace
+                        // réservé monte jusqu'au haut du clavier, où la page (ou l'écran natif) s'arrête. Avant (16.12),
+                        // la barre prenait la hauteur du clavier EN PLUS de la sienne : bande vide de 49 pt sous la page.
                         NativeTabBar(state: tabs, select: model.selectTab)
-                            .frame(height: NativeTabBar.height + proxy.safeAreaInsets.bottom)
+                            .frame(height: NativeTabBar.height + homeBarInset)
+                            .frame(height: max(NativeTabBar.height + homeBarInset, proxy.safeAreaInsets.bottom), alignment: .bottom)
                             .motionTransition(.move(edge: .bottom))
                     }
                 }
@@ -285,6 +291,12 @@ struct ContentView: View {
                     OfflineView(busy: model.serverBusy, quietRetry: { model.retryQuietly() }) { model.reload() }
                 }
             }
+            // Barre d'accueil sans le clavier (homeBarInset), lue hors du VStack qui ignore les zones sûres. Jamais
+            // d'ignoresSafeArea(.keyboard) sur ce ZStack : la discussion d'un événement y évite le clavier.
+            .background(GeometryReader { home in
+                Color.clear.preference(key: HomeBarInsetKey.self, value: home.safeAreaInsets.bottom)
+            }.ignoresSafeArea(.keyboard))
+            .onPreferenceChange(HomeBarInsetKey.self) { homeBarInset = $0 }
         }
         .background(VerticalBarEdgeReader { edge in Motion.animate(Motion.snappy) { barEdge = edge } })
         .preferredColorScheme(.dark)
@@ -454,6 +466,12 @@ private struct AIEventDemo: View {
     }
 }
 #endif
+
+/// Zone sûre du bas d'une vue qui ignore le clavier : la barre d'accueil seule (iOS 16 : pas d'onGeometryChange).
+private struct HomeBarInsetKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}
 
 /// iPhone Duo, écran extérieur : la colonne de la barre d'état (heure, réseau) et la barre d'onglets verticale sont sur le
 /// côté. La page s'arrête avant (env(safe-area-inset-*)) ; les écrans natifs aussi, sur le même fond (recette du 19.11 :
