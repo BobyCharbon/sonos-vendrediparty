@@ -33,13 +33,13 @@
 
 ---
 
-## PART A — Text for the "Notes" field (3,923 bytes + 23 line breaks = 3,946, limit 4,000)
+## PART A — Text for the "Notes" field (3,918 bytes + 23 line breaks = 3,941, limit 4,000)
 
 ```text
 ABOUT
 "Vendredi Party": free app by Ludovic Trombert, individual developer in France, for anyone organising real-world events. French, 18+. No ads, tracking or IAP. PDF guide attached.
 CHANGES SINCE THE 1.4.3 REJECTION
-This build has no games, no music and no party bar: games and music are not in the binary, and our server turns all three off for this app. The app keeps only events and what helps people get there: invitations, answers, QR tickets, chats, groups, shared expenses. Also left out: the share extension, phone contacts and in-app feedback.
+This build has no games, no music and no party bar: games and music are not in the binary, and our server turns all three off for this app; our website is separate. The app keeps only events and what helps people get there: invitations, answers, QR tickets, chats, groups, shared expenses. Also left out: the share extension, phone contacts and in-app feedback.
 SIGN-IN
 Sign-in first: every feature is personal (invitations, answers, tickets, chats); an invitation link can be read without an account. Last tab "Se connecter" > "Se connecter": phone + 6-digit code. Demo "Apple-test": number and code in the sign-in fields, no SMS.
 TRY IT
@@ -49,7 +49,7 @@ TRY IT
 NATIVE (4.2)
 Tab bar, Settings, Discussions (event chats included), Groups, AI assistant "Créer avec l'IA", "Pot commun" with receipt scan, push, Apple Wallet, QR scanner, Calendar.
 WEB CONTENT (2.5.2)
-The Events tab is our own site in a WKWebView, the same for every user of this app; other sites open in Safari. It can only call a fixed set of native features; no native code is downloaded. Not in this version (only a future reviewed version could add them): Pronos, Agenda (availability, booking links), companion, Souvenirs, cover editor.
+The Events tab is our own site in a WKWebView, the same for every user of this app; other sites open in Safari. It can only call a fixed set of native features; no native code is downloaded. Not in this version (only a future reviewed version could add them): Pronos, Agenda, companion, Souvenirs, cover editor.
 EVENTS
 Links for one person or "Plusieurs"; guests make and stop their own links. Not public: a guest's guest waits ("... attend ton accord"). Date poll, calendar feed, carpool (no money). Events need a complete profile (nickname max 12 characters). Updates live; tap a name to open the profile; each answer shows its time.
 PAYMENTS (3.1.3(e))

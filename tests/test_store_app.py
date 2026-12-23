@@ -1032,7 +1032,7 @@ def test_apple_check_round_two_texts_say_what_the_build_really_does():
     flat = " ".join(guide.split("## PART B", 1)[1].split())
     assert len(notes) <= 4000 and notes in guide
     assert '"Mes amis dans Party"' not in notes and "numbers are hashed" not in flat  # 1.0 : contacts hors de l'app
-    assert "Pronos, Agenda (availability, booking links), companion, Souvenirs, cover editor." in notes
+    assert "Pronos, Agenda, companion, Souvenirs, cover editor." in notes
     assert '"Montrer mes moyens de paiement dans ce pot"' in notes and '"Signaler" on expenses and receipts' in notes
     assert "**Montrer mes moyens de paiement dans ce pot**" in part_b
     assert "**Signaler le groupe**" in part_b.split("#### B4.13", 1)[1].split("#### B4.14", 1)[0]
