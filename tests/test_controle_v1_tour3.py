@@ -53,3 +53,18 @@ def test_the_personal_invite_card_never_shows_in_the_app():
     Réglages du module, derrière les Réglages natifs ; dans l'app App Store, jamais."""
     settings = (ROOT / "web/events/src/components/Settings.tsx").read_text(encoding="utf-8")
     assert "{complete && can('members.invite') && !storeApp ? <AppInviteCard /> : null}" in settings
+
+
+def test_closure_no_beta_word_and_no_dead_end_in_the_app():
+    """Contrôle de clôture du 23.12 (pages servies) : le journal natif ne dit plus « bêta-testeurs » ; le filtre « 🧪 Bêta »
+    des utilisateurs est caché dans l'app ; la page du bar ramène à la fiche dans l'app ; l'écran d'invitation ne propose
+    jamais de télécharger l'app quand on y est déjà."""
+    from app import group_admin
+    import inspect
+    src = inspect.getsource(group_admin)
+    assert "bêta-testeurs" not in src and "l’accès anticipé aux Événements à {target}" in src
+    web = ROOT / "web/events/src"
+    assert "USER_FILTERS.filter((o) => !storeApp || o.key !== 'beta')" in (web / "app/admin/users.tsx").read_text(encoding="utf-8")
+    assert "if (storeApp && id) return <Redirect href={`/event/${id}`} />;" in (web / "components/bar/BarSoon.tsx").read_text(encoding="utf-8")
+    join = (web / "components/AppJoinScreen.tsx").read_text(encoding="utf-8")
+    assert "const inApp = insideInstalledApp();" in join and "{inApp ? null : <Button label={download.label}" in join

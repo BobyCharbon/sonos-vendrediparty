@@ -63,7 +63,7 @@ export default function Users() {
           </Section>
           <Section title="Afficher">
             <View style={s.wrap}>
-              {USER_FILTERS.map((o) => <Chip key={o.key} label={o.label} selected={o.key === filter} onPress={() => setFilter(o.key)} />)}
+              {USER_FILTERS.filter((o) => !storeApp || o.key !== 'beta').map((o) => <Chip key={o.key} label={o.label} selected={o.key === filter} onPress={() => setFilter(o.key)} />)}
             </View>
           </Section>
           <Section title={`Utilisateurs (${rows.length})`}>

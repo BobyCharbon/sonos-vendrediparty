@@ -12,7 +12,7 @@ import { useQuery } from '@/lib/data';
 import { hasCompleteIdentity } from '@/lib/profile';
 import { discussionsOn, storeApp } from '@/lib/features';  // app App Store, version 1.0 (16.12) : ni Jeux ni Musique
 import { colors } from '@/lib/theme';
-import { discoverLabel } from '@/lib/installPrompt';
+import { discoverLabel, insideInstalledApp } from '@/lib/installPrompt';
 import { openInParty } from '@/lib/partyShell';
 
 /** Lien personnel d'invitation dans Party (/events/join/<lien>), avis 84fab3987f68 :
@@ -60,6 +60,8 @@ function Inviter({ preview }: { preview: InvitePreview }) {
 
 function Welcome({ token, preview }: { token: string; preview: InvitePreview }) {
   const download = appDownload();
+  // Déjà dans Party installée : rien ne propose de la télécharger (l'app iPhone ouvre ce lien en natif ; prudence).
+  const inApp = insideInstalledApp();
   return (
     <Screen contentStyle={{ flexGrow: 1, justifyContent: 'center', gap: 22 }}>
       <Stack.Screen options={{ title: 'Invitation' }} />
@@ -69,12 +71,14 @@ function Welcome({ token, preview }: { token: string; preview: InvitePreview }) 
         Il suffit de ton numéro de téléphone.
       </T>
       <View style={{ gap: 10 }}>
-        <Button label={download.label} onPress={() => { rememberInvite(token); void Linking.openURL(download.url); }} />
-        <Button label="Continuer sur le web" variant="secondary" onPress={() => { rememberInvite(token); router.push('/sign-in'); }} />
+        {inApp ? null : <Button label={download.label} onPress={() => { rememberInvite(token); void Linking.openURL(download.url); }} />}
+        <Button label={inApp ? 'Continuer' : 'Continuer sur le web'} variant={inApp ? undefined : 'secondary'} onPress={() => { rememberInvite(token); router.push('/sign-in'); }} />
       </View>
-      <T muted size={13} style={{ textAlign: 'center' }}>
-        Après avoir installé l’app, rouvre ce lien : il t’emmène directement dans Party.
-      </T>
+      {inApp ? null : (
+        <T muted size={13} style={{ textAlign: 'center' }}>
+          Après avoir installé l’app, rouvre ce lien : il t’emmène directement dans Party.
+        </T>
+      )}
       <InviteReportLine subject={`invitation sur Party de ${preview.inviter || 'un membre'} (lien ${token})`} />
     </Screen>
   );
