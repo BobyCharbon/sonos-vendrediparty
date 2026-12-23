@@ -419,7 +419,9 @@ la barre web reste dans le DOM, sans place ni visibilité. Un nouvel onglet = un
   remonte au-dessus (PartyApp.swift `homeBarInset`, ios-app.js) ; jamais `ignoresSafeArea(.keyboard)` sur la racine.
 - Dossier Apple (notes, guide PDF `tools/guide/`, fiche, App Privacy, âge, checklist § 0) : rien de DEHORS sauf pour dire
   qu'il n'y est pas ; chaque libellé cité existe dans le code en mode App Store ; partie A ≤ 3 950 (octets UTF-8 + retours à
-  la ligne : App Store Connect compte 4 000 OCTETS) ; App Privacy = les 13 types de PrivacyInfo.xcprivacy. Tests :
+  la ligne : App Store Connect compte 4 000 OCTETS) ; App Privacy = les 14 types de PrivacyInfo.xcprivacy (23.12 : Contacts =
+  numéros tapés pour inviter une personne sans compte + graphe social, jamais le carnet d'adresses ; Product Interaction en
+  App Functionality + Analytics : la base note l'origine d'une inscription par un lien d'invitation). Tests :
   `test_store_sans_jeux_ni_musique.py`, `test_store_sans_partage_amis_avis.py`, `test_ios_v1_minimale.py`,
   `test_dossier_apple_v1.py`, `StoreLockTests`.
 - Binaire distribué (lot G, 23.12) : « Modifier avec l'IA » sous `#if BETA`. Une clé de `PartyNative` n'existe que là où
@@ -427,8 +429,18 @@ la barre web reste dans le DOM, sans place ni visibilité. Un nouvel onglet = un
   adresse `?tab=events` n'y garde que `WebModel.eventsParams` (tab, event, ticket, chat, activity, path) : tout nouveau
   paramètre d'une page de l'app doit y être ajouté. Un interrupteur de notification, un drapeau de /api/features ou un type
   de signalement d'une fonction absente prend la même garde que la fonction. Aucun mot d'alcool ni de jeu dans un texte
-  compilé (`WORDS` de test_ios_v1_minimale) ; la devinette du Pot commun n'emploie que des mots du serveur. Contrôle :
-  `strings` et `nm` sur le dSYM de l'archive.
+  compilé (`WORDS` de test_ios_v1_minimale), ni émoji de boisson (🍻 🍷 🍺 🥃 🍸 🍹 🥂 🍾 : `NewChatGroupView.emojis` en a 16
+  sous BETA, 14 sinon ; le serveur montre 🎉), ni « bêta » visible ; la devinette du Pot commun n'emploie que des mots du
+  serveur. Contrôle : `strings` et `nm` sur le dSYM de l'archive.
+- Tour 2 du contrôle de la 1.0 (23.12) : Réglages natifs sans « Amis » (referral_join, aussi dans `storeAppSkips` et
+  `STORE_HIDDEN_KINDS`) ni « Bêta-testeur » hors BETA ; Administration pour admin / groupAdmin seulement ; Pot commun sans
+  en-tête « Autres apps » (gardé sous BETA || E2E_HOOKS). En-tête de la liste : « + Proposer » en toutes lettres à toute
+  largeur dans l'app (mot des notes de revue ; revue possible sur iPad en mode compatible). CGU et politique lisibles sans
+  JavaScript (`<noscript>` posé par le serveur : `SUPPORT_EMAIL`, `<PARTY_PUBLIC_URL>/support`). Le job tvos de
+  ios-testflight.yml ne tourne qu'à la demande « test » : jamais d'Apple TV dans la fiche de la 1.0. Un retour arrière qui
+  resserre `content_reports_target_kind_check` refuse s'il reste un signalement du type retiré, jamais d'effacement.
+  Suppression du compte (politique, web = iPhone) : messages directs, de groupe et d'événement effacés (cascade +
+  `chat_files_of_account`) ; ce qui reste pour les autres y est listé.
 
 ## App App Store : jeux et page servie (contrôle Apple du 26.11)
 - Depuis la 1.0 (16.12) : aucun jeu dans l'app (`GAMES_IN_APP` false, 404) ; ce qui suit vaut pour le code dormant et le
