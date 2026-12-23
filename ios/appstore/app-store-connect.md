@@ -139,11 +139,14 @@ de ce qui est dans l'app (événements, invitations, billets, discussions, group
 
 ## 7. Captures
 
-Toutes à refaire avec le binaire de la 1.0 (liste et légendes : `docs/app-store/fiche-app-store.md`) : seulement des
+**Refaites le 23.12.2026 (lot F)** avec le code de la 1.0 : `ios/appstore/screenshots/` (6,9", 1320 × 2868) et
+`ios/appstore/screenshots-duo/` (iPhone Duo, écran extérieur, 1398 × 2034), 10 + 10, `01-evenements` à `10-pot-commun`
+(liste et légendes : `docs/app-store/fiche-app-store.md` ; méthode : `docs/app-store/visuels/README.md`). Seulement des
 écrans DEDANS, barre à 3 onglets (**Événements, Discussions, Réglages**), aucun onglet Jeux ni Musique, aucun Zicou,
-aucune boisson. **Vidéo d'aperçu** (6,9" et iPhone Duo) : à **supprimer** dans App Store Connect (elle montre l'onglet
-Musique). Le workflow `ios-screenshots.yml` compile en Debug AVEC la condition BETA : ne pas utiliser son artefact ;
-captures avec le binaire App Store sans BETA (`PARTY_SWIFT_CONDITIONS=`, `PARTY_BUNDLE_SUFFIX=`).
+aucune boisson. `tools/appstore_submit.py screens` les envoie (anciennes captures retirées d'abord, `03-jeux` et
+`09-meninges` comprises). **Vidéo d'aperçu** (6,9" et iPhone Duo) : à **supprimer** dans App Store Connect (elle montre
+l'onglet Musique ; `screens` retire aussi tous les aperçus). Le workflow `ios-screenshots.yml` compile en Debug AVEC la
+condition BETA : ne pas utiliser son artefact.
 
 ## 8. Apple TV
 

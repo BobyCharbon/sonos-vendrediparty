@@ -155,7 +155,10 @@ export function linkSpokenNames(links: SentLink[]): Map<string, string> {
 }
 
 export function inviteLinkUrl(token: string): string {
-  const origin = typeof location !== 'undefined' ? location.origin : 'https://party.bobycharbon.ch';
+  // EXPO_PUBLIC_QR_ORIGIN : seulement pour les visuels App Store (module construit en local, page servie par 127.0.0.1),
+  // comme le QR du billet (TicketCard) ; jamais définie pour le site ni l'app.
+  const origin = process.env.EXPO_PUBLIC_QR_ORIGIN
+    || (typeof location !== 'undefined' ? location.origin : 'https://party.bobycharbon.ch');
   return `${origin}/events/invite/${token}`;
 }
 

@@ -26,17 +26,17 @@ NAME = "Vendredi Party"
 TAGLINE = "Musique, jeux et soirées"
 
 # (fichier de sortie, capture brute, titre (« *mot* » = en couleur), sous-titre, couleur d'ambiance)
-SHOTS = [  # ordre d'affichage sur l'App Store (les 3 premières : résultats de recherche)
-    ("01-evenements", "brut-evenements", "Toute la soirée *sur ton téléphone*", "Tes événements, tes groupes et tes invitations", "#FF4F9A"),
-    ("02-fiche", "brut-fiche", "Une fiche claire, *tout est dedans*", "La date, le lieu, l’itinéraire et qui vient", "#B9A7FF"),
-    ("03-jeux", "brut-jeux", "Une salle de jeux *pour tout le groupe*", "Un code, tout le monde rejoint et on vote", "#FFB347"),
-    ("04-discussion-evenement", "brut-discussion-evenement", "Discute avec *ceux qui viennent*", "La discussion de la soirée, entre invités", "#6CC7FF"),
-    ("05-ia", "brut-ia", "Décris ta soirée, *l’IA prépare tout*", "Tu vérifies, tu invites et tu publies", "#B9A7FF"),
-    ("06-sondage", "brut-sondage-2", "Fixe la date *avec ta bande*", "Chacun vote : oui, si besoin ou non", "#5BE3A6"),
-    ("07-billet", "brut-billet", "Ton billet *dans ta poche*", "Ton code, scanné à l’entrée par l’organisateur", "#FF4F9A"),
-    ("08-discussions", "brut-discussions", "Groupes, messages *et soirées*", "Toutes tes conversations au même endroit", "#B9A7FF"),
-    ("09-meninges", "brut-meninges", "Méninges,<br>*ton jeu solo*", "Vitesse, mémoire, logique : 5 mini-jeux par jour", "#6CC7FF"),
-    ("10-pot-commun", "brut-pot", "Les comptes *sans prise de tête*", "Pot commun : qui a payé quoi, qui doit combien", "#FFB347"),
+SHOTS = [  # ordre d'affichage sur l'App Store (les 3 premières : résultats de recherche) ; version 1.0 : ni jeu ni musique
+    ("01-evenements", "brut-evenements", "Toutes tes soirées *au même endroit*", "Tes événements, tes groupes et tes invitations", "#FF4F9A"),
+    ("02-fiche", "brut-fiche", "Réponds *en un geste*", "La date, le lieu, ton agenda et ta réponse", "#B9A7FF"),
+    ("03-ia", "brut-ia", "Décris ta soirée, *l’IA prépare tout*", "Tu vérifies, tu invites et tu publies", "#6CC7FF"),
+    ("04-inviter", "brut-inviter-qr", "Invite avec *un simple lien*", "Un lien ou un code à scanner\u00a0: on répond sans l’app", "#FFB347"),
+    ("05-sondage", "brut-sondage-2", "Trouvez la date *ensemble*", "Chacun vote\u00a0: oui, si besoin ou non", "#5BE3A6"),
+    ("06-billet", "brut-billet", "Ton billet *dans ta poche*", "Ton code, scanné à l’entrée par l’organisateur", "#FF4F9A"),
+    ("07-discussion-evenement", "brut-discussion-evenement", "Toute la soirée *se prépare ici*", "La discussion de l’événement, entre ceux qui viennent", "#6CC7FF"),
+    ("08-discussion-groupe", "brut-conversation", "Discute avec *tes groupes*", "Tes groupes et tes messages privés au même endroit", "#B9A7FF"),
+    ("09-groupe", "brut-groupe", "Tes groupes, *leurs événements*", "Une page par groupe, ses prochains événements", "#5BE3A6"),
+    ("10-pot-commun", "brut-pot-soldes", "Qui a payé quoi, *sans calcul*", "Pot commun\u00a0: les soldes et qui rembourse qui", "#FFB347"),
 ]
 
 

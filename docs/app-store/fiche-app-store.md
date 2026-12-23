@@ -84,30 +84,34 @@ fête,soirée,événement,invitation,sondage,anniversaire,covoiturage,billet,gro
 
 Version 1.0.0 = **première version** : Apple n'affiche pas ce champ (et `tools/appstore_submit.py` ne l'envoie pas).
 
-## Captures d'écran à refaire (version 1.0)
+## Captures d'écran (version 1.0, refaites le 23.12.2026, lot F)
 
-**Toutes les captures en place sont à refaire** (un autre lot les prendra) : celles du 28.11 (`ios/appstore/screenshots/`,
-`screenshots-duo/`, `docs/app-store/visuels/captures-6.9/` et `captures-duo/`) montrent la barre à 4 onglets avec **Jeux**,
-et deux d'entre elles sont des écrans de jeux (`03-jeux.png`, `09-meninges.png`). iPhone seulement
-(`TARGETED_DEVICE_FAMILY: 1`) : **6,9 pouces (1320 × 2868)** et iPhone Duo, de 3 à 10 captures, avec le binaire de la 1.0
-(sans BETA), sur des **données fictives** (aucun vrai nom, numéro ou visage). Seulement des écrans DEDANS : barre à
-**3 onglets** (Événements, Discussions, Réglages), **aucun onglet Jeux ni Musique**, aucun Zicou, aucune boisson ni bar
-(règle 2.3.8 : captures pour tous les publics même pour une app 18+). Envoi : `tools/appstore_submit.py screens`.
+Faites avec le code de la 1.0 (develop `ce8e1582`) dans le simulateur, configuration Release, serveur local aux drapeaux de
+la prod, sur des **données fictives** (aucun vrai nom, numéro ou visage ; base de TEST, effacées après la passe). iPhone
+seulement (`TARGETED_DEVICE_FAMILY: 1`) : **6,9 pouces (1320 × 2868)**, `ios/appstore/screenshots/`, et **iPhone Duo**,
+écran extérieur (1398 × 2034), `ios/appstore/screenshots-duo/` : 10 + 10, dans cet ordre, PNG sans transparence.
+Seulement des écrans DEDANS : barre à **3 onglets** (Événements, Discussions, Réglages), **aucun onglet Jeux ni Musique**,
+aucun Zicou, aucune boisson ni bar (règle 2.3.8 : captures pour tous les publics même pour une app 18+), aucune marque
+d'un tiers, aucune autre plateforme. Méthode et contrôles : `docs/app-store/visuels/README.md`. Envoi :
+`tools/appstore_submit.py screens` (anciennes captures retirées d'abord).
 
-| # | Écran | Comment l'obtenir | Légende (sur la capture) |
+| # | Fichier | Écran | Légende (sur la capture) |
 |---|---|---|---|
-| 1 | Événements, liste « À venir » | Onglet Événements, 3-4 événements fictifs | Toutes vos soirées au même endroit |
-| 2 | Fiche d'un événement (date, lieu, Présent / Peut-être / Absent, « Ajouter à mon agenda ») | Toucher un événement fictif | Réponds en un geste |
-| 3 | « Créer avec l'IA », étape 1 (description tapée) | Événements › ✨ Avec l'IA | Décris ta soirée, l'IA prépare tout |
-| 4 | Feuille « Inviter » (Une personne / Plusieurs, lien) | Carte Invités › + Inviter | Invite avec un simple lien |
-| 5 | Sondage de dates (Oui / Si besoin / Non) | Pastille Sondages › un sondage fictif | Trouvez la date ensemble |
-| 6 | Ton billet (QR + badge « Ajouter à l'app Cartes Apple ») | Événement à billets, billet remis (« Remettre à tous les présents ») | Ton billet dans Cartes |
-| 7 | Discussion de l'événement (messages fictifs) | Fiche › 💬 Discussion | Toute la soirée se prépare ici |
-| 8 | Discussions : une conversation de groupe fictive | Onglet Discussions | Discute avec tes groupes |
-| 9 | Page d'un groupe (couverture, prochains événements, « Inviter ») | Réglages › Groupes › un groupe | Tes groupes, leurs événements |
-| 10 | Pot commun (dépenses fictives, onglet Soldes, « Rembourser ») | Réglages › Pot commun | Qui a payé quoi, sans calcul |
+| 1 | `01-evenements.png` | Événements : bulles des groupes, bandeau « Nouveau sondage », « Tu y vas » | Toutes tes soirées au même endroit |
+| 2 | `02-fiche.png` | Fiche d'un événement : date, lieu, « À propos », « Dans ton agenda », « Ta réponse » (Présent / Peut-être / Absent) | Réponds en un geste |
+| 3 | `03-ia.png` | « Créer avec l'IA », étape 1 « La soirée » (description tapée, fiche préparée) | Décris ta soirée, l'IA prépare tout |
+| 4 | `04-inviter.png` | Feuille « Inviter », QR code du lien « Plusieurs » (« Montre ce code ») | Invite avec un simple lien |
+| 5 | `05-sondage.png` | Sondage de dates (Oui / Si besoin / Non, « En tête ») | Trouvez la date ensemble |
+| 6 | `06-billet.png` | Ton billet (QR et code à donner sans scanner) | Ton billet dans ta poche |
+| 7 | `07-discussion-evenement.png` | Discussion de l'événement (annonce épinglée) | Toute la soirée se prépare ici |
+| 8 | `08-discussion-groupe.png` | Conversation du groupe « Les Lucioles » | Discute avec tes groupes |
+| 9 | `09-groupe.png` | Page d'un groupe (couverture, « Inviter », prochains événements, membres) | Tes groupes, leurs événements |
+| 10 | `10-pot-commun.png` | Pot commun, onglet Soldes : « Pour tout régler », « Rembourser » | Qui a payé quoi, sans calcul |
 
-Remplacées : `03-jeux.png` et `09-meninges.png` (écrans de jeux, ex-`09-musique.png` avant le 28.11) ne doivent plus être
-envoyées. **Aperçu vidéo : aucun** ; l'ancien (`docs/app-store/visuels/apercu/`, onglet Musique) est à **supprimer** dans
-App Store Connect (6,9 pouces et Duo). Icône 1024 × 1024 sans transparence : en place
+Écarts avec la liste du lot E : 06 n'a pas le badge « Ajouter à l'app Cartes Apple » (il n'apparaît qu'avec les
+certificats Wallet du serveur de prod, absents du serveur local) : légende « Ton billet dans ta poche », jamais « dans
+Cartes » ; 04 montre le QR code du lien (la feuille elle-même affiche « WhatsApp », marque d'un tiers, et l'adresse
+complète du lien). Remplacées : `03-jeux.png` et `09-meninges.png` (écrans de jeux), retirées du dépôt.
+**Aperçu vidéo : aucun** ; l'ancien (onglet Musique) est à **supprimer** dans App Store Connect (6,9 pouces et Duo ;
+`tools/appstore_submit.py screens` retire aussi tous les aperçus). Icône 1024 × 1024 sans transparence : en place
 (`ios/Party/Assets.xcassets/AppIcon.appiconset/icon-1024.png`) ; ne jamais la changer.

@@ -22,7 +22,7 @@ COVERS = {
     "raclette": ("radial-gradient(90% 80% at 40% 30%, #FFC977 0%, #FF7A59 40%, #3B1A12 100%)", "🧀", ["🥔", "🔥", "🥔", "🫕", "✨"]),
     "karaoke": ("radial-gradient(80% 70% at 60% 30%, #6CC7FF 0%, #3D3DBF 45%, #0B0817 100%)", "🎤", ["🎶", "✨", "🎵", "🎶", "⭐"]),
     "chalet": ("linear-gradient(180deg, #8FD6FF 0%, #3D8BFF 45%, #1B1650 100%)", "🏔️", ["❄️", "🎿", "❄️", "☃️", "❄️"]),
-    "jeux": ("radial-gradient(80% 70% at 40% 30%, #7CEDBB 0%, #22B07D 40%, #0F2A22 100%)", "🎲", ["♟️", "🃏", "🧩", "🎯", "✨"]),
+    "crepes": ("radial-gradient(80% 70% at 40% 30%, #FFE27A 0%, #FFB347 40%, #3B1A12 100%)", "🥞", ["🍓", "🍫", "🍯", "🍋", "✨"]),
     "coloc": ("radial-gradient(90% 80% at 40% 25%, #7CEDBB 0%, #22B07D 45%, #0F2A22 100%)", "🛋️", ["🪴", "🍕", "🎮", "🪴", "💡"]),
     "pique-nique": ("radial-gradient(90% 80% at 50% 20%, #FFEA9C 0%, #FFB347 40%, #2E6B3A 100%)", "🧺", ["🌳", "🍉", "☀️", "🥗", "🌼"]),
 }

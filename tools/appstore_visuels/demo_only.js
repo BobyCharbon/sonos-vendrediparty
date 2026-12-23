@@ -5,7 +5,7 @@
 // Pastilles (onglet Événements, « Sondages ») et bandeau des sondages : jamais touchés, ils viennent des données.
 // Injecté par PARTY_DEBUG_JS (build de recette E2E_HOOKS seulement), jamais dans l'app de l'App Store.
 (function () {
-  var keep = ['Anniversaire de Zoé', 'Raclette chez Inès', 'Soirée jeux de société', 'Karaoké de décembre', 'Week-end au chalet'];
+  var keep = ['Anniversaire de Zoé', 'Raclette chez Inès', 'Soirée crêpes de la Chandeleur', 'Karaoké de janvier', 'Week-end au chalet'];
   var card = /, (date à définir|aujourd|demain|hier|lun|mar|mer|jeu|ven|sam|dim|\d)/i;
   function clean(doc) {
     var path = doc.location.pathname.replace(/\/+$/, '');

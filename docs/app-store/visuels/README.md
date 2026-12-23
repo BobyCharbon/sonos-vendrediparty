@@ -1,58 +1,50 @@
 # Visuels App Store de Vendredi Party
 
 Tout ce qu'il faut pour la page produit de l'App Store et le partage, au même endroit. Les captures sont de vraies
-captures de l'app App Store (la BETA en est la copie exacte ; simulateur, configuration Release, mêmes réglages que la
-production : `/api/features` de la prod lu le 28.11.2026, `bar: false` pour l'app App Store), posées dans un fond aux
-couleurs de Party avec un titre. Données de démonstration inventées (aucune vraie personne, aucun visage), base de TEST
-seulement. Refaites dans la nuit du 28 au 29.11.2026 (passes le 29.11 entre 0 h et 1 h) sur develop 90725201, après la relecture indépendante du 28.11 (11 captures à refaire sur 20) : quatre onglets (Jeux, Événements,
-Discussions, Réglages), jamais l'onglet Musique (il n'existe qu'après un code de soirée à 6 chiffres).
+captures de l'app App Store de la **version 1.0** (manifeste `docs/app-store/manifeste-v1.md` ; la BETA en est la copie
+exacte), posées dans un fond aux couleurs de Party avec un titre. **Refaites le 23.12.2026 (lot F)** sur develop
+`ce8e1582` (code de la 1.0 du lot G) : simulateur, configuration Release, serveur local branché sur la base de TEST avec
+les drapeaux de la prod (`/api/features` de la prod lu le 23.12 : `compagnon`, `patates`, `agenda`, `pronos` éteints,
+`discussions` et `invites_v2` allumés, `bar: false` pour l'app App Store ; plus `SOUVENIRS_ENABLED=0`, `COVERS_ENABLED=0`
+et les portes de la 1.0 : `games` / `music` false pour l'app). Simulateurs « iPhone 18 Pro Max » (6,9") et « iPhone Duo »
+(écran extérieur), iOS 27.2, en français, barre d'état 9:41. Données de démonstration inventées (aucune vraie personne,
+aucun visage), base de TEST seulement, effacées après la passe (`demo_data.py clean` : zéro partout).
 
-Jamais à l'écran : onglet Musique, bar, boisson, emoji 🍻🍺🥃🍸🍹🍷, jeu caché de l'app (`HIDDEN_GAMES` d'app/store_app.py :
-Casino, Blackjack, Beer pong, Biskit, Purify, Pyramide, Je n'ai jamais, Qui de nous ?, Roulette, Tu me connais ?, Le Masque),
-Zicou, Agenda, Pronos, confettis, Souvenirs, couverture IA, « ✨ IA » de la fiche, prénom tapé librement dans un jeu
-(captures du 28.11 : prénoms de la liste `PLAYER_NAMES`, abandonnée le 30.11 : les invités tapent leur prénom ;
- captures des jeux 03 et 09 À REFAIRE sur le nouveau build), prix de l'app, logo Apple. Icône de l'app reprise telle quelle (`ios/Party/Assets.xcassets/AppIcon.appiconset/icon-1024.png`).
+Barre d'onglets à **3 onglets** (Événements, Discussions, Réglages) sur chaque capture où elle est à l'écran : le test
+(`VisuelsAppStoreUITests`) échoue sinon, et sur tout onglet Jeux ou Musique. Jamais à l'écran : jeu, salle de jeux,
+Méninges, Musique, extension Partager, « Mes amis », « Ton avis », Zicou, Agenda, Pronos, confettis, Souvenirs, éditeur de
+couverture, « Modifier avec l'IA », bar, boisson, emoji 🍻🍺🥃🍸🍹🍷, autre plateforme mobile, marque d'un tiers (le test
+échoue sur Google / Outlook sur la fiche), adresse technique (127.0.0.1), prix de l'app, logo Apple. Icône de l'app
+reprise telle quelle (`ios/Party/Assets.xcassets/AppIcon.appiconset/icon-1024.png`).
 
-Repris le 29.11 (relecture du 28.11) :
-- données : karaoké de « Créer avec l'IA » le samedi 9 janvier (plus le 12.12 de la soirée de Zoé), sans « 20 places »
-  inventé, « 20 h » insécable ; sondage aux 5 mêmes votants par date, le 23 janv. nettement en tête (4 oui · 1 si besoin ·
-  0 non) ; pot commun « Week-end à Zinal » (21.11, passé), plus « Week-end au chalet » ; 2 messages de plus dans la soirée
-  disco pour le 6,9" seulement (`chat-plus`, après la passe du Duo, dont le fil était déjà plein) ;
-- défilements (VisuelsAppStoreUITests, glissés tenus jusqu'à 2 pt près) : Duo 01 (« Avec l'IA » sorti par le haut, 2e carte
-  entière, « À venir » caché), Duo 02 (date, lieu, adresse, « Itinéraire » entiers, bas avant « À propos »), Duo 09
-  (L'Échauffement entier en haut, 5 jeux et « Commencer »), 6,9" 09 (remonté jusqu'aux tuiles « Vitesse » entières, « Tous
-  les jeux » au-dessus de l'indicateur ; la jauge passe sous la barre d'état, entre l'heure et les icônes) ;
-- titre de 09 sur 2 lignes (`<br>` dans `SHOTS`) : même mise en page que les 9 autres ;
-- QR : la passe sert l'adresse publique de la prod (`PARTY_PUBLIC_URL` pour la salle de jeux, `EXPO_PUBLIC_QR_ORIGIN` du module
-  pour le billet). Décodés (CoreImage, brut ET maquettes) : 03 `https://party.bobycharbon.ch/?game=4398` (Duo : 2235),
-  07 `https://party.bobycharbon.ch/?tab=events&event=…&ticket=…` (jeton d'un billet de démonstration, effacé avec les données).
-Contrôle du 29.11 : les 20 écrans bruts relus (moitié de la taille, puis bords haut et bas recadrés à 100 %) ; tailles, RVB
-sans alpha (`sips`) et copies identiques à l'octet vérifiées par script ; arbres d'accessibilité (`.txt`) fouillés (Musique,
-boissons, jeux cachés, Zicou, Agenda, Pronos, Souvenirs, autres plateformes, 127.0.0.1) : seuls des faux positifs connus
-(« scroll bar », « Tab Bar », « Ajouter à mon agenda », libellé « … Google Maps » de l'icône de carte de 05, et, sous
-l'écran natif du Pot commun, la page Réglages cachée avec son lien d'invitation en 127.0.0.1, jamais à l'écran).
-Pastilles : celles des DONNÉES (`demo_data.py quiet`, qui rejoue aussi l'état « lu » de Léa), « 2 » et « 2 » sur chaque
-capture. Une passe la nuit date les messages d'« aujourd'hui » après l'heure réelle : ouvrir la discussion de la soirée la
-marquait lue à 0 h et ses 4 messages de 8 h redevenaient non lus (pastille 6) ; la discussion de l'événement est donc la
-DERNIÈRE étape de la passe, et `quiet` remet l'état « lu » avant chaque passe. Billet : même code (BGH ZHH) sur les
-deux appareils (une seule base de données pour les deux passes). Passes d'un seul tenant, sauf 10 du Duo (refaite seule
-après la remise des 3 dépenses sur un même jour : sur deux jours, « Courses » passait sous « Ajouter une dépense »).
-Référence sans `E2E_HOOKS` : PAS refaite le 29.11. L'app elle-même n'a pas changé depuis la référence du 28.11 (même code
-iOS ; seuls le test, les données, le module construit pour la passe et les maquettes ont changé), et cette référence avait
-montré des écrans identiques au pixel, sauf le code et le QR de la salle de jeux (03) et le bas de la liste 6,9" 01 (carte
-« Absent » d'une autre recette, que `demo_only.js` cache) ; 05 n'en a pas (fiche figée par les hooks). Méthode, pour la
-refaire : `xcodebuild build … PARTY_SWIFT_CONDITIONS=` dans un autre dossier de build, `build-for-testing` avec `E2E_HOOKS`,
-dans le `.xctestrun` produit `UITargetAppPath` remplacé par l'app sans hooks, puis `xcodebuild test-without-building
--xctestrun … -only-testing:PartyUITests/VisuelsAppStoreUITests/testCaptures` (sans `ia`, `TEST_RUNNER_VISUELS_JS` vide).
-Restent : bas d'écran où le contenu continue sous la barre ou l'indicateur sans trancher de texte (6,9" 01 « On attend ta
-réponse », 03 tuiles « Nouveau », 06 champ « Proposer une date » sous la barre d'onglets, 09 bas des tuiles « Vitesse » ;
-Duo 03 tuiles « Jeux 3D », 09 haut d'une 3e rangée de tuiles), « Ajouter à mon agenda » au-dessus du sondage sur le Duo
-(calendrier abonné, pas l'app Agenda), dates relatives (« Dans 5 jours ») qui vieilliront.
+Contrôle du 23.12 : les 20 captures brutes relues une à une (pleine taille, bords haut et bas recadrés quand il le
+fallait), puis les 20 maquettes ; tailles et RVB sans alpha (`sips`, `tests/test_appstore_submit.py`) ; arbres
+d'accessibilité (`.txt`) passés au filtre de boisson de l'app App Store (`DRINK_RE`) et à une liste de mots (jeux,
+Musique, Zicou, Agenda, Pronos, Souvenirs, Android, 127.0.0.1…) : aucun mot de boisson ni de jeu ; seuls restent « Ajouter
+à mon agenda » / « Dans ton agenda » (calendrier abonné, dans l'app) et, sous les écrans natifs du Pot commun et du groupe,
+la page Réglages cachée avec son lien d'invitation en 127.0.0.1, jamais à l'écran ; QR décodés (CoreImage) : 04
+`https://party.bobycharbon.ch/events/invite/…` et 06 `https://party.bobycharbon.ch/?tab=events&event=…&ticket=…` (jetons de
+démonstration, effacés avec les données). La passe sert l'adresse publique de la prod dans les liens et les QR
+(`EXPO_PUBLIC_QR_ORIGIN` du module construit pour la passe : billet ET lien d'invitation), jamais 127.0.0.1.
+Restent, assumés : bas d'écran où le contenu continue sous la barre d'onglets (01 « On attend ta réponse », 05 haut du
+bouton sous « Proposer une date », 10 la 3e ligne « Pour tout régler » sous le bouton flottant « Ajouter une dépense ») ;
+04 : la feuille « Inviter » reste visible, assombrie, derrière le QR (ses boutons de partage, « WhatsApp » compris, à peine
+lisibles) ; dates relatives (« Dans 3 semaines ») qui vieilliront. Duo (écran court) : 01 la 2e carte continue sous le bas
+de l'écran (titre entier), 02 commence au lieu (la date est au-dessus), 03 l'adresse trouvée passe sous le champ « Une
+correction ? », 05 la 3e date finit au bas de l'écran, 10 commence à « Dépenses | Soldes » (le total est au-dessus) ;
+08 a un dernier message de plus (`demo_data.py duo-plus`, seulement pendant l'étape `chat` du Duo) : sans lui, la bulle du
+haut était coupée par la barre de la conversation.
 
-Piège : après l'export du module contre la base de TEST (étape 1), `npm run build` sans `--clear` dans `web/events`
-reprend le cache de Metro et donne un `web/events/dist` branché sur la base de TEST : tous les tests navigateur (qui
-simulent la base de production) échouent. Refaire `npx expo export --platform web --output-dir dist --clear` puis
-`node scripts/postbuild.mjs`.
+Le build de la passe est un build de recette `E2E_HOOKS` (Release) : seuls `demo_only.js` (liste des événements) et la
+fiche figée de « Créer avec l'IA » passent par les hooks ; `AppConfig.storeLocked` y est faux, mais le serveur aux drapeaux
+de la prod ferme les mêmes portes, et le test compte les onglets. Passe de référence avec le binaire de l'App Store (sans
+hooks) : voir plus bas.
+
+Piège : le module Événements construit contre la base de TEST se fait dans `web/events/dist` (le post-traitement
+`scripts/postbuild.mjs` y lit son `index.html`) avec `--clear` ET `TMPDIR` à soi : le cache de Metro est partagé
+(`os.tmpdir()`), un `npm run build` d'une autre session sans `--clear` reprendrait le module branché sur la base de TEST.
+Après la passe : refaire `npx expo export --platform web --output-dir dist --clear` puis `node scripts/postbuild.mjs`
+avant tout test navigateur (ils simulent la base de production).
 
 ## Où les mettre dans App Store Connect
 
@@ -60,22 +52,22 @@ App Store Connect › Vendredi Party › version iOS › **Français** › *Aper
 
 ### `captures-6.9/` : iPhone 6,9 pouces (obligatoire), 1320 × 2868, PNG sans transparence
 
-Envoyés par `tools/appstore_submit.py screens` (ou glissés à la main) dans cet ordre (le maximum d'Apple ; les 3 premières s'affichent dans les résultats de recherche).
-Copie identique dans `ios/appstore/screenshots/`, que `tools/appstore_submit.py screens <clé> <version>` envoie dans
-l'ordre des noms.
+Envoyés par `tools/appstore_submit.py screens` (ou glissés à la main) dans cet ordre (le maximum d'Apple ; les 3 premières
+s'affichent dans les résultats de recherche). Copie identique dans `ios/appstore/screenshots/`, que
+`tools/appstore_submit.py screens <clé> <version>` envoie dans l'ordre des noms (anciennes captures retirées d'abord).
 
 | Fichier | Titre | Sous-titre | Écran montré |
 |---|---|---|---|
-| `01-evenements.png` | Toute la soirée sur ton téléphone | Tes événements, tes groupes et tes invitations | Événements : 4 bulles entières (Crée ton groupe, Membres Vendredi Party, Les Lucioles, Tout voir), bandeau « Nouveau sondage », « Tu y vas » ; pastille 2 venue des données |
-| `02-fiche.png` | Une fiche claire, tout est dedans | La date, le lieu, l’itinéraire et qui vient | Fiche d'une soirée avec couverture, 10 présents · 2 peut-être |
-| `03-jeux.png` | Une salle de jeux pour tout le groupe | Un code, tout le monde rejoint et on vote | Salle de jeux : code, QR, joueurs aux prénoms de la liste de l'app (Léa, Hugo, Inès, Tom, Zoé, Nathan, Chloé), « Le plus voté : Quiz » ; seuls les jeux de l'app |
-| `04-discussion-evenement.png` | Discute avec ceux qui viennent | La discussion de la soirée, entre invités | Discussion native de l'événement (annonce épinglée) : fil plein sous le bandeau, aucune bulle coupée (6,9" : 2 messages de plus, `chat-plus`) |
-| `05-ia.png` | Décris ta soirée, l’IA prépare tout | Tu vérifies, tu invites et tu publies | « Créer avec l'IA », étape 1 « La soirée » : karaoké chez Léa le samedi 9 janvier à 20 h, places illimitées |
-| `06-sondage.png` | Fixe la date avec ta bande | Chacun vote : oui, si besoin ou non | Sondage de dates d'un week-end (carte « Quelle date ? » posée sous la barre du haut) : 5 votants par date, le 23 janv. en tête |
-| `07-billet.png` | Ton billet dans ta poche | Ton code, scanné à l’entrée par l’organisateur | Billet QR d'un événement à billets |
-| `08-discussions.png` | Groupes, messages et soirées | Toutes tes conversations au même endroit | Discussions (Néon) : « Archivées 1 » (Vendredi Party, archivée par Léa), Les Lucioles (photo), 2 messages privés, 2 événements ; aucune ligne sous « Nouveau message » (Duo : liste remontée juste assez, bouton rond) ; uniquement des conversations de démonstration (le test échoue sinon) |
-| `09-meninges.png` | Méninges, ton jeu solo | Vitesse, mémoire, logique : 5 mini-jeux par jour | Méninges (Jeux › Jeux solo) après une semaine de jeu de Léa : 860 °M, 7 jours d'affilée, six domaines, conseil (Vitesse / Flexibilité), L'Échauffement du jour, premières tuiles (Duo : L'Échauffement et les tuiles) |
-| `10-pot-commun.png` | Les comptes sans prise de tête | Pot commun : qui a payé quoi, qui doit combien | Pot commun « Week-end à Zinal » (passé : 3 dépenses du 21.11) |
+| `01-evenements.png` | Toutes tes soirées au même endroit | Tes événements, tes groupes et tes invitations | Événements : bulles (Crée ton groupe, Membres Vendredi Party, Les Lucioles, Tout voir), bandeau « Nouveau sondage : Week-end au chalet », « Tu y vas » (Raclette chez Inès, Anniversaire de Zoé), « À venir » ; pastilles 2 et 2 venues des données |
+| `02-fiche.png` | Réponds en un geste | La date, le lieu, ton agenda et ta réponse | Fiche de l'anniversaire de Zoé : date, lieu et « Itinéraire », « À propos », « ✓ Dans ton agenda », « Ta réponse » (Présent / Peut-être / Absent) |
+| `03-ia.png` | Décris ta soirée, l’IA prépare tout | Tu vérifies, tu invites et tu publies | « Créer avec l'IA », étape 1 « La soirée » : karaoké chez Léa le samedi 9 janvier à 20 h, adresse trouvée dans Plans à confirmer, places illimitées |
+| `04-inviter.png` | Invite avec un simple lien | Un lien ou un code à scanner : on répond sans l’app | Feuille « Inviter » du karaoké (Léa co-organise), « Montre ce code » : QR du lien « Pour plusieurs · sans limite » |
+| `05-sondage.png` | Trouvez la date ensemble | Chacun vote : oui, si besoin ou non | Sondage du week-end au chalet (carte « Quelle date ? » sous la barre du haut) : 5 votants par date, le 13 févr. « En tête » |
+| `06-billet.png` | Ton billet dans ta poche | Ton code, scanné à l’entrée par l’organisateur | Billet QR de la raclette (code à donner sans scanner) ; pas de badge Cartes : il n'apparaît qu'avec les certificats Wallet du serveur de prod |
+| `07-discussion-evenement.png` | Toute la soirée se prépare ici | La discussion de l’événement, entre ceux qui viennent | Discussion native de l'anniversaire (annonce épinglée, « Hier ») ; 6,9" : 2 messages de plus (`chat-plus`) |
+| `08-discussion-groupe.png` | Discute avec tes groupes | Tes groupes et tes messages privés au même endroit | Conversation du groupe « Les Lucioles » |
+| `09-groupe.png` | Tes groupes, leurs événements | Une page par groupe, ses prochains événements | Page des Lucioles : couverture, « Créer un événement pour le groupe », « Inviter », « Discussion », prochains événements, membres |
+| `10-pot-commun.png` | Qui a payé quoi, sans calcul | Pot commun : les soldes et qui rembourse qui | Pot commun « Week-end à Zinal » (passé), onglet Soldes : « Tu dois CHF 180.00 », « Pour tout régler », « Rembourser » |
 
 ### `captures-duo/` : iPhone Duo, écran extérieur, 1398 × 2034, PNG sans transparence
 
@@ -83,29 +75,37 @@ Facultatif aujourd'hui (Apple : « Starting in April 2027, screenshots will be r
 or later »). Mêmes 10 visuels, mêmes titres, dans le même ordre, faits sur le simulateur « iPhone Duo » (écran extérieur :
 la barre d'onglets du système y est verticale, à droite). Copie dans `ios/appstore/screenshots-duo/`, que
 `tools/appstore_submit.py screens` envoie aussi (jeu `APP_IPHONE_DUO`, anciennes captures retirées d'abord).
-Le grand titre « Événements » tient sur une ligne (vérifié en pleine résolution le 28.11). Sur cet écran court, la salle
-de jeux est montrée à partir du code (jamais un titre de section coupé en bas).
 
 ### Aperçu vidéo : aucun
 
-L'ancien tour de l'app (25.11) montrait l'onglet Musique : il est retiré du dépôt et `tools/appstore_submit.py screens`
-retire tous les aperçus vidéo de la fiche fr-FR (`appPreviews`, chaque `previewType`). `apercu.sh` reste pour en refaire
-un plus tard (886 × 1920, 15 à 30 s, sans onglet Musique).
+L'ancien tour de l'app (25.11) montrait l'onglet Musique : il est retiré du dépôt et **à supprimer dans App Store Connect**
+(6,9" et Duo) ; `tools/appstore_submit.py screens` retire aussi tous les aperçus vidéo de la fiche fr-FR (`appPreviews`,
+chaque `previewType`). `apercu.sh` reste pour en refaire un plus tard (886 × 1920, 15 à 30 s, 3 onglets).
 
-### `bannieres/` : en-têtes et partage (hors App Store Connect)
+### `bannieres/` et `app-store-connect/` : hors captures
 
-| Fichier | Taille | Usage |
-|---|---|---|
-| `en-tete-1920x1080.png` | 1920 × 1080 | En-tête promotionnel (site, présentation, réseaux) |
-| `partage-1200x630.png` | 1200 × 630 | Image Open Graph du partage d'un lien (`og:image`) |
-| `carre-1080x1080.png` | 1080 × 1080 | Publication carrée (Instagram, WhatsApp) |
-
-Nom « Vendredi Party », sous-titre « Musique, jeux et soirées » (le sous-titre de la fiche App Store reste
-« Événements, soirées et jeux », voir `docs/app-store/fiche-app-store.md`).
+`bannieres/` (en-tête 1920 × 1080, partage Open Graph 1200 × 630, carré 1080 × 1080) sert au site, qui garde tout : nom
+« Vendredi Party », sous-titre « Musique, jeux et soirées », pastilles Soirées / Jeux / Musique (`maquettes.py` les
+redessine à l'identique à chaque lancement ; jamais envoyées à Apple). `app-store-connect/` (en-tête 3840 × 1646, recherche 3840 × 2560 et leurs
+sources) montre encore « Événements, jeux, musique » et un écran de jeux : **à ne pas utiliser pour la 1.0** (aucun outil
+ne les envoie ; à refaire si l'App Store les demande).
 
 ### `brut/` : captures brutes du simulateur (sans titre ni fond)
 
-Les captures d'origine, 1320 × 2868 (et `brut/duo/` pour l'iPhone Duo), au cas où l'on voudrait refaire une maquette.
+Les 10 captures d'origine de chaque jeu, 1320 × 2868 (et `brut/duo/` pour l'iPhone Duo), au cas où l'on voudrait refaire
+une maquette.
+
+## Passe de référence avec le binaire de l'App Store (23.12)
+
+Faite en 6,9" avec l'app compilée SANS `E2E_HOOKS` (`PARTY_SWIFT_CONDITIONS=` : `AppConfig.storeLocked` vrai, comme le
+binaire envoyé à Apple ; seul écart, `PARTY_BASE_URL` local), pilotée par le même test : copie du `.xctestrun` dont
+`UITargetAppPath` vise cette app, `TEST_RUNNER_VISUELS_JS` vide, sans l'étape `ia` (fiche figée par les hooks), puis
+`xcodebuild test-without-building -xctestrun <copie> -only-testing:PartyUITests/VisuelsAppStoreUITests/testCaptures`.
+Résultat : barre à 3 onglets vérifiée par le test sur chaque capture, aucun onglet Jeux ni Musique ; liste (01), fiche
+(02), QR de l'invitation (04), page du groupe (09) et Soldes (10) identiques à la passe, aux pastilles près (la conversation
+des Lucioles venait d'être ouverte par la passe du Duo) ; sans `demo_only.js`, le haut de la liste est le même (les sorties
+des autres recettes sont plus bas). Seul écart à l'œil : le binaire de l'App Store montre l'indicateur d'accueil (trait du
+bas), absent des captures de la passe.
 
 ## Tailles exigées par Apple (vérifiées le 19.11.2026)
 
@@ -132,47 +132,48 @@ Tout est dans `tools/appstore_visuels/` :
 | Fichier | Rôle |
 |---|---|
 | `demo_assets.py` | Dessine les images de démonstration (photo de profil de Léa, couvertures d'événements, photo de groupe) : emoji sur dégradés, aucune photo de banque d'images. |
-| `demo_data.py` | Crée (`create`) puis efface (`clean`) les données de démonstration sur la base de **TEST** (jamais la prod) : 12 personnes inventées, 5 événements, 4 groupes (Léa n'est que dans Les Lucioles, qu'elle a créé, avec sa photo), 2 messages privés, groupe Vendredi Party archivé par Léa, discussions de 2 événements, billet, pot commun « Week-end à Zinal » (3 dépenses des 21-22.11 : un week-end passé, jamais le week-end au chalet dont la date se vote), sondage du chalet (les 5 mêmes votants à chaque date, le 23 janv. nettement en tête), une semaine de Méninges de Léa (21 parties envoyées par le serveur local `/api/brain/result`, puis redatées aux 7 jours avant la passe pour la série ; Vitesse en force, Flexibilité à travailler), messages d'« aujourd'hui » datés du jour de la passe (`VISUELS_DAY=AAAA-MM-JJ` pour le fixer : `create` et les captures le même jour), `chat-plus` / `chat-moins` (2 messages de plus dans la soirée disco, pour le 6,9"), calendrier « Vendredi Party » de Léa déjà lu une fois (la fiche ne propose donc pas « Autre agenda : Google, Outlook… »). `quiet` (aussi lancé par `create`, à relancer avant chaque passe : la base est partagée) rend les pastilles justes par les données : Léa répond « Pas présent » aux événements à venir des autres recettes (sondages : « Non » à chaque date ; jamais un événement public « à boisson » que l'app App Store cache, sa réponse le ferait apparaître), ses notifications hors démo sont marquées lues ; « ne vient pas » ne prévient jamais l'organisateur (`flush_rsvp_digests` ne garde que oui / peut-être ; par l'API SQL, `auth.uid()` est nul et `notify_rsvp` n'écrit rien) ; il vérifie que seuls la soirée jeux et le sondage du chalet attendent Léa (pastille 2). `clean` vérifie qu'il ne reste rien (comptes, événements, groupes, pots, fichiers, réponses, votes et notifications de Léa). Une seule transaction qui efface les notifications qu'elle crée : aucun vrai membre de la base de test n'est prévenu. |
-| `demo_only.js` | Injecté par `PARTY_DEBUG_JS` (build de recette `E2E_HOOKS` seulement, jamais l'App Store) : sur la liste des événements, cache les cartes qui ne sont pas de la démonstration. Seul masquage restant, indispensable : la base de TEST est partagée et une sortie où Léa a répondu « Pas présent » reste dans « À venir » ; aucune donnée de Léa ne la retire sans toucher aux événements des autres. Pastilles (onglet Événements, « Sondages »), bandeau des sondages, bulles, fiche, salle de jeux : jamais touchés. 05 dépend aussi des hooks (fiche « Créer avec l'IA » figée par `ia_draft.json`). |
-| `ia_draft.json` | Fiche figée de « Créer avec l'IA » (`PARTY_DEBUG_AI_EVENT`) : la vraie fenêtre de l'app, sans appel à l'IA. Karaoké chez Léa le samedi 9 janvier à 20 h (jamais le 12.12, soirée de Zoé où elle est Présente, ni le 19.12, lendemain du « Karaoké de décembre ») ; aucune limite de places (« Places illimitées »), « 20 h » avec une espace insécable ; même phrase dans `TEST_RUNNER_VISUELS_AI_SAID` (captures.sh). |
-| `captures.sh` | Lance `ios/PartyUITests/VisuelsAppStoreUITests.swift` (Release) sur un simulateur, app réinstallée à neuf : captures brutes, chacune avec son arbre d'accessibilité (`.txt`) ; le test échoue si un onglet Musique est à l’écran, si la pastille de l’onglet Événements n’est pas `EVENTS_BADGE` (2 par défaut), si une marque de tiers (Google, Outlook) est sur la fiche ou si une conversation hors démo est dans la liste des Discussions. |
+| `demo_data.py` | Crée (`create`) puis efface (`clean`) les données de démonstration sur la base de **TEST** (jamais la prod) : 12 personnes inventées, 5 événements à venir (raclette chez Inès le 8 janvier avec billet, anniversaire de Zoé le 16, karaoké de janvier que Léa co-organise sans y avoir encore répondu, soirée crêpes de la Chandeleur où elle a dit « Peut-être », week-end au chalet en sondage), 4 groupes (Léa n'est que dans Les Lucioles, qu'elle a créé, avec sa photo), 2 messages privés, groupe Vendredi Party archivé par Léa, discussions de 2 événements, pot commun « Week-end à Zinal » (3 dépenses du 21.11, un week-end passé ; Léa n'a rien payé : elle doit sa part, « Rembourser »), sondage du chalet (les 5 mêmes votants à chaque date, le 13 févr. nettement en tête). Messages datés d'hier soir et d'avant-hier (jamais après l'heure de la passe : ouvrir une conversation la marque lue à l'heure réelle) ; `VISUELS_DAY=AAAA-MM-JJ` fixe le jour de la passe. `chat-plus` / `chat-moins` : 2 messages de plus dans la soirée disco, pour le 6,9". Calendrier « Vendredi Party » de Léa déjà lu une fois (la fiche dit « ✓ Dans ton agenda », jamais « Autre agenda : Google, Outlook… »). `quiet` (aussi lancé par `create`, à relancer avant chaque passe : la base est partagée) rend les pastilles justes par les données : Léa répond « Pas présent » aux événements à venir des autres recettes (sondages : « Non » à chaque date ; jamais un événement public « à boisson » que l'app App Store cache, sa réponse le ferait apparaître), ses notifications hors démo sont marquées lues, l'état « lu » des conversations est rejoué ; il vérifie que seuls le karaoké et le sondage du chalet attendent Léa (pastille 2). `clean` vérifie qu'il ne reste rien (comptes, événements, groupes, pots, fichiers, réponses, votes et notifications de Léa). Une seule transaction qui efface les notifications qu'elle crée : aucun vrai membre de la base de test n'est prévenu. Aucun jeu (plus de Méninges ni de salle de jeux depuis la 1.0). |
+| `demo_only.js` | Injecté par `PARTY_DEBUG_JS` (build de recette `E2E_HOOKS` seulement, jamais l'App Store) : sur la liste des événements, cache les cartes qui ne sont pas de la démonstration. Seul masquage, indispensable : la base de TEST est partagée et une sortie où Léa a répondu « Pas présent » reste dans « À venir ». Pastilles, bandeau des sondages, bulles, fiche : jamais touchés. 03 dépend aussi des hooks (fiche « Créer avec l'IA » figée par `ia_draft.json`). |
+| `ia_draft.json` | Fiche figée de « Créer avec l'IA » (`PARTY_DEBUG_AI_EVENT`) : la vraie fenêtre de l'app, sans appel à l'IA. Karaoké chez Léa le samedi 9 janvier à 20 h (aucune autre soirée de démonstration ce jour-là) ; « Places illimitées », « 20 h » avec une espace insécable ; même phrase dans `TEST_RUNNER_VISUELS_AI_SAID` (captures.sh). |
+| `captures.sh` | Lance `ios/PartyUITests/VisuelsAppStoreUITests.swift` (Release, `E2E_HOOKS`) sur un simulateur, app réinstallée à neuf, barre d'état 9:41 : captures brutes, chacune avec son arbre d'accessibilité (`.txt`). Étapes par défaut : `events,event,invite,poll,ticket,chats,groups,pot,ia,chat,eventchat`. Le test échoue si la barre d'onglets n'est pas Événements / Discussions / Réglages (ou montre Jeux ou Musique), si la pastille de l’onglet Événements n’est pas `EVENTS_BADGE` (2 par défaut), si une marque de tiers (Google, Outlook) est sur la fiche ou si une conversation hors démo est dans la liste des Discussions ; une demande d'iOS (notifications) est acceptée avant chaque capture. |
 | `apercu.sh` | Filme le simulateur pendant `testApercu` et produit l'aperçu 886 × 1920 (ffmpeg). |
-| `maquettes.py` | Pose chaque capture dans sa maquette (titre, fond, téléphone) et dessine les bannières (Playwright / Chromium, police Bricolage Grotesque de Party). |
+| `maquettes.py` | Pose chaque capture brute de `SHOTS` dans sa maquette (titre, fond, téléphone) et dessine les bannières (Playwright / Chromium, police Bricolage Grotesque de Party). |
 
-Étapes (depuis la racine du dépôt, avec `.venv`) :
+Étapes (depuis la racine du dépôt ; `.venv` du dépôt) :
 
 ```sh
-# 1. Module Événements construit contre la base de TEST, puis serveur local avec les drapeaux de la prod
-cd web/events && EXPO_PUBLIC_SUPABASE_URL=https://ewromqfsmcqsthftyhzm.supabase.co \
+# 1. Module Événements construit contre la base de TEST (TMPDIR à soi : cache de Metro isolé), puis serveur local
+#    avec les drapeaux de la prod
+cd web/events && TMPDIR=<dossier à soi> EXPO_PUBLIC_SUPABASE_URL=https://ewromqfsmcqsthftyhzm.supabase.co \
   EXPO_PUBLIC_SUPABASE_ANON_KEY="$(cat ~/.config/supabase-claude/test-publishable-key)" \
   EXPO_PUBLIC_QR_ORIGIN=https://party.bobycharbon.ch \
-  npx expo export -p web --clear --output-dir /tmp/visuels-dist && cd ../..
-# (post-traitement de web/events/scripts/postbuild.mjs sur /tmp/visuels-dist/index.html)
+  npx expo export -p web --clear --output-dir dist && node scripts/postbuild.mjs && cd ../..
 SUPABASE_URL=https://ewromqfsmcqsthftyhzm.supabase.co SUPABASE_ANON_KEY="$(cat ~/.config/supabase-claude/test-publishable-key)" \
-  DATA_DIR=/tmp/visuels-data EVENTS_WEB_DIR=/tmp/visuels-dist PARTY_PUBLIC_URL=https://party.bobycharbon.ch \
+  DATA_DIR=/tmp/visuels-data EVENTS_WEB_DIR="$PWD/web/events/dist" PARTY_PUBLIC_URL=https://party.bobycharbon.ch \
   COMPAGNON_ENABLED=0 DISCUSSIONS_ENABLED=1 BAR_ENABLED=1 INVITES_V2_ENABLED=1 AGENDA_ENABLED=0 PRONOS_ENABLED=0 PATATES_ENABLED=0 \
   SOUVENIRS_ENABLED=0 COVERS_ENABLED=0 \
   .venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8851 --lifespan off &
-# 2. Images et données de démonstration (base de TEST)
+# 2. Images et données de démonstration (base de TEST ; clean avant et après)
+.venv/bin/python tools/appstore_visuels/demo_data.py clean
 .venv/bin/python tools/appstore_visuels/demo_assets.py /tmp/visuels-assets
 .venv/bin/python tools/appstore_visuels/demo_data.py create /tmp/visuels-assets
-# QR des captures : celui de la salle de jeux suit PARTY_PUBLIC_URL (serveur), celui du billet EXPO_PUBLIC_QR_ORIGIN (module,
-# sinon l'adresse de la page, 127.0.0.1) : tous deux l'adresse publique de la prod, jamais 127.0.0.1 ni un jeton lisible ailleurs.
-# 3. Simulateurs dédiés (jamais ceux des autres sessions ; le 28.11 : 237DCBCD « iPhone 18 Pro Max » et 95B164DA « iPhone Duo »)
-xcrun simctl create "Party Visuels 6.9" "iPhone 17 Pro Max"      # → UDID 6,9"
+# 3. Simulateurs à soi (jamais ceux des autres sessions ; le 23.12 : « iPhone 18 Pro Max » et « iPhone Duo », iOS 27.2)
+xcrun simctl create "Party Visuels 6.9" com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro-Max \
+  com.apple.CoreSimulator.SimRuntime.iOS-27-2                    # → UDID 6,9"
 xcrun simctl create "Party Visuels Duo" com.apple.CoreSimulator.SimDeviceType.iPhone-Duo \
   com.apple.CoreSimulator.SimRuntime.iOS-27-2-iPhone19-4         # → UDID Duo
-# Duo d'abord, fil de la soirée disco de base ; puis 2 messages de plus pour le 6,9" seulement (écran plus haut).
-.venv/bin/python tools/appstore_visuels/demo_data.py chat-moins && .venv/bin/python tools/appstore_visuels/demo_data.py quiet
-tools/appstore_visuels/captures.sh <UDID Duo> 8851 docs/app-store/visuels/brut/duo
+# 6,9" avec 2 messages de plus dans la soirée disco, puis le Duo sans eux ; DERIVED_DATA à soi.
 .venv/bin/python tools/appstore_visuels/demo_data.py chat-plus && .venv/bin/python tools/appstore_visuels/demo_data.py quiet
-tools/appstore_visuels/captures.sh <UDID 6,9"> 8851 docs/app-store/visuels/brut
-# 4. Maquettes, bannières, copie dans ios/appstore/screenshots(-duo)/
+DERIVED_DATA=<dossier à soi> tools/appstore_visuels/captures.sh <UDID 6,9"> 8851 docs/app-store/visuels/brut
+.venv/bin/python tools/appstore_visuels/demo_data.py chat-moins && .venv/bin/python tools/appstore_visuels/demo_data.py quiet
+DERIVED_DATA=<dossier à soi> tools/appstore_visuels/captures.sh <UDID Duo> 8851 docs/app-store/visuels/brut/duo
+# (garder dans brut/ les 10 captures de SHOTS, retirer les autres)
+# 4. Maquettes, copie dans ios/appstore/screenshots(-duo)/ (les bannières, redessinées à l'identique, restent au site)
 .venv/bin/python tools/appstore_visuels/maquettes.py docs/app-store/visuels/brut docs/app-store/visuels/brut/duo
-# 5. (Plus d'aperçu vidéo pour l'instant ; apercu.sh <UDID 6,9"> 8851 <dossier> le referait.)
-# 6. Toujours effacer les données de démonstration
+# 5. Toujours effacer les données de démonstration, puis les simulateurs
 .venv/bin/python tools/appstore_visuels/demo_data.py clean
 ```
 
 La spectatrice « Léa » se connecte avec le numéro de test 079 000 02 10 (code fixe de la base de TEST). Changer un titre :
-`SHOTS` dans `maquettes.py`. Changer un écran : `VisuelsAppStoreUITests.swift`.
+`SHOTS` dans `maquettes.py` (et `V1_SCREENSHOTS` de `tests/test_appstore_submit.py` pour un nom de fichier). Changer un
+écran : `VisuelsAppStoreUITests.swift`.

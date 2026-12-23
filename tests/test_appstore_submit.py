@@ -151,6 +151,11 @@ def test_check_lists_the_app_previews_by_type(monkeypatch, capsys):
     assert "captures APP_IPHONE_DUO : 1" in out
 
 
+# Les 10 écrans de la version 1.0 (docs/app-store/fiche-app-store.md) : ni jeu ni musique (03-jeux, 09-meninges retirées).
+V1_SCREENSHOTS = ["01-evenements.png", "02-fiche.png", "03-ia.png", "04-inviter.png", "05-sondage.png", "06-billet.png",
+                  "07-discussion-evenement.png", "08-discussion-groupe.png", "09-groupe.png", "10-pot-commun.png"]
+
+
 def test_the_committed_store_screenshots_are_exact_rgb_copies_without_the_music_tab_capture():
     from PIL import Image
     pairs = (("docs/app-store/visuels/captures-6.9", "ios/appstore/screenshots", (1320, 2868)),
@@ -158,7 +163,8 @@ def test_the_committed_store_screenshots_are_exact_rgb_copies_without_the_music_
     for docs, store, size in pairs:
         files = sorted(p.name for p in (ROOT / docs).glob("*.png"))
         assert files == sorted(p.name for p in (ROOT / store).glob("*.png")) and 3 <= len(files) <= 10
-        assert not any("musique" in name for name in files)
+        assert files == V1_SCREENSHOTS, files
+        assert not any(word in name for name in files for word in ("musique", "jeux", "meninges"))
         for name in files:
             assert (ROOT / docs / name).read_bytes() == (ROOT / store / name).read_bytes(), name
             img = Image.open(ROOT / store / name)

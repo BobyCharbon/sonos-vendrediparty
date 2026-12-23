@@ -263,9 +263,8 @@ du 20.11…) sont l'HISTORIQUE ; ils ne valent que s'ils ne contredisent pas ce 
       Méninges ; « Partager › Party » (nouveau build) ne propose que « Créer l'événement ».
 - [ ] NOUVEAU build Release compilé depuis `main` après la fusion de `fix-143` (jamais le 216 : ses CGU, sa confidentialité,
       ses stats Purify, son action rapide Musique, ses emojis 🍻 🍷 et son extension de partage Musique sont dans le binaire).
-- [ ] Captures 6,9" et Duo et vidéo d'aperçu REFAITES sur ce build (barre sans Musique, capture 09 = Méninges ou
-      Discussions, aucune boisson) ; sinon supprimer la vidéo d'aperçu dans App Store Connect.
-- [ ] Captures 6,9" et Duo refaites avec le binaire App Store (4 onglets, sans Musique ; la 09 remplacée par Méninges ou la Salle de jeux), envoyées par `tools/appstore_submit.py screens`, vidéo d'aperçu supprimée (contrôle Apple, tour 6, 27.11).
+- [ ] Captures 6,9" et Duo : **fait le 23.12 (lot F, version 1.0)** : 3 onglets (Événements, Discussions, Réglages), les 10 écrans de `fiche-app-store.md`, ni jeu ni musique ; vidéo d'aperçu à supprimer dans App Store Connect.
+- [ ] Captures 6,9" et Duo : **fait le 23.12 (lot F, version 1.0)** : 3 onglets (Événements, Discussions, Réglages), les 10 écrans de `fiche-app-store.md`, ni jeu ni musique ; envoyées par `tools/appstore_submit.py screens`, vidéo d'aperçu supprimée.
 - [ ] Tour 4 (25.11) : `2026-11-25-surnom-sans-logo-apply.sql` retire aussi U+F8FF des 27 notifications déjà envoyées
       et (tour 7) des 3 noms du Pot commun (`tc_members`, dont « Cobalt Project Paintball ») ; contrôle : 0 ligne
       `notifications` / `tc_members` avec chr(63743). Son retour arrière ne remet PAS les notifications (leur texte n'entre
@@ -310,8 +309,7 @@ du 20.11…) sont l'HISTORIQUE ; ils ne valent que s'ils ne contredisent pas ce 
       connexion gardé 12 mois et recherches de personnes 1 heure. RESTE À FAIRE avant l'envoi :
       - [ ] la purge à 12 mois d'`audit.jsonl` et à 1 h de `group_search_log` est EN PLACE en prod (agent « serveur » du
             26.11) ; sinon retirer ces deux durées de la politique (web et iPhone) avant l'envoi ;
-      - [ ] captures 6,9" et Duo REFAITES sur le nouveau build App Store (barre à 4 onglets, 09 = Méninges ou la Salle
-            de jeux, données fictives, aucune boisson) ; ancienne vidéo d'aperçu SUPPRIMÉE dans App Store Connect
+      - [ ] captures 6,9" et Duo : **fait le 23.12 (lot F, version 1.0)** : 3 onglets (Événements, Discussions, Réglages), les 10 écrans de `fiche-app-store.md`, ni jeu ni musique ; ancienne vidéo d'aperçu SUPPRIMÉE dans App Store Connect
             (aucune nouvelle vidéo) ; vérifier qu'aucune ancienne image ne reste en ligne ;
       - [ ] guide PDF joint = celui du **16.12** (14 pages, régénéré depuis la partie B) ; notes recopiées (3977 caractères ; 3991 depuis le tour 7 du 27.11 ; 3969 depuis le contrôle du 28.11 ; 3951 depuis le 15.12, prénoms tapés ; 3964 depuis le 16.12 ; **3953 depuis le 16.12 au soir : sous 4 000 même si chaque retour à la ligne compte double (3 979)**) ;
       - [ ] clé `storage_secret_key` AJOUTÉE par l'admin dans le coffre de prod (contrôle : `private.chat_files_gc_runs`) ;
@@ -325,8 +323,7 @@ du 20.11…) sont l'HISTORIQUE ; ils ne valent que s'ils ne contredisent pas ce 
       mention de Souvenirs (éteints dans l'app App Store). Couverture d'événement : la fiche AFFICHE la couverture posée
       par l'assistant IA (gardée sur notre serveur) ; seul l'ÉDITEUR de couverture est absent de l'app App Store. RESTE À
       FAIRE avant l'envoi :
-      - [ ] captures 6,9" et Duo REFAITES sur le nouveau build : les 4 onglets (**Jeux, Événements, Discussions,
-            Réglages**), la 09 remplacée par **Méninges** ou la **Salle de jeux** ; aucune boisson, données fictives ;
+      - [ ] captures 6,9" et Duo : **fait le 23.12 (lot F, version 1.0)** : 3 onglets (Événements, Discussions, Réglages), les 10 écrans de `fiche-app-store.md`, ni jeu ni musique ; aucune boisson, données fictives ;
       - [ ] vidéo d'aperçu SUPPRIMÉE dans App Store Connect (6,9" ET iPhone Duo) ;
       - [ ] clé `storage_secret_key` ajoutée dans le coffre Supabase de prod (contrôle : `private.chat_files_gc_runs`) ;
       - [ ] dépôt GitHub passé en PRIVÉ ;
@@ -378,7 +375,7 @@ du 20.11…) sont l'HISTORIQUE ; ils ne valent que s'ils ne contredisent pas ce 
       - [ ] App Privacy : les **13 types** du manifeste cochés (Search History compris), ni plus ni moins (§ 6 et `ios/appstore/app-store-connect.md` § 5) ;
       - [ ] clé `storage_secret_key` ajoutée dans le coffre Supabase de prod (contrôle : une ligne dans
             `private.chat_files_gc_runs`) ;
-      - [ ] captures 6,9" et Duo refaites : les **4 onglets** (Jeux, Événements, Discussions, Réglages), **rien de vrai**
+      - [ ] captures 6,9" et Duo refaites (23.12, lot F) : les **3 onglets** (Événements, Discussions, Réglages), **rien de vrai**
             (données fictives, aucune vraie personne), **rien d'alcool**, rien qui contredise la note (contenu
             présentable à tout public, comme pour une app 4+) ; ancienne **vidéo d'aperçu SUPPRIMÉE** (6,9" et Duo) ;
       - [ ] **nettoyage de la démo appliqué** (`supabase/prod/2026-11-26-demo-nettoyage-apply.sql`, migration `20261126110000`
@@ -418,8 +415,8 @@ du 20.11…) sont l'HISTORIQUE ; ils ne valent que s'ils ne contredisent pas ce 
             de l'onglet par le script) ; `PARTY_BUNDLE_SUFFIX=` donne la variante **STORE** (`AppConfig.storeLocked`,
             textes d'autorisation de l'App Store). Pour des captures à la main : mêmes réglages avec
             `-configuration Release` (`Release-iphonesimulator/Party.app`), en touchant soi-même les écrans ;
-      - [ ] ce qu'elles montrent : la barre à **4 onglets** (Jeux, Événements, Discussions, Réglages), les **10 écrans**
-            de `fiche-app-store.md` (09 = **Méninges** ou la **Salle de jeux**), comptes et données **fictifs** ; RIEN
+      - [ ] ce qu'elles montrent : la barre à **3 onglets** (Événements, Discussions, Réglages), les **10 écrans**
+            de `fiche-app-store.md` (ni jeu ni musique), comptes et données **fictifs** ; RIEN
             d'alcool, de Casino / Blackjack, de Zicou, de Souvenirs, de Pronos ni d'Agenda ; tout présentable comme pour
             une app **4+** (2.3.8) ;
       - [ ] **vidéo d'aperçu SUPPRIMÉE** dans App Store Connect (6,9" ET iPhone Duo), aucune nouvelle vidéo.
@@ -462,8 +459,9 @@ du 20.11…) sont l'HISTORIQUE ; ils ne valent que s'ils ne contredisent pas ce 
       `https://party.bobycharbon.ch/events/privacy?app=ios` (ouvertes une fois dans Safari) · URL marketing : **vide**.
 - [ ] Droits d'auteur : `© 2026 Ludovic Trombert`.
 - [ ] Catégories : Style de vie / Réseaux sociaux (« Divertissement » venait des jeux).
-- [ ] Captures 6,9" et Duo **refaites avec le binaire de la 1.0** (liste et légendes dans `fiche-app-store.md`) : barre à
-      3 onglets, aucun écran de jeu ni de musique ; `03-jeux.png` et `09-meninges.png` retirées ; aperçu vidéo SUPPRIMÉ.
+- [ ] Captures 6,9" et Duo **refaites avec le code de la 1.0** (23.12, lot F ; liste et légendes dans `fiche-app-store.md`) :
+      barre à 3 onglets, aucun écran de jeu ni de musique ; `03-jeux.png` et `09-meninges.png` retirées du dépôt ; envoyées
+      par `tools/appstore_submit.py screens` (qui retire les anciennes) ; aperçu vidéo SUPPRIMÉ.
 - [ ] Icône 1024 inchangée.
 
 ## 4. App Review Information
