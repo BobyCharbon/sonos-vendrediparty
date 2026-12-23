@@ -50,34 +50,43 @@ Les deux pages sont dessinées en JavaScript : `curl` reçoit une page sans text
 - Vérifier que le code fixe marche encore en production (connexion sur un iPhone avec l'app App Store/TestFlight) et
   que le plafond mensuel de l'IA n'est pas atteint.
 
-## 4. Classification par âge (questionnaire d'Apple, version 2025) — recalculée pour la 1.0 (23.12)
+## 4. Classification par âge (questionnaire d'Apple, version 2025 et questions du 16.11.2026) — recalculée pour la 1.0 (23.12)
 
 Résultat attendu : **18+** (cocher « Override to Higher Age Rating : 18+ », `metadata-fr.json` › `ageRatingOverrideV2`) :
 Party est réservée aux 18 ans et plus (CGU). Version 1.0 : plus aucun jeu (Quiz, jeux 3D, dilemmes), donc plus de
 concours, de violence de dessin animé ni de thèmes adultes de l'éditeur ; restent les contenus des membres (événements,
-photos, messages) et les discussions. Clés de `metadata-fr.json` › `ageRating` entre parenthèses.
+photos, messages) et les discussions. Clés de `metadata-fr.json` › `ageRating` entre parenthèses : `tools/appstore_submit.py
+fill` envoie la déclaration ENTIÈRE (26 réponses + `ageRatingOverrideV2`, attributs de l'API App Store Connect 4.6.1),
+`check` relit tous ses attributs. Fréquences : `NONE`, `INFREQUENT`, `FREQUENT` (`INFREQUENT_OR_MILD` et
+`FREQUENT_OR_INTENSE` sont dépréciées depuis l'API 4.1). Non envoyés : `kidsAgeBand` (pas dans la catégorie Enfants),
+`koreaAgeRatingOverride` et `gracRatingClassificationNumber` (Corée hors distribution), `developerAgeRatingInfoUrl`
+(facultative), `ageRatingOverride` (dépréciée). Shared Location et Dating and Relationships : questions annoncées le
+02.11.2026, exigées pour tout envoi depuis le 16.11.2026 et pour toutes les apps au 12.01.2027.
 
 | Question | Réponse | Pourquoi |
 |---|---|---|
-| Parental Controls | Non | Aucun contrôle parental dans l'app |
-| Age Assurance | Non | Pas de vérification d'âge : CGU « 18 ans et plus » acceptées avant le premier contenu, note 18+ |
+| Parental Controls (`parentalControls`) | Non | Aucun contrôle parental dans l'app |
+| Age Assurance (`ageAssurance`) | Non | Pas de vérification d'âge (ni API Declared Age Range, ni estimation, ni pièce d'identité) : CGU « 18 ans et plus » acceptées avant le premier contenu, note 18+ |
 | Unrestricted Web Access (`unrestrictedWebAccess`) | Non | La vue web ne charge que party.bobycharbon.ch et la base Supabase ; tout autre lien part dans Safari (`AppConfig.isInternal`, Spotify n'y est plus depuis le 16.12) |
 | User-Generated Content (`userGeneratedContent`) | Oui | Événements, sondages, photos, profils, groupes, dépenses du Pot commun, messages ; filtre de mots, « Signaler », « Bloquer » |
 | Messaging and Chat (`messagingAndChat`) | Oui | Messages directs, demandes de message, discussions de groupe et d'événement |
 | Social Media (`socialMedia`) | Oui | Profils, groupes, messages privés et discussions entre membres |
+| Social Media Disabled for Users Under 13 (`socialMediaAgeRestricted`) | Non | Apple exige au moins l'API Declared Age Range avant d'ouvrir les fonctions sociales : l'app ne l'appelle pas (réservée aux 18 ans et plus par les CGU, note 18+). Clé déduite : la doc de l'API dit seulement « fonctions sociales limitées par l'âge » |
+| Shared Location (`sharedLocation`) | Non | Aucune position partagée : ni CoreLocation dans l'app, ni géolocalisation dans la page ; l'adresse d'un événement et la ville du covoiturage (option d'un événement) sont du texte |
 | Advertising (`advertising`) | Non | Aucune publicité |
-| Profanity or Crude Humor (`profanityOrCrudeHumor`) | Peu fréquent / léger | Rien de l'éditeur ; textes écrits par les membres (filtrés, signalables) |
-| Horror/Fear Themes | Aucun | |
-| Alcohol, Tobacco, or Drug Use or References (`alcoholTobaccoOrDrugUseOrReferences`) | Peu fréquent / léger | Rien de l'éditeur (ni jeu, ni bar) ; un événement privé ou un message de membre peut citer une boisson ; les événements publics qui en parlent ne sont pas listés dans l'app (`storeEvents.ts`) |
-| Mature or Suggestive Themes (`matureOrSuggestiveThemes`) | **Peu fréquent / léger** (était Fréquent avec les jeux) | Plus de jeux ni de dilemmes ; restent les contenus des membres, tous adultes |
-| Medical or Treatment Information | Aucun | |
-| Health or Wellness Topics | Aucun | |
-| Sexual Content or Nudity (`sexualContentOrNudity`) | Peu fréquent / léger | Rien de l'éditeur ; photos et textes des membres, filtrés et signalables (gardé par prudence) |
-| Graphic Sexual Content and Nudity | Aucun | |
+| Profanity or Crude Humor (`profanityOrCrudeHumor`) | Peu fréquent (`INFREQUENT`) | Rien de l'éditeur ; textes écrits par les membres (filtrés, signalables) |
+| Horror/Fear Themes (`horrorOrFearThemes`) | Aucun | |
+| Alcohol, Tobacco, or Drug Use or References (`alcoholTobaccoOrDrugUseOrReferences`) | Peu fréquent (`INFREQUENT`) | Rien de l'éditeur (ni jeu, ni bar) ; un événement privé ou un message de membre peut citer une boisson ; les événements publics qui en parlent ne sont pas listés dans l'app (`storeEvents.ts`) |
+| Dating and Relationships (`datingAndRelationships`) | Non | Ni profils de rencontre, ni mise en relation amoureuse, ni compagnon virtuel : on se retrouve à des événements |
+| Medical or Treatment Information (`medicalOrTreatmentInformation`) | Aucun | |
+| Health or Wellness Topics (`healthOrWellnessTopics`) | Non | |
+| Mature or Suggestive Themes (`matureOrSuggestiveThemes`) | **Peu fréquent** (`INFREQUENT` ; était Fréquent avec les jeux) | Plus de jeux ni de dilemmes ; restent les contenus des membres, tous adultes |
+| Sexual Content or Nudity (`sexualContentOrNudity`) | Peu fréquent (`INFREQUENT`) | Rien de l'éditeur ; photos et textes des membres, filtrés et signalables (gardé par prudence) |
+| Graphic Sexual Content and Nudity (`sexualContentGraphicAndNudity`) | Aucun | |
 | Cartoon or Fantasy Violence (`violenceCartoonOrFantasy`) | **Aucun** (était Peu fréquent : jeux 3D) | Plus aucun jeu dans l'app |
-| Realistic Violence | Aucun | |
-| Prolonged Graphic or Sadistic Realistic Violence | Aucun | |
-| Guns or Other Weapons | Aucun | |
+| Realistic Violence (`violenceRealistic`) | Aucun | |
+| Prolonged Graphic or Sadistic Realistic Violence (`violenceRealisticProlongedGraphicOrSadistic`) | Aucun | |
+| Guns or Other Weapons (`gunsOrOtherWeapons`) | Aucun | |
 | Simulated Gambling (`gamblingSimulated`) | **Aucun** (19.11) | Ni jeux, ni Casino, ni Pronos dans cette version |
 | Contests (`contests`) | **Aucun** (était Fréquent : Quiz) | Plus de jeux ni de classements |
 | Gambling (argent réel) (`gambling`) | Non | Aucun argent réel dans l'app (paiements entre personnes, hors de l'app) |
@@ -85,7 +94,7 @@ photos, messages) et les discussions. Clés de `metadata-fr.json` › `ageRating
 
 Si Apple calcule moins que 18+, choisir 18+ (la description et les notes disent 18+). **À refaire** pour toute version qui
 rouvrira des jeux (Contests, Cartoon Violence, Mature Themes), Zicou (Loot Boxes), le bar, une publicité, un accès web
-libre ou une vérification d'âge.
+libre, une vérification d'âge, un partage de position ou une fonction de rencontre.
 
 **Pronos et confettis : PAS dans cette version (décision de l'admin du 19.11 : gardés en test).** Le jour où ils
 ouvriront, dans une version revue et dans cet ordre : questionnaire Simulated Gambling **Fréquent** ; section PRONOS dans

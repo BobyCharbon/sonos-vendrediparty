@@ -740,7 +740,7 @@ def test_round_four_age_rating_declares_every_answer_of_the_checklist():
     import json
     rating = json.loads((_root() / "ios/appstore/metadata-fr.json").read_text(encoding="utf-8"))["ageRating"]
     for key in ("profanityOrCrudeHumor", "sexualContentOrNudity"):  # contenus des membres, gardés par prudence
-        assert rating[key] == "INFREQUENT_OR_MILD", key
+        assert rating[key] == "INFREQUENT", key  # INFREQUENT_OR_MILD : déprécié (API App Store Connect 4.1)
     assert rating["violenceCartoonOrFantasy"] == rating["contests"] == "NONE"  # 1.0 : plus de jeux 3D ni de Quiz
     assert rating["ageRatingOverrideV2"] == "EIGHTEEN_PLUS" and rating["gamblingSimulated"] == "NONE"
 

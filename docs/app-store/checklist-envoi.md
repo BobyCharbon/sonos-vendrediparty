@@ -513,18 +513,26 @@ du 20.11…) sont l'HISTORIQUE ; ils ne valent que s'ils ne contredisent pas ce 
 
 ## 5. Classification par âge (questionnaire) → **18+** (recalculée pour la 1.0 : `app-store-connect.md` § 4)
 
+Envoyée en entier par `tools/appstore_submit.py fill` (`metadata-fr.json` › `ageRating` : 26 réponses + l'override),
+relue attribut par attribut par `check`.
+
 - [ ] Parental Controls : Non · Age Assurance : Non · Unrestricted Web Access : Non · Advertising : Non
-- [ ] User-Generated Content : Oui · Messaging and Chat : Oui · Social Media : **Oui**
-- [ ] Profanity or Crude Humor : Infrequent/Mild · Sexual Content or Nudity : Infrequent/Mild (contenus des membres,
-      filtrés) · Graphic Sexual Content and Nudity : None
-- [ ] Alcohol, Tobacco, or Drug Use or References : **Infrequent/Mild** (événements et messages des membres ; rien de
+- [ ] User-Generated Content : Oui · Messaging and Chat : Oui · Social Media : **Oui** · Social Media Disabled for Users
+      Under 13 : **Non** (pas d'API Declared Age Range)
+- [ ] Shared Location : **Non** · Dating and Relationships : **Non** (questions du 16.11.2026, exigées au plus tard le
+      12.01.2027)
+- [ ] Profanity or Crude Humor : Infrequent · Sexual Content or Nudity : Infrequent (contenus des membres, filtrés) ·
+      Graphic Sexual Content and Nudity : None
+- [ ] Alcohol, Tobacco, or Drug Use or References : **Infrequent** (événements et messages des membres ; rien de
       l'éditeur)
-- [ ] Mature or Suggestive Themes : **Infrequent/Mild** (plus de jeux ni de dilemmes)
-- [ ] Cartoon or Fantasy Violence : **None** (plus de jeux 3D) · Realistic Violence : None · Guns : None · Horror : None
+- [ ] Mature or Suggestive Themes : **Infrequent** (plus de jeux ni de dilemmes) · Horror/Fear Themes : None
+- [ ] Medical or Treatment Information : None · Health or Wellness Topics : Non
+- [ ] Cartoon or Fantasy Violence : **None** (plus de jeux 3D) · Realistic Violence : None · Prolonged Graphic or
+      Sadistic Realistic Violence : None · Guns or Other Weapons : None
 - [ ] Contests : **None** (plus de Quiz ni de classements)
 - [ ] Simulated Gambling : **None** · Gambling : **Non** · Loot Boxes : Non
 - [ ] **Override to Higher Age Rating : 18+** (`ageRatingOverrideV2: EIGHTEEN_PLUS`) ; relire chaque réponse à l'écran
-      après `tools/appstore_submit.py` (`metadata-fr.json` › `ageRating`).
+      après `tools/appstore_submit.py fill` (`check` les liste toutes, avec « ≠ dépôt » pour un écart).
 
 ## 6. App Privacy (Confidentialité de l'app)
 

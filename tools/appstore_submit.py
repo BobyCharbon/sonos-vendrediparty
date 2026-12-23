@@ -3,7 +3,17 @@
 
 Lancé par .github/workflows/ios-appstore.yml (secrets ASC_KEY_ID, ASC_ISSUER_ID, clé .p8) :
   python3 tools/appstore_submit.py check  <fichier .p8>
-      lecture seule : versions, builds de l'app, notes et compte de démo de la revue (jamais le mot de passe).
+      lecture seule : versions et build joint, fiche fr-FR face à ios/appstore/metadata-fr.json, catégories, déclaration
+      d'âge complète, captures, aperçus, visuels créatifs de l'Asset Library, revue (compte de démo masqué, jamais le code),
+      version tvOS.
+  python3 tools/appstore_submit.py fill <fichier .p8> <version>
+      fiche, texte promotionnel, catégories, déclaration d'âge et nom du compte de démo d'après metadata-fr.json.
+  python3 tools/appstore_submit.py screens <fichier .p8> <version>
+      captures d'ios/appstore/screenshots(-duo) ; retire les autres tailles d'iPhone et tous les aperçus vidéo.
+  python3 tools/appstore_submit.py visuals <fichier .p8> <version>
+      retire les visuels créatifs (en-tête, résultats de recherche) de la version, puis de l'Asset Library.
+  python3 tools/appstore_submit.py cancel <fichier .p8>
+      retire de la revue l'envoi en attente.
   python3 tools/appstore_submit.py attach <fichier .p8> <version>
       guide PDF (docs/app-store/guide-revue-apple.pdf) en pièce jointe de la revue, à la place des anciennes.
   python3 tools/appstore_submit.py submit <fichier .p8> <version> <build>
@@ -18,6 +28,7 @@ import pathlib
 import sys
 import time
 import urllib.request
+from collections import Counter
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from testflight_publish import api  # noqa: E402  (même jeton signé, même appel)
@@ -33,6 +44,8 @@ WHATS_NEW_MAX = 4000
 BUILD_WAIT_S, POLL_S = 45 * 60, 30
 PUBLISHED = {"READY_FOR_SALE", "READY_FOR_DISTRIBUTION", "REPLACED_WITH_NEW_VERSION", "REMOVED_FROM_SALE",
              "DEVELOPER_REMOVED_FROM_SALE"}
+# Visuels créatifs de la page produit (App Asset Library, API 4.5.1) : en-tête 3840 × 1646, image des résultats de recherche.
+CREATIVE_TYPES = ("PRODUCT_PAGE_HEADER_ASSET", "APP_STORE_SEARCH_RESULTS_ASSET")
 
 
 class Asc:
@@ -71,46 +84,88 @@ def review_detail(asc: Asc, version_id: str) -> dict | None:
 
 
 def state(v: dict) -> str:
-    return v["attributes"].get("appVersionState") or v["attributes"].get("appStoreState") or ""
+    """État d'une version ou d'une appInfo (`appStoreState` est déprécié des deux côtés)."""
+    a = v["attributes"]
+    return a.get("appVersionState") or a.get("state") or a.get("appStoreState") or ""
+
+
+def same(online: str | None, local: str | None) -> str:
+    """Texte en ligne face au dépôt (vide et absent se valent) ; rien si le dépôt n'a pas ce champ."""
+    return "" if local is None else " (= dépôt)" if (online or "") == (local or "") else " (≠ dépôt)"
+
+
+def vs(online, local) -> str:
+    """Valeur courte en ligne face au dépôt, avec la valeur attendue si elle diffère."""
+    return "" if local is None else " (= dépôt)" if online == local else f" (≠ dépôt : {local})"
+
+
+def sizes(text: str | None) -> str:
+    """Longueur comme App Store Connect la compte : caractères et OCTETS UTF-8 (« é » = 2)."""
+    return f"{len(text or '')} car., {len((text or '').encode('utf-8'))} octets"
 
 
 def check(key: str) -> int:
+    """Lecture seule (que des GET) : l'état en ligne face au dépôt. Jamais de secret : compte de démo, contact masqués."""
+    meta = json.loads(METADATA_FILE.read_text())
+    notes = NOTES_FILE.read_text().strip()
     asc = Asc(key)
     app = app_id(asc)
     print(f"App {BUNDLE_ID} : {app}")
     for v in versions(asc, app):
         a = v["attributes"]
-        print(f"- version {a['versionString']} : {state(v)} (créée {a.get('createdDate', '')[:10]})")
+        out = api(asc.key, "GET", f"/v1/appStoreVersions/{v['id']}/build")
+        build = (out.get("data") or {}).get("attributes")
+        joined = (f"build : HTTP {out['error']}" if "error" in out else
+                  f"build {build.get('version')} ({build.get('processingState')})" if build else "AUCUN build joint")
+        print(f"- version {a['versionString']} : {state(v)} (créée {a.get('createdDate', '')[:10]}), {joined}")
         detail = review_detail(asc, v["id"])
         if detail:
             d = detail["attributes"]
-            demo = f"oui ({d['demoAccountName']})" if d.get("demoAccountName") else "non"
-            print(f"  revue : compte de démo {demo}, connexion requise {d.get('demoAccountRequired')}, "
-                  f"contact {d.get('contactEmail') or '—'}, notes {len(d.get('notes') or '')} caractères")
+            text = (d.get("notes") or "").strip()
+            size, breaks = len(text.encode("utf-8")), text.count("\n")
+            print(f"  revue : compte de démo {masked(d.get('demoAccountName'))}, connexion requise "
+                  f"{d.get('demoAccountRequired')}, contact {email(d.get('contactEmail'))}, notes {size} octets + "
+                  f"{breaks} retours = {size + breaks}{same(text, notes)}")
+            files = api(asc.key, "GET", f"/v1/appStoreReviewDetails/{detail['id']}/appStoreReviewAttachments")
+            print("  pièces jointes : " + (", ".join(
+                f"{f['attributes'].get('fileName')} ({(f['attributes'].get('fileSize') or 0) // 1024} Ko, "
+                f"{(f['attributes'].get('assetDeliveryState') or {}).get('state')})" for f in files.get("data") or [])
+                or ("aucune" if "error" not in files else f"HTTP {files['error']}")))
         for loc in asc.data(f"/v1/appStoreVersions/{v['id']}/appStoreVersionLocalizations"):
             la = loc["attributes"]
-            print(f"  {la['locale']} : nouveautés {len(la.get('whatsNew') or '')} car., "
-                  f"description {len(la.get('description') or '')} car.")
-        for loc in asc.data(f"/v1/appStoreVersions/{v['id']}/appStoreVersionLocalizations"):
-            la = loc["attributes"]
-            print(f"  fiche {la['locale']} : support {la.get('supportUrl')}, marketing {la.get('marketingUrl')}, "
-                  f"mots-clés {la.get('keywords')!r}\n  description : {la.get('description')!r}")
-        rating = api(asc.key, "GET", f"/v1/appStoreVersions/{v['id']}/ageRatingDeclaration")
-        if "error" not in rating:
-            print(f"  âge : {rating['data']['attributes']}")
+            m = meta if la["locale"] == LOCALE else {}
+            print(f"  fiche {la['locale']} : description {len(la.get('description') or '')} car."
+                  f"{same(la.get('description'), m.get('description'))}, nouveautés {len(la.get('whatsNew') or '')} car.")
+            print(f"    texte promotionnel {la.get('promotionalText')!r} ({sizes(la.get('promotionalText'))})"
+                  f"{same(la.get('promotionalText'), m.get('promotionalText'))}")
+            print(f"    mots-clés {la.get('keywords')!r} ({len((la.get('keywords') or '').encode('utf-8'))} octets)"
+                  f"{same(la.get('keywords'), m.get('keywords'))}")
+            print(f"    assistance {la.get('supportUrl')}{same(la.get('supportUrl'), m.get('supportUrl'))}, "
+                  f"marketing {la.get('marketingUrl') or '—'}{same(la.get('marketingUrl'), m.get('marketingUrl'))}")
     for info in asc.data(f"/v1/apps/{app}/appInfos"):
-        print(f"- appInfo {info['id']} : {info['attributes'].get('appStoreState') or info['attributes'].get('state')}, "
-              f"âge {info['attributes'].get('appStoreAgeRating')}")
+        ia = info["attributes"]
+        computed = ", ".join(f"{k} {ia[k]}" for k in ("appStoreAgeRating", "brazilAgeRatingV2", "franceAgeRating",
+                                                      "australiaAgeRating", "koreaAgeRating") if ia.get(k))
+        print(f"- appInfo {info['id']} : {state(info)}, âge calculé : {computed or '—'}")
         for loc in asc.data(f"/v1/appInfos/{info['id']}/appInfoLocalizations"):
             la = loc["attributes"]
-            print(f"  {la['locale']} : nom {la.get('name')!r}, sous-titre {la.get('subtitle')!r}, "
-                  f"confidentialité {la.get('privacyPolicyUrl')}")
+            m = meta if la["locale"] == LOCALE else {}
+            print(f"  {la['locale']} : nom {la.get('name')!r}{same(la.get('name'), m.get('name'))}, sous-titre "
+                  f"{la.get('subtitle')!r} ({sizes(la.get('subtitle'))}){same(la.get('subtitle'), m.get('subtitle'))}, "
+                  f"confidentialité {la.get('privacyPolicyUrl')}{same(la.get('privacyPolicyUrl'), m.get('privacyPolicyUrl'))}")
         rating = api(asc.key, "GET", f"/v1/appInfos/{info['id']}/ageRatingDeclaration")
-        if "error" not in rating:
-            print(f"  âge (appInfo) : {rating['data']['attributes']}")
+        if "error" in rating:
+            print(f"  déclaration d'âge : HTTP {rating['error']}")
+            continue
+        online = rating["data"]["attributes"]
+        for k in sorted(set(online) | set(meta["ageRating"])):  # tous les attributs, même ceux que fill n'envoie pas
+            print(f"  âge {k} : {online.get(k)}{vs(online.get(k), meta['ageRating'].get(k))}")
     for b in asc.data(f"/v1/builds?filter[app]={app}&filter[preReleaseVersion.platform]=IOS&sort=-uploadedDate&limit=5"):
         a = b["attributes"]
         print(f"- build {a['version']} : {a['processingState']}, envoyé {a['uploadedDate'][:16]}, expiré {a.get('expired')}")
+    tv = api(asc.key, "GET", f"/v1/apps/{app}/appStoreVersions?filter[platform]=TV_OS&limit=10")
+    print("- version tvOS : " + (f"HTTP {tv['error']}" if "error" in tv else ", ".join(
+        f"{x['attributes']['versionString']} {state(x)}" for x in tv.get("data") or []) or "aucune"))
     details(asc, app)
     return 0
 
@@ -119,14 +174,23 @@ def masked(value: str | None) -> str:
     return "—" if not value else f"oui (…{value[-2:]})"
 
 
+def email(value: str | None) -> str:
+    """Journaux d'un dépôt public : seule l'adresse d'assistance attendue (app-store-connect.md § 2) s'affiche."""
+    return value if value == "support@vendrediparty.ch" else masked(value)
+
+
 def details(asc: Asc, app: str) -> None:
-    """Le reste de la fiche, en lecture : droits, catégories, version, contact (masqué), disponibilité, prix, captures."""
+    """Le reste de la fiche, en lecture : droits, catégories, version, contact (masqué), disponibilité, prix, captures,
+    aperçus, placements et visuels créatifs de l'Asset Library."""
+    meta = json.loads(METADATA_FILE.read_text())
     a = asc.call("GET", f"/v1/apps/{app}")["data"]["attributes"]
     print(f"- app : droits de contenu {a.get('contentRightsDeclaration')}, langue {a.get('primaryLocale')}")
     for info in asc.data(f"/v1/apps/{app}/appInfos"):
-        for rel in ("primaryCategory", "primarySubcategoryOne", "secondaryCategory"):
+        for rel in ("primaryCategory", "primarySubcategoryOne", "primarySubcategoryTwo", "secondaryCategory",
+                    "secondarySubcategoryOne", "secondarySubcategoryTwo"):
             out = api(asc.key, "GET", f"/v1/appInfos/{info['id']}/{rel}")
-            print(f"  {rel} : {(out.get('data') or {}).get('id') if 'error' not in out else out['error']}")
+            online = (out.get("data") or {}).get("id") if "error" not in out else f"HTTP {out['error']}"
+            print(f"  {rel} : {online}{vs(online, meta.get(rel))}")
     for v in versions(asc, app):
         va = v["attributes"]
         print(f"- version {va['versionString']} : copyright {va.get('copyright')!r}, sortie {va.get('releaseType')}")
@@ -134,7 +198,7 @@ def details(asc: Asc, app: str) -> None:
         if detail:
             d = detail["attributes"]
             print(f"  contact : prénom {masked(d.get('contactFirstName'))}, nom {masked(d.get('contactLastName'))}, "
-                  f"téléphone {masked(d.get('contactPhone'))}, e-mail {d.get('contactEmail')}, "
+                  f"téléphone {masked(d.get('contactPhone'))}, e-mail {email(d.get('contactEmail'))}, "
                   f"code de démo {'saisi' if d.get('demoAccountPassword') else 'MANQUANT'}")
         for loc in asc.data(f"/v1/appStoreVersions/{v['id']}/appStoreVersionLocalizations"):
             for s in asc.data(f"/v1/appStoreVersionLocalizations/{loc['id']}/appScreenshotSets"):
@@ -149,6 +213,29 @@ def details(asc: Asc, app: str) -> None:
                 print(f"  aperçus vidéo {s['attributes'].get('previewType')} : {len(previews)}")
                 for preview in previews:
                     print(f"    {preview['attributes'].get('fileName')}")
+            # Même fiche vue par l'Asset Library (API 4.5.1) : captures, aperçus et visuels créatifs y sont des placements.
+            placed = api(asc.key, "GET", f"/v1/appStoreVersionLocalizations/{loc['id']}/placements?limit=200")
+            groups = Counter((p["attributes"].get("placementType"), p["attributes"].get("placementGroup"))
+                             for p in placed.get("data") or [])
+            print(f"  placements : {'HTTP ' + str(placed['error']) if 'error' in placed else len(placed.get('data') or [])}")
+            for (kind, group), n in sorted(groups.items(), key=str):  # un groupe nul ne casse pas le tri
+                print(f"    {kind} {group} : {n}")
+    lib = api(asc.key, "GET", f"/v1/apps/{app}/assetLibrary")
+    lib_id = (lib.get("data") or {}).get("id")
+    print(f"- Asset Library : {'HTTP ' + str(lib['error']) if 'error' in lib else lib_id or 'aucune'}")
+    for kind, res in (("images", "appAssetLibraryImages"), ("videos", "appAssetLibraryVideos")):
+        if not lib_id:
+            break
+        listed = api(asc.key, "GET", f"/v1/appAssetLibraries/{lib_id}/{kind}?filter[category]=CREATIVE_ASSETS&limit=200")
+        creative = [x for x in listed.get("data") or [] if x["attributes"].get("category") == "CREATIVE_ASSETS"]
+        print(f"  visuels créatifs ({kind}) : {'HTTP ' + str(listed['error']) if 'error' in listed else len(creative)}")
+        for x in creative:
+            xa = x["attributes"]
+            dims = xa.get("imageAsset") or xa.get("videoAsset") or {}
+            used = api(asc.key, "GET", f"/v1/{res}/{x['id']}/placements?limit=200")
+            where = f"HTTP {used['error']}" if "error" in used else ", ".join(sorted(
+                u["attributes"].get("placementType") or "?" for u in used.get("data") or [])) or "sans placement"
+            print(f"    {xa.get('fileName')} ({dims.get('width')} × {dims.get('height')}, {xa.get('state')}) : {where}")
     avail = api(asc.key, "GET", f"/v1/apps/{app}/appAvailabilityV2")
     if "error" not in avail:
         terr = asc.data(f"/v2/appAvailabilities/{avail['data']['id']}/territoryAvailabilities?limit=200&include=territory")
@@ -270,42 +357,59 @@ def submit(key: str, version: str, build: str) -> int:
 METADATA_FILE = ROOT / "ios/appstore/metadata-fr.json"
 
 
-def patch(asc: Asc, kind: str, obj_id: str, attrs: dict, label: str) -> None:
-    out = api(asc.key, "PATCH", f"/v1/{kind}/{obj_id}", {"data": {"type": kind, "id": obj_id, "attributes": attrs}})
+def patch(asc: Asc, kind: str, obj_id: str, attrs: dict, label: str, relationships: dict | None = None) -> bool:
+    data = {"type": kind, "id": obj_id, **({"attributes": attrs} if attrs else {}),
+            **({"relationships": relationships} if relationships else {})}
+    out = api(asc.key, "PATCH", f"/v1/{kind}/{obj_id}", {"data": data})
     print(f"{label} : {'refusé, ' + str(out['error']) + ' ' + str(out['detail'])[:400] if 'error' in out else 'enregistré'}")
+    return "error" not in out
 
 
 def fill(key: str, version: str) -> int:
-    """Fiche de la version (nom, sous-titre, description, URL, mots-clés), classification par âge et nom du compte de
-    démo, d'après ios/appstore/metadata-fr.json. Le code du compte de démo n'est jamais écrit ici (saisi à la main)."""
+    """Fiche de la version (nom, sous-titre, description, texte promotionnel, URL, mots-clés), catégories, déclaration
+    d'âge complète et nom du compte de démo, d'après ios/appstore/metadata-fr.json. Le code du compte de démo n'est
+    jamais écrit ici (saisi à la main). Tout est tenté ; code de sortie 1 si Apple refuse un envoi (un attribut refusé
+    annule tout son PATCH)."""
     meta = json.loads(METADATA_FILE.read_text())
     asc = Asc(key)
     app = app_id(asc)
     v = editable_version(asc, app, version)
+    ok, infos = True, 0
     for info in asc.data(f"/v1/apps/{app}/appInfos"):
-        if (info["attributes"].get("appStoreState") or info["attributes"].get("state")) not in EDITABLE:
+        if state(info) not in EDITABLE:
             continue
+        infos += 1
         for loc in asc.data(f"/v1/appInfos/{info['id']}/appInfoLocalizations"):
             if loc["attributes"]["locale"] == LOCALE:
-                patch(asc, "appInfoLocalizations", loc["id"], {"name": meta["name"]}, f"Nom « {meta['name']} »")
-                patch(asc, "appInfoLocalizations", loc["id"], {"subtitle": meta["subtitle"],
-                      "privacyPolicyUrl": meta["privacyPolicyUrl"]}, "Sous-titre et confidentialité")
+                ok &= patch(asc, "appInfoLocalizations", loc["id"], {"name": meta["name"]}, f"Nom « {meta['name']} »")
+                ok &= patch(asc, "appInfoLocalizations", loc["id"], {"subtitle": meta["subtitle"],
+                            "privacyPolicyUrl": meta["privacyPolicyUrl"]}, "Sous-titre et confidentialité")
+        ok &= patch(asc, "appInfos", info["id"], {}, f"Catégories {meta['primaryCategory']} et {meta['secondaryCategory']}",
+                    {rel: {"data": {"type": "appCategories", "id": meta[rel]}} for rel in ("primaryCategory",
+                                                                                           "secondaryCategory")})
         rating = api(asc.key, "GET", f"/v1/appInfos/{info['id']}/ageRatingDeclaration")
-        if "error" not in rating:
-            patch(asc, "ageRatingDeclarations", rating["data"]["id"], meta["ageRating"], "Classification par âge")
+        if "error" in rating:
+            print(f"Classification par âge : illisible, HTTP {rating['error']}")
+            ok = False
+        else:
+            ok &= patch(asc, "ageRatingDeclarations", rating["data"]["id"], meta["ageRating"], "Classification par âge")
+    if not infos:
+        print("Aucune appInfo modifiable : nom, sous-titre, catégories et âge NON envoyés")
+        ok = False
     for loc in asc.data(f"/v1/appStoreVersions/{v['id']}/appStoreVersionLocalizations"):
         if loc["attributes"]["locale"] == LOCALE:
             # URL vide (marketingUrl, refus 1.4.3 : jamais vers le site et ses jeux) : effacée (null), pas une chaîne vide.
-            patch(asc, "appStoreVersionLocalizations", loc["id"], {k: meta[k] or None for k in
-                  ("description", "keywords", "supportUrl", "marketingUrl")}, "Description, mots-clés et URL")
+            ok &= patch(asc, "appStoreVersionLocalizations", loc["id"], {k: meta[k] or None for k in
+                        ("description", "promotionalText", "keywords", "supportUrl", "marketingUrl")},
+                        "Description, texte promotionnel, mots-clés et URL")
     current = review_detail(asc, v["id"])
     attrs = {"demoAccountRequired": True, "demoAccountName": meta["demoAccountName"]}
     if current:
-        patch(asc, "appStoreReviewDetails", current["id"], attrs, "Compte de démo (nom ; code à saisir à la main)")
+        ok &= patch(asc, "appStoreReviewDetails", current["id"], attrs, "Compte de démo (nom ; code à saisir à la main)")
     else:
         save_review_detail(asc, v["id"], None, attrs)
         print("Compte de démo (nom) créé ; code à saisir à la main")
-    return 0
+    return 0 if ok else 1
 
 
 SCREENSHOTS_DIR = ROOT / "ios/appstore/screenshots"
@@ -410,7 +514,56 @@ def screens(key: str, version: str) -> int:
         for preview in asc.data(f"/v1/appPreviewSets/{s['id']}/appPreviews"):
             asc.call("DELETE", f"/v1/appPreviews/{preview['id']}")
             print(f"Aperçu vidéo retiré : {s['attributes'].get('previewType')} {preview['attributes'].get('fileName')}")
-    return 0
+    # Un aperçu posé par l'Asset Library (placement APP_PREVIEW) n'est peut-être pas dans les jeux ci-dessus : retiré aussi.
+    placed = api(asc.key, "GET", f"/v1/appStoreVersionLocalizations/{loc['id']}/placements"
+                                 "?filter[placementType]=APP_PREVIEW&limit=200")
+    if "error" in placed:  # rôle de la clé trop bas pour l'Asset Library : les captures restent envoyées
+        print(f"Placements de l'Asset Library illisibles : HTTP {placed['error']} (aperçus à vérifier avec check)")
+    left = 0
+    for p in placed.get("data") or []:
+        if p["attributes"].get("placementType") == "APP_PREVIEW":
+            out = api(asc.key, "DELETE", f"/v1/appAssetLibraryPlacements/{p['id']}")
+            gone = "error" not in out or out["error"] == 404  # 404 : déjà parti avec son jeu d'aperçus
+            left += not gone
+            print(f"Aperçu vidéo (Asset Library) {p['attributes'].get('placementGroup')} : "
+                  f"{'retiré' if gone else 'refusé, HTTP ' + str(out['error'])}")
+    return 1 if left else 0
+
+
+def visuals(key: str, version: str) -> int:
+    """Visuels créatifs (en-tête de la page produit, image des résultats de recherche) : retirés de chaque fiche de la
+    version (placements), puis supprimés de l'Asset Library quand plus rien ne les utilise (Apple refuse de supprimer
+    un visuel encore placé). Jamais une capture ni un aperçu (mode screens) ; ne crée jamais de version.
+    Code de sortie 1 s'il reste un visuel créatif (refus d'Apple, ou encore placé ailleurs)."""
+    asc = Asc(key)
+    app = app_id(asc)
+    v = next((x for x in versions(asc, app) if x["attributes"]["versionString"] == version), None)
+    if v is None:
+        raise SystemExit(f"Version {version} introuvable : rien n'est retiré")
+    left = 0
+    for loc in asc.data(f"/v1/appStoreVersions/{v['id']}/appStoreVersionLocalizations"):
+        for p in asc.data(f"/v1/appStoreVersionLocalizations/{loc['id']}/placements"
+                          f"?filter[placementType]={','.join(CREATIVE_TYPES)}&limit=200"):
+            pa = p["attributes"]
+            if pa.get("placementType") not in CREATIVE_TYPES:  # liste blanche, quoi que renvoie le filtre
+                continue
+            out = api(asc.key, "DELETE", f"/v1/appAssetLibraryPlacements/{p['id']}")
+            left += "error" in out
+            print(f"Fiche {loc['attributes'].get('locale')}, {pa.get('placementType')} {pa.get('placementGroup')} : "
+                  f"{'refusé, HTTP ' + str(out['error']) + ' ' + str(out['detail'])[:300] if 'error' in out else 'retiré'}")
+    lib = (asc.call("GET", f"/v1/apps/{app}/assetLibrary").get("data") or {}).get("id")
+    if not lib:
+        raise SystemExit("Asset Library introuvable")
+    for kind, res in (("images", "appAssetLibraryImages"), ("videos", "appAssetLibraryVideos")):
+        for x in asc.data(f"/v1/appAssetLibraries/{lib}/{kind}?filter[category]=CREATIVE_ASSETS&limit=200"):
+            if x["attributes"].get("category") != "CREATIVE_ASSETS":  # jamais une capture ni un aperçu de la bibliothèque
+                continue
+            out = api(asc.key, "DELETE", f"/v1/{res}/{x['id']}")
+            left += "error" in out
+            print(f"Asset Library, {x['attributes'].get('fileName')} : "
+                  f"{'gardé, HTTP ' + str(out['error']) + ' ' + str(out['detail'])[:300] if 'error' in out else 'supprimé'}")
+    print("Plus aucun visuel créatif" if not left else f"{left} visuel(s) créatif(s) restant(s) : voir ci-dessus")
+    return 1 if left else 0
 
 
 GUIDE_FILE = ROOT / "docs/app-store/guide-revue-apple.pdf"
@@ -468,6 +621,8 @@ if __name__ == "__main__":
         sys.exit(fill(sys.argv[2], sys.argv[3]))
     if len(sys.argv) == 4 and sys.argv[1] == "screens":
         sys.exit(screens(sys.argv[2], sys.argv[3]))
+    if len(sys.argv) == 4 and sys.argv[1] == "visuals":
+        sys.exit(visuals(sys.argv[2], sys.argv[3]))
     mode = sys.argv[1] if len(sys.argv) > 1 else ""
     if mode == "cancel" and len(sys.argv) == 3:
         sys.exit(cancel(sys.argv[2]))
