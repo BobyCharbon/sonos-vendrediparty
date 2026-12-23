@@ -45,7 +45,7 @@ struct ReportsAdminView: View {
                 } header: {
                     Text("Réglages de la modération")
                 } footer: {
-                    Text("L'adresse s'affiche dans les conditions d'utilisation (exigée par Apple et Google). Exiger : la base refuse tout message ou nom tant que le compte n'a pas accepté les conditions ; à activer une fois l'app iPhone à jour partout.")
+                    Text("L'adresse s'affiche dans les conditions d'utilisation (exigée par Apple). Exiger : la base refuse tout message ou nom tant que le compte n'a pas accepté les conditions ; à activer une fois l'app iPhone à jour partout.")
                 }
                 .onAppear { if email.isEmpty { email = settings.contactEmail ?? "" } }
             }

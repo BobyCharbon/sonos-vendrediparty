@@ -129,7 +129,7 @@ struct GroupsNativeTests {
         #expect(GroupText.inviteMessage(host: "", group: p.group, url: "https://p/x")
                 == "Hello ! Moi t’invite dans le groupe « ⚽ Foot » sur Party. Rejoins-le ici : https://p/x")
         #expect(GroupText.createdLine("2026-11-17T10:00:00Z") == "Groupe créé le 17 novembre 2026")
-        #expect(GroupText.emojis.count == 16 && GroupText.colors.count == 6 && GroupText.nameMax == 60)
+        #expect(GroupText.emojis == NewChatGroupView.emojis && GroupText.colors.count == 6 && GroupText.nameMax == 60)
     }
 
     @Test("Routes : liste, création, page d'un UUID ; rien d'autre")

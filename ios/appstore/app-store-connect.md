@@ -95,8 +95,8 @@ les notes (confettis sans valeur, partage de la piste, plafonds) ; App Privacy (
 ## 5. Confidentialité de l'app (App Privacy) — version 1.0 (23.12)
 
 Réponse générale : **des données sont collectées** ; **aucune n'est utilisée pour le suivi (tracking)** ; aucune
-publicité, aucun SDK d'analyse. Le manifeste `ios/Party/PrivacyInfo.xcprivacy` du build déclare exactement **13 types** :
-cocher exactement ces 13 dans App Store Connect, chacun **lié à l'identité : oui**, **suivi : non**, **finalité : App
+publicité, aucun SDK d'analyse. Le manifeste `ios/Party/PrivacyInfo.xcprivacy` du build déclare exactement **14 types** :
+cocher exactement ces 14 dans App Store Connect, chacun **lié à l'identité : oui**, **suivi : non**, **finalité : App
 Functionality**, et pour **Product Interaction seulement, la finalité Analytics EN PLUS** (`tests/test_dossier_apple_v1.py`
 compare ce tableau au manifeste).
 
@@ -105,13 +105,20 @@ d'une inscription à la connexion (« Partager », directe, plateforme : correct
 l'arrivée par un lien d'invitation (lien d'événement, de groupe ou personnel) d'un compte de moins de 24 h, lue par les
 statistiques de l'admin (`private.signup_sources`). Déclarer donc, par prudence, Analytics en plus d'App Functionality pour
 Product Interaction (lié à l'identité : oui, suivi : non) ; la politique le dit déjà (« Origine de ton inscription »).
-Le manifeste du build 239 ne porte pas encore cette finalité : l'ajouter (`NSPrivacyCollectedDataTypePurposeAnalytics`) au
-prochain build, jamais à l'insu de cette page.
+Le manifeste la porte depuis le contrôle du tour 2 (`NSPrivacyCollectedDataTypePurposeAnalytics` : BETA 240 et le build
+App Store fait au même commit) ; le build 239 ne l'avait pas.
+
+**Contacts** (contrôle du tour 2, 23.12) : les numéros tapés pour inviter une personne qui n'a pas de compte (groupe ou
+événement, gardés jusqu'à son inscription, 90 jours au plus) et le graphe social (groupes, blocages, personnes croisées).
+L'app ne lit jamais le carnet d'adresses (aucune phrase Contacts dans le build). Lié à l'identité : oui, suivi : non,
+finalité : App Functionality seulement. Déjà coché pour l'ancienne app (« Mes amis dans Party », sorti de l'app) : le
+garder coché, avec cette seule finalité.
 
 | Catégorie App Store Connect | Type | Ce que c'est dans la 1.0 | Manifeste |
 |---|---|---|---|
-| Contact Info | Phone Number | Connexion par code SMS ; numéro saisi pour inviter une personne sans compte (groupe ou événement), gardé jusqu'à son inscription, 90 jours au plus | `NSPrivacyCollectedDataTypePhoneNumber` |
+| Contact Info | Phone Number | Connexion par code SMS (numéro du compte) | `NSPrivacyCollectedDataTypePhoneNumber` |
 | Contact Info | Name | Prénom, nom, surnom du compte ; nom noté à la main dans les présences d'un événement | `NSPrivacyCollectedDataTypeName` |
+| Contacts | Contacts | Numéros tapés pour inviter une personne sans compte (groupe ou événement), gardés jusqu'à son inscription, 90 jours au plus ; graphe social : groupes, blocages, personnes croisées. Jamais le carnet d'adresses | `NSPrivacyCollectedDataTypeContacts` |
 | Financial Info | Payment Info | IBAN et titulaire : organisateur « On me paie », profil de paiement du Pot commun | `NSPrivacyCollectedDataTypePaymentInfo` |
 | Financial Info | Other Financial Info | Liens de paiement (Twint, Revolut, PayPal…) de l'organisateur et du Pot commun | `NSPrivacyCollectedDataTypeOtherFinancialInfo` |
 | User Content | Photos or Videos | Photo de profil, de groupe, de discussion, ticket du Pot commun, photo ou capture donnée à « Créer avec l'IA » | `NSPrivacyCollectedDataTypePhotosorVideos` |
@@ -124,15 +131,15 @@ prochain build, jamais à l'insu de cette page.
 | Identifiers | Device ID | Identifiant d'appareil tiré au hasard, jeton de notifications APNs, inscription Wallet | `NSPrivacyCollectedDataTypeDeviceID` |
 | Usage Data | Product Interaction | Journal des appels à l'IA (plafonds mensuels), journal des connexions et des actions d'administration ; origine d'une inscription par un lien d'invitation (statistiques de l'admin : finalité Analytics en plus) | `NSPrivacyCollectedDataTypeProductInteraction` |
 
-**À DÉCOCHER dans App Store Connect** (cochés pour l'ancienne app, plus dans le manifeste de la 1.0) : **Contacts**
-(« Mes amis dans Party » et les noms des contacts sont sortis de l'app), **Other Diagnostic Data** (n'était joint qu'aux
-avis), **Customer Support** (« Ton avis » sorti), **Gameplay Content** (plus aucun jeu ni stats de jeu). Jamais cochés :
-e-mail, adresse postale, autres coordonnées, santé, forme, localisation (aucun CoreLocation : les adresses d'événement et
-la ville du covoiturage sont du contenu), données sensibles, historique de navigation, Crash Data, Performance Data,
-publicité, autres données.
+**À DÉCOCHER dans App Store Connect** (cochés pour l'ancienne app, plus dans le manifeste de la 1.0) :
+**Other Diagnostic Data** (n'était joint qu'aux avis), **Customer Support** (« Ton avis » sorti), **Gameplay Content**
+(plus aucun jeu ni stats de jeu). Jamais cochés : e-mail, adresse postale, autres coordonnées, santé, forme,
+localisation (aucun CoreLocation : les adresses d'événement et la ville du covoiturage sont du contenu), données
+sensibles, historique de navigation, Crash Data, Performance Data, publicité, autres données.
 
 Historique (avant la 1.0) : 12 types le 14.11, 15 le 16.11, 16 le 26.11, 17 le 27.11 (avec Contacts, Gameplay Content,
-Other Diagnostic Data et Customer Support), 13 depuis le 16.12. L'écran natif Réglages › Confidentialité est daté du
+Other Diagnostic Data et Customer Support), 13 le 16.12, 14 depuis le 23.12 (Contacts revient, pour les numéros invités et
+le graphe social ; Analytics en plus pour Product Interaction). L'écran natif Réglages › Confidentialité est daté du
 23 décembre 2026 comme la politique web (numéros invités ajoutés), et l'accord IA s'y retire (« IA de Party »).
 
 ## 6. Description, sous-titre, mots-clés

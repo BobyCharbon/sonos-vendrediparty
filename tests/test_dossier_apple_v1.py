@@ -94,20 +94,34 @@ def test_age_rating_is_recomputed_for_an_app_without_games():
             assert f"(`{key}`)" in table, key  # chaque réponse envoyée a sa ligne et sa raison
 
 
-def test_app_privacy_declares_exactly_the_thirteen_types_of_the_manifest():
+def test_app_privacy_declares_exactly_the_fourteen_types_of_the_manifest():
+    """Contrôle de la 1.0, tour 2 (23.12) : 14 types, Contacts compris (numéros tapés pour inviter une personne sans compte,
+    graphe social ; jamais le carnet d'adresses) ; App Functionality partout, Analytics en plus pour Product Interaction
+    seulement (origine d'une inscription par un lien d'invitation, lue par les statistiques de l'admin)."""
     with open(ROOT / "ios/Party/PrivacyInfo.xcprivacy", "rb") as f:
         manifest = plistlib.load(f)["NSPrivacyCollectedDataTypes"]
     types = {t["NSPrivacyCollectedDataType"] for t in manifest}
-    assert len(types) == 13 and all(t["NSPrivacyCollectedDataTypeLinked"] and not t["NSPrivacyCollectedDataTypeTracking"]
+    assert len(types) == 14 and all(t["NSPrivacyCollectedDataTypeLinked"] and not t["NSPrivacyCollectedDataTypeTracking"]
                                     for t in manifest)
+    app, analytics = "NSPrivacyCollectedDataTypePurposeAppFunctionality", "NSPrivacyCollectedDataTypePurposeAnalytics"
+    for t in manifest:
+        both = t["NSPrivacyCollectedDataType"] == "NSPrivacyCollectedDataTypeProductInteraction"
+        assert t["NSPrivacyCollectedDataTypePurposes"] == ([app, analytics] if both else [app]), t["NSPrivacyCollectedDataType"]
     section = read("ios/appstore/app-store-connect.md").split("## 5. ", 1)[1].split("## 6. ", 1)[0]
     rows = re.findall(r"^\|[^|]+\|[^|]+\|[^|]+\| `(NSPrivacyCollectedDataType\w+)` \|$", section, re.M)
-    assert set(rows) == types and len(rows) == 13
+    assert set(rows) == types and len(rows) == 14
+    assert "exactement **14 types**" in section and "finalité Analytics EN PLUS" in section
     unticked = section.split("**À DÉCOCHER", 1)[1].split("\n\n", 1)[0]
-    for gone in ("Contacts", "Other Diagnostic Data", "Customer Support", "Gameplay Content"):
+    for gone in ("Other Diagnostic Data", "Customer Support", "Gameplay Content"):
         assert gone in unticked, gone
-    for gone in ("Contacts", "OtherDiagnosticData", "CustomerSupport", "GameplayContent"):
+    assert "Contacts" not in unticked and "NSPrivacyCollectedDataTypeContacts" in types
+    for gone in ("OtherDiagnosticData", "CustomerSupport", "GameplayContent"):
         assert f"NSPrivacyCollectedDataType{gone}" not in types, gone
+    # La checklist dit la même chose partout (§ 0, point 11, et § 6 se contredisaient avant le tour 2).
+    checklist = read("docs/app-store/checklist-envoi.md")
+    assert "**13 types**" not in checklist and "App Functionality seulement**" not in checklist
+    for unticked in " ".join(checklist.split()).split("DÉCOCHER")[1:]:  # chaque liste « à décocher », jusqu'à sa fin
+        assert "Contacts" not in re.split(r" ; |\. |\(", unticked, maxsplit=1)[0], unticked[:120]
 
 
 LABELS = {  # libellé cité par la partie A → fichier qui l'affiche dans l'app (Swift compilé sans BETA, ou module web)

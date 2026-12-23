@@ -711,9 +711,14 @@ def test_round_four_privacy_names_processor_guarantees_shared_expenses_and_what_
         assert "Pot commun : les dépenses, les membres du pot" in text and "Party ne touche jamais l'argent" in text
         assert "Pot commun (dépenses, membres, photos de tickets) : jusqu'à la suppression de la dépense ou du pot" in text
         assert "Restent pour les autres, sans lien avec toi" in text and "les groupes que tu as créés" in text
-        # Recette du 27.11 (Apple 5.1.1(v)) : notifications déjà reçues par d'autres.
-        assert "Les notifications déjà reçues par d'autres (par exemple « … vient ») restent chez eux, avec ton surnom, " \
-               "jusqu'à leur effacement au bout de 90 jours." in text
+        # Recette du 27.11 (Apple 5.1.1(v)) : notifications déjà reçues par d'autres, le début d'un message compris (la base
+        # en garde 140 caractères, contrôle de la 1.0, tour 2).
+        assert "Les notifications déjà reçues par d'autres (par exemple « … vient », ou le début d'un de tes messages) " \
+               "restent chez eux, avec ton surnom, jusqu'à leur effacement au bout de 90 jours." in text
+        # Tour 2 : messages de groupe et d'événement effacés avec le compte (cascade, fichiers par chat_files_of_account) ;
+        # liens d'invitation créés pour l'événement d'un autre gardés (invite_links.created_by : set null).
+        assert "messages directs, de groupe et d'événement avec leurs photos et vocaux" in text
+        assert "les liens d'invitation que tu as ajoutés aux événements des autres" in text
 
 
 def test_round_four_review_notes_present_an_app_for_everyone_and_nothing_dormant():

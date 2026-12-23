@@ -163,14 +163,16 @@ def test_every_permission_asked_by_the_code_has_its_text_in_french(name):
 
 def test_feedback_left_the_app_so_the_manifest_no_longer_declares_diagnostics():
     """« Ton avis » (qui joignait l'appareil à chaque avis) est sorti de l'app le 16.12 : FeedbackAI n'est compilé que
-    dans la BETA locale, et le manifeste ne déclare plus ni diagnostic ni support ; aucun contact non plus."""
+    dans la BETA locale, et le manifeste ne déclare plus ni diagnostic ni support. Contacts y revient le 23.12 (contrôle
+    de la 1.0, tour 2) pour les numéros tapés pour inviter et le graphe social, jamais le carnet d'adresses."""
     feedback = read("ios/Party/Feedback/FeedbackAI.swift")
     assert "systemVersion" in feedback and BETA_ONLY.match(feedback)
     assert "systemVersion" not in swift_of(targets()["Party"], flags=set())
     with open(MANIFESTS["Party"], "rb") as f:
         types = {e["NSPrivacyCollectedDataType"] for e in plistlib.load(f)["NSPrivacyCollectedDataTypes"]}
-    for gone in ("OtherDiagnosticData", "CustomerSupport", "Contacts"):
+    for gone in ("OtherDiagnosticData", "CustomerSupport"):
         assert "NSPrivacyCollectedDataType" + gone not in types, gone
+    assert "NSPrivacyCollectedDataTypeContacts" in types
 
 
 def test_the_beta_contacts_code_never_asks_without_its_permission_text():

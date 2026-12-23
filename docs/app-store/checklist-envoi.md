@@ -72,9 +72,9 @@ du 20.11…) sont l'HISTORIQUE ; ils ne valent que s'ils ne contredisent pas ce 
       (`promotionalText` de `metadata-fr.json`) et régler la **catégorie secondaire** sur Réseaux sociaux (principale :
       Style de vie) ; puis relire toute la fiche à l'écran (nom, sous-titre, texte promotionnel, description, mots-clés,
       URL, catégories) ;
-    - **App Privacy** : les **13 types** du § 6 ; DÉCOCHER Contacts, Other Diagnostic Data, Customer Support et Gameplay
-      Content ; finalité App Functionality, plus **Analytics pour Product Interaction** (origine d'une inscription par un lien
-      d'invitation, notée par la base : `app-store-connect.md` § 5) ;
+    - **App Privacy** : les **14 types** du § 6, Contacts compris (numéros invités, graphe social) ; DÉCOCHER Other
+      Diagnostic Data, Customer Support et Gameplay Content ; finalité App Functionality, plus **Analytics pour Product
+      Interaction** (origine d'une inscription par un lien d'invitation, notée par la base : `app-store-connect.md` § 5) ;
     - **âge** : réponses du § 5 (`app-store-connect.md` § 4), 18+ ;
     - **notes** : `ios/appstore/review-notes.txt` recollée (3921 octets + 23 retours à la ligne = 3944, au plus 3 950 ; App Store Connect compte 4 000
       octets) ; **guide PDF** `guide-revue-apple.pdf` du 23.12 joint (Attachment) ;
@@ -358,8 +358,9 @@ du 20.11…) sont l'HISTORIQUE ; ils ne valent que s'ils ne contredisent pas ce 
             un pot (Réglages › Pot commun › Nouveau pot commun, une dépense), puis **supprimer ce compte pour de vrai**
             (Réglages › Gérer mon compte › SUPPRIMER › Supprimer définitivement mon compte) : la suppression doit passer, sans message de connexion ;
       - [ ] code fixe d'« Apple-test 2 » vérifié en s'y connectant (B2 dit « same fixed code as the first demo account ») ;
-      - [ ] manifeste du build choisi : **13 types** (16.12), `NSPrivacyCollectedDataTypeSearchHistory` compris (§ 6) ; sinon
-            l'ajouter avant l'archive, ou retirer Search History d'App Store Connect et de `app-store-connect.md` § 5 ;
+      - [ ] manifeste du build choisi : **14 types** (23.12), `NSPrivacyCollectedDataTypeSearchHistory` et
+            `NSPrivacyCollectedDataTypeContacts` compris, Analytics pour Product Interaction (§ 6) ; sinon refaire l'archive,
+            jamais un App Store Connect différent du manifeste ;
       - [ ] `20261127110000` (suppression-blocage) en prod : sinon retirer du guide (B4.5, B7) et du tutoriel (3.5) la phrase
             « noté présent / ajouté en co-organisateur » par une personne bloquée, et régénérer le PDF ;
       - [ ] `20261127100000` en prod (co-organisateurs liés, aperçu d'un lien de groupe : B4.5, B7) ;
@@ -391,7 +392,7 @@ du 20.11…) sont l'HISTORIQUE ; ils ne valent que s'ils ne contredisent pas ce 
             **20.12** : `2026-12-15-demo-redate-apply.sql` les remet à neuf (soirée à 28 jours, demande datée du jour) ;
             le jour de l'envoi, le rejouer avec `--force` si la soirée est à moins de 14 jours ;
       - [ ] dépôt GitHub passé en **PRIVÉ** (ou `GITHUB_REPO` sur un dépôt privé à part) ;
-      - [ ] App Privacy : les **13 types** du manifeste cochés (Search History compris), ni plus ni moins (§ 6 et `ios/appstore/app-store-connect.md` § 5) ;
+      - [ ] App Privacy : les **14 types** du manifeste cochés (Search History et Contacts compris), ni plus ni moins (§ 6 et `ios/appstore/app-store-connect.md` § 5) ;
       - [ ] clé `storage_secret_key` ajoutée dans le coffre Supabase de prod (contrôle : une ligne dans
             `private.chat_files_gc_runs`) ;
       - [ ] captures 6,9" et Duo refaites (23.12, lot F) : les **3 onglets** (Événements, Discussions, Réglages), **rien de vrai**
@@ -518,13 +519,16 @@ du 20.11…) sont l'HISTORIQUE ; ils ne valent que s'ils ne contredisent pas ce 
 
 ## 6. App Privacy (Confidentialité de l'app)
 
-Pour chaque type : **lié à l'identité : oui · suivi : non · finalité : App Functionality seulement**. Pas de suivi
-(aucun SDK tiers, pas d'ATT). Détail et raison de chaque type : `app-store-connect.md` § 5.
+Pour chaque type : **lié à l'identité : oui · suivi : non · finalité : App Functionality**, et pour **Product
+Interaction seulement, Analytics en plus** (origine d'une inscription par un lien d'invitation). Pas de suivi (aucun SDK
+tiers, pas d'ATT). Détail et raison de chaque type : `app-store-connect.md` § 5.
 
-- [ ] Exactement les **13 types** du manifeste `ios/Party/PrivacyInfo.xcprivacy` : Name, Phone Number, Payment Info,
-      Other Financial Info, Photos or Videos, Audio Data, Emails or Text Messages, Other User Content, Purchase History,
-      Search History, User ID, Device ID, Product Interaction.
-- [ ] **DÉCOCHER** : Contacts, Other Diagnostic Data, Customer Support, Gameplay Content (sortis avec leurs fonctions).
+- [ ] Exactement les **14 types** du manifeste `ios/Party/PrivacyInfo.xcprivacy` : Name, Phone Number, Contacts, Payment
+      Info, Other Financial Info, Photos or Videos, Audio Data, Emails or Text Messages, Other User Content, Purchase
+      History, Search History, User ID, Device ID, Product Interaction.
+- [ ] **Contacts** reste coché (23.12) : numéros tapés pour inviter une personne sans compte et graphe social (groupes,
+      blocages, personnes croisées) ; l'app ne lit jamais le carnet d'adresses.
+- [ ] **DÉCOCHER** : Other Diagnostic Data, Customer Support, Gameplay Content (sortis avec leurs fonctions).
 - [ ] Non collecté : e-mail, adresse, localisation, santé, navigation, données sensibles, crash / performance, publicité.
 
 ## 7. Prix, disponibilité, statut

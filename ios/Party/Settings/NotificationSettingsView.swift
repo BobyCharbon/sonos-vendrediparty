@@ -257,16 +257,16 @@ struct NotificationSettingsView: View {
         }
         #endif
 
-        // Mes amis dans Party : chaque type a son interrupteur (aussi sur le web). « Un contact arrive » : BETA seulement,
-        // les contacts sont sortis de l'app le 16.12 (le lien d'invitation personnel, lui, reste).
+        // Mes amis dans Party : chaque type a son interrupteur (aussi sur le web). BETA seulement : les contacts et le lien
+        // d'invitation personnel (Contacts/, BETA) sont sortis de l'app le 16.12 (contrôle de la 1.0, tour 2).
+        #if BETA
         Section("Amis") {
             eventToggle("referral_joins", "envelope.open.fill", .purple, "Quelqu'un rejoint Party grâce à moi",
                         "Une personne s'inscrit avec ton lien d'invitation", p.referralJoins != false)
-            #if BETA
             eventToggle("contact_joins", "person.crop.circle.badge.checkmark", .green, "Un contact arrive sur Party",
                         "Quelqu'un de tes contacts vient de s'inscrire (calculé sur cet iPhone)", p.contactJoins != false)
-            #endif
         }
+        #endif
 
         // Compagnon (onglet Jeux) : un interrupteur par type (aussi sur le web). Au plus une notification par jour
         // (hors alertes vitales), jamais la nuit ni pendant une soirée. En bêta : absent si le serveur l'a éteint.

@@ -24,6 +24,15 @@ struct SettingsView: View {
     @State private var joinLink: JoinLink?
     @Environment(\.openGroupPage) private var openGroupPage
 
+    /// Section « Administration » : sans BETA, ses lignes n'existent que pour admin et groupAdmin (l'hôte seul y aurait vu
+    /// une section vide, contrôle de la 1.0, tour 2) ; la BETA locale garde les outils de la soirée de l'hôte.
+    private var showsAdministration: Bool {
+        #if BETA
+        if isHost { return true }
+        #endif
+        return store.account?.admin == true || store.account?.groupAdmin == true
+    }
+
     var body: some View {
         NavigationStack {
             List {
@@ -69,7 +78,8 @@ struct SettingsView: View {
                 }
                 if store.account != nil {
                     // « Autres apps » (17.11) : des apps à part entière dans Party (Agenda, Pot commun), pas des
-                    // réglages ; plus tard peut-être un lanceur dans la barre d'onglets.
+                    // réglages ; plus tard peut-être un lanceur dans la barre d'onglets. Binaire de l'App Store : la
+                    // seule ligne Pot commun, sans en-tête ni pied (contrôle de la 1.0, tour 2).
                     Section {
                         // Agenda (17.11) : la page /events/agenda dans l'onglet Événements ; pastille = demandes en attente.
                         // Agenda et Pronos : BETA seulement (absents du binaire de l'App Store, contrôle du 26.11).
@@ -93,9 +103,13 @@ struct SettingsView: View {
                         }
                         .accessibilityIdentifier("settings-tricount")
                     } header: {
+                        #if BETA || E2E_HOOKS
                         Text("Autres apps")
+                        #endif
                     } footer: {
+                        #if BETA || E2E_HOOKS
                         Text("Des apps à part entière dans Party, à côté des soirées.")
+                        #endif
                     }
                     .accessibilityIdentifier("settings-other-apps")
                 }
@@ -113,7 +127,7 @@ struct SettingsView: View {
                     }
                 }
                 #endif
-                if isHost || store.account?.admin == true || store.account?.groupAdmin == true {
+                if showsAdministration {
                     Section("Administration") {
                         #if BETA
                         if isHost || store.account?.admin == true {

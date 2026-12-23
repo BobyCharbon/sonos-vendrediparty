@@ -109,9 +109,15 @@ struct ChatsPeopleTests {
         #expect(PeopleRoute.bridge("group:\(id)") == nil)
     }
 
-    @Test("Nouveau groupe : mêmes 16 emojis et 6 couleurs que la base")
+    @Test("Nouveau groupe : les 16 emojis de la base (14 sans BETA : ni boisson) et ses 6 couleurs")
     func closedLists() {
-        #expect(NewChatGroupView.emojis.count == 16 && Set(NewChatGroupView.emojis).count == 16)
+        #if BETA
+        let count = 16
+        #else
+        let count = 14  // binaire distribué : sans les deux emojis de boisson (contrôle de la 1.0, tour 2)
+        #endif
+        #expect(NewChatGroupView.emojis.count == count && Set(NewChatGroupView.emojis).count == count)
+        #expect(NewChatGroupView.pickable.count == 14)
         #expect(NewChatGroupView.colors.map(\.key) == PronoTheme.groupColors)
     }
 }

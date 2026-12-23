@@ -69,7 +69,9 @@ GONE_TEXTS = ("Ton avis", "dans tes contacts", "publié sur GitHub", "pour modif
 # Mots des Jeux et de la Musique : jamais dans le binaire distribué, textes légaux compris depuis le lot E (23.12 : CGU et
 # politique de l'app = variante storeApp du site, le texte complet n'est compilé que dans la BETA locale).
 # Lot G (23.12) : ni mot d'alcool (refus 1.4.3 : devinette de catégorie du Pot commun) ni « Soirée jeux » (exemple de l'IA).
-WORDS = re.compile(r"Méninges|\bQuiz\b|L'Intrus|Sonos|Spotify|Créer une salle|\bjeux\b|\bMusique\b|bière|apéro|alcool|cocktail")
+# Contrôle de la 1.0, tour 2 (23.12) : ni émoji de boisson (🍻 🍷 des groupes : BETA seulement).
+WORDS = re.compile(r"Méninges|\bQuiz\b|L'Intrus|Sonos|Spotify|Créer une salle|\bjeux\b|\bMusique\b|bière|apéro|alcool|cocktail"
+                   r"|🍻|🍷|🍺|🥃|🍸|🍹|🥂|🍾")
 
 
 def test_the_distributed_binary_compiles_no_games_no_music_and_no_native_host_inbox():
@@ -133,9 +135,11 @@ def test_permission_texts_follow_what_stays_in_the_binary():
     with open(IOS / "Party/PrivacyInfo.xcprivacy", "rb") as f:
         types = {e["NSPrivacyCollectedDataType"] for e in plistlib.load(f)["NSPrivacyCollectedDataTypes"]}
     assert "NSPrivacyCollectedDataTypeGameplayContent" not in types and "NSPrivacyCollectedDataTypeAudioData" in types
-    # Lot D : ni contacts (empreintes des numéros), ni diagnostic ni support (joints aux seuls avis).
-    for gone in ("Contacts", "OtherDiagnosticData", "CustomerSupport"):
+    # Lot D : ni diagnostic ni support (joints aux seuls avis). Contacts déclaré depuis le 23.12 (contrôle de la 1.0,
+    # tour 2) : numéros tapés pour inviter et graphe social ; le carnet d'adresses n'est jamais lu (aucune phrase plus haut).
+    for gone in ("OtherDiagnosticData", "CustomerSupport"):
         assert "NSPrivacyCollectedDataType" + gone not in types, gone
+    assert "NSPrivacyCollectedDataTypeContacts" in types
 
 
 def test_native_lock_keeps_games_music_and_zicou_out_whatever_the_page_describes():
