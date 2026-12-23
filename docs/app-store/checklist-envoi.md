@@ -19,7 +19,8 @@ l'envoi à Apple reste un accord à part :
    (bar : 3 articles, 5 lignes de journal hors « closed » automatique, aucune commande ; Paintball ; billets éteints).
 2. Maintenance ON (emplacement « admin », voir la mémoire « maintenance-avant-prod »), puis les **22 fichiers** (§ 1, dans
    l'ordre ; les 20e à 22e, `2026-12-16-evenements-finitions`, `2026-12-16-filtre-menaces` et
-   `2026-12-16-invitations-numero-purge`, du 16.12), puis `2026-12-15-demo-redate-apply.sql` (APRÈS le
+   `2026-12-16-invitations-numero-purge`, du 16.12 ; le 22e porte aussi les numéros invités aux événements, 23.12),
+   puis `2026-12-15-demo-redate-apply.sql` (APRÈS le
    nettoyage de la démo : il vérifie les billets allumés),
    puis send-push et send-web-push redéployées (`SUPABASE_ACCESS_TOKEN=… npx supabase@latest functions deploy <nom>
    --project-ref gsuetixzobooggeaubvb --use-api --no-verify-jwt --yes`), puis une notification de contrôle reçue.
@@ -191,13 +192,21 @@ après la fusion de fix-143 » veut dire désormais : depuis main après la fusi
          coke », « ecsta dispo ») refusées ; les faux refus du lot 15b restent acceptés. Serveur (`app/moderation_terms.py`)
          déployé avec. Le refus dit « propos haineux » pour une menace ou une vente de drogue (la base ne connaît que haine /
          sexuel / insulte).
-      22. `2026-12-16-invitations-numero-purge` (20261216120000) : **PRÊT** (apply + rollback, testés sur TEST le 16.12 :
-         `tests/supabase_live/test_invitations_numero_purge_live.py`, comptes et numéros fictifs dans une transaction
-         annulée ; retour arrière essayé puis migration rejouée deux fois). Nouvelles fonctions et déclencheurs seulement
-         (aucune ancre) : n'importe quel ordre après 1 à 20, AVANT `2026-12-15-demo-redate`. « Inviter le numéro » d'un
-         groupe : à l'inscription avec ce numéro, l'invitation passe sur le compte et le numéro est effacé ; effacé aussi
-         avec le groupe, avec le compte de qui a invité, dès que l'invitation n'est plus en attente et au plus tard 90 jours
-         après (pg_cron `group-invites-phone-purge`, chaque heure). Prod lue le 16.12 : `private.group_invitations` vide.
+      22. `2026-12-16-invitations-numero-purge` (20261216120000) + événements (20261223100000, même fichier depuis le
+         23.12) : **PRÊT** (apply + rollback, testés sur TEST : groupes le 16.12,
+         `tests/supabase_live/test_invitations_numero_purge_live.py` ; événements le 23.12,
+         `tests/supabase_live/test_evenements_numero_purge_live.py` ; comptes et numéros de test dans des transactions
+         annulées ; retour arrière essayé (md5 de la prod du 23.12 retrouvés) puis fichier et migrations rejoués).
+         Groupes : nouvelles fonctions et déclencheurs seulement. Événements : réécrit EN ENTIER `private.invited_by_phone`,
+         `private.invited_in_person` (une ligne de plus : `private.event_phone_guests`) et la règle « voir les numéros
+         invités » ; aucun des fichiers 1 à 21 n'y touche ; le fichier compare les md5 de la prod à ceux du 23.12, sinon rien
+         n'est fait. N'importe quel ordre après 1 à 21, AVANT `2026-12-15-demo-redate`. « Inviter le numéro » d'un groupe
+         et « Inviter par numéro » d'un événement : à l'inscription avec ce numéro, l'invitation passe sur le compte et le
+         numéro est effacé ; effacé aussi avec le groupe ou l'événement, avec le compte de qui a invité, dès que
+         l'invitation n'est plus en attente (événement annulé) et au plus tard 90 jours après (événement daté : dès son
+         lendemain) ; pg_cron `group-invites-phone-purge` et `event-invites-phone-purge`, chaque heure. Un numéro qui a
+         déjà un compte n'est jamais révélé (le compte garde l'événement sans numéro) ; seul qui l'a saisi relit le numéro.
+         Prod lue le 23.12 : `public.event_phone_invites` et les numéros de `private.group_invitations` vides.
          AVEC la phrase de la politique de confidentialité (web et iPhone, nouveau build).
 - [ ] **Revérifier les ancres contre la prod avant d'appliquer** (150000 a réécrit event_changed, event_guest_list,
       apply_waitlist, event_attendance, public_event, chat_event_cards, invite_preview).
