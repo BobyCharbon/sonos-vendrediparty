@@ -270,21 +270,57 @@ def swift_compiled(text: str, flags: set[str]) -> str:
     return "\n".join(out)
 
 
-def swift_paragraphs(flags=("BETA",)) -> list[str]:
-    """Titres et paragraphes compilés : BETA = texte complet du site ; () = binaire de l'App Store, sans les paragraphes
-    du bar, du Purify Test ni des Pronos (constantes `#if BETA` d'extension PrivacyView, remises à leur place)."""
-    src = swift_compiled(read("ios/Party/Settings/Account/SignInView.swift"), set(flags))
-    consts = {m.group(1): "[" + m.group(2) + "]" for m in re.finditer(r"static let (\w+) = \[\n(.*?)\n    \]\n", src, re.S)}
-    consts |= dict(re.findall(r'static let (\w+) = ("(?:[^"\\]|\\.)*")\n', src))
-    body = src.split("static let sections", 1)[1].split("var moderation", 1)[0]
-    body = re.sub(r"\b(\w+)\b", lambda m: consts.get(m.group(1), m.group(1)) if m.group(1) in consts else m.group(1), body)
-    body = re.sub(r'"\s*\+\s*"', "", body)  # « … » + constante + « … » : un seul paragraphe
+def swift_literal(path: str, name: str, flags) -> list[str]:
+    """Titres et paragraphes d'un tableau `static let <name>: [(String, [String])] = [ … ]` compilé avec `flags`."""
+    src = swift_compiled(read(path), set(flags))
+    body = src.split(f"static let {name}: [(String, [String])] = [\n", 1)[1].split("\n    ]\n", 1)[0]
     return re.findall(r'"((?:[^"\\]|\\.)*)"', body)
+
+
+def swift_paragraphs(flags=("BETA",)) -> list[str]:
+    """Titres et paragraphes compilés : BETA = texte complet du site (`sections`, BETA locale seulement) ; () = binaire de
+    l'App Store et de la BETA TestFlight, qui n'a que le texte de l'app (`appSections`, version 1.0 du 16.12)."""
+    path = "ios/Party/Settings/Account/SignInView.swift"
+    return swift_literal(path, "sections" if "BETA" in flags else "appSections", flags)
+
+
+def web_store_blocks() -> list[tuple[str, list[str]]]:
+    """Politique montrée par l'app (privacy.tsx, storeApp) : BLOCKS moins STORE_DROP_TITLES / STORE_DROP_PARAGRAPHS, puis
+    STORE_CUTS, comme le fait la page."""
+    src = read("web/events/src/app/privacy.tsx")
+    contact = read("web/events/src/lib/contact.ts")
+    email = re.search(r"SUPPORT_EMAIL = '([^']+)'", contact).group(1)
+    who = re.search(r"RESPONSIBLE = '([^']+)'", contact).group(1)
+    js = lambda s: s.replace("${SUPPORT_EMAIL}", email).replace("${RESPONSIBLE}", who).replace("\\'", "'").replace("’", "'")
+    strings = lambda part: [js(a or b) for a, b in re.findall(r"'((?:[^'\\]|\\.)*)'|`([^`]*)`", part)]
+    const = lambda name: src.split(f"const {name}", 1)[1].split("];", 1)[0]
+    drop_t, drop_p = strings(const("STORE_DROP_TITLES")), strings(const("STORE_DROP_PARAGRAPHS"))
+    cuts = re.findall(r"\['((?:[^'\\]|\\.)*)', '((?:[^'\\]|\\.)*)'\]", const("STORE_CUTS"))
+    body = src.split("const BLOCKS", 1)[1].split("export default", 1)[0]
+    out = []
+    for m in re.finditer(r"title: '((?:[^'\\]|\\.)*)',\s*paragraphs: \[(.*?)\n    \]", body, re.S):
+        if js(m.group(1)) in drop_t:
+            continue
+        kept = []
+        for p in strings(m.group(2)):
+            if not p.startswith(tuple(drop_p)):
+                for old, new in cuts:
+                    p = p.replace(js(old), js(new))
+                kept.append(p)
+        out.append((js(m.group(1)), kept))
+    return out
+
+
+def web_store_paragraphs() -> list[str]:
+    return [s for title, ps in web_store_blocks() for s in [title, *ps]]
 
 
 def test_iphone_privacy_text_is_word_for_word_the_web_text():
     web, ios = web_paragraphs(), swift_paragraphs()
     assert len(web) > 50 and web == ios
+    # Version 1.0 (16.12) : l'app montre la variante storeApp du web, mot pour mot ; c'est tout ce qu'en compile le binaire.
+    app = web_store_paragraphs()
+    assert len(app) > 40 and app == swift_paragraphs(()) and app != web
 
 
 def test_privacy_policy_tells_the_data_added_since_november_9_and_the_eu_rules():
@@ -294,7 +330,7 @@ def test_privacy_policy_tells_the_data_added_since_november_9_and_the_eu_rules()
                   "RGPD", "Bases légales", "portabilité", "CNIL", "Autorité de protection des données", "CNPD",
                   "DSA", "point de contact unique", "Combien de temps", "support@vendrediparty.ch"):
         assert words in text, words
-    assert "28 novembre 2026" in read("web/events/src/app/privacy.tsx")  # éditeur établi en France (25.11)
+    assert "23 décembre 2026" in read("web/events/src/app/privacy.tsx")  # éditeur établi en France (25.11)
 
 
 def test_privacy_policy_tells_the_data_added_on_november_27():
@@ -319,7 +355,7 @@ def test_privacy_policy_tells_the_music_messages_and_how_long_the_music_party_is
                   "ta place à la soirée Musique"):
         assert words in text, words
     assert party.MUSIC_KEEP + 86400 <= 3 * 86400
-    assert "28 novembre 2026" in read("web/events/src/app/privacy.tsx")
+    assert "23 décembre 2026" in read("web/events/src/app/privacy.tsx")
 
 
 # ── 4.8 et 3.1 ──

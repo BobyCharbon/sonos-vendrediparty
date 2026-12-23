@@ -39,17 +39,17 @@ def test_the_payment_profile_says_who_really_sees_it():
 
 def test_the_iphone_privacy_lists_google_like_the_web_inside_the_app():
     """L'app iPhone n'est jamais Chrome : son binaire (sans BETA) montre la politique du web dans l'app (storeApp, qui retire
-    la dictée dans Chrome), mot pour mot ; la BETA garde le texte complet du site et le coupe à l'écran (`shown`)."""
-    from tests.test_compliance_1411 import swift_paragraphs, web_paragraphs
+    la dictée dans Chrome), mot pour mot ; la BETA garde le texte complet du site (`sections`), l'écran montre `appSections`."""
+    from tests.test_compliance_1411 import swift_paragraphs, web_paragraphs, web_store_paragraphs
     web = read("web/events/src/app/privacy.tsx")
-    cut = re.search(r"\.replace\('(, et la dictée vocale dans Chrome[^']*)', ''\)", web).group(1)
-    in_app = [p.replace(cut.replace("’", "'"), "") for p in web_paragraphs()]
-    store = swift_paragraphs(())
+    assert "[', et la dictée vocale dans Chrome (transcription de ta voix, seulement quand tu dictes)', '']," in web
+    in_app, store = web_store_paragraphs(), swift_paragraphs(())
     assert [p for p in store if p.startswith("Google : ")] == [p for p in in_app if p.startswith("Google : ")]
     assert [p for p in store if p.startswith("Apple : ")] == [p for p in in_app if p.startswith("Apple : ")]
     assert "Chrome" not in " ".join(store) and "la dictée vocale sur iPhone" in " ".join(store)
+    assert "Chrome" in " ".join(web_paragraphs())  # le site garde la dictée de Chrome
     view = read("ios/Party/Settings/Account/SignInView.swift")
-    assert f'("{cut}", ""),' in view  # BETA : coupé à l'écran comme privacy.tsx
+    assert "return AppConfig.isStoreApp ? appSections : sections" in view  # BETA : le texte de l'app à l'écran
 
 
 def test_the_chat_description_opens_the_terms_sheet_then_retries():

@@ -4,62 +4,73 @@
 `ch.bobycharbon.party`). Textes prêts : `fiche-app-store.md` (fiche), `notes-for-review.md` (notes + guide joint),
 `tutoriel-reviewer-fr.md` (relecture en français).
 
-## 0. Mise à jour du 15.12 (contrôle Apple du 14.12) — CE BLOC FAIT FOI sur ce qui suit
+## 0. Envoi de la version 1.0 (23.12, lot E) — CE BLOC FAIT FOI sur tout ce qui suit
 
-État au 14.12 : la 1.0.0 est **refusée** (1.4.3, 24.11) et pas renvoyée ; la prod (main) date du 27.11 + les avis du 04.12 ;
-develop a tout le lot Apple (jeux par `/static-store/`, case 18 ans, « Signaler ce prénom », Pot commun, blocage…). Un envoi
-avec la prod d'avant ce lot serait refusé (contrôle du 14.12 : 2.3.1, 1.2, 1.4.3).
-Ordre (contrôle Apple du 15.12, tours 1 et 2), chaque étape avec l'accord de l'admin (« Ok prod » / « Ok TestFlight ») ;
-l'envoi à Apple reste un accord à part :
-0. Sur develop, AVANT tout « Ok prod » : fichiers SQL corrigés (nettoyage de la démo : la fermeture automatique du bar du
-   13.12 ne compte plus ; démo : remise à neuf), textes et PDF à jour, recette réelle sur la base de TEST faite, CI
-   « Image Docker » de develop VERTE sur le commit final — elle n'a PAS Playwright (tests navigateur sautés) : la suite
-   navigateur (`tests/e2e` + `tests/*browser*.py`, module construit) tourne sur le Mac au même commit, verte.
-1. Le jour même, en LECTURE SEULE (`sbq.py prod`) : ancres des fichiers et conditions de données du nettoyage de la démo
-   (bar : 3 articles, 5 lignes de journal hors « closed » automatique, aucune commande ; Paintball ; billets éteints).
-2. Maintenance ON (emplacement « admin », voir la mémoire « maintenance-avant-prod »), puis les **22 fichiers** (§ 1, dans
-   l'ordre ; les 20e à 22e, `2026-12-16-evenements-finitions`, `2026-12-16-filtre-menaces` et
-   `2026-12-16-invitations-numero-purge`, du 16.12 ; le 22e porte aussi les numéros invités aux événements, 23.12),
-   puis `2026-12-15-demo-redate-apply.sql` (APRÈS le
-   nettoyage de la démo : il vérifie les billets allumés),
-   puis send-push et send-web-push redéployées (`SUPABASE_ACCESS_TOKEN=… npx supabase@latest functions deploy <nom>
+Version 1.0 = manifeste `docs/app-store/manifeste-v1.md` (décision de l'admin du 16.12) : l'app ne garde que les
+événements ; ni jeux, ni musique, ni extension Partager, ni contacts, ni « Ton avis ». Chaque étape avec l'accord de
+l'admin (« Ok prod » / « Ok TestFlight ») ; l'envoi à Apple reste un accord à part. Les blocs datés plus bas (§ 1, contrôles
+du 20.11…) sont l'HISTORIQUE ; ils ne valent que s'ils ne contredisent pas ce bloc.
+
+0. Sur develop, AVANT tout « Ok prod » : lots du 16.12 au 23.12 fusionnés (A1, A2, B, B2, C, C2, D, E), CI « Image
+   Docker » verte au commit final, suite navigateur (`tests/e2e` + `tests/*browser*.py`) verte sur le Mac au même commit,
+   recette réelle faite (simulateur en Release + serveur local + base de TEST).
+1. Le jour même, en LECTURE SEULE (`python3 supabase/tools/sbq.py prod`) : ancres et md5 attendus par les fichiers, et
+   conditions du nettoyage de la démo (bar : 3 articles, 5 lignes de journal hors « closed » automatique, aucune commande ;
+   Paintball ; billets éteints) — vraies le 23.12.
+2. Maintenance ON (emplacement « admin »), puis les **22 fichiers** du § 1, DANS L'ORDRE, chacun par
+   `python3 supabase/tools/apply_prod.py supabase/prod/<fichier>-apply.sql` (1 à 19, puis
+   `2026-12-16-evenements-finitions`, `2026-12-16-filtre-menaces`, `2026-12-16-invitations-numero-purge`, qui porte aussi
+   les numéros invités aux événements du 23.12),
+3. PUIS `2026-12-15-demo-redate-apply.sql` (après le nettoyage de la démo, 8e fichier : il vérifie les billets allumés ;
+   il refuse si un point n'est pas prêt). État attendu ensuite : encadré « À FAIRE » de `notes-for-review.md`.
+4. PUIS send-push et send-web-push redéployées (`SUPABASE_ACCESS_TOKEN=… npx supabase@latest functions deploy <nom>
    --project-ref gsuetixzobooggeaubvb --use-api --no-verify-jwt --yes`), puis une notification de contrôle reçue.
-3. Fusion develop → main (avance rapide : main est un ancêtre de develop depuis la fusion du 15.12), push sur main.
-4. CI de main : tests puis image `latest` ; Dockhand la tire seul (~2 min, vu le 04.12 : prod à jour ~3 min après la fin
-   de la CI) ; `deploy/update.sh prod` seulement s'il ne la tire pas. Vérifier CHAQUE MINUTE que la prod sert le nouveau
-   code (avec l'User-Agent « PartyStore » : `/static-store/games.js` répond 200) — jamais une attente aveugle — puis
-   **Maintenance OFF** aussitôt. `deploy/update.sh prod` en repli seulement 5 min après l'image (sinon conflit avec
-   Dockhand). CI rouge : la prod ne change pas ; Maintenance OFF et prévenir l'admin. Main avancé depuis origin/main
-   (GitHub), jamais depuis le main local du Mac (en retard).
-5. Contrôles, prod = site de test, User-Agent « PartyStore » : `/api/features`, chaque fichier de `/static-store/`,
-   `/support`, `/events/terms?app=ios`, `/events/privacy?app=ios`, et `/.well-known/apple-app-site-association` de la
-   prod (identifiant `GS2B6GA9JA.ch.bobycharbon.party`, exclusions /zicou, /events/terms, /events/privacy, /support…). Ne jamais poser SOUVENIRS_ENABLED / COVERS_ENABLED /
-   AGENDA_ENABLED / PRONOS_ENABLED / COMPAGNON_ENABLED en prod (leurs migrations n'y sont pas).
-5 bis. Après le déploiement en prod et AVANT l'envoi à Apple : https://app-site-association.cdn-apple.com/a/v1/party.bobycharbon.ch
-   (la copie que lit l'iPhone, pas celle du serveur) doit servir le NOUVEAU fichier des liens universels, avec les
-   exclusions `/events/terms*`, `/events/privacy*` et `/support*` (sinon ces pages s'ouvrent dans l'app au lieu de Safari).
-   Le CDN d'Apple peut garder l'ancien plusieurs heures : revérifier jusqu'à les voir, ne pas envoyer avant.
-6. Le push sur main lance SEUL la CI TestFlight : build iPhone de l'app App Store ET build Apple TV — **ne jamais joindre
-   de build tvOS à la 1.0.0**. Il lance aussi « Android → Play » (piste interne ; échoue sans SDK Android sur le Mac,
-   rien ne part chez Google) : annuler cette exécution ; ne jamais passer la piste en « production ». BETA lancée à la main depuis **main** (Actions › App iOS → TestFlight › « Use workflow
-   from : main », site « test ») : même commit (comparer le `headSha` des deux exécutions), même code, même comportement ;
-   seuls le nom, l'icône, le site et la base de TEST changent. BETA Apple TV 235 (ancienne, avec « Boit ») : la retirer
-   du groupe public « Invités » si la nouvelle n'y arrive pas.
-7. Recette Release (simulateur + vrai iPhone) avec Apple-test et Apple-test 2 sur la prod ; captures des jeux refaites
-   (les anciennes montrent les prénoms de la liste abandonnée le 30.11) ; vidéo d'aperçu supprimée.
-8. Après la recette en prod : supprimer ce qu'elle a créé (événement de TRY IT 2, messages, signalements, billets des
-   autres présents) et RETIRER l'accord IA d'Apple-test (Réglages de l'app › accord IA) s'il a été donné : la revue doit
-   voir la feuille d'accord (B4.2) ; les CGU d'Apple-test sont retirées par le fichier de démo. JUSTE AVANT L'ENVOI : rejouer `2026-12-15-demo-redate-apply.sql` avec `--force` (il remet la démo à neuf après la
-   recette : soirée à 28 jours, aucune réponse ni billet d'Apple-test, « Demandes (1) » refaite) ; il refuse si un point
-   n'est pas prêt.
-9. App Store Connect : build du point 6, partie A = `ios/appstore/review-notes.txt` recollée (celle en ligne a 3 763
-   caractères, ancienne), guide PDF du 16.12 (14 pages) joint, `socialMedia` = oui (aligné), compte de démo inchangé ; puis l'envoi
-   (accord à part). Pendant la revue : rien en prod, et develop GELÉ (un push sur develop change ce que sert la BETA ;
-   pas de « Envoyer à Claude » non plus : claude-fix pousse sur develop).
-Prénoms dans les jeux (décision du 30.11) : compte = surnom, invité = prénom tapé et filtré, « 🚩 Signaler ce prénom » ; la
-liste de 50 prénoms n'existe plus (notes, guide, tutoriel et fiche corrigés le 15.12). § 9 du 30.11 gardé tel quel (Tu me
-connais ? / Le Masque cachés, Fantôme à 6 mots, Méninges en « Joueur N »). Toute mention plus bas d'un build « depuis main
-après la fusion de fix-143 » veut dire désormais : depuis main après la fusion de develop (point 2).
+5. **Étape de l'admin, lui seul** : poser la clé `storage_secret_key` dans le coffre Supabase de la prod (Vault ; absente
+   au 25.11 ; sans elle, `chat_files_gc` n'efface rien : photos et vocaux des comptes supprimés resteraient, contrairement
+   à la politique). Contrôle : une ligne dans `private.chat_files_gc_runs` après le redémarrage du serveur du point 6
+   (lecture seule, `sbq.py prod`).
+6. Fusion develop → main (avance rapide, depuis origin/main), push sur main ; CI de main : tests puis image `latest` ;
+   Dockhand la tire seul (~2 min) ; `deploy/update.sh prod` en repli seulement 5 min après l'image. Vérifier CHAQUE
+   MINUTE que la prod sert le nouveau code : `/api/features` avec l'User-Agent « PartyStore » porte les clés `games` et
+   `music` (absentes de l'ancien main) à `false` ; puis **Maintenance OFF** aussitôt.
+7. Contrôles, User-Agent « PartyStore » : `/support`, `/events/terms?app=ios` et `/events/privacy?app=ios` (texte de
+   l'app : « Mise à jour du 23 décembre 2026 », ni jeux, ni musique, ni contacts, ni « Ton avis ») et
+   `/.well-known/apple-app-site-association` de la prod (identifiant `GS2B6GA9JA.ch.bobycharbon.party`, exclusions /zicou,
+   /events/terms, /events/privacy, /support…). Ne jamais poser SOUVENIRS_ENABLED / COVERS_ENABLED / AGENDA_ENABLED /
+   PRONOS_ENABLED / COMPAGNON_ENABLED en prod.
+8. **CDN des liens universels** : https://app-site-association.cdn-apple.com/a/v1/party.bobycharbon.ch (la copie que lit
+   l'iPhone) doit servir le NOUVEAU fichier, avec les exclusions `/events/terms*`, `/events/privacy*` et `/support*`. Le CDN
+   d'Apple peut garder l'ancien plusieurs heures : revérifier jusqu'à le voir, ne pas envoyer avant.
+9. Le push sur main lance la CI TestFlight : build iPhone de l'app App Store (sans extension embarquée : l'archive échoue
+   si une extension revient). **AUCUNE version tvOS** jointe à la 1.0.0 ; annuler l'exécution « Android → Play ». BETA depuis
+   **main** (même `headSha`) : même binaire, seuls le nom, l'icône, le site et la base de TEST changent.
+10. Recette Release (simulateur + vrai iPhone) avec Apple-test et Apple-test 2 sur la prod : TRY IT 1 à 3 des notes. Puis
+    supprimer ce qu'elle a créé (événement de TRY IT 2, messages, signalements, billets des autres présents), RETIRER
+    l'accord IA d'Apple-test s'il a été donné, et JUSTE AVANT L'ENVOI rejouer `2026-12-15-demo-redate-apply.sql --force`
+    (soirée à 28 jours, aucune réponse ni billet d'Apple-test, CGU retirées, « Demandes (1) » refaite).
+11. App Store Connect, version 1.0.0 :
+    - build du point 9 ;
+    - **captures** de la 1.0 (liste de `fiche-app-store.md` : 3 onglets, aucun écran de jeu ni de musique) et **vidéo
+      d'aperçu supprimée** (6,9" et Duo) ;
+    - fiche : `metadata-fr.json` (sous-titre « Événements, groupes et billets », description sans jeux) ;
+    - **App Privacy** : les **13 types** du § 6 ; DÉCOCHER Contacts, Other Diagnostic Data, Customer Support et Gameplay
+      Content ;
+    - **âge** : réponses du § 5 (`app-store-connect.md` § 4), 18+ ;
+    - **notes** : `ios/appstore/review-notes.txt` recollée (3654 octets + 23 retours à la ligne = 3677, au plus 3 950 ; App Store Connect compte 4 000
+      octets) ; **guide PDF** `guide-revue-apple.pdf` du 23.12 joint (Attachment) ;
+    - **compte de démo** inchangé (Sign-in information : `+41 79 000 09 99` + code fixe ; Apple-test 2 cité dans les notes) ;
+    - **publication manuelle** (Version Release : « Manually release this version ») ;
+    - puis l'envoi (accord à part de l'admin).
+12. **Réponse dans le Resolution Center** (au message du refus 1.4.3, en anglais), à envoyer avec la soumission :
+
+    > Hello, and thank you for your review. To resolve guideline 1.4.3, version 1.0 no longer contains any game: games
+    > and the music party are removed from the binary, and our server refuses them to this app. The app now only covers
+    > real-world events: invitations, answers, QR tickets, event and group chats, and shared expenses. The demo accounts
+    > and an updated guide (PDF attachment) are in App Review Information. Best regards, Ludovic Trombert —
+    > support@vendrediparty.ch
+
+13. Pendant la revue : rien en prod, et develop GELÉ (un push sur develop change ce que sert la BETA ; pas de « Envoyer à
+    Claude » non plus : claude-fix pousse sur develop).
 
 ## 1. Avant tout : la production
 
@@ -433,32 +444,26 @@ après la fusion de fix-143 » veut dire désormais : depuis main après la fusi
 
 ## 2. Build et version
 
-- [ ] **NOUVEAU build** compilé depuis `main` après la fusion de `fix-143` (site de production), configuration Release ;
-      **jamais le build 216** (ses CGU, sa confidentialité, ses stats Purify, sa phrase caméra, ses emojis 🍻 🍷 et son action
-      rapide Musique sont écrits dans le binaire), ni le build 7 du 26.10. Build « traité » (Processing terminé) dans TestFlight.
+- [ ] **Nouveau build** de la 1.0 compilé depuis `main` (§ 0, point 9), configuration Release, sans BETA ; build « traité »
+      (Processing terminé) dans TestFlight. Jamais un ancien build (216 et avant : jeux, musique, extension).
 - [ ] Version **1.0.0** (`MARKETING_VERSION`), build choisi dans la section « Build » de la version.
-- [ ] Export compliance : `ITSAppUsesNonExemptEncryption = false` dans Info.plist → aucune question (HTTPS du système
-      seulement). Si App Store Connect la pose quand même : « Non » au chiffrement propre.
-- [ ] Notifications : le build App Store doit être signé avec l'entitlement `aps-environment` = `production` (le fichier
-      project.yml contient `development` ; l'export App Store le remplace normalement) — **À VÉRIFIER** une fois : une
-      notification reçue sur l'app TestFlight.
+- [ ] Export compliance : `ITSAppUsesNonExemptEncryption = false` dans Info.plist → aucune question.
+- [ ] Notifications : entitlement `aps-environment` = `production` dans le build exporté ; une notification reçue sur
+      l'app TestFlight.
 - [ ] Appareils : iPhone seulement (sur iPad, mode compatible) ; iOS 16 minimum.
 
 ## 3. Fiche de la version (localisation Français)
 
-- [ ] Nom : **Vendredi Party** · Sous-titre : **Événements, groupes et jeux**.
-- [ ] Texte promotionnel, description, mots-clés : copiés de `fiche-app-store.md`.
+- [ ] Nom : **Vendredi Party** · Sous-titre : **Événements, groupes et billets**.
+- [ ] Texte promotionnel, description, mots-clés : `metadata-fr.json` (= `fiche-app-store.md`), sans jeux, musique,
+      Partager, contacts ni « Ton avis ».
 - [ ] Nouveautés : rien (1re version, Apple n'affiche pas ce champ).
 - [ ] URL d'assistance : `https://party.bobycharbon.ch/support` · URL de confidentialité :
-      `https://party.bobycharbon.ch/events/privacy?app=ios` (ouvertes une fois dans Safari) · URL marketing : **vide** (décision du 25.11 :
-      jamais vers le site et ses jeux, jamais `vendrediparty.ch` ; `metadata-fr.json` l'efface).
+      `https://party.bobycharbon.ch/events/privacy?app=ios` (ouvertes une fois dans Safari) · URL marketing : **vide**.
 - [ ] Droits d'auteur : `© 2026 Ludovic Trombert`.
-- [ ] Catégories : Style de vie / Divertissement.
-- [ ] Captures 6,9" **refaites sur la prod avec le nouveau build** (celles du 25.11 et du 26.10 sont périmées) :
-      liste et légendes dans `fiche-app-store.md`. Ni alcool mis en avant, ni « 🍻 Alcool », ni Casino / Blackjack, ni
-      Zicou, ni vraie personne sans accord. **Sans l'onglet Musique** (caché depuis le 25.11) : les captures et l'aperçu
-      vidéo actuels le montrent tous, la capture 09 « musique » est à remplacer (Méninges ou une autre). Aperçu vidéo :
-      le SUPPRIMER (26.11 : aucune vidéo pour cet envoi).
+- [ ] Catégories : Style de vie / Réseaux sociaux (« Divertissement » venait des jeux).
+- [ ] Captures 6,9" et Duo **refaites avec le binaire de la 1.0** (liste et légendes dans `fiche-app-store.md`) : barre à
+      3 onglets, aucun écran de jeu ni de musique ; `03-jeux.png` et `09-meninges.png` retirées ; aperçu vidéo SUPPRIMÉ.
 - [ ] Icône 1024 inchangée.
 
 ## 4. App Review Information
@@ -466,97 +471,53 @@ après la fusion de fix-143 » veut dire désormais : depuis main après la fusi
 - [ ] **Sign-in required** : coché.
 - [ ] **User name** : `+41 79 000 09 99` (compte « Apple-test »).
 - [ ] **Password** : le code fixe à 6 chiffres (Supabase prod › Authentication › Phone › Test OTP). **Jamais dans le dépôt.**
-- [ ] **Notes** : la partie A de `notes-for-review.md` (3953 caractères depuis le 16.12, 3 979 si les retours à la ligne comptent double, limite 4 000 ; = `ios/appstore/review-notes.txt`). La recopier aussi dans
-      `ios/appstore/review-notes.txt` avant d'utiliser `tools/appstore_submit.py` (il envoie ce fichier), puis lancer
-      `.venv/bin/python -m pytest -q tests/test_ios_app.py -p no:cacheprovider` (la partie A contient les mots exigés).
-- [ ] **Pronos, Agenda, compagnon : PAS dans cette version** (jamais ouverts par ce build, quoi que dise le serveur) : les notes le disent (« Not in this version »),
-      aucune section PRONOS, aucun prono de démo à préparer.
-      Questionnaire : Simulated Gambling **None** tant qu'ils restent éteints.
-      Aucun code de compte dans le dépôt.
-- [ ] **Attachment** : `guide-revue-apple.pdf` (partie B de `notes-for-review.md`, mise en page A4, refait le 27.11 :
-      présences à la main / sans compte en B4.5 ; à JOINDRE DE NOUVEAU, l'ancien du 26.11 est périmé),
-      envoyé par `tools/appstore_submit.py attach` (workflow « App iOS → revue App Store », mode attach).
-- [ ] **Contact** : prénom, nom, téléphone qui répond vraiment pendant la revue (+41…), e-mail `support@vendrediparty.ch`
-      (s'envoyer un message de test) — **À FOURNIR** (rien dans le dépôt).
+- [ ] **Notes** : la partie A de `notes-for-review.md` = `ios/appstore/review-notes.txt` (3654 octets + 23 retours à la ligne = 3677 ; App Store Connect
+      compte 4 000 OCTETS, règle du dépôt : au plus 3 950). Puis
+      `.venv/bin/python -m pytest -q tests/test_dossier_apple_v1.py tests/test_ios_app.py -p no:cacheprovider`.
+- [ ] **Pronos, Agenda, compagnon, Souvenirs, éditeur de couverture : PAS dans cette version** : les notes le disent
+      (« Not in this version »). Questionnaire : Simulated Gambling **None**. Aucun code de compte dans le dépôt.
+- [ ] **Attachment** : `guide-revue-apple.pdf` (partie B de `notes-for-review.md`, régénérée par `tools/guide/`, 23.12),
+      envoyé par `tools/appstore_submit.py attach`.
+- [ ] **Contact** : prénom, nom, téléphone qui répond vraiment pendant la revue (+41…), e-mail `support@vendrediparty.ch`.
+- [x] **Discussions v2 (18.11)** : **Deux comptes de démo**, « Apple-test » et « Apple-test 2 » (second numéro à code
+      fixe ; son numéro dans les notes, son code seulement dans App Store Connect), sans groupe ni événement privé en
+      commun, avec la demande de message d'« Apple-test 2 » refaite par demo-redate.
+- [ ] Aucune phrase Contacts dans le build (plus de `NSContactsUsageDescription` depuis le 16.12).
 
-- [x] **Discussions v2 (18.11)** (fait le 20.11 : `supabase/prod/2026-11-20-demo-apple-test-2-apply.sql`, code fixe
-      ajouté dans Test OTP) : la section DISCUSSIONS des notes (demandes de message, « Nouveau message », groupes
-      privés non lus par l'administration, mini-profil, Signaler / Bloquer). **Deux comptes de démo** : « Apple-test » et
-      « Apple-test 2 » (second numéro à code fixe, Supabase › Test OTP ; son numéro dans le guide PDF, son code saisi
-      seulement dans App Store Connect ; jamais dans le dépôt), sans groupe ni événement privé en commun, avec une demande
-      de message en attente d'« Apple-test 2 » vers « Apple-test » (encadré « À FAIRE », point 4 bis, de `notes-for-review.md`).
-- [ ] Phrase Contacts (project.yml, `NSContactsUsageDescription`) : « … et te les proposer quand tu écris un nouveau
-      message » — à vérifier dans le build choisi (Réglages iOS › Party › Contacts).
+## 5. Classification par âge (questionnaire) → **18+** (recalculée pour la 1.0 : `app-store-connect.md` § 4)
 
-## 5. Classification par âge (questionnaire) → **18+**
-
-- [ ] Parental Controls : Non · Age Assurance : Non
-- [ ] Unrestricted Web Access : Non (seul le site de Party s'ouvre dans l'app ; le reste part dans Safari)
-- [ ] User-Generated Content : Oui · Messaging and Chat : Oui · Social Media : **Oui** (15.12 : profils, groupes, messages ; comme App Store Connect et `metadata-fr.json`) · Advertising : Non
-- [ ] Profanity or Crude Humor : Infrequent/Mild
-- [ ] Horror/Fear Themes : None
-- [ ] Alcohol, Tobacco, or Drug Use or References : **Infrequent/Mild** (25.11, refus 1.4.3 : plus aucun jeu à boire, ni
-      gorgée, ni bar, ni Purify Test dans l'app App Store ; restent de rares mentions écrites par les membres)
-- [ ] Mature or Suggestive Themes : **Frequent/Intense**
-- [ ] **Override to Higher Age Rating : 18+** (Apple calcule 16+ avec ces réponses ; CGU et notes disent 18+ :
-      `metadata-fr.json` › `ageRatingOverrideV2: EIGHTEEN_PLUS`, à contrôler à l'écran, sinon cocher à la main)
-- [ ] Medical or Treatment Information : None · Health or Wellness Topics : None
-- [ ] Sexual Content or Nudity : Infrequent/Mild · Graphic Sexual Content and Nudity : None
-- [ ] Cartoon or Fantasy Violence : Infrequent/Mild · Realistic Violence : None · Prolonged Graphic or Sadistic Realistic
-      Violence : None · Guns or Other Weapons : None
-- [ ] Simulated Gambling : **None** (19.11 : Pronos et confettis éteints dans cette version ; Casino et Blackjack absents de
-      l'app App Store) · Gambling : **Non** (aucun argent réel ni lot)
-      · Loot Boxes : Non
-- [ ] Contests : **Frequent/Intense** (choix du coordinateur du 16.11 : parties en compétition, classements et tableau de la
-      soirée ; l'ancien `app-store-connect.md` disait « None ». Aucun lot ni tirage. La note reste 18+ dans les deux cas.)
-- [ ] Résultat affiché : 18+. Si Apple calcule moins, choisir 18+.
-- [ ] Tour 4 (25.11) : Profanity, Sexual Content et Cartoon Violence sont aussi dans `metadata-fr.json` (Infrequent/Mild,
-      envoyés par `tools/appstore_submit.py`) : relire à l'écran qu'ils ne sont pas restés à « None ».
+- [ ] Parental Controls : Non · Age Assurance : Non · Unrestricted Web Access : Non · Advertising : Non
+- [ ] User-Generated Content : Oui · Messaging and Chat : Oui · Social Media : **Oui**
+- [ ] Profanity or Crude Humor : Infrequent/Mild · Sexual Content or Nudity : Infrequent/Mild (contenus des membres,
+      filtrés) · Graphic Sexual Content and Nudity : None
+- [ ] Alcohol, Tobacco, or Drug Use or References : **Infrequent/Mild** (événements et messages des membres ; rien de
+      l'éditeur)
+- [ ] Mature or Suggestive Themes : **Infrequent/Mild** (plus de jeux ni de dilemmes)
+- [ ] Cartoon or Fantasy Violence : **None** (plus de jeux 3D) · Realistic Violence : None · Guns : None · Horror : None
+- [ ] Contests : **None** (plus de Quiz ni de classements)
+- [ ] Simulated Gambling : **None** · Gambling : **Non** · Loot Boxes : Non
+- [ ] **Override to Higher Age Rating : 18+** (`ageRatingOverrideV2: EIGHTEEN_PLUS`) ; relire chaque réponse à l'écran
+      après `tools/appstore_submit.py` (`metadata-fr.json` › `ageRating`).
 
 ## 6. App Privacy (Confidentialité de l'app)
 
 Pour chaque type : **lié à l'identité : oui · suivi : non · finalité : App Functionality seulement**. Pas de suivi
-(aucun SDK tiers, pas d'ATT).
+(aucun SDK tiers, pas d'ATT). Détail et raison de chaque type : `app-store-connect.md` § 5.
 
-- [ ] Contact Info : **Name**, **Phone Number**
-- [ ] Financial Info : **Payment Info** (IBAN et titulaire : organisateurs et pot commun ; 26.11) et **Other Financial
-      Info** (liens Twint / Revolut / PayPal)
-- [ ] Contacts : **Contacts** (empreintes chiffrées, non gardées ; déclaré par prudence ; 18.11 : aussi les suggestions
-      de « Nouveau message », même type, même finalité App Functionality : **rien de neuf à cocher**, relire la description)
-- [ ] User Content : **Photos or Videos**, **Audio Data** (messages vocaux des Discussions — nouveau), **Emails or Text
-      Messages**, **Gameplay Content** (scores et stats de jeu), **Customer Support** (« Ton avis »), **Other User Content**
-- [ ] Purchases : **Purchase History** (« J'ai payé » d'un événement ; commandes du bar sur le web seulement)
-- [ ] Identifiers : **User ID**, **Device ID**
-- [ ] Usage Data : **Product Interaction**
-- [ ] Diagnostics : **Other Diagnostic Data**
-- [ ] Search History : **Search History** (27.11 : recherches de personnes gardées 1 h ; texte d'une recherche de lieu
-      envoyé à Google Places)
-- [ ] Non collecté : e-mail, adresse, localisation, santé, navigation, données sensibles, crash / performance,
-      publicité.
-- [ ] Manifeste `ios/Party/PrivacyInfo.xcprivacy` (16.12, version 1.0) : **13 types**, exactement ceux-ci (Name,
-      Phone Number, Payment Info, Other Financial Info, Photos or Videos, Audio Data, Emails or Text Messages,
-      Other User Content, Purchase History, User ID, Device ID, Product Interaction, **Search History**) ; Gameplay
-      Content (Jeux), Contacts (« Mes amis dans Party »), Customer Support et Other Diagnostic Data (« Ton avis ») sont
-      sortis avec leurs fonctions : cocher les mêmes 13 dans App Store Connect, vérifier qu'ils sont dans le
-      build choisi (`NSPrivacyCollectedDataTypeSearchHistory` : lot 6 iPhone, commit d7d4fddf, à fusionner avec ces textes).
-- [ ] Textes d'autorisation (project.yml, annoncés par le coordinateur) : Caméra (`PARTY_USAGE_CAMERA_STORE`) « Pour scanner un QR
-      code (code de la soirée ou d'un jeu, billet) ou un ticket du Pot commun, et prendre une photo de profil,
-      d'événement, de groupe ou à envoyer dans une discussion. » (B8 du guide dit la même chose) ; Micro
-      « Seulement quand tu touches le micro : pour dicter un texte (la description d'un événement à l'assistant IA, ton avis) ou enregistrer un message vocal dans une discussion. »
-      — À VÉRIFIER dans le build choisi.
+- [ ] Exactement les **13 types** du manifeste `ios/Party/PrivacyInfo.xcprivacy` : Name, Phone Number, Payment Info,
+      Other Financial Info, Photos or Videos, Audio Data, Emails or Text Messages, Other User Content, Purchase History,
+      Search History, User ID, Device ID, Product Interaction.
+- [ ] **DÉCOCHER** : Contacts, Other Diagnostic Data, Customer Support, Gameplay Content (sortis avec leurs fonctions).
+- [ ] Non collecté : e-mail, adresse, localisation, santé, navigation, données sensibles, crash / performance, publicité.
 
 ## 7. Prix, disponibilité, statut
 
 - [ ] Gratuit ; 26 pays francophones (liste à contrôler dans Prix et disponibilité).
-- [ ] Statut **DSA** (Business › Digital Services Act) : déclarer **non-commerçant** (app gratuite, sans activité
-      commerciale) ; sans déclaration, pas de distribution en France, Belgique et Luxembourg.
-- [x] **Représentant légal dans l'UE** (décision de l'admin du 19.11) : Ludovic Trombert, établi en France (01), nommé
-      dans la politique de confidentialité (web et iPhone, section UE) avec l'adresse et support@vendrediparty.ch.
-      **25.11** : l'éditeur est établi en France, donc dans l'UE : aucun représentant à désigner ; la politique dit
-      « éditeur établi en France », autorité de contrôle CNIL (le PFPDT pour les personnes en Suisse). Texte iPhone aligné
-      (prochain build).
-- [ ] Droits sur le contenu : « contient du contenu de tiers » = Oui, avec les droits (titres et pochettes lus par les API
-      de musique, lieux par Google).
+- [ ] Statut **DSA** (Business › Digital Services Act) : déclarer **non-commerçant**.
+- [x] **Représentant légal dans l'UE** (décision de l'admin du 19.11) : l'éditeur est établi en France, donc dans l'UE :
+      aucun représentant à désigner ; la politique le dit (CNIL ; PFPDT pour la Suisse).
+- [ ] Droits sur le contenu : « contient du contenu de tiers » = Oui, avec les droits (lieux par Google ; image d'une page
+      liée pour la couverture tirée d'un lien).
 - [ ] Contrats « Apps gratuites » acceptés (Business) par le titulaire du compte.
 
 ## 7 bis. Pronos et confettis : plus tard, dans une version revue
@@ -567,12 +528,12 @@ Pour chaque type : **lié à l'identité : oui · suivi : non · finalité : App
 
 ## 8. Envoi
 
-- [ ] « Ajouter pour vérification » › « Soumettre ». Publication : manuelle (conseillé) pour choisir le moment.
+- [ ] « Ajouter pour vérification » › « Soumettre », publication **manuelle** ; réponse du Resolution Center (§ 0, point 12).
 - [ ] Pendant la revue : surveiller l'e-mail et le Resolution Center ; valider vite les propositions d'Apple-test ;
       répondre en anglais, poliment, avec des captures si besoin.
-- [ ] Après la revue : vérifier que le compte de démo et la « Soirée démo » existent encore ;
-      mettre à jour `ios/appstore/app-store-connect.md` et `metadata-fr.json` (drapeau discussions allumé, bar éteint pour l'app App Store, Audio
-      Data, Purchase History, Customer Support, Contests, URL marketing) — fichiers hors de ce dossier, non modifiés ici.
+- [ ] Après la revue : vérifier que les comptes de démo et la « Soirée démo » existent encore.
+
+## Historique (avant la version 1.0 du 16.12 : jeux et musique encore dans l'app)
 
 ## 20.11.2026 : contrôle complet avant le nouvel envoi
 - [x] En-tête (3840 × 1646) et Résultats de recherche (3840 × 2560) : `visuels/app-store-connect/` (zones sûres d'Apple).

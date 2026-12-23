@@ -10,9 +10,43 @@ import { insidePartyFrame } from '@/lib/partyShell';
 /** Politique de confidentialité (Apple 5.1.1(i), RGPD art. 13, nLPD art. 19 ; éditeur établi en France depuis le 25.11) : lisible par tous, sans compte. Chaque donnée, son but,
  * qui la reçoit (sous-traitants) et combien de temps elle est gardée. À tenir à jour avec App Privacy (App Store
  * Connect) et Data safety (Play Console) à chaque nouvelle donnée. */
-const UPDATED = '28 novembre 2026';
+const UPDATED = '23 décembre 2026';
 
 type Block = { title: string; paragraphs: string[] };
+
+/**
+ * App App Store et sa BETA, version 1.0 (décision de l'admin du 16.12, docs/app-store/manifeste-v1.md) : la politique
+ * montrée par l'app (storeApp, et /events/privacy?app=ios) ne parle que de ce qui est dans l'app : ni jeux, musique,
+ * Spotify, Pronos, bar, contacts du téléphone, « Ton avis » / GitHub, ni l'app Apple TV. Le site garde tout (BLOCKS).
+ * Même texte, mot pour mot, dans l'app iPhone (PrivacyView.appSections, SignInView.swift).
+ */
+const STORE_DROP_TITLES = ['Contacts de ton iPhone', 'Jeux, musique et stats', 'Tes avis sur l’app (« Ton avis »)'];
+const STORE_DROP_PARAGRAPHS = ['Bar de la soirée', 'GitHub :', 'Spotify :'];
+const STORE_CUTS: [string, string][] = [
+  [', l’app Apple TV et le site', ' et le site'],
+  ['présentent aux autres dans les jeux, les événements', 'présentent aux autres dans les événements'],
+  ['Rôle, groupes, amis et invitations', 'Rôle, groupes et invitations'],
+  [', le même événement public, ton numéro dans leurs contacts, ou trouvés par la recherche)', ', le même événement public ou trouvés par la recherche)'],
+  ['(hors Membres Vendredi Party), les personnes croisées à un événement des 60 derniers jours et, sur iPhone si tu l’autorises, tes contacts déjà inscrits.', '(hors Membres Vendredi Party) et les personnes croisées à un événement des 60 derniers jours.'],
+  ['(une feuille te le demande avant la première fois)', '(une feuille te le demande avant la première fois ; dans l’app, cet accord, version 5, ne vaut que pour « Créer avec l’IA » et les tickets du Pot commun)'],
+  ['le texte de ton avis (et la transcription de ta voix) pour le mettre au propre ; avec l’assistant des événements, ta description,', 'avec « Créer avec l’IA », ta description (écrite ou dictée),'],
+  [' ; pour modifier un événement (« Modifier » avec l’IA), aussi son contenu actuel (titre, description, date, lieu, sondages, qui amène quoi, prix et infos de paiement), les personnes toujours sous un alias', ''],
+  ['(pour te reconnaître à la soirée sans compte)', '(pour reconnaître ton appareil auprès de Party)'],
+  ['billets Apple Wallet, app Apple TV, et la dictée vocale', 'billets Apple Wallet et la dictée vocale'],
+  [', et la dictée vocale dans Chrome (transcription de ta voix, seulement quand tu dictes)', ''],
+  ['Twilio, Anthropic, GitHub, Spotify, Apple et Google', 'Twilio, Anthropic, Apple et Google'],
+  [' Compteur des invités : 6 mois sans visite.', ''],
+  [' Activité de la soirée : le temps de la soirée et au plus 3 jours. Soirée Musique (titres demandés avec ton prénom et l’adresse IP de ton appareil, liste des invités, messages à l’hôte et ses réponses) : au plus 3 jours ; un blocage décidé par l’hôte garde le prénom et l’adresse IP jusqu’à ce qu’il soit levé.', ''],
+  [' Bar de la soirée : 6 mois après sa fermeture.', ''],
+  [' Pronos (réponses, confettis lancés, contestations, réactions) : jusqu’à la suppression du prono, de son groupe ou de son événement. Ton sac de confettis et son historique : jusqu’à la suppression de ton compte.', ''],
+  [' Avis sur l’app : jusqu’à ce que l’administrateur les supprime (après la suppression de ton compte, sans ton nom) ; un avis publié sur GitHub y reste, sans ton prénom ni ton numéro.', ''],
+  ['retirer un accord (IA, contacts, notifications)', 'retirer un accord (IA, notifications)'],
+  [', pronos et confettis,', ','],
+  [', tes stats de jeux, ta place à la soirée Musique (prénom, messages à l’hôte et notifications ; tes titres encore dans la file y restent sans ton prénom), tes accords', ', tes accords'],
+  ['le journal de tes appels à l’IA ; tes avis sur l’app restent, sans ton nom.', 'le journal de tes appels à l’IA.'],
+  ['(compte, événements, jeux, notifications que tu actives)', '(compte, événements, notifications que tu actives)'],
+  ['(IA, contacts, calendrier de l’iPhone, photo)', '(IA, calendrier de l’iPhone, photo)'],
+];
 
 const BLOCKS: Block[] = [
   {
@@ -50,6 +84,7 @@ const BLOCKS: Block[] = [
       'Photo de groupe : facultative, choisie par qui gère le groupe ; seuls ses membres la voient et peuvent la signaler. Elle appartient au groupe : elle reste tant que le groupe la garde (son créateur la change ou la retire, la modération peut la retirer) et part avec le groupe.',
       'Lien d’un groupe : sans compte, la page du lien ne montre que le nom, l’emoji et la couleur du groupe et le surnom de la personne qui invite, jamais ses membres (ni leur nombre, ni la photo du groupe).',
       'Ajouter quelqu’un à un groupe : la recherche se fait par numéro de téléphone exact ou par au moins 3 lettres d’un nom, et ne montre que le surnom, la photo et l’initiale du nom (5 personnes au plus, jamais le numéro). Une recherche par numéro exact révèle qu’une personne qui a ce numéro est sur Party : elle est limitée à 30 recherches par heure, ne montre ni les personnes bloquées ni celles qui refusent les demandes, et la personne trouvée reçoit une invitation qu’elle accepte ou non.',
+      'Inviter par numéro (groupe ou événement) : si tu invites par son numéro quelqu’un qui n’a pas encore de compte, Party garde ce numéro seulement pour lui montrer ton invitation s’il s’inscrit avec ce numéro. Il n’est jamais envoyé (ni SMS ni message de Party) ni montré à quelqu’un d’autre que toi. Il est effacé aussitôt quand la personne s’inscrit (l’invitation passe alors sur son compte), avec le groupe ou l’événement et avec ton compte ; dans l’heure quand l’invitation n’est plus en attente (par exemple l’événement annulé) ; au plus tard 90 jours après l’invitation, ou dès le lendemain d’un événement daté s’il a lieu avant (un événement qui se répète garde ses invités d’une date à la suivante, sans dépasser ces 90 jours).',
       'Groupe d’un événement : si tu coches « Rejoindre aussi le groupe », tu entres dans le groupe choisi par l’organisateur ; ses membres voient ton surnom, ton nom et ta photo (jamais ton numéro, sauf si tu le montres), lisent et écrivent dans sa discussion et peuvent t’inviter à ses événements. Base : ta demande. Tu quittes le groupe à tout moment ; nous gardons seulement la date de ton départ pour ne jamais t’y remettre sans toi, jusqu’à la suppression du groupe ou de ton compte.',
     ],
   },
@@ -134,7 +169,7 @@ const BLOCKS: Block[] = [
   {
     title: 'Combien de temps',
     paragraphs: [
-      'Ton compte et ce qui s’y rattache : jusqu’à ce que tu le supprimes. Notifications : 90 jours. Signalements traités : un an. Compteur des invités : 6 mois sans visite. Ancien compte d’invité au prénom seul (créé avant le 10.11.2026, profil jamais complété ; depuis, le profil complet est toujours demandé) : effacé avec ses réponses 7 jours après le dernier événement auquel il était invité. Activité de la soirée : le temps de la soirée et au plus 3 jours. Soirée Musique (titres demandés avec ton prénom et l’adresse IP de ton appareil, liste des invités, messages à l’hôte et ses réponses) : au plus 3 jours ; un blocage décidé par l’hôte garde le prénom et l’adresse IP jusqu’à ce qu’il soit levé. Covoiturage, demandes d’accord et liens d’invitation : jusqu’à la suppression de l’événement (ou de ton compte). Bar de la soirée : 6 mois après sa fermeture. Pronos (réponses, confettis lancés, contestations, réactions) : jusqu’à la suppression du prono, de son groupe ou de son événement. Ton sac de confettis et son historique : jusqu’à la suppression de ton compte. Messages directs : jusqu’à la suppression du compte de l’un des deux. Photos et messages vocaux des discussions : 90 jours. Demandes de message refusées ou supprimées : effacées aussitôt ; ignorées : effacées au bout de 30 jours. Copies jointes à un signalement (message, photo, vocal, 10 messages précédents) : effacées avec le signalement, au plus tard un an après. Pot commun (dépenses, membres, photos de tickets) : jusqu’à la suppression de la dépense ou du pot ; ton profil de paiement : jusqu’à ce que tu le retires ou que tu supprimes ton compte. Journal des connexions et des actions d’administration : 12 mois. Journal des appels à l’IA : 12 mois. Recherches de personnes : 1 heure. Avis sur l’app : jusqu’à ce que l’administrateur les supprime (après la suppression de ton compte, sans ton nom) ; un avis publié sur GitHub y reste, sans ton prénom ni ton numéro.',
+      'Ton compte et ce qui s’y rattache : jusqu’à ce que tu le supprimes. Notifications : 90 jours. Signalements traités : un an. Compteur des invités : 6 mois sans visite. Ancien compte d’invité au prénom seul (créé avant le 10.11.2026, profil jamais complété ; depuis, le profil complet est toujours demandé) : effacé avec ses réponses 7 jours après le dernier événement auquel il était invité. Activité de la soirée : le temps de la soirée et au plus 3 jours. Soirée Musique (titres demandés avec ton prénom et l’adresse IP de ton appareil, liste des invités, messages à l’hôte et ses réponses) : au plus 3 jours ; un blocage décidé par l’hôte garde le prénom et l’adresse IP jusqu’à ce qu’il soit levé. Covoiturage, demandes d’accord et liens d’invitation : jusqu’à la suppression de l’événement (ou de ton compte). Numéros invités d’une personne sans compte (groupe ou événement) : jusqu’à son inscription ; dans l’heure quand l’invitation n’est plus en attente ; au plus tard 90 jours après l’invitation, ou dès le lendemain d’un événement daté. Bar de la soirée : 6 mois après sa fermeture. Pronos (réponses, confettis lancés, contestations, réactions) : jusqu’à la suppression du prono, de son groupe ou de son événement. Ton sac de confettis et son historique : jusqu’à la suppression de ton compte. Messages directs : jusqu’à la suppression du compte de l’un des deux. Photos et messages vocaux des discussions : 90 jours. Demandes de message refusées ou supprimées : effacées aussitôt ; ignorées : effacées au bout de 30 jours. Copies jointes à un signalement (message, photo, vocal, 10 messages précédents) : effacées avec le signalement, au plus tard un an après. Pot commun (dépenses, membres, photos de tickets) : jusqu’à la suppression de la dépense ou du pot ; ton profil de paiement : jusqu’à ce que tu le retires ou que tu supprimes ton compte. Journal des connexions et des actions d’administration : 12 mois. Journal des appels à l’IA : 12 mois. Recherches de personnes : 1 heure. Avis sur l’app : jusqu’à ce que l’administrateur les supprime (après la suppression de ton compte, sans ton nom) ; un avis publié sur GitHub y reste, sans ton prénom ni ton numéro.',
       'Les textes écrits par d’autres membres peuvent encore citer ton surnom après la suppression de ton compte.',
     ],
   },
@@ -166,15 +201,12 @@ const BLOCKS: Block[] = [
 ];
 
 export default function Privacy() {
-  // App App Store (refus Apple 1.4.3, 25.11) : ni le bar, ni le Purify Test, ni les Pronos (éteints dans cette version),
-  // absents de l'app ; le site garde tout. Même filtre dans l'app iPhone (PrivacyView.shown, SignInView.swift).
   const shown: Block[] = storeApp
-    ? BLOCKS.map((b) => ({ ...b, paragraphs: b.paragraphs.filter((p) => !p.startsWith('Bar de la soirée') && !p.startsWith('Purify Test') && !p.startsWith('Pronos :'))
-        .map((p) => p.replace('(Quiz, Méninges, Purify Test)', '(Quiz, Méninges)')
-          .replace(' Bar de la soirée : 6 mois après sa fermeture.', '')
-          .replace(' Pronos (réponses, confettis lancés, contestations, réactions) : jusqu’à la suppression du prono, de son groupe ou de son événement. Ton sac de confettis et son historique : jusqu’à la suppression de ton compte.', '')
-          .replace(', pronos et confettis,', ',')
-          .replace(', et la dictée vocale dans Chrome (transcription de ta voix, seulement quand tu dictes)', '')) }))
+    ? BLOCKS.filter((b) => !STORE_DROP_TITLES.includes(b.title)).map((b) => ({
+        ...b,
+        paragraphs: b.paragraphs.filter((p) => !STORE_DROP_PARAGRAPHS.some((first) => p.startsWith(first)))
+          .map((p) => STORE_CUTS.reduce((text, [from, to]) => text.replace(from, to), p)),
+      }))
     : BLOCKS;
   return (
     <Screen edges={[]}>

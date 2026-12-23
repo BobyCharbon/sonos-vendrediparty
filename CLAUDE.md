@@ -355,8 +355,8 @@ la barre web reste dans le DOM, sans place ni visibilité. Un nouvel onglet = un
   qui REGROUPENT les 11 statuts ; jamais de nouvelle clé de statut ni de nouveau champ stocké (la prod garde la liste et
   refuse l'inconnu). « Classé » demande Terminé / Pas retenu (l'auteur est prévenu, confirmation). « ＋ Nouvel avis » :
   texte mis au propre par l'IA (`/api/admin/feedback/ai`, accord une fois, sujet `admin:host`), texte d'origine gardé.
-  App iPhone : l'admin voit la Boîte de la PAGE (native-tabs.js retire « feedback » des écrans natifs pour l'hôte, rien
-  d'allumé dessous, 04.12) ; l'invité garde son écran natif « Ton avis ». Test : `test_music_is_native_for_everyone_and_the_host_keeps_his_tools`. Test : `tests/e2e/test_feedback_tab.py`.
+  App App Store / BETA TestFlight : ni « Ton avis » ni Boîte depuis la 1.0 (16.12, lot D : la Boîte se gère sur le site,
+  `FEEDBACK_IN_APP`) ; la BETA locale garde l'écran natif (l'arrangement du 04.12 ne vaut plus que là). Test : `test_music_is_native_for_everyone_and_the_host_keeps_his_tools`. Test : `tests/e2e/test_feedback_tab.py`.
 - Claude (session, script, workflow « claude-fix ») ne lit, ne résume ni ne traite QUE les avis `claude_ok` (accord IA de
   l'auteur, `may_send_to_claude`) et ceux de l'admin ou de Claude ; les autres restent à l'admin seul (politique de
   confidentialité : « Sans accord, ton avis reste chez l'administrateur » ; contrôle Apple du 15.12, 5.1.2(i)).
@@ -391,7 +391,41 @@ la barre web reste dans le DOM, sans place ni visibilité. Un nouvel onglet = un
   Tests : `tests/test_games.py`, `tests/e2e/test_pyramid_memorise.py`, `SecretCardsTests`, `SecretCardsUITests`
   (TEST_RUNNER_PARTY_SECRET_SHOT=/chemin.png : vraie capture du système, contrôlée noire).
 
+## Version 1.0 de l'app App Store (16.12) — fait foi sur les sections plus bas
+- Manifeste `docs/app-store/manifeste-v1.md` (décision de l'admin du 16.12 : « le strict minimum, toute la partie
+  événement »). DEDANS : Événements complets, billets QR + Cartes, Discussions (messages directs, demandes, groupes,
+  événement), Pot commun (et lecture des reçus par l'IA), « Créer avec l'IA », Signaler / Bloquer, Réglages. DEHORS (absent
+  du binaire distribué, refusé par le serveur pour l'app ; le site et Android gardent TOUT) : Jeux (tous), Musique,
+  extension Partager, « Mes amis dans Party » (contacts du téléphone), « Ton avis », Boîte « Retours » de l'hôte, Apple TV,
+  Zicou, Agenda, Pronos, confettis, Souvenirs, éditeur de couverture, « Modifier avec l'IA », bar.
+- Porte fermée du serveur : `store_app.GAMES_IN_APP` / `MUSIC_IN_APP` / `CONTACTS_IN_APP` / `FEEDBACK_IN_APP` (False) :
+  routes, fichiers `/static` et `/static-store`, flux, notifications APNs refusés à l'app (404 « Introuvable », jamais de
+  renvoi au site) ; `/api/features` dit `games` / `music` false pour l'app. Code dormant gardé : ses tests rouvrent la porte
+  (`store_doors_open`, `store_feedback_open`). Natif : Jeux, Musique, Partager, Contacts, « Ton avis » sous `#if BETA`
+  (BETA locale seulement ; BETA TestFlight et App Store sans) ; double verrou `WebModel.cutTabs` / `TabBarState` : même
+  décrits par la page, ni bouton ni écran ; `?tab=games|music|pet|feedback`, `?game=`, `?pin=`, QR, notification →
+  Événements, sans impasse. PartyWidgets et PartyShare ne sont embarquées par aucune app : le workflow TestFlight ne signe
+  rien dans PlugIns et échoue si une extension revient.
+- Textes légaux de l'app = variante `storeApp` du site par COUPES (privacy.tsx et terms.ts : `STORE_DROP_TITLES`,
+  `STORE_DROP_PARAGRAPHS`, `STORE_CUTS` ; version des CGU inchangée), recopiée MOT POUR MOT dans `PrivacyView.appSections`
+  / `TermsView.appSections` ; le texte complet du site (`sections`) n'est compilé que dans la BETA locale. Paragraphe neuf :
+  dans BLOCKS / ALL_SECTIONS (site et app) ; fonction DEHORS : une coupe de plus. Accord IA version 5 : texte de l'app
+  (« Créer avec l'IA » et tickets du Pot commun, portée « app »), le site garde le sien.
+- Filtre commun des menaces (migration 20261216110000 : menaces, incitation au suicide, propositions sexuelles, vente de
+  drogue, partout). Numéros invités (20261216120000 groupes, 20261223100000 événements) : le numéro d'une personne sans
+  compte n'est gardé que pour lui montrer l'invitation, jamais envoyé ni révélé ; effacé à l'inscription, avec le groupe /
+  l'événement / le compte de qui invite, dans l'heure quand l'invitation n'est plus en attente, au plus tard 90 jours (dès
+  le lendemain d'un événement daté) ; dit dans la politique (web et app). Clavier : un champ touché sous le futur clavier
+  remonte au-dessus (PartyApp.swift `homeBarInset`, ios-app.js) ; jamais `ignoresSafeArea(.keyboard)` sur la racine.
+- Dossier Apple (notes, guide PDF `tools/guide/`, fiche, App Privacy, âge, checklist § 0) : rien de DEHORS sauf pour dire
+  qu'il n'y est pas ; chaque libellé cité existe dans le code en mode App Store ; partie A ≤ 3 950 (octets UTF-8 + retours à
+  la ligne : App Store Connect compte 4 000 OCTETS) ; App Privacy = les 13 types de PrivacyInfo.xcprivacy. Tests :
+  `test_store_sans_jeux_ni_musique.py`, `test_store_sans_partage_amis_avis.py`, `test_ios_v1_minimale.py`,
+  `test_dossier_apple_v1.py`, `StoreLockTests`.
+
 ## App App Store : jeux et page servie (contrôle Apple du 26.11)
+- Depuis la 1.0 (16.12) : aucun jeu dans l'app (`GAMES_IN_APP` false, 404) ; ce qui suit vaut pour le code dormant et le
+  jour où les jeux reviendront dans une mise à jour revue.
 - Page et scripts des jeux pour PartyStore servis par `/static-store/` (`app/store_static.py`) : les blocs `<store-cut>` et les
   commentaires sont retirés, les lignes `// <store>` remplacent leur voisine. Tout nouveau texte de boisson dans un JS / CSS de la
   page DOIT être coupé pour l'app, sinon `tests/test_store_static.py` échoue (DRINK_RE sur tout ce qui est servi). Zicou jamais servi.
@@ -461,7 +495,7 @@ l'admin. Toujours :
 
 ## Revue Apple du 16.11.2026 (bar et Discussions ouverts en prod) — à garder
 - Dossier de soumission : `docs/app-store/` (notes, tutoriel, fiche, checklist) ; `ios/appstore/review-notes.txt` = partie A
-  (≤ 4 000 caractères, `tests/test_ios_app.py`). Données de démo en prod : « Soirée démo Vendredi Party » (Apple-test
+  (octets UTF-8 + retours à la ligne ≤ 3 950 depuis le 23.12, `tests/test_dossier_apple_v1.py`). Données de démo en prod : « Soirée démo Vendredi Party » (Apple-test
   co-organisateur, bar ouvert) et groupe « Démo Apple » (`supabase/prod/2026-11-16-demo-apple-bar-discussions-*.sql`).
 - Bloquer (`set_direct_block`) masque aussitôt les messages de la personne (événement, groupes web `GroupChat.tsx` et natif
   `group_chats.py`) ET la signale aux modérateurs (une fois). Bar : ni tabac ni drogue (`bar_item_allowed`) ; bar PAYANT
@@ -484,26 +518,17 @@ l'admin. Toujours :
   textes écrits par les joueurs refusés s'ils parlent de boisson (`check_text`) ; salle où l'app est entrée : rien de caché.
   Page : `STORE`, `STORE_HIDDEN`, `storeScrubCards`, `candy()` (ne fait plus que retirer les phrases de boisson et renommer
   « Trou du cul » en « Dernier » ; sa conversion en points ne vaut que si `STORE_POINTS`). Catégorie vide : jamais de titre.
-- ONGLET MUSIQUE de l'app App Store (et de la BETA) : absent par défaut, il n'existe que PENDANT la soirée rejointe (décision
-  de l'admin du 27.11 : discret, la Musique n'est que pour ceux qui sont chez l'hôte). On rejoint par Jeux › Code : 4 chiffres
-  = un jeu, 6 chiffres = la soirée Musique (`joinMusicByCode`, texte sous le champ, 2.5.19) ou le QR `?pin=` → le bouton
-  `#tabs [data-tab="music"]` perd `hidden` (barre web ET barre native, UITabBar et barre verticale du Duo, qui décrivent les
-  boutons visibles : native-tabs.js) et Musique s'ouvre. Il repart, retour sur Jeux, dès que la personne n'est plus dans la
-  soirée : « Quitter la soirée » (`/api/leave` : jeton révoqué par le serveur ; web `#musicLeave`, natif `MusicStore.leave`),
-  soirée arrêtée, code changé, « Déconnecter » ou retrait sans limite de l'hôte (`removed` de `/api/state`), relancement sans
-  session ; soirée arrêtée = soirée quittée (la page appelle `/api/leave`) : la suivante redemande le code, l'onglet ne
-  revient jamais tout seul. Seul `/api/state` en décide (`setMusicIn`, appelé par `refresh`) ; `vp_music_joined` n'est qu'un indice de
-  démarrage, jamais une preuve. L'écran natif prévient la page à chaque entrée / sortie (`PartyMusic.check`, `musicChanged`).
-  Sans soirée : Musique → Jeux (action rapide « Ajouter un titre » du build 216, notification). Le web garde son onglet.
-  Nouveaux codes Musique à 6 chiffres (`regenerate_pin`, web compris), un ancien code à 4 chiffres reste valable sur le web.
-  Test : `test_store_app_music_tab_appears_with_the_six_digit_code_and_leaves_with_the_party` (+ hôte : retrait, code, arrêt).
+- ONGLET MUSIQUE de l'app App Store et de la BETA TestFlight : plus du tout depuis la 1.0 (16.12) : ni onglet, ni code à
+  6 chiffres, ni écran natif, ni Activité en direct (`MUSIC_IN_APP` false, `#if BETA`). L'onglet « pendant la soirée
+  rejointe » du 27.11 (`joinMusicByCode`, `setMusicIn` décidé par `/api/state`, `PartyMusic.check`) ne vit plus que dans le
+  code dormant et la BETA locale ; il ne reviendra que par une mise à jour revue. Le web garde son onglet.
 - Autres traces cachées dans l'app : « ✨ IA » de la fiche, étiquettes `#bar`, notifications `bar_*` de l'Activité, page du
   bar, sections Pronos / bar des CGU et bar / Purify de la confidentialité (`storeApp`, web ; `AppConfig.isStoreApp`, iOS au
   prochain build), emoji 🍻 du Pot commun (🥤 pour tous), fiche d'un événement public « à boisson » ouverte par un lien.
 - Notes de revue : décrire ce qui est retiré (jamais « en points »), dire que le site est à part. Build natif suivant : Info.plist
   sans action rapide Musique, texte caméra sans le bar, stats sans Purify, CGU / confidentialité filtrées, tvOS
   `StoreGames.hidden` = `HIDDEN_GAMES`.
-- Invités : dans l'app App Store, les jeux sont illimités sans compte (`games_free`, main.py) ; le web garde son plafond.
+- Invités : jeux illimités sans compte dans l'app (`games_free`, main.py ; code dormant depuis la 1.0) ; le web garde son plafond.
 - Événement PUBLIC dont le titre, la description, le lieu ou les mini-sondages parlent d'alcool : absent de la liste et de la
   recherche de l'app App Store, sauf pour ses invités, participants et organisateurs (`web/events/src/lib/storeEvents.ts`).
   Bar : `data-bar="off"` et `/api/features` bar=false ; `send-push` n'envoie aucune notification `bar_*` à l'app App Store.
@@ -521,7 +546,7 @@ l'admin. Toujours :
 - Tour 3 (25.11) : « Mes stats de jeu » de l'app sans Purify Test (bouton retiré, `statsTab = "brain"`) et `/api/purity/*`
   en 404 pour l'app (`no_purity_in_store`) ; un « Signaler » de jeu prévient aussi l'admin (`notify_admin`, type « Retours »,
   Apple 1.2) ; pass Wallet avec « Contact » au dos (éditeur, support@, `<PARTY_PUBLIC_URL>/support` ; Apple 1.5) ; extension
-  « Partager › Party » de l'app App Store : seulement « Créer l'événement » (`ShareModel.isStoreApp`, nouveau build) ;
+  « Partager › Party » : plus embarquée depuis la 1.0 (16.12 ; `ShareModel.isStoreApp` gardé pour la BETA locale) ;
   L'Intrus sans « iPhone / Android » (2.3.10) ; exemple de l'IA des tickets sans « vin » ; carte du Divan « lendemain d'une
   fête » exclue. CGU version 2026-11-25 (`20261125100000`, prod : `supabase/prod/2026-11-25-cgu-apply.sql` AVEC le
   déploiement) ; surnom de l'admin sans U+F8FF (logo Apple) ni 🇨🇭 : `supabase/prod/2026-11-25-surnom-sans-logo-apply.sql`.
@@ -548,22 +573,24 @@ l'admin. Toujours :
   Heineken, chicha, narguilé, vapoter, puff, Jäger, pils, IPA) : toute nouvelle liste de mots va dans LES DEUX fichiers
   (test `test_the_filter_catches_everyday_party_drink_and_tobacco_words`). Page publique de l'Agenda : responsable =
   l'éditeur établi en France (jamais « Vendredi Party (Suisse) »). Guide : index des jeux avec lien universel (4.7.4),
-  publication directe dans « Démo Apple » (public / sur invitation : validation). Partie A ≤ 4 000 caractères.
+  publication directe dans « Démo Apple » (public / sur invitation : validation). Partie A : voir « Version 1.0 ».
 - Tour 7 (25.11) : un fichier de retour arrière de `supabase/prod/` ne recopie JAMAIS le texte d'un message ou d'une
   notification (dépôt GitHub PUBLIC ; historique de fix-143 réécrit pour retirer les 27 notifications) ; le fichier du
   surnom corrige aussi les 3 noms `tc_members` (Pot commun d'Apple-test). Pot commun filtré : nom du pot, noms des membres,
   titres et notes des dépenses (`private.moderate_tc_text`, migration 20261125110000, prod
-  `2026-11-25-pot-commun-filtre-apply.sql`). Accord IA version 4 depuis le 27.11 (« Modifier avec l'IA » cité ; `CONSENT_VERSION`, `consentVersion` iOS) : « publié sur
-  GitHub, où tout le monde peut le lire » ; tout changement de ce qui est envoyé ou de qui le lit = version +1. Fiche :
-  « ET AUSSI » cite l'extension Partager › Party et l'Activité en direct de la Musique (4.4).
-- Aucune RÉPONSE écrite de joueur dans les jeux de l'app (décision de l'admin du 28.11, question 1 choix b ; BETA comprise) :
+  `2026-11-25-pot-commun-filtre-apply.sql`). Accord IA version 5 depuis le 16.12 (`CONSENT_VERSION`, `AIConsent.version`) : texte du site (« Ton avis », « publié
+  sur GitHub, où tout le monde peut le lire », « Modifier avec l'IA ») et texte de l'app (« Créer avec l'IA » et tickets du
+  Pot commun seulement, portée « app ») ; tout changement de ce qui est envoyé ou de qui le lit = version +1. Fiche de la
+  1.0 : ni extension, ni Musique, ni jeux.
+- Aucune RÉPONSE écrite de joueur dans les jeux de l'app (décision de l'admin du 28.11, question 1 choix b ; plus de jeux dans
+  la 1.0 du 16.12 : règles gardées pour le code dormant et leur retour dans une mise à jour revue) :
   réponses à choisir (Fantôme de L'Intrus : 6 mots, `white_choices`, numéro envoyé, au Fantôme seul) ; jeux à texte écrit
   cachés (`TEXT_GAMES` = Tu me connais ?, Le Masque, dans `HIDDEN_GAMES`) ; dilemmes de la banque seulement ; classement
   Méninges des autres en « Joueur N » (`brain.store_board`) ; classement général du Quiz de l'app aussi, depuis le
   15.12 (`quiz.leaderboard(store, me)` : les autres en « Joueur N », celui qui regarde garde son nom ; le web inchangé). Aucun champ de réponse libre dans `/static-store/` (lignes
   `<!-- store-cut -->`). Tout nouveau champ de réponse de jeu = une liste ou des choix.
-  PRÉNOMS (décision de l'admin du 30.11 : la liste de 50 prénoms du 28.11 est abandonnée, retour au fonctionnement
-  d'avant) : compte Party connecté = le surnom du compte (`useIdentity`, aucune question ; seule la case des 18 ans des
+  PRÉNOMS des jeux (décision de l'admin du 30.11 ; jeux hors de l'app 1.0 : code dormant) : la liste de 50 prénoms du
+  28.11 est abandonnée, retour au fonctionnement d'avant : compte Party connecté = le surnom du compte (`useIdentity`, aucune question ; seule la case des 18 ans des
   jeux reste à cocher, le champ prénom est caché) ; invité = prénom TAPÉ, filtré (`name_refusal` : refusé → 400 à l'entrée,
   « + Ajouter », prénom changé, Musique), « 🚩 Signaler ce prénom », « Joueur N » seulement pour un prénom refusé par
   l'app (prénom du web, `store_app.scrub_names`) ou signalé (`alias_reported`). Musique native : champ texte (MusicView).

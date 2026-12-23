@@ -125,10 +125,11 @@ def test_testflight_builds_the_iphone_app_with_the_ios_27_1_sdk():
 
 def test_review_notes_describe_every_big_feature_delivered_by_the_web():
     """Apple 2.3.1(a) : chaque grosse fonction livrée par le site dans l'app iOS est décrite dans les notes pour les
-    examinateurs (ios/appstore/review-notes.txt, envoyées par tools/appstore_submit.py, 4 000 caractères au plus)."""
+    examinateurs (ios/appstore/review-notes.txt, envoyées par tools/appstore_submit.py). App Store Connect compte 4 000
+    OCTETS : octets UTF-8 + retours à la ligne ≤ 3 950 (version 1.0 : seulement ce qui est dans l'app)."""
     from pathlib import Path
     notes = (Path(__file__).resolve().parents[1] / "ios/appstore/review-notes.txt").read_text(encoding="utf-8").strip()
-    assert len(notes) <= 4000
+    assert len(notes.encode("utf-8")) + notes.count("\n") <= 3950
     features = {
         "invitations v2 (liens pour une personne / Plusieurs)": "Plusieurs",
         "partage commun (chaque invité crée ses liens)": "own links",
@@ -136,16 +137,13 @@ def test_review_notes_describe_every_big_feature_delivered_by_the_web():
         "sondage de dates": "Date poll",
         "agenda abonné": "calendar feed",
         "covoiturage": "Carpool",
-        "liens de groupe": '"Inviter" > "Le lien du groupe"',
         "inscription complète des invités": "nickname",
-        "nouveau compte": "Nouveau compte",
-        "annonce et maintenance": "maintenance",
         "billets QR / Wallet": "Wallet",
         "fiche en direct": "updates live",
         "nom qui ouvre le profil": "open the profile",
         "heure des réponses et des votes": "shows its time",
         "surnom à 12 caractères": "12 characters",
-        "refus 1.4.3 : plus de jeu à boire (25.11)": "No drinking games",
+        "version 1.0 : ni jeux ni musique (16.12)": "no games and no music",
         "refus 1.4.3 : ce qui a été retiré": "Changes since the 1.4.3 rejection",
     }
     missing = [name for name, word in features.items() if word.lower() not in notes.lower()]
@@ -153,15 +151,17 @@ def test_review_notes_describe_every_big_feature_delivered_by_the_web():
 
 
 def test_the_app_store_connect_sheet_gives_the_real_length_of_part_a():
-    """Contrôle Apple du 28.11 (fiche) : la ligne « Notes pour la revue » d'app-store-connect.md donne la vraie longueur de
-    la partie A (envoyée après .strip() par tools/appstore_submit.py)."""
+    """Contrôle Apple du 28.11 (fiche), puis lot E (23.12 : App Store Connect compte en octets) : la ligne « Notes pour la
+    revue » d'app-store-connect.md donne la vraie taille de la partie A (envoyée après .strip() par tools/appstore_submit.py)."""
     from pathlib import Path
     import re
     root = Path(__file__).resolve().parents[1]
-    n = len((root / "ios/appstore/review-notes.txt").read_text(encoding="utf-8").strip())
+    notes = (root / "ios/appstore/review-notes.txt").read_text(encoding="utf-8").strip()
     line = next(l for l in (root / "ios/appstore/app-store-connect.md").read_text(encoding="utf-8").splitlines()
-                if "review-notes.txt" in l and "caractères" in l)
-    assert re.search(r"\((\d+) caractères", line).group(1) == str(n), line[:120]
+                if "review-notes.txt" in l and "octets" in l)
+    size = re.search(r"\((\d+) octets UTF-8 \+ (\d+) retours à la ligne = (\d+)", line)
+    assert size and size.groups() == (str(len(notes.encode("utf-8"))), str(notes.count("\n")),
+                                      str(len(notes.encode("utf-8")) + notes.count("\n"))), line[:160]
 
 
 def test_workflows_run_on_the_admin_machines_and_testflight_never_on_develop():

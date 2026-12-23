@@ -699,11 +699,11 @@ def test_round_four_review_notes_present_an_app_for_everyone_and_nothing_dormant
     notes = (_root() / "ios/appstore/review-notes.txt").read_text(encoding="utf-8").strip()
     guide = (_root() / "docs/app-store/notes-for-review.md").read_text(encoding="utf-8")
     assert len(notes) <= 4000 and notes in guide
-    assert "for anyone organising real-world events, chats and party games" in notes and "with friends" not in notes
+    assert "for anyone organising real-world events." in notes and "with friends" not in notes  # 1.0 : plus de jeux
     assert "group of friends" not in guide and "for friends:" not in notes
-    assert "wait for our approval" not in notes and 'tick group "Démo Apple" > Publish: live at once' in notes
+    assert "wait for our approval" not in notes and 'tick group "Démo Apple" > "Publier": live at once' in notes
     assert "off for this app on our server" not in notes and "switched off for this app on our server" not in guide
-    assert "would need a new review" in notes.split("Not in this version", 1)[1].split("\n", 1)[0]
+    assert "only a future reviewed version could add them" in notes.split("Not in this version", 1)[1].split("\n", 1)[0]
     assert "see attached video" not in notes and "video" not in guide.split("PART B", 1)[1].lower()  # 26.11 : aucune vidéo
     assert "grouped as Général, Musique" not in guide
     checklist = (_root() / "docs/app-store/checklist-envoi.md").read_text(encoding="utf-8")
@@ -713,8 +713,9 @@ def test_round_four_review_notes_present_an_app_for_everyone_and_nothing_dormant
 def test_round_four_age_rating_declares_every_answer_of_the_checklist():
     import json
     rating = json.loads((_root() / "ios/appstore/metadata-fr.json").read_text(encoding="utf-8"))["ageRating"]
-    for key in ("profanityOrCrudeHumor", "sexualContentOrNudity", "violenceCartoonOrFantasy"):
+    for key in ("profanityOrCrudeHumor", "sexualContentOrNudity"):  # contenus des membres, gardés par prudence
         assert rating[key] == "INFREQUENT_OR_MILD", key
+    assert rating["violenceCartoonOrFantasy"] == rating["contests"] == "NONE"  # 1.0 : plus de jeux 3D ni de Quiz
     assert rating["ageRatingOverrideV2"] == "EIGHTEEN_PLUS" and rating["gamblingSimulated"] == "NONE"
 
 
@@ -793,7 +794,7 @@ def test_round_five_listing_notes_and_checklist():
     meta = json.loads((_root() / "ios/appstore/metadata-fr.json").read_text(encoding="utf-8"))
     assert "pour une bande d'amis" not in meta["description"] and "toutes tes soirées entre amis" in meta["description"]
     notes = (_root() / "ios/appstore/review-notes.txt").read_text(encoding="utf-8")
-    assert "Absent from this app" not in notes and "never opened by this build" in notes
+    assert "Absent from this app" not in notes and "never opened by this build" not in notes  # 1.0 : code hors du binaire
     assert '"Rembourser" shows' in notes and '"Payer" shows' not in notes
     checklist = (_root() / "docs/app-store/checklist-envoi.md").read_text(encoding="utf-8")
     assert "- [x] Captures iPhone Duo" not in checklist and "AUCUNE version tvOS" in checklist
@@ -808,7 +809,7 @@ def test_round_seven_shared_expenses_are_filtered_and_the_listing_names_both_ext
     assert "private.item_text_verdict(new.note, 'Note')" in mig and "'20261125110000'" in prod
     import json
     desc = json.loads((_root() / "ios/appstore/metadata-fr.json").read_text(encoding="utf-8"))["description"]
-    assert "Partager › Party" in desc and "Activité en direct" not in desc and len(desc) <= 4000  # 26.11 : plus de Musique
+    assert "Partager › Party" not in desc and "Activité en direct" not in desc and len(desc) <= 4000  # 1.0 : ni extension ni Musique
     guide = (_root() / "docs/app-store/notes-for-review.md").read_text(encoding="utf-8")
     assert "names, titles and notes pass the app's word filter" in guide
 
@@ -872,14 +873,14 @@ def test_round_eight_texts_match_what_the_reviewer_can_try():
         assert gone not in guide, gone
     assert "nothing digital is sold or unlocked" in notes and "photos and voice messages can be sent" in guide
     # 15.12 : la partie A dit « "Présent" at an event with a pot adds you » ; le cas « noté Présent par l'organisateur » est en B
-    assert '"Présent" at an event with a pot adds you' in notes and "or being marked Présent by the organiser" in guide
+    assert '"Présent" at an event with a pot adds you' in notes and "anyone the organiser marks **Présent**" in guide
     assert "everyone who answers **Présent** is added" in guide and "anyone the organiser marks **Présent**" in guide
     # « Pas présent » ne retire PAS du pot (tc_rsvp_changed ajoute seulement) : on le quitte soi-même dans Réglages.
     assert "removes you" not in notes and "**Absent** removes" not in guide and "Quitter ce pot commun" in guide
     assert desc in fiche  # la fiche recopie la description envoyée
     assert "mini-sondages" not in desc and "Soirée Musique" not in desc
     assert "modération par notre équipe" not in desc and "aux organisateurs" not in desc
-    assert "signalements lus et traités par l'éditeur sous 24 heures" in desc and "à l'équipe de Party" in desc
+    assert "signalements lus et traités par l'éditeur sous 24 heures" in desc and "Ton avis" not in desc  # 1.0
     for path in ("web/events/src/app/privacy.tsx", "ios/Party/Settings/Account/SignInView.swift"):
         text = (_root() / path).read_text(encoding="utf-8").replace("’", "'")
         assert "Supabase (société américaine)" in text and "dont on ne peut pas retrouver le numéro" not in text, path
@@ -905,13 +906,9 @@ def test_apple_check_round_one_texts_promise_only_what_the_reviewer_can_try():
     guide = (_root() / "docs/app-store/notes-for-review.md").read_text(encoding="utf-8")
     part_b = guide.split("## PART B", 1)[1]
     assert len(notes) <= 4000 and notes in guide
-    assert '"+ Proposer" > "Sur invitation" > tick group "Démo Apple" > Publish' in notes
+    assert '"+ Proposer" > "Sur invitation" > tick group "Démo Apple" > "Publier"' in notes
     assert 'tap **Sur invitation**, then tick **Démo Apple · 2**, then **Publier**' in part_b
-    assert "J'ai 18 ans ou plus et j'accepte les conditions" in notes and "server-checked" in notes
-    # Décision du 30.11 (contrôle Apple du 14.12) : prénom tapé filtré ou surnom du compte, plus de liste de prénoms.
-    assert "no typed text shown" not in notes and "names from a list" not in notes
-    assert "a guest's typed first name, server-filtered" in notes and '"Signaler ce prénom" makes it "Joueur N"' in notes
-    assert "a first name changed during a game" in part_b and "list of 50" not in part_b
+    assert "Joueur N" not in notes and "first name" not in notes  # 1.0 : plus de jeux, ni prénoms de joueurs
     assert "messages from a blocked person disappear at once" in notes and "Joindre les 10 messages précédents" in part_b
     assert "photo/voice copied" not in notes  # la copie des photos signalées : guide seulement
     # 16.12 (2.3.1(a)) : la fiche MONTRE la couverture posée par l'assistant IA (EventCover, index.tsx) ; seul l'ÉDITEUR
@@ -920,7 +917,7 @@ def test_apple_check_round_one_texts_promise_only_what_the_reviewer_can_try():
     assert "cover editor" in notes.split("Not in this version", 1)[1].split("\n", 1)[0]
     b5 = flat_guide.split("### B5.", 1)[1].split("### B6.", 1)[0]
     b9 = flat_guide.split("### B9.", 1)[1].split("### B10.", 1)[0]
-    assert "the event-cover editor are not available in this app" in b5 and "switched off for this app" in b5
+    assert "the event-cover editor are not available in this app" in b5
     assert "no event-cover editor" in b9 and "a cover only comes from the AI assistant" in b9
     for gone in ("Souvenirs, event covers.", "Souvenirs (event photos) and event covers are not available",
                  "Souvenirs or event covers."):
@@ -936,9 +933,9 @@ def test_apple_check_round_one_texts_promise_only_what_the_reviewer_can_try():
     covers = (_root() / "app/covers.py").read_text(encoding="utf-8")
     assert 'return f"{self.public_url}/covers/{name}"' in covers and "def poster(" in covers
     # Tour 2 : l'Activité en direct est dans le build (décrite, facultative) ; Souvenirs : « Not in this version ».
-    assert "optional Live Activity for your song" in notes and "it ends by itself once the song has played" in part_b
+    assert "Live Activity" not in notes and "Live Activity" not in part_b  # 1.0 : ni Musique ni Activité en direct
     assert "Souvenirs" in notes.split("Not in this version", 1)[1].split("\n", 1)[0]
-    assert "needs the host's Sonos" in notes  # Musique décrite, jamais cachée (2.3.1)
+    assert "Sonos" not in notes  # 1.0 : la Musique n'est plus dans l'app
     titles = [l.split(" ", 2)[1] for l in part_b.splitlines() if l.startswith("#### B4.")]
     assert titles == [f"B4.{n}" for n in range(1, len(titles) + 1)], titles  # numérotation continue
 
@@ -1008,15 +1005,13 @@ def test_apple_check_round_two_texts_say_what_the_build_really_does():
     part_b = guide.split("## PART B", 1)[1]
     flat = " ".join(guide.split("## PART B", 1)[1].split())
     assert len(notes) <= 4000 and notes in guide
-    assert '"Mes amis dans Party"' in notes  # l'invitation par SMS : partie B (B8, ci-dessous)
-    assert "No select-all; Party sends nothing." in flat and '"Mes amis dans Party": numbers are hashed' in flat
-    assert "Live Activity" in part_b.split("#### B4.15", 1)[1].split("#### B4.16", 1)[0]
+    assert '"Mes amis dans Party"' not in notes and "numbers are hashed" not in flat  # 1.0 : contacts hors de l'app
     assert "Pronos, Agenda (availability, booking links), companion, Souvenirs, cover editor." in notes
     assert '"Montrer mes moyens de paiement dans ce pot"' in notes and '"Signaler" on expenses and receipts' in notes
     assert "**Montrer mes moyens de paiement dans ce pot**" in part_b
     assert "**Signaler le groupe**" in part_b.split("#### B4.13", 1)[1].split("#### B4.14", 1)[0]
     assert "**Signaler le groupe**" in part_b.split("### B6.", 1)[1].split("### B7.", 1)[0]
-    assert "aliases P1, P2…" in flat.split("### B7.", 1)[1]
+    assert "under an alias (P1, P2…)" in flat.split("#### B4.4", 1)[1].split("#### B4.5", 1)[0]
     assert "Why a last name" in flat and "Afficher mon nom et prénom" in flat
     # B4.4 : aucune sous-liste (le script du PDF la numérotait comme une étape).
     b44 = part_b.split("#### B4.4", 1)[1].split("#### B4.5", 1)[0]
@@ -1110,31 +1105,21 @@ def test_zicou_and_the_pyramid_cards_are_not_compiled_into_the_app_store_binary(
 
 
 def test_store_privacy_and_terms_show_the_same_text_without_compiling_the_bar_purify_and_pronos_paragraphs():
-    """Même texte à l'écran qu'avant (filtre `shown`, comme privacy.tsx / terms.ts), mais le binaire sans BETA ne compile
-    plus les paragraphes du bar, du Purify Test et des Pronos de la politique, ni ceux du bar des CGU."""
-    from tests.test_compliance_1411 import swift_paragraphs, web_paragraphs
-    from tests.test_compliance_pronos import terms_sections
+    """Version 1.0 (16.12) : l'app montre la variante storeApp du web (politique et CGU), mot pour mot, et le binaire sans
+    BETA ne compile que ce texte-là ; la BETA locale garde le texte complet du site (`sections`)."""
+    from tests.test_compliance_1411 import swift_paragraphs, web_paragraphs, web_store_paragraphs
+    from tests.test_compliance_pronos import terms_sections, terms_store_web
     full, store = swift_paragraphs(("BETA",)), swift_paragraphs(())
-    assert full == web_paragraphs()
-    cuts = [("(Quiz, Méninges, Purify Test)", "(Quiz, Méninges)"), (" Bar de la soirée : 6 mois après sa fermeture.", ""),
-            (" Pronos (réponses, confettis lancés, contestations, réactions) : jusqu'à la suppression du prono, de son groupe "
-             "ou de son événement. Ton sac de confettis et son historique : jusqu'à la suppression de ton compte.", ""),
-            (", pronos et confettis,", ","),
-            (", et la dictée vocale dans Chrome (transcription de ta voix, seulement quand tu dictes)", "")]  # 16.12
-    shown = []
-    for p in full:  # PrivacyView.shown de la BETA (et privacy.tsx, storeApp)
-        if not p.startswith(("Bar de la soirée", "Purify Test", "Pronos :")):
-            for old, new in cuts:
-                p = p.replace(old, new)
-            shown.append(p)
-    assert store == shown and len(store) == len(full) - 3
-    assert not [p for p in store if "Purify" in p or "Bar de la soirée" in p or "ronos" in p]
-    terms_full, terms_store = terms_sections(False, ("BETA",)), terms_sections(False, ())
-    pay = [(t, ps) for t, ps in terms_full if t == "Paiements, billets et bar"]
-    assert len(pay) == 1 and len(pay[0][1]) == 3  # texte complet (site) : le bar en 2e et 3e paragraphes
-    assert terms_store == [(t, ps[:1] if t == "Paiements, billets et bar" else ps) for t, ps in terms_full]
-    view = (_root() / "ios/Party/Settings/Moderation/TermsView.swift").read_text(encoding="utf-8")
-    assert 'Array($0.1.prefix(1))' in view  # « Paiements et billets » : le premier paragraphe seulement, à l'écran
+    assert full == web_paragraphs() and store == web_store_paragraphs()
+    assert not [p for p in store if "Purify" in p or "Bar de la soirée" in p or "ronos" in p or "Spotify" in p]
+    assert terms_sections(False, ("BETA",)) == terms_sections(True)
+    terms_store = terms_sections(False, ())
+    assert terms_store == terms_store_web()
+    titles = [t for t, _ in terms_store]
+    assert "Paiements et billets" in titles and "Pronos et confettis" not in titles
+    assert "Le jeu n'a aucune valeur en argent" not in titles
+    pay = dict(terms_store)["Paiements et billets"]
+    assert len(pay) == 1 and pay[0].startswith("Party ne vend rien")  # sans les paragraphes du bar
 
 
 def test_round_two_pot_payment_toggle_and_group_report():
@@ -1164,20 +1149,19 @@ def test_apple_check_round_three_demo_ticket_groups_music_camera_and_ai():
     label = "Remettre à tous les présents"
     assert "Remettre à tous les présents (${waiting.length})" in (_root() / "web/events/src/components/TicketsManager.tsx").read_text(encoding="utf-8")
     assert "Ajouter à l’app Cartes Apple" in (_root() / "web/events/src/components/WalletButton.tsx").read_text(encoding="utf-8")
-    assert f'event chat, then "{label}": your QR ticket.' in notes
+    assert f'tap "{label}": your QR ticket appears' in notes
     assert "account's ticket is handed" not in guide and "already handed" not in guide
     assert f"tap **{label}** (you are co-organiser)" in flat.split("### B2.", 1)[1].split("### B3.", 1)[0]
     b410 = flat.split("#### B4.10", 1)[1].split("#### B4.11", 1)[0]
     assert label in b410 and "Ajouter à l'app Cartes Apple" in b410
     b413 = flat.split("#### B4.13", 1)[1].split("#### B4.14", 1)[0]
     assert "Group admins can set roles (co-admin, organiser) and who may invite, create events, write or pin; optional approval of new members." in b413
-    music = "Music notification settings appear only for the host of a music party"
-    assert music in flat.split("#### B4.18", 1)[1].split("#### B4.19", 1)[0] and music in flat.split("### B7.", 1)[1]
-    assert ('| Camera | Scanning a QR code (party, game, ticket) or a "Pot commun" receipt, or taking a profile, '
-            'group or chat photo |') in part_b
+    assert "Music notification" not in flat  # 1.0 : plus de Musique
+    assert ('| Camera | Scanning a ticket\'s QR code or a "Pot commun" receipt, or taking a profile, group or chat '
+            'photo |') in part_b
     assert "AI screen, event chat, announcement" in flat
-    for text in (flat.split("#### B4.4", 1)[1].split("#### B4.5", 1)[0], flat.split("### B7.", 1)[1]):
-        assert "never the list of members" in text and "categories and tags" in text
+    b44 = flat.split("#### B4.4", 1)[1].split("#### B4.5", 1)[0]
+    assert "never the list of members" in b44 and "categories and tags" in b44
     assert "never by their nicknames" not in guide
     checklist = (_root() / "docs/app-store/checklist-envoi.md").read_text(encoding="utf-8")
     assert "PARTY_SWIFT_CONDITIONS= PARTY_BUNDLE_SUFFIX=" in checklist and "carte du bar" not in checklist
@@ -1326,17 +1310,18 @@ def test_the_sign_in_page_of_the_app_promises_no_photo_in_the_games():
 
 
 def test_store_terms_no_longer_name_the_games_hidden_in_the_app():
-    """Contrôle Apple du 28.11 : les CGU MONTRÉES par l'app (TermsView.shown, terms.ts storeApp) ne citent plus Le Masque,
-    Tu me connais ? ni les dilemmes proposés (cachés dans l'app) ; le site et la version des CGU ne changent pas."""
-    import re
+    """Contrôle Apple du 28.11, puis version 1.0 (16.12, plus aucun jeu dans l'app) : les CGU MONTRÉES par l'app
+    (TermsView.appSections, terms.ts storeApp) ne parlent d'aucun jeu ; le site et la version des CGU ne changent pas."""
+    from tests.test_compliance_1411 import swift_compiled
+    from tests.test_compliance_pronos import terms_sections
     ios = (_root() / "ios/Party/Settings/Moderation/TermsView.swift").read_text(encoding="utf-8")
     web = (_root() / "web/events/src/lib/terms.ts").read_text(encoding="utf-8")
-    for src, quoted in ((ios, f'"{GAMES_REPORT_ALL}"'), (web, f"'{GAMES_REPORT_ALL}'")):
-        assert src.count(GAMES_REPORT_ALL) == 2, "texte complet (site) + constante du filtre de l'app"
-        assert quoted in src and GAMES_REPORT_STORE in src
-    assert re.search(r"guard AppConfig\.isStoreApp else \{ return sections \}.*replacingOccurrences\(of: gamesReportAll, "
-                     r"with: gamesReportStore\)", ios, re.S)
-    assert re.search(r"storeApp\s*\?.*\.replace\(GAMES_REPORT_ALL, GAMES_REPORT_STORE\)", web, re.S)
+    shown = " ".join(t + " " + " ".join(ps) for t, ps in terms_sections(False, ()))
+    for word in ("Le Masque", "Tu me connais", "jeu", "joueur", "animateur", "Pronos", "bar de la soirée"):
+        assert word not in shown, word
+        assert word not in _swift_code(swift_compiled(ios, set())).split("var body", 1)[0], word  # ni dans le binaire
+    assert GAMES_REPORT_ALL in web and GAMES_REPORT_ALL in swift_compiled(ios, {"BETA"})  # le site garde son texte
+    assert "« Signaler » existe sur chaque message, demande de message, profil, groupe et photo. Un modérateur" in shown
     assert "TERMS_UPDATED = '25 novembre 2026'" in web and 'static let updated = "25 novembre 2026"' in ios
 
 
@@ -1363,13 +1348,10 @@ def test_apple_check_round_five_texts_match_the_app_store_build():
     part_b = guide.split("## PART B", 1)[1]
     tuto = (_root() / "docs/app-store/tutoriel-reviewer-fr.md").read_text(encoding="utf-8")
     assert len(notes) <= 4000 and notes in guide
-    for words in ('"Plus tard": Méninges only', "answers shown to others are picked",  # 28.11 puis 15.12 : seules les réponses choisies sont montrées
-                  "auto-added members' payment details stay hidden", '"Apple-test 2" (+41 79 000 00 01, same code)'):
+    for words in ("auto-added members' payment details stay hidden", '"Apple-test 2" (+41 79 000 00 01, same code)'):
         assert words in notes, words
-    assert "dilemmas proposed in Pour ou contre" not in guide
-    assert "Plus tard · jouer seul à Méninges" in part_b and "Jouer avec les autres" in part_b
-    assert "Pour ou contre only uses Party's own dilemmas" in part_b
-    assert "Plus tard · jouer seul à Méninges" in tuto and "dilemmes de Party" in tuto
+    for gone in ("Méninges", "Pour ou contre", "Plus tard · jouer seul"):  # 1.0 : plus de jeux dans l'app
+        assert gone not in notes and gone not in part_b and gone not in tuto, gone
     # Recette du 27.11 : la manière qui marche (membre ajouté à la main, dépense « Payé par » lui) et ce que dit la feuille.
     assert '"Rembourser" appears on a transfer you owe' in part_b and "has no payment details" in part_b
     assert "« Rembourser » apparaît sur un virement que tu dois" in tuto and "n'a aucun moyen de paiement" in tuto
@@ -1398,54 +1380,31 @@ def test_apple_check_round_six_group_link_and_texts_match_the_app_store_build():
         assert word in invite, word
     assert len(notes) <= 4000 and notes in guide
     # 15.12 : partie A raccourcie ; le détail (WhatsApp, Copier, Autre, QR) reste dans la partie B
-    assert '"Inviter" > "Le lien du groupe"' in notes and "**Le lien du groupe** (WhatsApp, Copier, Autre, QR code)" in guide
+    assert "**Le lien du groupe** (WhatsApp, Copier, Autre, QR code)" in guide
     for text in (guide, tuto):
         assert "Inviter avec un lien" not in text
     assert part_b.count("**Inviter** › **Le lien du groupe**") == 2 and tuto.count("**Inviter** › **Le lien du groupe**") == 2
     assert '"Inviter le numéro …"' in part_b
     assert "other\nplatforms are separate" not in guide and "other platforms are separate" not in guide
-    assert "Open in Spotify" not in guide and "each song opens in Spotify" in part_b
+    assert "Spotify" not in guide  # 1.0 : plus de Musique
     assert "Pour une bande d'amis" not in fiche and "À VÉRIFIER)" not in fiche
     assert "`https://party.bobycharbon.ch/events/privacy?app=ios`" in fiche and "09-musique.png" in fiche
     assert "un bar payant n'existe que" not in guide
     checklist = (root / "docs/app-store/checklist-envoi.md").read_text(encoding="utf-8")
-    assert ('Captures 6,9" et Duo refaites avec le binaire App Store (4 onglets, sans Musique ; la 09 remplacée par '
-            "Méninges ou la Salle de jeux), envoyées par `tools/appstore_submit.py screens`, vidéo d'aperçu supprimée") in checklist
+    assert 'Captures 6,9" et Duo **refaites avec le binaire de la 1.0**' in checklist and "aperçu vidéo SUPPRIMÉ" in checklist
 
 
 def test_b5_names_every_feature_the_app_store_build_switches_off_by_itself():
-    """Contrôle final (2.5.19) : chaque porte de l'app App Store dans le code iPhone a sa ligne dans B5 ; une porte ajoutée
-    sans la dire dans les notes fait échouer ce test."""
-    b5 = (_root() / "docs/app-store/notes-for-review.md").read_text(encoding="utf-8").split("Documented here, not hidden", 1)[1]
-    b5 = b5.split("### B6", 1)[0]
-    gates = {  # fichier → ce que B5 doit en dire
-        "ios/Party/NativeBridge.swift": "Pyramide",
-        "ios/Party/Settings/NotificationSettingsView.swift": "Music section of Settings › Notifications",
-        "ios/Party/QuickActions.swift": "Ajouter un titre",
-        "ios/PartyShare/ShareModel.swift": "Share extension",
-        "ios/Party/Settings/Account/AnnouncementsView.swift": "Purify Test",
-        "ios/Party/HostMusic/HostPeopleView.swift": "Ouvrir l'admin du site (secours)",
-        "ios/Party/Settings/Account/MemberCardView.swift": "companion",
-    }
-    for path, said in gates.items():
-        assert said in b5, (path, said)
-    assert "bar, Agenda" in b5 and "Pronos, in Settings › Notifications" in b5
-    import re
-    seen = set()
-    for f in (_root() / "ios").rglob("*.swift"):
-        if "Tests" in str(f):
-            continue
-        text = f.read_text(encoding="utf-8")
-        if re.search(r"if !?AppConfig\.(isStoreApp|storeLocked|zicouBuild)\b|if store\.bar\b|isStoreApp \?|Self\.isStoreApp", text):
-            seen.add(str(f.relative_to(_root())))
-    # Portes qui ne cachent rien (textes, adresses, réglages internes) : listées ici exprès.
-    harmless = {"ios/Party/AppConfig.swift", "ios/Party/Settings/SettingsView.swift", "ios/Party/Settings/SettingsStore.swift",
-                "ios/Party/Tricount/TricountListView.swift", "ios/Party/Settings/Account/AccountStore.swift",
-                "ios/Party/Settings/Moderation/TermsView.swift", "ios/Party/Settings/Account/SignInView.swift",
-                "ios/Party/WebModel.swift", "ios/Party/PartyApp.swift", "ios/Party/Chats/ConversationView.swift",
-                "ios/Party/Chats/People/NewChatGroupView.swift",  # liste d'emojis sans 🍻 🍷
-                "ios/PartyTV/CardGames.swift"}  # app Apple TV : pas dans cette version (aucun tvOS joint)
-    assert seen - harmless <= set(gates), sorted(seen - harmless - set(gates))
+    """Contrôle final (2.5.19), puis version 1.0 (16.12) : le code des fonctions sorties n'est plus dans le binaire
+    (tests/test_ios_v1_minimale.py), donc B5 ne liste plus de « code compilé jamais ouvert » ; B9 nomme ce qui n'y est pas."""
+    guide = (_root() / "docs/app-store/notes-for-review.md").read_text(encoding="utf-8")
+    flat = " ".join(guide.split())
+    for gone in ("Documented here, not hidden", "never opened by this build", "Code that stays in the binary"):
+        assert gone not in guide, gone
+    b9 = flat.split("### B9.", 1)[1].split("### B10.", 1)[0]
+    for word in ("No game", "no music party", "no share extension", "no reading of the phone's contacts",
+                 "no in-app feedback", "no party bar", "Pronos", "no companion", "no Souvenirs", "no event-cover editor"):
+        assert word in b9, word
 
 
 def test_the_pot_invitation_on_iphone_can_be_reported_and_b1_says_how_the_music_tab_appears():
@@ -1454,30 +1413,21 @@ def test_the_pot_invitation_on_iphone_can_be_reported_and_b1_says_how_the_music_
     join = (_root() / "ios/Party/Tricount/TricountListView.swift").read_text(encoding="utf-8")
     assert "🚩 Signaler cette invitation · Traité sous 24 h · \\(TermsView.supportEmail)" in join
     guide = (_root() / "docs/app-store/notes-for-review.md").read_text(encoding="utf-8")
-    assert "no tab in the App Store app" not in guide and "it appears after the host's 6-digit code" in guide
+    assert "no tab in the App Store app" not in guide and "This build has no games and no music" in guide  # 1.0
 
 
 def test_review_notes_after_the_apple_control_of_28_11():
-    """Contrôle Apple du 28.11 : partie A avec de la marge (≤ 3 970) et compteurs du document exacts ; B7 sans « refused if
-    they do » (depuis le 30.11 : seul le prénom est tapé, filtré et signalable ; réponses choisies) ; Méninges : les autres
-    membres en « Joueur N » ;
-    B4.15 décrit « Un mot à l'hôte » (filtré, hôte = l'équipe de l'éditeur, peut bannir)."""
-    import re
+    """Contrôle Apple du 28.11, puis version 1.0 (23.12) : partie A avec de la marge, comptée en OCTETS comme App Store
+    Connect (tests/test_dossier_apple_v1.py) ; plus rien sur les prénoms des jeux ni sur l'hôte de la Musique."""
     notes = (_root() / "ios/appstore/review-notes.txt").read_text(encoding="utf-8").strip()
     guide = (_root() / "docs/app-store/notes-for-review.md").read_text(encoding="utf-8")
     part_b = " ".join(guide.split("## PART B", 1)[1].split())
-    assert len(notes) <= 3970
-    assert re.search(r"field \(([\d,]+) characters, limit 4,000\)", guide)[1] == f"{len(notes):,}"
-    assert re.search(r"\*\*Notes\*\* \((\d+) caractères", guide)[1] == str(len(notes))
-    assert "refused if they do" not in guide and "no text typed by players is shown in the games of the app" not in part_b
-    # Décision du 30.11 (contrôle Apple du 14.12) : seul le prénom est tapé, filtré et signalable ; réponses choisies.
-    assert "the only typed text shown to the table is a player's first name, filtered by our server and reportable" in part_b
-    assert "nothing is shown to anyone" not in guide
-    assert 'compared with other members shown as "Joueur N"' in part_b
-    assert ("an optional message to the host (word-filtered, like the host's reply); the host is the developer's own team "
-            "and can ban a guest") in part_b
+    assert len(notes.encode("utf-8")) + notes.count("\n") <= 3950
+    assert "refused if they do" not in guide and "nothing is shown to anyone" not in guide
+    for gone in ("Joueur N", "Un mot à l'hôte", "host's reply", "Signaler ce prénom"):
+        assert gone not in part_b and gone not in notes, gone
     tuto = (_root() / "docs/app-store/tutoriel-reviewer-fr.md").read_text(encoding="utf-8")
-    assert "rien n'est montré à personne" not in tuto and "Un mot à l'hôte" in tuto
+    assert "rien n'est montré à personne" not in tuto and "Un mot à l'hôte" not in tuto
 
 
 def test_events_part_of_the_review_notes_matches_the_app_store_event_page():

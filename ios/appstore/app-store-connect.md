@@ -5,19 +5,20 @@ drapeaux de prod lus sur https://party.bobycharbon.ch/api/features : `compagnon:
 `invites_v2: true`. **Mis à jour le 16.11.2026** : `discussions: true` en production ; `bar: false` pour l'app App Store
 (« PartyStore », refus 1.4.3, 25.11 ; le web garde le bar) ; dossier complet et
 à jour dans `docs/app-store/` (checklist-envoi.md fait foi pour App Privacy et le questionnaire d'âge).
+**Version 1.0 (lot E, 23.12.2026)** : l'app ne garde que les événements (manifeste `docs/app-store/manifeste-v1.md`) ; les sections 1, 3 à 7 ci-dessous sont réécrites pour elle.
 
 ## 1. Fiche de la version
 
 | Champ | Valeur |
 |---|---|
 | Nouveautés (What's New) | **Rien** : 1.0.0 est la première version, Apple n'affiche pas ce champ. |
-| Notes pour la revue (App Review Information › Notes) | Copier `ios/appstore/review-notes.txt` (3953 caractères, 3 979 si les retours à la ligne comptent double, limite 4 000 ; à jour au 15.12.2026 (contrôle Apple du 14.12 : prénoms des jeux de la décision du 30.11 — surnom du compte ou prénom tapé filtré par le serveur, « Signaler ce prénom » → « Joueur N », pas de « Bloquer » dans un jeu ; Soirée démo sans date fixe ; 28.11 : contrôle Apple à 5 angles, marge gardée ; 27.11, tour 5 : Pour ou contre sur les dilemmes de Party, « Plus tard » = Méninges seul, moyens de paiement des membres ajoutés d'office, numéro d'Apple-test 2) ; tour 3 : billet de démo à se remettre soi-même par « Remettre à tous les présents » ; tour 2 : « Mes amis dans Party », Activité en direct facultative de la Musique, Souvenirs dans « Not in this version », moyens de paiement du Pot commun cachés par défaut et « Signaler ») ; avant : 19.11.2026 : Discussions v2, groupes et discussion d'événement natifs (réservée à Présent / Peut-être) ; « Not in this version » : Pronos, Agenda, compagnon, Souvenirs, jamais ouverts par ce build). |
+| Notes pour la revue (App Review Information › Notes) | Copier `ios/appstore/review-notes.txt` (3654 octets UTF-8 + 23 retours à la ligne = 3677, au plus 3 950 : App Store Connect compte 4 000 OCTETS ; version 1.0 du 23.12.2026 : ni jeux ni musique, TRY IT sur la Soirée démo, la publication dans « Démo Apple » et la demande d'Apple-test 2 ; plus aucune phrase sur un code compilé jamais ouvert). |
 | URL d'assistance (Support URL) | `https://party.bobycharbon.ch/support` (page d'assistance : contact support@vendrediparty.ch, éditeur, questions fréquentes ; 25.11) |
 | URL de confidentialité (Privacy Policy URL) | `https://party.bobycharbon.ch/events/privacy?app=ios` (texte de l'app App Store, sans bar ni Pronos ; 25.11) |
 | URL marketing | Vide. **Jamais** `vendrediparty.ch` : ce domaine n'a pas de site (aucun enregistrement A), seulement la messagerie. |
 | Prix / disponibilité | Gratuit, les 26 pays francophones de l’App Store (décision du 09.11.2026) |
 | Chiffrement | Aucun chiffrement propre (`ITSAppUsesNonExemptEncryption = false` dans Info.plist) |
-| Contenu de tiers | Oui, avec les droits : titres et pochettes lus par les API Spotify, Deezer, YouTube, Apple Music ; lieux par Google Maps |
+| Contenu de tiers | Oui, avec les droits : lieux par Google (recherche d'un lieu) ; image de la page d'un lien donné à « Créer avec l'IA » (couverture de l'événement, gardée sur notre serveur). Plus de titres de musique (Spotify, Deezer, YouTube, Apple Music) : la musique n'est pas dans la 1.0. |
 
 Les deux pages sont dessinées en JavaScript : `curl` reçoit une page sans texte, un navigateur affiche bien tout.
 À ouvrir une fois dans Safari pour vérifier.
@@ -48,135 +49,101 @@ Les deux pages sont dessinées en JavaScript : `curl` reçoit une page sans text
   propositions d'« Apple-test » pendant la revue.
 - Vérifier que le code fixe marche encore en production (connexion sur un iPhone avec l'app App Store/TestFlight) et
   que le plafond mensuel de l'IA n'est pas atteint.
-- Facultatif mais utile : la Musique (onglet affiché seulement pendant une soirée rejointe, 27.11) ne s'essaie qu'avec une soirée en
-  cours, par Jeux › Code (6 chiffres). Son code n'est JAMAIS écrit dans les notes : seulement dans une réponse à App Review
-  (Resolution Center), au moment où une soirée tourne.
 
-## 4. Classification par âge (questionnaire d'Apple, version 2025)
+## 4. Classification par âge (questionnaire d'Apple, version 2025) — recalculée pour la 1.0 (23.12)
 
-Résultat attendu : **18+** (Apple calcule 16+ avec ces réponses : cocher « Override to Higher Age Rating : 18+ », `metadata-fr.json` › `ageRatingOverrideV2`). Libellés anglais d'App Store Connect (ils peuvent varier un peu).
+Résultat attendu : **18+** (cocher « Override to Higher Age Rating : 18+ », `metadata-fr.json` › `ageRatingOverrideV2`) :
+Party est réservée aux 18 ans et plus (CGU). Version 1.0 : plus aucun jeu (Quiz, jeux 3D, dilemmes), donc plus de
+concours, de violence de dessin animé ni de thèmes adultes de l'éditeur ; restent les contenus des membres (événements,
+photos, messages) et les discussions. Clés de `metadata-fr.json` › `ageRating` entre parenthèses.
 
 | Question | Réponse | Pourquoi |
 |---|---|---|
 | Parental Controls | Non | Aucun contrôle parental dans l'app |
-| Age Assurance | Non | Pas de vérification d'âge (la note 18+ suffit) |
-| Unrestricted Web Access | Non | La vue web ne charge que party.bobycharbon.ch (+ connexion Spotify, Supabase) ; tout autre lien part dans Safari (`AppConfig.isInternal`) |
-| User-Generated Content | Oui | Événements, sondages, photos, profils, avis, titres demandés, prénoms tapés dans les jeux (filtrés, « Signaler ce prénom ») |
-| Messaging and Chat | Oui | « Discussion » de chaque événement, messages à l'hôte (Musique) |
-| Social Media | **Oui** (15.12, comme App Store Connect) | Profils, groupes, messages privés et discussions entre membres (`metadata-fr.json` › `socialMedia: true`) |
-| Advertising | Non | Aucune publicité |
-| Profanity or Crude Humor | Peu fréquent / léger | Textes écrits par les membres ; dans l'app App Store, plus de questions « hot » ni de « Trou du cul » (Président : « Dernier ») |
+| Age Assurance | Non | Pas de vérification d'âge : CGU « 18 ans et plus » acceptées avant le premier contenu, note 18+ |
+| Unrestricted Web Access (`unrestrictedWebAccess`) | Non | La vue web ne charge que party.bobycharbon.ch et la base Supabase ; tout autre lien part dans Safari (`AppConfig.isInternal`, Spotify n'y est plus depuis le 16.12) |
+| User-Generated Content (`userGeneratedContent`) | Oui | Événements, sondages, photos, profils, groupes, dépenses du Pot commun, messages ; filtre de mots, « Signaler », « Bloquer » |
+| Messaging and Chat (`messagingAndChat`) | Oui | Messages directs, demandes de message, discussions de groupe et d'événement |
+| Social Media (`socialMedia`) | Oui | Profils, groupes, messages privés et discussions entre membres |
+| Advertising (`advertising`) | Non | Aucune publicité |
+| Profanity or Crude Humor (`profanityOrCrudeHumor`) | Peu fréquent / léger | Rien de l'éditeur ; textes écrits par les membres (filtrés, signalables) |
 | Horror/Fear Themes | Aucun | |
-| Alcohol, Tobacco, or Drug Use or References | **Peu fréquent / léger** (25.11) | Refus Apple 1.4.3 : aucun jeu à boire, gorgée, bar ni Purify Test dans l'app App Store (app/store_app.py) ; restent de rares mentions écrites par les membres |
-| Mature or Suggestive Themes | Fréquent / intense | Gardé par prudence (app 18+) : contenus des membres, dilemmes de Pour ou contre ; les questions « hot », le thème WTF et le Purify Test sont absents de l'app App Store depuis le 25.11 |
+| Alcohol, Tobacco, or Drug Use or References (`alcoholTobaccoOrDrugUseOrReferences`) | Peu fréquent / léger | Rien de l'éditeur (ni jeu, ni bar) ; un événement privé ou un message de membre peut citer une boisson ; les événements publics qui en parlent ne sont pas listés dans l'app (`storeEvents.ts`) |
+| Mature or Suggestive Themes (`matureOrSuggestiveThemes`) | **Peu fréquent / léger** (était Fréquent avec les jeux) | Plus de jeux ni de dilemmes ; restent les contenus des membres, tous adultes |
 | Medical or Treatment Information | Aucun | |
 | Health or Wellness Topics | Aucun | |
-| Sexual Content or Nudity | Peu fréquent / léger | Gardé par prudence : textes des membres ; aucune image (Purify et mode hot absents de l'app App Store) |
+| Sexual Content or Nudity (`sexualContentOrNudity`) | Peu fréquent / léger | Rien de l'éditeur ; photos et textes des membres, filtrés et signalables (gardé par prudence) |
 | Graphic Sexual Content and Nudity | Aucun | |
-| Cartoon or Fantasy Violence | Peu fréquent / léger | Néon Knockout (« Éjecte » les autres de l'arène), Braquage en miniature (cambriolage de musée, sans arme) |
+| Cartoon or Fantasy Violence (`violenceCartoonOrFantasy`) | **Aucun** (était Peu fréquent : jeux 3D) | Plus aucun jeu dans l'app |
 | Realistic Violence | Aucun | |
 | Prolonged Graphic or Sadistic Realistic Violence | Aucun | |
 | Guns or Other Weapons | Aucun | |
-| Simulated Gambling | **Aucun** (19.11) | Pronos et confettis ÉTEINTS dans cette version (PRONOS_ENABLED / PATATES_ENABLED absents en prod) ; Casino et Blackjack absents de l'app App Store. Passer à « Fréquent » dans la version qui ouvrira les confettis (voir plus bas). |
-| Contests | **Fréquent** (16.11) | Quiz, classements entre joueurs (définition Apple « compete for rankings… trivia ») ; aucun tirage ni prix |
-| Gambling (argent réel) | Non | Aucun argent réel ni lot dans l'app |
-| Loot Boxes | Non | Coffres de Zicou absents (bêta seulement) |
+| Simulated Gambling (`gamblingSimulated`) | **Aucun** (19.11) | Ni jeux, ni Casino, ni Pronos dans cette version |
+| Contests (`contests`) | **Aucun** (était Fréquent : Quiz) | Plus de jeux ni de classements |
+| Gambling (argent réel) (`gambling`) | Non | Aucun argent réel dans l'app (paiements entre personnes, hors de l'app) |
+| Loot Boxes (`lootBox`) | Non | Aucun tirage |
 
-Si Apple calcule moins que 18+, choisir 18+ (classification plus élevée) : la description et les notes disent 18+.
-**À refaire avant** d'ouvrir en production iOS : Zicou (tirages, coffres, concours → Contests / Loot Boxes), Casino ou
-Blackjack dans l'app App Store (Simulated Gambling), le Bar de la soirée (commandes de boissons), une publicité, un
-accès web libre, une vérification d'âge. Les Discussions (chat) sont déjà déclarées (Messaging and Chat : Oui).
+Si Apple calcule moins que 18+, choisir 18+ (la description et les notes disent 18+). **À refaire** pour toute version qui
+rouvrira des jeux (Contests, Cartoon Violence, Mature Themes), Zicou (Loot Boxes), le bar, une publicité, un accès web
+libre ou une vérification d'âge.
 
 **Pronos et confettis : PAS dans cette version (décision de l'admin du 19.11 : gardés en test).** Le jour où ils
 ouvriront, dans une version revue et dans cet ordre : questionnaire Simulated Gambling **Fréquent** ; section PRONOS dans
 les notes (confettis sans valeur, partage de la piste, plafonds) ; App Privacy (Gameplay Content avec les Pronos) ; CGU
-2026-11-18 en prod ; version **acceptée** ; seulement ensuite PRONOS_ENABLED / PATATES_ENABLED en production. Même chose
-pour l'Agenda (phrase du calendrier à remettre à jour, App Privacy pour les demandes de rendez-vous).
+2026-11-18 en prod ; version **acceptée** ; seulement ensuite PRONOS_ENABLED / PATATES_ENABLED en production.
 
-## 5. Confidentialité de l'app (App Privacy)
+## 5. Confidentialité de l'app (App Privacy) — version 1.0 (23.12)
 
 Réponse générale : **des données sont collectées** ; **aucune n'est utilisée pour le suivi (tracking)** ; aucune
-publicité, aucun SDK d'analyse. Pour chaque type ci-dessous : **lié à l'identité : oui**, **suivi : non**,
-**finalité : App Functionality seulement**.
+publicité, aucun SDK d'analyse. Le manifeste `ios/Party/PrivacyInfo.xcprivacy` du build déclare exactement **13 types** :
+cocher exactement ces 13 dans App Store Connect, chacun **lié à l'identité : oui**, **suivi : non**, **finalité : App
+Functionality seulement** (`tests/test_dossier_apple_v1.py` compare ce tableau au manifeste).
 
-| Catégorie App Store Connect | Type | Ce que c'est dans Party | Dans PrivacyInfo.xcprivacy ? |
+| Catégorie App Store Connect | Type | Ce que c'est dans la 1.0 | Manifeste |
 |---|---|---|---|
-| Contact Info | Name | Prénom, nom, surnom du compte | oui |
-| Contact Info | Phone Number | Connexion par SMS | oui |
-| Financial Info | **Payment Info** | IBAN et titulaire du compte (organisateur, Pot commun) : coordonnées de paiement (26.11) | oui (`NSPrivacyCollectedDataTypePaymentInfo`, déjà dans le manifeste) ; à cocher dans App Store Connect |
-| Financial Info | Other Financial Info | Liens Twint/PayPal/Revolut de l'organisateur et du Pot commun | oui |
-| ~~Contacts~~ | ~~Contacts~~ | Retiré le 16.12 (version 1.0) : « Mes amis dans Party » et les noms des contacts sont sortis de l'app | **non** : à décocher |
-| User Content | Photos or Videos | Photo de profil, d'événement, ticket du Pot commun, captures données à l'IA | oui |
-| User Content | Emails or Text Messages | Messages de la Discussion d'un événement, messages à l'hôte | oui |
-| User Content | Other User Content | Événements, sondages, votes, avis (et leurs modifications), titres demandés, dépenses | oui |
-| User Content | **Gameplay Content** | Scores et stats de jeu liés au compte (Mes stats de jeu : Méninges, Quiz) | oui (ajouté le 09.11) |
-| Identifiers | User ID | Identifiant du compte | oui |
-| Identifiers | Device ID | Identifiant d'invité tiré au hasard, jeton de notifications APNs, inscription Wallet | oui |
-| Usage Data | Product Interaction | Journal d'usage de l'IA (plafond mensuel), journal admin | oui |
-| ~~Diagnostics~~ | ~~Other Diagnostic Data~~ | Retiré le 16.12 : il n'était joint qu'aux avis (« Ton avis », sorti de l'app) | **non** : à décocher |
-| User Content | **Audio Data** | Messages vocaux des Discussions | oui (16.11) |
-| ~~User Content~~ | ~~Customer Support~~ | Retiré le 16.12 : « Ton avis » est sorti de l'app | **non** : à décocher |
-| Purchases | **Purchase History** | « J'ai payé » d'un événement (et commandes du bar, sur le web seulement) | oui (16.11) |
-| Search History | **Search History** | Recherches de personnes (« Ajouter quelqu'un » à un groupe, numéro exact ou nom) gardées 1 h pour limiter les abus ; texte tapé dans la recherche d'un lieu (envoyé à Google Places) | oui (27.11, `NSPrivacyCollectedDataTypeSearchHistory`, lot 6 iPhone) |
+| Contact Info | Phone Number | Connexion par code SMS ; numéro saisi pour inviter une personne sans compte (groupe ou événement), gardé jusqu'à son inscription, 90 jours au plus | `NSPrivacyCollectedDataTypePhoneNumber` |
+| Contact Info | Name | Prénom, nom, surnom du compte ; nom noté à la main dans les présences d'un événement | `NSPrivacyCollectedDataTypeName` |
+| Financial Info | Payment Info | IBAN et titulaire : organisateur « On me paie », profil de paiement du Pot commun | `NSPrivacyCollectedDataTypePaymentInfo` |
+| Financial Info | Other Financial Info | Liens de paiement (Twint, Revolut, PayPal…) de l'organisateur et du Pot commun | `NSPrivacyCollectedDataTypeOtherFinancialInfo` |
+| User Content | Photos or Videos | Photo de profil, de groupe, de discussion, ticket du Pot commun, photo ou capture donnée à « Créer avec l'IA » | `NSPrivacyCollectedDataTypePhotosorVideos` |
+| User Content | Audio Data | Messages vocaux des Discussions | `NSPrivacyCollectedDataTypeAudioData` |
+| User Content | Emails or Text Messages | Messages des Discussions : directs, demandes, groupes, événements | `NSPrivacyCollectedDataTypeEmailsOrTextMessages` |
+| User Content | Other User Content | Événements, réponses, votes, sondages, « qui amène quoi », covoiturage, groupes, dépenses du Pot commun, note privée, signalements | `NSPrivacyCollectedDataTypeOtherUserContent` |
+| Purchases | Purchase History | « J'ai payé » et place payée d'un événement (le paiement se fait hors de l'app) | `NSPrivacyCollectedDataTypePurchaseHistory` |
+| Search History | Search History | Recherches de personnes (« Ajouter quelqu'un », « Nouveau message »), gardées 1 h ; texte d'une recherche de lieu, envoyé à Google | `NSPrivacyCollectedDataTypeSearchHistory` |
+| Identifiers | User ID | Identifiant du compte | `NSPrivacyCollectedDataTypeUserID` |
+| Identifiers | Device ID | Identifiant d'appareil tiré au hasard, jeton de notifications APNs, inscription Wallet | `NSPrivacyCollectedDataTypeDeviceID` |
+| Usage Data | Product Interaction | Journal des appels à l'IA (plafonds mensuels), journal des connexions et des actions d'administration | `NSPrivacyCollectedDataTypeProductInteraction` |
 
-Pas collecté (à laisser décoché) : e-mail, adresse postale, localisation (aucun CoreLocation ; les adresses d'événement
-et la ville du covoiturage sont du contenu), santé, historique de navigation, données sensibles (les profils par catégorie de Purify Test ne sont jamais gardés,
-`purity.scrub`),
-Crash Data / Performance Data, publicité.
+**À DÉCOCHER dans App Store Connect** (cochés pour l'ancienne app, plus dans le manifeste de la 1.0) : **Contacts**
+(« Mes amis dans Party » et les noms des contacts sont sortis de l'app), **Other Diagnostic Data** (n'était joint qu'aux
+avis), **Customer Support** (« Ton avis » sorti), **Gameplay Content** (plus aucun jeu ni stats de jeu). Jamais cochés :
+e-mail, adresse postale, autres coordonnées, santé, forme, localisation (aucun CoreLocation : les adresses d'événement et
+la ville du covoiturage sont du contenu), données sensibles, historique de navigation, Crash Data, Performance Data,
+publicité, autres données.
 
-**16.12.2026 (version 1.0, docs/app-store/manifeste-v1.md), fait foi** : le manifeste déclare exactement **13 types** :
-ceux du tableau sans Gameplay Content (Jeux, 16.12), Contacts, Other Diagnostic Data ni Customer Support
-(« Mes amis dans Party » et « Ton avis » sortis de l'app). Cocher exactement ces 13 dans App Store Connect (à reprendre
-par le lot documents avec la politique de confidentialité de l'app).
-
-**27.11.2026 (historique)** : le manifeste déclarait exactement 17 types : les 16 ci-dessous + **Search History**
-(recherches de personnes gardées 1 h, texte d'une recherche de lieu envoyé à Google Places ; lié à l'identité, sans
-suivi, App Functionality ; `NSPrivacyCollectedDataTypeSearchHistory`, ajouté par le lot 6 iPhone, commit d7d4fddf).
-Cocher exactement ces 17 dans App Store Connect et vérifier qu'ils sont dans le build choisi.
-
-**26.11.2026 (contrôle Apple, tour 2)** : le manifeste `ios/Party/PrivacyInfo.xcprivacy` déclare
-exactement **16 types**, tous liés à l'identité, sans suivi, pour le fonctionnement de l'app : Phone Number, Name,
-Photos or Videos, Contacts, Emails or Text Messages, Other User Content, Gameplay Content, User ID, Device ID, Product
-Interaction, Other Diagnostic Data, Other Financial Info, **Payment Info**, Audio Data, Purchase History, Customer
-Support (remplacé le 27.11 par les 17 ci-dessus ; le tableau les reprend tous). Historique :
-
-**État au 14.11.2026** : le manifeste `ios/Party/PrivacyInfo.xcprivacy` déclare exactement ces 12 types (Phone,
-Name, Photos, Contacts, Emails/Text, Other User Content, Gameplay Content, User ID, Device ID, Product Interaction,
-Other Diagnostic Data, Other Financial Info), tous liés à l'identité, sans suivi, pour le fonctionnement de l'app.
-Cocher **exactement** les mêmes dans App Store Connect (**Other Diagnostic Data est à cocher en plus**, 14.11).
-**16.11.2026** : + Audio Data (vocaux des Discussions), Purchase History (commandes du bar liées au compte), Customer
-Support (« Ton avis ») : 15 types le 16.11 (historique ; 17 depuis le 27.11, voir plus haut).
-L'écran natif Réglages › Confidentialité est daté du 28 novembre 2026 comme la politique web, et l'accord IA s'y
-retire (« IA de Party ») pour tous les comptes.
+Historique (avant la 1.0) : 12 types le 14.11, 15 le 16.11, 16 le 26.11, 17 le 27.11 (avec Contacts, Gameplay Content,
+Other Diagnostic Data et Customer Support), 13 depuis le 16.12. L'écran natif Réglages › Confidentialité est daté du
+23 décembre 2026 comme la politique web (numéros invités ajoutés), et l'accord IA s'y retire (« IA de Party »).
 
 ## 6. Description, sous-titre, mots-clés
 
-Je n'ai pas pu les lire (ils ne sont que dans App Store Connect). À contrôler à la main. Ne **jamais** y mettre :
-- Zicou, Compagnon, mascotte, collection, coffre, échange d'objets (bêta seulement) ;
-- Casino, Blackjack, roulette, mise, jetons, pari, jackpot (masqués dans l'app App Store) ;
-- gorgées, shot, boire, alcool, « jeux à boire », Beer pong, « Je n'ai jamais » en vedette (ne pas pousser à boire, 1.4.3) ;
-- billets payants, « paiement dans l'app », « achète » (rien ne se paie dans l'app) ;
-- noms de marques dans les mots-clés : Spotify, Sonos, YouTube, Twint, Apple Music, Claude (2.3.7) ;
-- « gratuit », prix, classement des stores, mots-clés de concurrents.
-
-Peut y être : soirées entre amis, événements, invitations, sondage de dates, discussions (allumées en prod depuis le
-16.11), quiz, jeux de soirée, Méninges, pot commun, notifications, Wallet, assistant pour créer un événement. Plus de
-file musicale ni de Purify Test (absents de l'app App Store depuis le 25.11).
+Textes envoyés : `metadata-fr.json` (recopiés dans `docs/app-store/fiche-app-store.md`). Version 1.0 : ils ne parlent que
+de ce qui est dans l'app (événements, invitations, billets, discussions, groupes, Pot commun). Ne **jamais** y mettre :
+- jeux, quiz, Méninges, salle de jeux, musique, soirée Musique, Partager › Party, contacts, « Mes amis », « Ton avis »,
+  Apple TV (absents de la 1.0) ;
+- Zicou, Compagnon, mascotte, collection, coffre ; Casino, Blackjack, roulette, mise, jetons, pari, jackpot ;
+- gorgées, shot, boire, alcool, bar ; billets payants, « paiement dans l'app », « achète » ;
+- noms de marques dans les mots-clés (Spotify, Sonos, YouTube, Twint, Apple Music, Claude : 2.3.7), une autre
+  plateforme mobile ; « gratuit », prix, classement des stores, mots-clés de concurrents.
 
 ## 7. Captures
 
-- Aucune capture du mode gorgées, de la catégorie « 🍻 Alcool », de Pyramide ou Beer pong, ni de Casino/Blackjack.
-- Aucun Zicou (onglet, bulle, widget) : compiler les captures avec le site de production (compagnon éteint).
-- Les captures en place (26.10 et 25.11) montrent l'onglet Musique et l'ancienne liste des jeux : **toutes à refaire
-  sur le nouveau build App Store** (26.11), avec les 4 onglets de l'app : **Jeux, Événements, Discussions, Réglages**.
-  La capture 09 est remplacée par **Méninges** ou la **Salle de jeux**. Aucune catégorie « 🍻 Alcool », aucun jeu retiré.
-- 15.12 (contrôle Apple du 14.12) : les captures des jeux refaites le 28.11 (`03-jeux.png` et `09-meninges.png`, 6,9" et
-  Duo ; la salle de `03-jeux.png` montre les prénoms de l'ancienne liste de 50 prénoms, abandonnée le 30.11) sont
-  **À REFAIRE sur le nouveau build** (prénoms tapés ou surnoms de compte ; détail dans `docs/app-store/fiche-app-store.md`).
-- **Vidéo d'aperçu** (6,9" et iPhone Duo) : à **supprimer** dans App Store Connect (elle montre l'ancienne app).
-- Le workflow `ios-screenshots.yml` compile en Debug AVEC la condition BETA (Souvenirs, Pronos, Agenda, Zicou compilés) :
-  ne pas utiliser son artefact. Captures faites avec le binaire App Store sans BETA : `PARTY_SWIFT_CONDITIONS=` et
-  `PARTY_BUNDLE_SUFFIX=` (variante STORE), commande complète dans `docs/app-store/checklist-envoi.md` (contrôle Apple, tour 3).
+Toutes à refaire avec le binaire de la 1.0 (liste et légendes : `docs/app-store/fiche-app-store.md`) : seulement des
+écrans DEDANS, barre à 3 onglets (**Événements, Discussions, Réglages**), aucun onglet Jeux ni Musique, aucun Zicou,
+aucune boisson. **Vidéo d'aperçu** (6,9" et iPhone Duo) : à **supprimer** dans App Store Connect (elle montre l'onglet
+Musique). Le workflow `ios-screenshots.yml` compile en Debug AVEC la condition BETA : ne pas utiliser son artefact ;
+captures avec le binaire App Store sans BETA (`PARTY_SWIFT_CONDITIONS=`, `PARTY_BUNDLE_SUFFIX=`).
 
 ## 8. Apple TV
 

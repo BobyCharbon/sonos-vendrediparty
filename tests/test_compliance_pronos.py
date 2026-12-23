@@ -124,12 +124,34 @@ def terms_sections(web: bool, flags=("BETA",)) -> list[tuple[str, list[str]]]:
         blocks = re.findall(r"title: '([^']*)',\s*paragraphs: \[(.*?)\n    \]", src, re.S)
         return [(plain(t), [plain(p) for p in re.findall(r"'((?:[^'\\]|\\.)*)'", body)]) for t, body in blocks]
     from tests.test_compliance_1411 import swift_compiled
+    # BETA locale : texte complet du site (`sections`) ; binaire de l'App Store et BETA TestFlight : `appSections` (1.0).
     src = swift_compiled(read("ios/Party/Settings/Moderation/TermsView.swift"), set(flags))
-    bar = re.search(r"static let barTerms = \[\n(.*?)\n    \]", src, re.S)
-    src = src.replace("\n        ] + barTerms)", ("\n" + bar.group(1) if bar else "") + "\n        ])")
-    src = src.split("static let sections", 1)[1].split("var body", 1)[0]
+    name = "sections" if "BETA" in flags else "appSections"
+    src = src.split(f"static let {name}: [(String, [String])] = [\n", 1)[1].split("\n    ]\n", 1)[0] + "\n"
     blocks = re.findall(r'\("([^"]*)", \[(.*?)\n        \]\)', src, re.S)
     return [(t, re.findall(r'"((?:[^"\\]|\\.)*)"', body)) for t, body in blocks]
+
+
+def terms_store_web() -> list[tuple[str, list[str]]]:
+    """CGU montrées par l'app (terms.ts, storeApp) : coupes STORE_* appliquées au texte du site, comme TERMS_SECTIONS."""
+    src = read("web/events/src/lib/terms.ts")
+    const = lambda name, end="];": src.split(f"const {name}", 1)[1].split(end, 1)[0]
+    drop_t = [plain(s) for s in re.findall(r"'((?:[^'\\]|\\.)*)'", const("STORE_DROP_TITLES"))]
+    drop_p = tuple(plain(s) for s in re.findall(r"'((?:[^'\\]|\\.)*)'", const("STORE_DROP_PARAGRAPHS")))
+    titles = {plain(a): plain(b) for a, b in re.findall(r"'((?:[^'\\]|\\.)*)': '((?:[^'\\]|\\.)*)'", const("STORE_TITLES", "};"))}
+    cuts = [(plain(a), plain(b)) for a, b in re.findall(r"\['((?:[^'\\]|\\.)*)', '((?:[^'\\]|\\.)*)'\]", const("STORE_CUTS"))]
+    out = []
+    for t, ps in terms_sections(web=True):
+        if t in drop_t:
+            continue
+        kept = []
+        for p in ps:
+            if not p.startswith(drop_p):
+                for old, new in cuts:
+                    p = p.replace(old, new)
+                kept.append(p)
+        out.append((titles.get(t, t), kept))
+    return out
 
 
 def test_terms_2026_11_18_have_the_prono_section_word_for_word_on_web_and_iphone():
@@ -160,7 +182,7 @@ def test_privacy_policy_tells_what_the_pronos_keep_on_web_and_iphone():
         for words in ("Pronos : tes pronos, tes réponses, les confettis que tu lances et ceux que tu ramasses",
                       "l'historique de ton sac (toi seul le vois)", "tes contestations", "tes réactions",
                       "Rien de tout cela n'est envoyé à un tiers.", "Ton sac de confettis et son historique",
-                      "pronos et confettis", "28 novembre 2026"):  # date de la politique (éditeur en France, 25.11)
+                      "pronos et confettis", "23 décembre 2026"):  # date de la politique (éditeur en France, 25.11)
             assert words in text, words
 
 
@@ -182,7 +204,8 @@ def test_review_notes_say_pronos_are_not_in_this_version_and_carry_no_code():
 
 def test_age_rating_declares_no_simulated_gambling_while_pronos_are_off():
     asc = read("ios/appstore/app-store-connect.md")
-    assert "| Simulated Gambling | **Aucun** (19.11) |" in asc and "| Gambling (argent réel) | Non |" in asc
+    assert re.search(r"\| Simulated Gambling[^|\n]*\| \*\*Aucun\*\* \(19\.11\) \|", asc)
+    assert re.search(r"\| Gambling \(argent réel\)[^|\n]*\| Non \|", asc)
     checklist = read("docs/app-store/checklist-envoi.md")
     assert "Simulated Gambling : **None**" in checklist and "Gambling : **Non**" in checklist
     for text in (asc, checklist):

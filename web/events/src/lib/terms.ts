@@ -84,15 +84,23 @@ const ALL_SECTIONS: { title: string; paragraphs: string[] }[] = [
 ];
 
 /**
- * App App Store (refus Apple 1.4.3, 25.11) : ni la section des Pronos (éteints dans cette version), ni les paragraphes du bar
- * (caché dans l'app) ; « Paiements et billets » garde son premier paragraphe. Le site garde le texte complet (même version).
- * « Signaler » ne cite pas les jeux cachés dans l'app (Le Masque, Tu me connais ?, dilemmes proposés ; contrôle du 28.11).
- * Même filtre dans l'app iPhone (TermsView.swift, prochain build).
+ * App App Store et sa BETA, version 1.0 (décision de l'admin du 16.12, docs/app-store/manifeste-v1.md) : les CGU montrées
+ * par l'app (storeApp, et /events/terms?app=ios) ne parlent que de ce qui est dans l'app : ni jeux (objets, réponses, prénoms
+ * des joueurs), ni Pronos, ni bar. Des coupes seulement : la version (TERMS_UPDATED, terms_version de la base) ne change pas ;
+ * le site garde le texte complet. Même texte, mot pour mot, dans l'app iPhone (TermsView.appSections).
  */
-const GAMES_REPORT_ALL = 'sur les réponses écrites montrées à la table dans les jeux (Le Masque, Tu me connais ?, dilemmes proposés de Pour ou contre)';
-const GAMES_REPORT_STORE = 'sur le prénom de chaque joueur dans les jeux';
+const STORE_DROP_TITLES = ['Le jeu n’a aucune valeur en argent', 'Pronos et confettis'];
+const STORE_DROP_PARAGRAPHS = ['Le bar de la soirée', 'Boire n’est jamais'];
+const STORE_TITLES: Record<string, string> = { 'Paiements, billets et bar': 'Paiements et billets' };
+const STORE_CUTS: [string, string][] = [
+  ['des événements, à jouer et à discuter entre amis', 'des événements et à discuter entre amis'],
+  [', photo, réponse de jeu)', ', photo)'],
+  [', et sur les réponses écrites montrées à la table dans les jeux (Le Masque, Tu me connais ?, dilemmes proposés de Pour ou contre) ; dans tous les jeux, l’animateur peut retirer ou exclure un joueur.', '.'],
+];
 export const TERMS_SECTIONS = storeApp
-  ? ALL_SECTIONS.filter((s) => s.title !== 'Pronos et confettis')
-      .map((s) => (s.title === 'Paiements, billets et bar' ? { title: 'Paiements et billets', paragraphs: s.paragraphs.slice(0, 1) } : s))
-      .map((s) => ({ ...s, paragraphs: s.paragraphs.map((p) => p.replace(GAMES_REPORT_ALL, GAMES_REPORT_STORE)) }))
+  ? ALL_SECTIONS.filter((s) => !STORE_DROP_TITLES.includes(s.title)).map((s) => ({
+      title: STORE_TITLES[s.title] ?? s.title,
+      paragraphs: s.paragraphs.filter((p) => !STORE_DROP_PARAGRAPHS.some((first) => p.startsWith(first)))
+        .map((p) => STORE_CUTS.reduce((text, [from, to]) => text.replace(from, to), p)),
+    }))
   : ALL_SECTIONS;

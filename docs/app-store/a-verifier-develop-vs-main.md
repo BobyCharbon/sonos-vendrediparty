@@ -84,7 +84,7 @@ où tu le vérifies. Coche ce qui te convient ; dis-moi le numéro de ce qui ne 
 - [ ] 7.2 Bandeau des notifications : un seul bouton « Continuer », jamais de relance après un refus.
 - [ ] 7.3 Conditions : « 18 ans et plus » toujours visible en bas ; version de l'app sans bar, Pronos ni jeux cachés **(build)**.
 - [ ] 7.4 Accord IA version 4 : chaque personne qui utilise l'IA le réaccepte une fois.
-- [ ] 7.5 Politique de confidentialité du 28 novembre 2026 (identique web et iPhone).
+- [ ] 7.5 Politique de confidentialité du 23 décembre 2026 (variante de l'app identique web et iPhone, lot E).
 - [ ] 7.6 Écran Contacts : un seul bouton ; Zicou du profil absent ; Réglages › Notifications sans section Musique (sauf hôte).
 - [ ] 7.7 Page /support : « Signalement : traité sous 24 h ; autre question : réponse sous 48 h ».
 

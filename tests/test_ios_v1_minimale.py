@@ -55,12 +55,11 @@ GONE = ("MusicStore", "MusicView", "HostMusic", "HostPeopleView", "PartyAdminVie
         "ContactNames.shared.contactHash", "ContactCardSheet", "ContactNamesBridge", "partyContacts",
         "ContactNamesSettingsView", "PhoneNumbers", "InviteList", "contactPeople", "Noms de mes contacts",
         "/api/feedback/ai")
-# Mots des trois fonctions du lot D, permis seulement dans les textes légaux (CGU, politique : lot documents).
+# Mots des trois fonctions du lot D : jamais dans le binaire distribué (textes légaux compris, lot E du 23.12).
 GONE_TEXTS = ("Ton avis", "dans tes contacts", "publié sur GitHub", "pour modifier un événement avec")
-# Mots des Jeux et de la Musique, permis seulement dans les textes légaux (CGU, politique : liés mot pour mot au site,
-# lot documents) et dans le verrou lui-même (identifiants des onglets coupés).
+# Mots des Jeux et de la Musique : jamais dans le binaire distribué, textes légaux compris depuis le lot E (23.12 : CGU et
+# politique de l'app = variante storeApp du site, le texte complet n'est compilé que dans la BETA locale).
 WORDS = re.compile(r"Méninges|\bQuiz\b|L'Intrus|Sonos|Spotify|Créer une salle|\bjeux\b|\bMusique\b")
-LEGAL = {IOS / "Party/Settings/Account/SignInView.swift", IOS / "Party/Settings/Moderation/TermsView.swift"}
 # Exemple de « Créer avec l'IA » (en attente de la décision de l'admin) : une « Soirée jeux » est un événement réel.
 ALLOWED = {IOS / "Party/Assistant/AIEventView.swift": {"jeux"}}
 
@@ -73,9 +72,9 @@ def test_the_distributed_binary_compiles_no_games_no_music_and_no_native_host_in
                 if flags and word == "souvenirs=native":
                     continue  # Souvenirs : compilés dans les recettes E2E_HOOKS (BETA || E2E_HOOKS), jamais dans l'App Store
                 assert word not in text, (str(f.relative_to(ROOT)), word, sorted(flags))
-            for word in GONE_TEXTS if f not in LEGAL else ():
+            for word in GONE_TEXTS:
                 assert word not in text, (str(f.relative_to(ROOT)), word, sorted(flags))
-            if f not in LEGAL and not flags:  # textes : le binaire distribué (les recettes ont leurs données de démo)
+            if not flags:  # textes : le binaire distribué (les recettes ont leurs données de démo)
                 found = [w for w in WORDS.findall(text) if w not in ALLOWED.get(f, set())]
                 assert not found, (str(f.relative_to(ROOT)), found, sorted(flags))
     beta = "\n".join(compiled_files({"BETA"}).values())
