@@ -1388,7 +1388,8 @@ def test_apple_check_round_six_group_link_and_texts_match_the_app_store_build():
     assert "other\nplatforms are separate" not in guide and "other platforms are separate" not in guide
     assert "Spotify" not in guide  # 1.0 : plus de Musique
     assert "Pour une bande d'amis" not in fiche and "À VÉRIFIER)" not in fiche
-    assert "`https://party.bobycharbon.ch/events/privacy?app=ios`" in fiche and "09-musique.png" in fiche
+    # 1.0 (16.12) : ni Musique ni Jeux dans l'app, donc plus de capture de musique (10 captures du lot F, 23.12).
+    assert "`https://party.bobycharbon.ch/events/privacy?app=ios`" in fiche and "musique.png" not in fiche
     assert "un bar payant n'existe que" not in guide
     checklist = (root / "docs/app-store/checklist-envoi.md").read_text(encoding="utf-8")
     assert 'Captures 6,9" et Duo **refaites avec le binaire de la 1.0**' in checklist and "aperçu vidéo SUPPRIMÉ" in checklist
