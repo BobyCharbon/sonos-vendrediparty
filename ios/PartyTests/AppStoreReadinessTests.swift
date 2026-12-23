@@ -84,7 +84,12 @@ struct AppStoreReadinessTests {
     func termsMatchTheWeb() {
         let all = TermsView.sections.flatMap { [$0.0] + $0.1 }.joined(separator: " ")
         #expect(!all.contains("Zicou"))
-        #expect(all.contains("réponse de jeu"))
+        #if BETA
+        #expect(all.contains("réponse de jeu"))  // BETA locale : le texte complet du site
+        #else
+        // Version 1.0 de l'app (16.12) : ni jeux ni réponses de jeu dans les CGU montrées par l'app.
+        #expect(all.range(of: "\\bjeux?\\b", options: .regularExpression) == nil)
+        #endif
         #expect(TermsView.supportEmail == "support@vendrediparty.ch")
     }
 
