@@ -48,7 +48,7 @@ private struct MemberRow: View {
                 } else {
                     PersonName(id: person.id, pseudo: person.displayName).font(.body.weight(.semibold))
                 }
-                Text([person.root ? "Root" : nil, person.fullName.isEmpty ? nil : person.fullName, person.beta ? "Bêta" : nil]
+                Text([person.root ? "Root" : nil, person.fullName.isEmpty ? nil : person.fullName, person.betaTag]
                     .compactMap { $0 }.joined(separator: " · "))
                     .font(.footnote).foregroundStyle(.secondary).lineLimit(1)
             }

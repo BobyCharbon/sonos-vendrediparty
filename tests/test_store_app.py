@@ -241,7 +241,8 @@ def test_push_of_the_beta_is_the_app_store_one():
 # Contrôle Apple du 16.12 : types de notification des fonctions absentes de l'app (migrations et base de TEST).
 HIDDEN_KINDS = ["bar_served", "bar_changed", "bar_refund_declared", "bar_refund_confirmed", "pet_daily", "pet_alert", "pet_gift",
                 "pet_streak", "pet_bar", "prono_new", "prono_result", "prono_due", "prono_soon", "prono_contest", "booking_request",
-                "booking_cancelled", "souvenirs_revealed", "souvenir_reported"]
+                "booking_cancelled", "souvenirs_revealed", "souvenir_reported",
+                "referral_join"]  # contrôle de la 1.0, tour 2 : lien d'invitation personnel absent de l'app
 SHOWN_KINDS = ["event_changed", "reminder", "message", "group_message", "direct_message", "private_invite", "new_event", "rsvp",
                "ticket_issued", "ticket_pay_declared", "poll_new", "date_fixed", "group_added", "report_new", "member_signup"]
 
@@ -271,11 +272,27 @@ def test_the_bell_of_the_app_store_app_hides_the_same_kinds_as_its_push():
     badge = (root / "web/events/src/lib/activityBadge.ts").read_text()
     push = re.search(r"const STORE_HIDDEN_KIND = /\^\(\?:([^)]*)\)/;", ts).group(1).split("|")
     bell = re.findall(r"'([a-z_]+)%'", re.search(r"STORE_HIDDEN_KINDS = \[([^\]]*)\]", badge).group(1))
-    assert push == bell == ["bar_", "pet_", "prono_", "booking_", "souvenir"]
+    assert push == bell == ["bar_", "pet_", "prono_", "booking_", "souvenir", "referral_join"]
     important = re.findall(r"'([a-z_]+)'", re.search(r"IMPORTANT_KINDS = \[(.*?)\] as const", badge, re.S).group(1))
     assert important and not [k for k in important if k.startswith(tuple(bell))]
     activity = (root / "web/events/src/app/(tabs)/activity.tsx").read_text()
     assert "if (storeApp) for (const kind of STORE_HIDDEN_KINDS) q = q.not('kind', 'like', kind);" in activity
+
+
+def test_round_two_the_app_has_no_friends_section_and_cites_only_apple_for_the_contact_address():
+    """Contrôle de la 1.0, tour 2 : la section « Amis » des notifications (lien personnel, contacts) est absente de l'app,
+    web (storeApp) comme natif (BETA seulement) ; l'adresse de contact est « exigée par Apple » dans l'app (2.3.10), le site
+    garde « Apple et Google »."""
+    from tests.test_compliance_1411 import swift_compiled
+    root = __import__("pathlib").Path(main.__file__).resolve().parents[1]
+    web = (root / "web/events/src/app/settings/notifications.tsx").read_text(encoding="utf-8")
+    assert '{storeApp ? null : <Section title="Amis">' in web
+    native = (root / "ios/Party/Settings/NotificationSettingsView.swift").read_text(encoding="utf-8")
+    assert 'Section("Amis")' not in swift_compiled(native, set()) and 'Section("Amis")' in swift_compiled(native, {"BETA"})
+    reports = (root / "web/events/src/app/admin/reports.tsx").read_text(encoding="utf-8")
+    assert "hint={storeApp ? 'Affichée dans les conditions d’utilisation (exigée par Apple)'" in reports
+    assert ": 'Affichée dans les conditions d’utilisation (exigée par Apple et Google)'}" in reports
+    assert "(exigée par Apple)" in (root / "ios/Party/Settings/Moderation/ReportsAdminView.swift").read_text(encoding="utf-8")
 
 
 def test_events_module_page_has_no_bar_for_the_store_app(monkeypatch, tmp_path):

@@ -75,8 +75,9 @@ def test_the_app_notification_settings_have_no_browser_device_section_nor_contac
         try:
             page.goto(f'{events_origin}/events/settings/notifications', wait_until='domcontentloaded')
             pw.expect(page.get_by_text('Pause et heures de silence', exact=True)).to_be_visible(timeout=15000)
-            pw.expect(page.get_by_text('Quelqu’un rejoint Party grâce à moi', exact=True)).to_be_visible()
-            for text in ('Sur cet appareil', 'Un contact arrive sur Party', 'Vérifier l’activation'):
+            # Tour 2 : toute la section « Amis » (lien personnel compris) est absente de l'app, comme ses Réglages natifs.
+            for text in ('Sur cet appareil', 'Un contact arrive sur Party', 'Vérifier l’activation', 'Amis',
+                         'Quelqu’un rejoint Party grâce à moi'):
                 pw.expect(page.get_by_text(text, exact=True)).to_have_count(0 if store else 1)
             if store:
                 assert not [p for _, p, _ in calls if p.endswith('/rpc/web_push_device_status')]

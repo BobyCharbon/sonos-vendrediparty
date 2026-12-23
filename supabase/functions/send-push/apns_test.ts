@@ -134,9 +134,10 @@ Deno.test('app App Store et BETA : aucune notification du bar', () => {
   assertEquals(storeAppSkips('ch.bobycharbon.party.other', 'bar_served'), false);
 });
 
-Deno.test('app App Store et BETA : ni Zicou, ni Pronos, ni Agenda, ni Souvenirs (contrôle Apple du 16.12)', () => {
+Deno.test('app App Store et BETA : ni Zicou, ni Pronos, ni Agenda, ni Souvenirs (contrôle Apple du 16.12), ni lien personnel', () => {
   for (const kind of ['pet_daily', 'pet_alert', 'pet_gift', 'pet_streak', 'pet_bar', 'prono_new', 'prono_result', 'prono_due',
-    'prono_soon', 'prono_contest', 'booking_request', 'booking_cancelled', 'souvenirs_revealed', 'souvenir_reported']) {
+    'prono_soon', 'prono_contest', 'booking_request', 'booking_cancelled', 'souvenirs_revealed', 'souvenir_reported',
+    'referral_join']) {
     assertEquals(storeAppSkips('ch.bobycharbon.party.beta', kind), true);
     assertEquals(storeAppSkips('ch.bobycharbon.party', kind), true);
     assertEquals(storeAppSkips('ch.bobycharbon.party.other', kind), false);

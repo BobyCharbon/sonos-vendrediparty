@@ -67,7 +67,7 @@ private struct UserRow: View {
             AdminAvatar(photo: person.photo, name: person.name)
             VStack(alignment: .leading, spacing: 2) {
                 PersonName(id: person.id, pseudo: person.displayName).font(.body.weight(.semibold))
-                Text([person.banned ? "Accès retiré" : person.roleText, person.beta ? "Bêta" : nil,
+                Text([person.banned ? "Accès retiré" : person.roleText, person.betaTag,
                       person.complete ? nil : "Profil incomplet"].compactMap { $0 }.joined(separator: " · "))
                     .font(.footnote).foregroundStyle(.secondary)
                 Text(details).font(.caption).foregroundStyle(.secondary).lineLimit(2)

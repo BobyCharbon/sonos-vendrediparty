@@ -50,8 +50,8 @@ struct EventNotificationPrefs: Codable, Equatable {
     /// « Tu es dans le groupe X » (migration 20261117110000 ; absent avant : reçue).
     var groupAdded: Bool?
     // Interrupteurs des fonctions absentes du binaire de l'App Store et de la BETA TestFlight (2.5.19) : Agenda, Pronos,
-    // Souvenirs et bar (BETA et recettes), contacts et Zicou (BETA). Le serveur garde leurs valeurs : l'app n'envoie
-    // jamais que l'interrupteur touché (`updateEventNotifyPrefs`, patch d'une clé).
+    // Souvenirs et bar (BETA et recettes), contacts, lien personnel et Zicou (BETA). Le serveur garde leurs valeurs :
+    // l'app n'envoie jamais que l'interrupteur touché (`updateEventNotifyPrefs`, patch d'une clé).
     #if BETA || E2E_HOOKS
     /// Agenda (migration 20261117140000 ; absent avant : reçue) : demande de rendez-vous reçue ou annulée par un lien de dispo.
     var bookingRequests: Bool?
@@ -68,6 +68,9 @@ struct EventNotificationPrefs: Codable, Equatable {
     #if BETA
     /// Un contact arrive sur Party (notification locale calculée par l'iPhone, « Mes amis dans Party »).
     var contactJoins: Bool?
+    /// Mes amis dans Party (migration 20261104090000 ; absent avant : reçue) : quelqu'un rejoint Party grâce à mon
+    /// lien (envoyée par Party). BETA seulement comme le lien personnel (contrôle de la 1.0, tour 2).
+    var referralJoins: Bool?
     /// Compagnon (migration 20261104130000 ; absents avant : reçus) : rappel doux du jour, alertes avant son envol.
     var petDaily: Bool?
     var petAlerts: Bool?
@@ -85,9 +88,6 @@ struct EventNotificationPrefs: Codable, Equatable {
     var ticketPayConfirmed: Bool?
     /// Billets QR (migration 20261104233000 ; absent avant : reçue) : « Ton billet est prêt », remis par l'organisateur.
     var ticketIssued: Bool?
-    /// Mes amis dans Party (migration 20261104090000 ; absent avant : reçue) : quelqu'un rejoint Party grâce à mon
-    /// lien (envoyée par Party).
-    var referralJoins: Bool?
     /// Messages directs (migration 20261104100000 ; absent avant : reçus) : « Nouveau message de X ».
     var directMessages: Bool?
     /// Demandes de message (Discussions v2, 18.11 ; absent avant : reçues) : « … veut t'écrire », sans le contenu.
@@ -113,7 +113,7 @@ struct EventNotificationPrefs: Codable, Equatable {
         case groupInvites = "group_invites", groupJoins = "group_joins", groupAdded = "group_added"
         case ticketPayDeclared = "ticket_pay_declared", ticketPayConfirmed = "ticket_pay_confirmed"
         case ticketIssued = "ticket_issued"
-        case referralJoins = "referral_joins", directMessages = "direct_messages"
+        case directMessages = "direct_messages"
         case messageRequests = "message_requests"
         #if BETA || E2E_HOOKS
         case bookingRequests = "booking_requests"
@@ -122,7 +122,7 @@ struct EventNotificationPrefs: Codable, Equatable {
         case barRefundDeclared = "bar_refund_declared"
         #endif
         #if BETA
-        case contactJoins = "contact_joins"
+        case contactJoins = "contact_joins", referralJoins = "referral_joins"
         case petDaily = "pet_daily", petAlerts = "pet_alerts", petGifts = "pet_gifts", petStreaks = "pet_streaks", petBar = "pet_bar"
         #endif
         case moderationReports = "moderation_reports", moderationNotices = "moderation_notices", memberSignups = "member_signups"

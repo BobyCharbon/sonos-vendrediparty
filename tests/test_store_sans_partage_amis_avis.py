@@ -116,7 +116,8 @@ def test_feedback_notifications_never_go_to_the_app(monkeypatch):
 def test_no_store_notification_kind_comes_from_the_three_features():
     """La base n'a aucun type de notification de l'extension ni des contacts (« Ton contact est sur Party » était une
     notification locale de l'app, ContactJoins.swift, BETA seulement) ; ceux de « Ton avis » partent du serveur Party
-    (ci-dessus). referral_join (« X a rejoint Party grâce à toi ») suit le lien personnel, gardé."""
+    (ci-dessus). referral_join (« X a rejoint Party grâce à toi ») suit le lien personnel, gardé sur le site ; l'app App
+    Store n'en reçoit ni push ni ligne dans la cloche (STORE_HIDDEN_KIND / STORE_HIDDEN_KINDS, contrôle de la 1.0, tour 2)."""
     kinds = set()
     for sql in (ROOT / "supabase/migrations").glob("*.sql"):
         text = sql.read_text(encoding="utf-8")  # (« contact_email », « share_party » : des clés JSON, pas des types)

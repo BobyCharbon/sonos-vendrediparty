@@ -7,6 +7,7 @@ import { useAuth } from '@/lib/auth';
 import { signedPhotos } from '@/lib/chats';
 import { GROUP_PHOTOS, signGroupPhoto } from '@/lib/groups';
 import { useQuery } from '@/lib/data';
+import { storeApp } from '@/lib/features';
 import { dbMessage, moderationInfo, REPORT_REASONS, type PublicInfo } from '@/lib/moderation';
 import { roleRank } from '@/lib/roles';
 import { souvenirLinks } from '@/lib/souvenirs';
@@ -238,7 +239,9 @@ function ModerationSettings() {
   if (!info) return null;
   return (
     <Section title="Réglages de la modération">
-      <Field label="Adresse de contact publiée" hint="Affichée dans les conditions d’utilisation (exigée par Apple et Google)"
+      {/* L'app App Store ne cite qu'Apple (2.3.10, comme ReportsAdminView) ; le site garde les deux magasins. */}
+      <Field label="Adresse de contact publiée" hint={storeApp ? 'Affichée dans les conditions d’utilisation (exigée par Apple)'
+        : 'Affichée dans les conditions d’utilisation (exigée par Apple et Google)'}
         value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" />
       <Button small variant="secondary" label="Enregistrer l’adresse" onPress={() => void save({ contact_email: email.trim() || '' })} />
       <ToggleRow label="Exiger les conditions d’utilisation" value={info.terms_enforced}

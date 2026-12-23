@@ -254,12 +254,13 @@ export default function NotificationSettings() {
         <ToggleRow disabled={saving} label="Ajouté à un groupe avec ta réponse" hint="« Tu es dans le groupe X » quand tu as coché « Rejoindre aussi le groupe » en répondant à un événement" value={prefs.group_added !== false} onChange={(v) => update({ group_added: v })} />
       </Section>
 
-      {/* Mes amis dans Party : chaque type a son interrupteur, aussi dans les Réglages de l'app iPhone. « Mes amis dans
-          Party » (contacts du téléphone) est sorti de l'app App Store : pas d'interrupteur des contacts là-bas. */}
-      <Section title="Amis">
+      {/* Mes amis dans Party : chaque type a son interrupteur. L'app App Store n'a ni les contacts du téléphone ni le lien
+          d'invitation personnel (sortis le 16.12) : pas de section du tout, comme ses Réglages natifs, et ni push ni cloche
+          pour referral_join (contrôle de la 1.0, tour 2). */}
+      {storeApp ? null : <Section title="Amis">
         <ToggleRow disabled={saving} label="Quelqu’un rejoint Party grâce à moi" hint="Une personne s’inscrit avec ton lien d’invitation" value={prefs.referral_joins !== false} onChange={(v) => update({ referral_joins: v })} />
-        {storeApp ? null : <ToggleRow disabled={saving} label="Un contact arrive sur Party" hint="Dans l’app iPhone : quelqu’un de tes contacts vient de s’inscrire" value={prefs.contact_joins !== false} onChange={(v) => update({ contact_joins: v })} />}
-      </Section>
+        <ToggleRow disabled={saving} label="Un contact arrive sur Party" hint="Dans l’app iPhone : quelqu’un de tes contacts vient de s’inscrire" value={prefs.contact_joins !== false} onChange={(v) => update({ contact_joins: v })} />
+      </Section>}
 
       {/* Compagnon (jeu de l'onglet Jeux) : un interrupteur par type, aussi dans les Réglages de l'app iPhone. Au plus une
           notification par jour (hors alertes vitales), jamais la nuit ni pendant une soirée. En bêta : absent hors site de test. */}

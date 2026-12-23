@@ -27,9 +27,10 @@ export const isImportant = (kind: string | null | undefined) => !!kind && IMPORT
 export const HIDDEN_KIND = 'admin_announcement';
 
 /** App App Store et BETA (contrôle Apple du 16.12) : fonctions absentes de l'app, leurs notifications aussi (motifs LIKE) :
- * bar (refus 1.4.3), Zicou, Pronos, Agenda (demandes de rendez-vous), Souvenirs. Même liste que send-push (storeAppSkips,
- * supabase/functions/send-push/apns.ts). Aucune n'est dans IMPORTANT_KINDS : les pastilles ne les comptent pas. */
-export const STORE_HIDDEN_KINDS = ['bar_%', 'pet_%', 'prono_%', 'booking_%', 'souvenir%'] as const;
+ * bar (refus 1.4.3), Zicou, Pronos, Agenda (demandes de rendez-vous), Souvenirs, lien d'invitation personnel (referral_join,
+ * contrôle de la 1.0, tour 2). Même liste que send-push (storeAppSkips, supabase/functions/send-push/apns.ts). Aucune
+ * n'est dans IMPORTANT_KINDS : les pastilles ne les comptent pas. */
+export const STORE_HIDDEN_KINDS = ['bar_%', 'pet_%', 'prono_%', 'booking_%', 'souvenir%', 'referral_join%'] as const;
 
 /** Relecture régulière tant que l'écran est ouvert (les notifications ne passent pas par le temps réel). */
 const REFRESH_MS = 60_000;

@@ -89,7 +89,11 @@ final class GroupAdminUITests: XCTestCase {
         app.staticTexts["Léa"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Co-admin"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Admin"].exists)  // seulement en dessous de mon rang
+        #if BETA
         XCTAssertTrue(app.switches.firstMatch.exists)  // bêta-testeur
+        #else
+        XCTAssertFalse(app.switches.firstMatch.exists)  // binaire de l'App Store : plus de case bêta-testeur (tour 2)
+        #endif
         shot(app, "5-fiche")
         app.swipeUp()
         XCTAssertTrue(app.buttons["Retirer l'accès"].exists && app.buttons["Supprimer le compte"].exists)

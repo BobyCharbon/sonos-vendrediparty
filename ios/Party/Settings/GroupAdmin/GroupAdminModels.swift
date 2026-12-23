@@ -225,6 +225,15 @@ struct AdminMembers: Decodable, Equatable {
         var active: Bool { status == "active" }
         var banned: Bool { status == "banned" }
         var roleText: String { root ? "Root" : role.label }
+        /// Étiquette « Bêta » des listes : BETA seulement (la case ne commande plus rien depuis le 04.11 ; Apple 2.2,
+        /// contrôle de la 1.0, tour 2).
+        var betaTag: String? {
+            #if BETA
+            return beta ? "Bêta" : nil
+            #else
+            return nil
+            #endif
+        }
 
         func matches(_ query: String) -> Bool {
             let q = query.trimmingCharacters(in: .whitespaces)
@@ -476,7 +485,12 @@ enum UserList {
     }
 
     enum Filter: String, CaseIterable, Identifiable {
+        // Filtre « Bêta » : BETA seulement (contrôle de la 1.0, tour 2 ; la case ne commande plus rien depuis le 04.11).
+        #if BETA
         case all, guest, guestplus, basic, vip, team, beta, incomplete, never, banned
+        #else
+        case all, guest, guestplus, basic, vip, team, incomplete, never, banned
+        #endif
         var id: String { rawValue }
         var label: String {
             switch self {
@@ -486,7 +500,9 @@ enum UserList {
             case .basic: return "Membre"
             case .vip: return "Membre VIP"
             case .team: return "Orga et admins"
+            #if BETA
             case .beta: return "Bêta"
+            #endif
             case .incomplete: return "Profil incomplet"
             case .never: return "Pas revenu (30 j)"
             case .banned: return "Accès retiré"
@@ -505,7 +521,9 @@ enum UserList {
         case .basic: return p.active && p.role == .basic
         case .vip: return p.active && p.role == .member
         case .team: return p.active && p.role.rank > vipRank
+        #if BETA
         case .beta: return p.beta
+        #endif
         case .incomplete: return !p.complete
         case .never: return now.timeIntervalSince(AdminDate.date(p.lastSignInAt) ?? .distantPast) > month
         case .banned: return p.banned

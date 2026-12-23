@@ -9,9 +9,10 @@ export const APNS_TOKEN = /^apns:([0-9a-f]{64,200})$/;
 const STORE_TOPICS = new Set(['ch.bobycharbon.party', 'ch.bobycharbon.party.beta']);
 
 /** Fonctions absentes de l'app (et de la BETA) : bar (refus Apple 1.4.3, 25.11), Zicou (pet_*), Pronos (prono_*), Agenda
- *  (booking_*), Souvenirs (souvenirs_revealed, souvenir_reported) ; contrôle Apple du 16.12. Même liste que la cloche
+ *  (booking_*), Souvenirs (souvenirs_revealed, souvenir_reported) ; contrôle Apple du 16.12. Lien d'invitation personnel
+ *  (referral_join, contrôle de la 1.0, tour 2 : ni le lien ni son interrupteur dans l'app). Même liste que la cloche
  *  (STORE_HIDDEN_KINDS, web/events/src/lib/activityBadge.ts). Le Web Push les garde. */
-const STORE_HIDDEN_KIND = /^(?:bar_|pet_|prono_|booking_|souvenir)/;
+const STORE_HIDDEN_KIND = /^(?:bar_|pet_|prono_|booking_|souvenir|referral_join)/;
 export function storeAppSkips(topic: string, kind: string): boolean {
   return STORE_TOPICS.has(topic) && STORE_HIDDEN_KIND.test(kind);
 }

@@ -58,7 +58,9 @@ GONE = ("MusicStore", "MusicView", "HostMusic", "HostPeopleView", "PartyAdminVie
         # Lot G (23.12) : « Modifier avec l'IA », clés et interrupteurs des fonctions absentes (Zicou, contacts).
         "Modifier avec l'IA", "AIEditTips", "AIChangesCard", "editEvent", "\"edit:\"", "/api/account/ai/event/edit",
         "aiEventEdit", "aiEditEventId", "startEditing", "editingId", "editingNotice", "Enregistrer les changements",
-        "contactJoins", "contact_joins", "petDaily", "pet_daily", "petBar", "contactsScript", "zicouScript")
+        "contactJoins", "contact_joins", "petDaily", "pet_daily", "petBar", "contactsScript", "zicouScript",
+        # Tour 2 (23.12) : interrupteur du lien d'invitation personnel, absent de l'app comme le lien.
+        "referralJoins", "referral_joins")
 # Agenda, Pronos, Souvenirs, bar : compilés aussi dans les recettes E2E_HOOKS (BETA || E2E_HOOKS), jamais dans le binaire
 # distribué (lot G : chemin natif de l'Agenda, route Pronos des groupes, clés du pont, interrupteurs).
 TRIAL = ("souvenirs=native", "openAgenda", "agendaPath", "bookingRequested", "booking", "/events/agenda", "agendaOn",
@@ -69,9 +71,11 @@ GONE_TEXTS = ("Ton avis", "dans tes contacts", "publié sur GitHub", "pour modif
 # Mots des Jeux et de la Musique : jamais dans le binaire distribué, textes légaux compris depuis le lot E (23.12 : CGU et
 # politique de l'app = variante storeApp du site, le texte complet n'est compilé que dans la BETA locale).
 # Lot G (23.12) : ni mot d'alcool (refus 1.4.3 : devinette de catégorie du Pot commun) ni « Soirée jeux » (exemple de l'IA).
-# Contrôle de la 1.0, tour 2 (23.12) : ni émoji de boisson (🍻 🍷 des groupes : BETA seulement).
+# Contrôle de la 1.0, tour 2 (23.12) : ni émoji de boisson (🍻 🍷 des groupes : BETA seulement), ni « bêta » affichable
+# (Apple 2.2 ; la case bêta-testeur ne commande plus rien depuis le 04.11) : seule la forme accentuée est cherchée, `beta`
+# des identifiants et des clés JSON reste permis.
 WORDS = re.compile(r"Méninges|\bQuiz\b|L'Intrus|Sonos|Spotify|Créer une salle|\bjeux\b|\bMusique\b|bière|apéro|alcool|cocktail"
-                   r"|🍻|🍷|🍺|🥃|🍸|🍹|🥂|🍾")
+                   r"|🍻|🍷|🍺|🥃|🍸|🍹|🥂|🍾|[Bb]êta|BÊTA")
 
 
 def test_the_distributed_binary_compiles_no_games_no_music_and_no_native_host_inbox():
@@ -87,7 +91,8 @@ def test_the_distributed_binary_compiles_no_games_no_music_and_no_native_host_in
                 assert not found, (str(f.relative_to(ROOT)), found, sorted(flags))
     beta = "\n".join(compiled_files({"BETA"}).values())
     for word in ("MusicStore", "HostMusic", "TrackActivit", "QuickAction", "FeedbackAdmin", "GameStatsView", "PartyLink",
-                 "AIEditTips", "editEvent", "openAgenda", "bookingRequested", "petDaily", "showsPronos"):
+                 "AIEditTips", "editEvent", "openAgenda", "bookingRequested", "petDaily", "showsPronos", "Bêta-testeur",
+                 "🍻"):
         assert word in beta, word  # la BETA locale garde tout (sinon ce test ne vérifierait rien)
 
 

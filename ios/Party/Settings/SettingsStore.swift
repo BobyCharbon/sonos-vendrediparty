@@ -502,7 +502,6 @@ final class SettingsStore: ObservableObject {
         case ("ticket_pay_declared", let v as Bool): p.ticketPayDeclared = v
         case ("ticket_pay_confirmed", let v as Bool): p.ticketPayConfirmed = v
         case ("ticket_issued", let v as Bool): p.ticketIssued = v
-        case ("referral_joins", let v as Bool): p.referralJoins = v
         case ("direct_messages", let v as Bool): p.directMessages = v
         case ("message_requests", let v as Bool): p.messageRequests = v
         #if BETA || E2E_HOOKS
@@ -515,6 +514,7 @@ final class SettingsStore: ObservableObject {
         #endif
         #if BETA
         case ("contact_joins", let v as Bool): p.contactJoins = v
+        case ("referral_joins", let v as Bool): p.referralJoins = v
         case ("pet_daily", let v as Bool): p.petDaily = v
         case ("pet_alerts", let v as Bool): p.petAlerts = v
         case ("pet_gifts", let v as Bool): p.petGifts = v
