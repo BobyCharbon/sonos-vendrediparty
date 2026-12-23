@@ -105,7 +105,8 @@ def test_privacy_manifest_matches_the_app_store_app():
     entries = manifest["NSPrivacyCollectedDataTypes"]
     types = {e["NSPrivacyCollectedDataType"] for e in entries}
     assert "NSPrivacyCollectedDataTypeDeviceID" in types
-    assert "NSPrivacyCollectedDataTypeGameplayContent" in types  # stats de jeux gardées avec le compte
+    # 1.0 « strict minimum » (16.12) : ni jeux ni stats de jeux dans l'app, donc plus de Gameplay Content déclaré.
+    assert "NSPrivacyCollectedDataTypeGameplayContent" not in types
     # 16.11 : bar (commandes liées au compte, Purchase History), Discussions (messages vocaux, Audio Data), « Ton avis ».
     assert {"NSPrivacyCollectedDataTypePurchaseHistory", "NSPrivacyCollectedDataTypeAudioData",
             "NSPrivacyCollectedDataTypeCustomerSupport"} <= types

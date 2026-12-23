@@ -218,7 +218,7 @@ def test_derived_forms_are_read_in_addition_to_the_normal_form():
 def test_the_new_family_is_for_players_only():
     """Banques et filtre des événements (drinky, DRINK_RE) inchangés ; le web garde ces textes."""
     for word in ("Alcohol", "Drunk", "Wine", "Bier", "Saufen", "Birra", "Cerveza", "Borracho", "Bet", "Gambling", "Sex",
-                 "Kill yourself", "KYS", "Rape", "Stoned"):
+                 "Rape", "Stoned"):  # « Kill yourself », « KYS » : refusés aussi par le web depuis le filtre du 16.12
         assert store_app.player_offensive(word), word
         assert not store_app.drinky(word), word
         assert main.name_refusal(word, False) == "", word

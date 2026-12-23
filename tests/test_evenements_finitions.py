@@ -39,7 +39,7 @@ def test_prod_files_wrap_the_migration_and_restore_the_prod_definitions():
 def test_the_checklist_puts_the_20th_file_before_the_demo_and_checks_apples_cdn():
     assert '20. `2026-12-16-evenements-finitions` (20261216100000)' in CHECKLIST
     step = CHECKLIST.split('2. Maintenance ON', 1)[1].split('3. Fusion', 1)[0]
-    assert '**20 fichiers**' in step
+    assert '**22 fichiers**' in step  # 21 et 22 : filtre des menaces, purge des numéros invités (16.12)
     assert step.index('2026-12-16-evenements-finitions') < step.index('2026-12-15-demo-redate-apply.sql')
     assert 'https://app-site-association.cdn-apple.com/a/v1/party.bobycharbon.ch' in CHECKLIST
     for path in ('/events/terms*', '/events/privacy*', '/support*'):
