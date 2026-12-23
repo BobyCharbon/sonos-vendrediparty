@@ -143,7 +143,7 @@ def test_review_notes_describe_every_big_feature_delivered_by_the_web():
         "nom qui ouvre le profil": "open the profile",
         "heure des réponses et des votes": "shows its time",
         "surnom à 12 caractères": "12 characters",
-        "version 1.0 : ni jeux ni musique (16.12)": "no games and no music",
+        "version 1.0 : ni jeux, ni musique, ni bar (16.12)": "no games, no music and no party bar",
         "refus 1.4.3 : ce qui a été retiré": "Changes since the 1.4.3 rejection",
     }
     missing = [name for name, word in features.items() if word.lower() not in notes.lower()]

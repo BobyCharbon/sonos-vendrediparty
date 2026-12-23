@@ -163,7 +163,7 @@ place**, ville de départ facultative, **Monter** / **Prendre**. Aucun argent.
 ### 3.10 Billet QR et Cartes Apple
 Option « Billets QR » (allumée sur la Soirée démo, AUCUN billet remis d'avance : répondre **Présent**, puis carte
 **Billets QR** de la fiche, côté organisateur › **Remettre à tous les présents** ; Apple-test est co-organisateur) :
-carte **Ton billet** › **Afficher ›** › QR + badge **Ajouter à l'app Cartes Apple** (feuille PassKit native).
+carte **Ton billet** › **Afficher ›** › QR + badge **Ajouter à l'app Cartes Apple** sur iPhone (feuille PassKit native).
 L'organisateur : **Remettre le billet** (une personne) ou **Remettre à tous les présents** (carte **Billets QR**, dont
 l'interrupteur s'appelle « Billets à scanner à l'entrée »), ou billet remis tout seul quand il confirme un paiement ;
 **📷 Scanner les billets** dans la ZONE ORGANISATEUR, seulement billets allumés (c'est le cas de la Soirée démo). Sans
@@ -215,7 +215,8 @@ personne trouvée : « Inviter le numéro … » (§ 3.5).
   Quand j'organise…) ; la lune en haut à droite des Réglages met tout en pause.
 - **Pot commun** : dépenses partagées (rien n'est payé dans l'app), scan de ticket (IA facultative, avec accord). On y
   entre par son lien, ou d'office en répondant **Présent** (ou noté Présent par l'organisateur) à un événement dont
-  l'organisateur a choisi le pot (on le quitte à tout moment : Réglages › Pot commun › **Quitter ce pot commun**) ; les
+  l'organisateur a choisi le pot (on le quitte à tout moment : Réglages › Pot commun › (le pot) › ⋯ › **Quitter ce pot
+  commun**) ; les
   membres voient le nom de chacun ; les moyens de paiement de qui a créé le pot ou l'a rejoint par son lien sont
   montrés ; ajouté d'office (événement ou autre membre), ils restent cachés tant qu'il ne choisit pas **Montrer mes
   moyens de paiement dans ce pot**. Aucun pot préparé : Réglages › Pot commun › **Nouveau pot commun** ; « Rembourser » apparaît sur un virement que tu dois : dans le pot, ⋯ (en haut à droite) › **Membres** › « Ajouter quelqu'un » › un prénom › **Ajouter**, puis **Ajouter une dépense** « Payé par » ce membre, puis l'onglet **Soldes** (le pot s'ouvre sur Dépenses, sans « Rembourser ») › **Rembourser**. Un membre ajouté à la main n'a aucun moyen de paiement : la feuille « Rembourser » dit qu'il n'a pas encore rempli son profil de paiement ; IBAN et liens Revolut / Twint n'apparaissent que pour un membre entré avec son propre compte (lien du pot) qui a rempli « Mon profil de paiement ». Ajouter une dépense ou

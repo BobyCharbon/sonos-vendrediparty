@@ -53,7 +53,7 @@ def test_part_a_is_the_sent_file_and_fits_the_4000_bytes_of_app_store_connect():
     for section in ("CHANGES SINCE THE 1.4.3 REJECTION", "SIGN-IN", "TRY IT", "NATIVE (4.2)", "WEB CONTENT (2.5.2)",
                     "PAYMENTS (3.1.3(e))", "DISCUSSIONS (1.2)", "AI (5.1.2(i))", "DELETION"):
         assert f"\n{section}\n" in f"\n{NOTES}\n", section
-    assert "no games and no music" in NOTES and "consent version 5" in NOTES
+    assert "no games, no music and no party bar" in NOTES and "consent version 5" in NOTES
 
 
 def test_nothing_that_is_out_of_the_app_is_described_as_in_it():
@@ -74,7 +74,8 @@ def test_the_store_listing_names_only_what_the_app_does():
     for word in ("jeu", "salle", "musique", "Partager", "contacts", "avis", "Zicou", "Pronos", "bar ", "Apple TV"):
         assert word.lower() not in LISTING.lower(), word
     assert not store_app.drinky(LISTING) and not store_app.OTHER_PLATFORM_RE.search(LISTING)
-    bars = lambda t: t.replace("Tab bar", "").replace("tab bar", "").replace("UITabBar", "")  # barre d'onglets, pas un bar
+    # Barre d'onglets, pas un bar ; « no party bar » : le bar n'est cité que pour dire qu'il n'y est plus (refus du 24.11).
+    bars = lambda t: t.replace("Tab bar", "").replace("tab bar", "").replace("UITabBar", "").replace("no party bar", "")
     assert not store_app.drinky(bars(NOTES)) and not store_app.OTHER_PLATFORM_RE.search(NOTES + PART_B)
     # Mots-clés : 100 OCTETS (contrôle du tour 1 : 104 octets pour 99 caractères, « é » = 2).
     assert len(META["subtitle"]) <= 30 and len(META["keywords"].encode("utf-8")) <= 100 and len(META["promotionalText"]) <= 170
@@ -196,6 +197,30 @@ def test_round_one_admin_section_sign_in_reason_and_web_code_are_true_for_the_ap
         "supabase/migrations/20261105200000_invitations_v2.sql")
     assert "no native code is downloaded" in NOTES and "no code is downloaded" not in NOTES
     assert "no native code is downloaded" in flat_b and "executable code" not in flat_b
+
+
+def test_round_two_bar_wallet_pot_exit_and_legal_dates_are_true_for_the_app_store_build():
+    """Contrôle de la 1.0, tour 2 (23.12) : le refus du 24.11 visait les jeux à boire ET le bar, la partie A dit que le bar
+    n'y est plus (éteint pour l'app : tests/test_store_app.py) ; Apple Wallet seulement sur iPhone (canAddPasses) ; on
+    quitte un Pot commun par le menu ⋯ du pot ; App Privacy « Contacts » sans le carnet ; dates des textes de l'app."""
+    built = lambda path: code(swift_compiled(read(path), set()))
+    flat_b, flat_tuto = " ".join(PART_B.split()), " ".join(TUTO.split())
+    checklist = " ".join(re.sub(r"\n\s*> ", "\n", read("docs/app-store/checklist-envoi.md")).split())  # citations à plat
+    assert "no games, no music and no party bar" in NOTES and "our server turns all three off for this app" in NOTES
+    assert "no longer contains any game, music party or party bar" in checklist  # réponse du Resolution Center
+    assert '("Ton billet", Apple Wallet on iPhone)' in NOTES and "on iPhone, Apple's badge" in flat_b
+    assert "PKAddPassesViewController.canAddPasses()" in built("ios/Party/NativeWallet.swift")
+    pot = built("ios/Party/Tricount/TricountGroupView.swift")
+    assert 'Label("Quitter ce pot commun"' in pot and 'Image(systemName: "ellipsis.circle")' in pot
+    assert "Réglages › Pot commun › (the pot) › ⋯ › **Quitter ce pot commun**" in flat_b
+    assert "Réglages › Pot commun › (le pot) › ⋯ › **Quitter ce pot commun**" in flat_tuto
+    assert 'App Privacy still lists "Contacts"' in flat_b and "the app never reads the phone's address book" in flat_b
+    terms_date = re.search(r"TERMS_UPDATED = '([^']+)'", read("web/events/src/lib/terms.ts"))[1]
+    privacy_date = re.search(r"const UPDATED = '([^']+)'", read("web/events/src/app/privacy.tsx"))[1]
+    terms_ios, privacy_ios = built("ios/Party/Settings/Moderation/TermsView.swift"), built("ios/Party/Settings/Account/SignInView.swift")
+    assert f'static let updated = "{terms_date}"' in terms_ios and "Version du \\(Self.updated)" in terms_ios
+    assert f'static let updated = "{privacy_date}"' in privacy_ios and "Mise à jour du \\(Self.updated)" in privacy_ios
+    assert f"politique « Mise à jour du {privacy_date} », CGU « Version du {terms_date} »" in checklist
 
 
 def test_the_legal_texts_of_the_app_say_nothing_of_what_is_out_and_tell_the_invited_numbers():

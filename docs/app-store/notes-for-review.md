@@ -33,17 +33,17 @@
 
 ---
 
-## PART A — Text for the "Notes" field (3,921 bytes + 23 line breaks = 3,944, limit 4,000)
+## PART A — Text for the "Notes" field (3,923 bytes + 23 line breaks = 3,946, limit 4,000)
 
 ```text
 ABOUT
 "Vendredi Party": free app by Ludovic Trombert, individual developer in France, for anyone organising real-world events. French, 18+. No ads, tracking or IAP. PDF guide attached.
 CHANGES SINCE THE 1.4.3 REJECTION
-This build has no games and no music: they are not in the binary, and our server refuses them to this app. The app keeps only events and what helps people get there: invitations, answers, QR tickets, chats, groups, shared expenses. Also left out of this version: the share extension, phone contacts and in-app feedback. Our website is separate.
+This build has no games, no music and no party bar: games and music are not in the binary, and our server turns all three off for this app. The app keeps only events and what helps people get there: invitations, answers, QR tickets, chats, groups, shared expenses. Also left out: the share extension, phone contacts and in-app feedback.
 SIGN-IN
 Sign-in first: every feature is personal (invitations, answers, tickets, chats); an invitation link can be read without an account. Last tab "Se connecter" > "Se connecter": phone + 6-digit code. Demo "Apple-test": number and code in the sign-in fields, no SMS.
 TRY IT
-1. Events > "Soirée démo Vendredi Party" (you are co-organiser): answer "Présent", open "Discussion", then in the "Billets QR" card tap "Remettre à tous les présents": your QR ticket appears ("Ton billet", Apple Wallet).
+1. Events > "Soirée démo Vendredi Party" (you are co-organiser): answer "Présent", open "Discussion", then in the "Billets QR" card tap "Remettre à tous les présents": your QR ticket appears ("Ton billet", Apple Wallet on iPhone).
 2. Events > "+ Proposer" > "Sur invitation" > tick group "Démo Apple" > "Publier": live at once. A public event goes to our moderators first (1.2).
 3. Discussions > "Demandes": a message request from "Apple-test 2" ("Accepter", "Supprimer", "Bloquer", "Signaler"). In group "Démo Apple", long-press a message > "Signaler".
 NATIVE (4.2)
@@ -282,8 +282,8 @@ part. No money, no cost sharing.
 
 On an event with the option "Billets QR" (on for the demo event: answer **Présent**, then hand yourself the ticket with
 **Remettre à tous les présents** in the organiser card **Billets QR** of the event page), once your ticket is handed to
-you, card **Ton billet** › **Afficher ›**: the QR code to show at the door, and Apple's badge **Ajouter à l'app Cartes
-Apple** (native PassKit sheet). Organisers hand a ticket with **Remettre le billet** (one guest) or **Remettre à tous les
+you, card **Ton billet** › **Afficher ›**: the QR code to show at the door and, on iPhone, Apple's badge **Ajouter à
+l'app Cartes Apple** (native PassKit sheet). Organisers hand a ticket with **Remettre le billet** (one guest) or **Remettre à tous les
 présents** (card **Billets QR**, whose switch reads "Billets à scanner à l'entrée"; also on the entry screen), or it
 arrives automatically when they confirm a payment; they check tickets at the door with **📷 Scanner les billets**
 (ZONE ORGANISATEUR, shown only while tickets are on; Apple's native QR reader). A ticket never exists unless the
@@ -373,8 +373,8 @@ of any kind is attached to joining.
 
 Réglages › **Pot commun**: shared expense lists for a group of people who spend together (who paid, who owes what);
 names, titles and notes pass the app's word filter. A pot is joined with its link, or automatically through an event: when the organiser of
-an event chose a pot for it, everyone who answers **Présent** is added to that pot, and so is anyone the organiser marks **Présent**; anyone can leave it at any time in Réglages › Pot commun ›
-**Quitter ce pot commun**. Members of a pot see each member's name. A member's payment details (IBAN, Revolut, PayPal,
+an event chose a pot for it, everyone who answers **Présent** is added to that pot, and so is anyone the organiser marks **Présent**; anyone can leave it at any time in
+Réglages › Pot commun › (the pot) › ⋯ › **Quitter ce pot commun**. Members of a pot see each member's name. A member's payment details (IBAN, Revolut, PayPal,
 Twint) are shown to the other members if they created the pot or joined it themselves with its link; someone added
 automatically (by an event or by another member) keeps them hidden in that pot until choosing
 **Montrer mes moyens de paiement dans ce pot**; either can switch it at any time. This is stated in the privacy policy. Adding an expense or a receipt photo
@@ -480,6 +480,9 @@ same dedicated version: only events (no game, no music, no party bar). Our publi
 | Calendars | Only in a date poll, if you choose **Juste cet événement** among the choices under **Ajouter à mon agenda**: the voted dates go into the iPhone calendar, and the unused ones are removed once the date is fixed. **Ajouter à mon agenda** itself asks for nothing: iOS offers to subscribe to the calendar "Vendredi Party" (B4.8) |
 
 No Contacts, no location, no tracking, no App Tracking Transparency prompt (nothing to track).
+
+App Privacy still lists "Contacts", only for the phone numbers typed to invite someone who has no account (kept 90 days
+at most, B4.5) and for the social graph (groups, blocks): the app never reads the phone's address book.
 
 ### B9. What is not in this app
 

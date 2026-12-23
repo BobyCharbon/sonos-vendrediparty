@@ -41,7 +41,8 @@ du 20.11…) sont l'HISTORIQUE ; ils ne valent que s'ils ne contredisent pas ce 
    MINUTE que la prod sert le nouveau code : `/api/features` avec l'User-Agent « PartyStore » porte les clés `games` et
    `music` (absentes de l'ancien main) à `false` ; puis **Maintenance OFF** aussitôt.
 7. Contrôles, User-Agent « PartyStore » : `/support`, `/events/terms?app=ios` et `/events/privacy?app=ios` (texte de
-   l'app : « Mise à jour du 23 décembre 2026 », ni jeux, ni musique, ni contacts, ni « Ton avis ») et
+   l'app : politique « Mise à jour du 23 décembre 2026 », CGU « Version du 25 novembre 2026 », mêmes dates que les textes
+   natifs du build ; ni jeux, ni musique, ni contacts, ni « Ton avis ») et
    `/.well-known/apple-app-site-association` de la prod (identifiant `GS2B6GA9JA.ch.bobycharbon.party`, exclusions /zicou,
    /events/terms, /events/privacy, /support…). Ne jamais poser SOUVENIRS_ENABLED / COVERS_ENABLED / AGENDA_ENABLED /
    PRONOS_ENABLED / COMPAGNON_ENABLED en prod.
@@ -58,10 +59,16 @@ du 20.11…) sont l'HISTORIQUE ; ils ne valent que s'ils ne contredisent pas ce 
       une fois avec **Apple-test 2** (`+41 79 000 00 01`) sur la prod (app TestFlight ou app de prod), avec le code fixe
       d'Apple-test : c'est la preuve du « same code » des notes. Si la connexion échoue : ajouter ce numéro aux numéros de
       test de Supabase de la prod (Authentication › Providers › Phone › Test OTP, même code), puis réessayer.
+    - **La veille de l'envoi, l'admin** ouvre avec Apple-test, sur la prod, les vrais événements PUBLICS à venir (liste,
+      recherche, chaque fiche : texte ET couverture) : aucune boisson, drogue ni image suggestive ; il retire ou masque ce
+      qu'il faut (le filtre de l'app ne lit que les mots, jamais les images).
     - JUSTE AVANT L'ENVOI, rejouer `2026-12-15-demo-redate-apply.sql --force` (soirée à 28 jours, aucune réponse ni billet
       d'Apple-test, CGU retirées, « Demandes (1) » refaite).
 11. App Store Connect, version 1.0.0 :
     - build du point 9 ;
+    - **jamais de build tvOS** joint à la soumission de la 1.0 (ni version tvOS, ni build Apple TV) ; le workflow ne doit
+      plus envoyer de tvOS sur main (correctif d'un autre lot du 23.12) : à l'exécution du point 9, vérifier qu'aucun job
+      tvOS ne tourne ni n'envoie, sinon l'annuler ; un build tvOS déjà arrivé reste hors de la soumission ;
     - **captures** de la 1.0 (liste de `fiche-app-store.md` : 3 onglets, aucun écran de jeu ni de musique) et **vidéo
       d'aperçu supprimée** (6,9" et Duo) ;
     - **visuels créatifs** (en-tête 3840 × 1646 et image des résultats de recherche) : les RETIRER, ou les remplacer par des
@@ -76,21 +83,23 @@ du 20.11…) sont l'HISTORIQUE ; ils ne valent que s'ils ne contredisent pas ce 
       Diagnostic Data, Customer Support et Gameplay Content ; finalité App Functionality, plus **Analytics pour Product
       Interaction** (origine d'une inscription par un lien d'invitation, notée par la base : `app-store-connect.md` § 5) ;
     - **âge** : réponses du § 5 (`app-store-connect.md` § 4), 18+ ;
-    - **notes** : `ios/appstore/review-notes.txt` recollée (3921 octets + 23 retours à la ligne = 3944, au plus 3 950 ; App Store Connect compte 4 000
+    - **notes** : `ios/appstore/review-notes.txt` recollée (3923 octets + 23 retours à la ligne = 3946, au plus 3 950 ; App Store Connect compte 4 000
       octets) ; **guide PDF** `guide-revue-apple.pdf` du 23.12 joint (Attachment) ;
     - **compte de démo** inchangé (Sign-in information : `+41 79 000 09 99` + code fixe ; Apple-test 2 cité dans les notes) ;
     - **publication manuelle** (Version Release : « Manually release this version ») ;
     - puis l'envoi (accord à part de l'admin).
 12. **Réponse dans le Resolution Center** (au message du refus 1.4.3, en anglais), à envoyer avec la soumission :
 
-    > Hello, and thank you for your review. To resolve guideline 1.4.3, version 1.0 no longer contains any game: games
-    > and the music party are removed from the binary, and our server refuses them to this app. The app now only covers
-    > real-world events: invitations, answers, QR tickets, event and group chats, and shared expenses. The demo accounts
-    > and an updated guide (PDF attachment) are in App Review Information. Best regards, Ludovic Trombert —
-    > support@vendrediparty.ch
+    > Hello, and thank you for your review. To resolve guideline 1.4.3, version 1.0 no longer contains any game, music
+    > party or party bar: games and the music party are removed from the binary, and our server turns all three off for
+    > this app. The app now only covers real-world events: invitations, answers, QR tickets, event and group chats, and
+    > shared expenses. The demo accounts and an updated guide (PDF attachment) are in App Review Information. Best
+    > regards, Ludovic Trombert — support@vendrediparty.ch
 
 13. Pendant la revue : rien en prod, et develop GELÉ (un push sur develop change ce que sert la BETA ; pas de « Envoyer à
     Claude » non plus : claude-fix pousse sur develop).
+14. Pendant ET après la revue : aucune promotion dans les annonces de l'admin (bandeau « Annonce et maintenance »,
+    « Annonces admin » et leurs notifications) : Apple 4.5.4.
 
 ## 1. Avant tout : la production
 
@@ -489,7 +498,7 @@ du 20.11…) sont l'HISTORIQUE ; ils ne valent que s'ils ne contredisent pas ce 
 - [ ] **Sign-in required** : coché.
 - [ ] **User name** : `+41 79 000 09 99` (compte « Apple-test »).
 - [ ] **Password** : le code fixe à 6 chiffres (Supabase prod › Authentication › Phone › Test OTP). **Jamais dans le dépôt.**
-- [ ] **Notes** : la partie A de `notes-for-review.md` = `ios/appstore/review-notes.txt` (3921 octets + 23 retours à la ligne = 3944 ; App Store Connect
+- [ ] **Notes** : la partie A de `notes-for-review.md` = `ios/appstore/review-notes.txt` (3923 octets + 23 retours à la ligne = 3946 ; App Store Connect
       compte 4 000 OCTETS, règle du dépôt : au plus 3 950). Puis
       `.venv/bin/python -m pytest -q tests/test_dossier_apple_v1.py tests/test_ios_app.py -p no:cacheprovider`.
 - [ ] **Pronos, Agenda, compagnon, Souvenirs, éditeur de couverture : PAS dans cette version** : les notes le disent

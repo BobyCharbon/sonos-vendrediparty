@@ -12,7 +12,7 @@ drapeaux de prod lus sur https://party.bobycharbon.ch/api/features : `compagnon:
 | Champ | Valeur |
 |---|---|
 | Nouveautés (What's New) | **Rien** : 1.0.0 est la première version, Apple n'affiche pas ce champ. |
-| Notes pour la revue (App Review Information › Notes) | Copier `ios/appstore/review-notes.txt` (3921 octets UTF-8 + 23 retours à la ligne = 3944, au plus 3 950 : App Store Connect compte 4 000 OCTETS ; version 1.0 du 23.12.2026 : ni jeux ni musique, TRY IT sur la Soirée démo, la publication dans « Démo Apple » et la demande d'Apple-test 2 ; plus aucune phrase sur un code compilé jamais ouvert). |
+| Notes pour la revue (App Review Information › Notes) | Copier `ios/appstore/review-notes.txt` (3923 octets UTF-8 + 23 retours à la ligne = 3946, au plus 3 950 : App Store Connect compte 4 000 OCTETS ; version 1.0 du 23.12.2026 : ni jeux ni musique, TRY IT sur la Soirée démo, la publication dans « Démo Apple » et la demande d'Apple-test 2 ; plus aucune phrase sur un code compilé jamais ouvert). |
 | URL d'assistance (Support URL) | `https://party.bobycharbon.ch/support` (page d'assistance : contact support@vendrediparty.ch, éditeur, questions fréquentes ; 25.11) |
 | URL de confidentialité (Privacy Policy URL) | `https://party.bobycharbon.ch/events/privacy?app=ios` (texte de l'app App Store, sans bar ni Pronos ; 25.11) |
 | URL marketing | Vide. **Jamais** `vendrediparty.ch` : ce domaine n'a pas de site (aucun enregistrement A), seulement la messagerie. |
@@ -169,4 +169,4 @@ condition BETA : ne pas utiliser son artefact.
 
 L'app Apple TV (`ios/PartyTV`) a le même identifiant `ch.bobycharbon.party` : elle appartient au même
 enregistrement App Store (achat universel). `appstore_submit.py` n'envoie que la plateforme iOS : pas de version
-tvOS dans cette soumission. Les notes le disent en une ligne. Ne pas créer de version tvOS sans ses propres notes.
+tvOS dans cette soumission. Le guide PDF le dit (B7, B9) ; la partie A ne cite pas tvOS. Ne pas créer de version tvOS sans ses propres notes.

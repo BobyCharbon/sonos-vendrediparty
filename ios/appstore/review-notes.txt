@@ -1,11 +1,11 @@
 ABOUT
 "Vendredi Party": free app by Ludovic Trombert, individual developer in France, for anyone organising real-world events. French, 18+. No ads, tracking or IAP. PDF guide attached.
 CHANGES SINCE THE 1.4.3 REJECTION
-This build has no games and no music: they are not in the binary, and our server refuses them to this app. The app keeps only events and what helps people get there: invitations, answers, QR tickets, chats, groups, shared expenses. Also left out of this version: the share extension, phone contacts and in-app feedback. Our website is separate.
+This build has no games, no music and no party bar: games and music are not in the binary, and our server turns all three off for this app. The app keeps only events and what helps people get there: invitations, answers, QR tickets, chats, groups, shared expenses. Also left out: the share extension, phone contacts and in-app feedback.
 SIGN-IN
 Sign-in first: every feature is personal (invitations, answers, tickets, chats); an invitation link can be read without an account. Last tab "Se connecter" > "Se connecter": phone + 6-digit code. Demo "Apple-test": number and code in the sign-in fields, no SMS.
 TRY IT
-1. Events > "Soirée démo Vendredi Party" (you are co-organiser): answer "Présent", open "Discussion", then in the "Billets QR" card tap "Remettre à tous les présents": your QR ticket appears ("Ton billet", Apple Wallet).
+1. Events > "Soirée démo Vendredi Party" (you are co-organiser): answer "Présent", open "Discussion", then in the "Billets QR" card tap "Remettre à tous les présents": your QR ticket appears ("Ton billet", Apple Wallet on iPhone).
 2. Events > "+ Proposer" > "Sur invitation" > tick group "Démo Apple" > "Publier": live at once. A public event goes to our moderators first (1.2).
 3. Discussions > "Demandes": a message request from "Apple-test 2" ("Accepter", "Supprimer", "Bloquer", "Signaler"). In group "Démo Apple", long-press a message > "Signaler".
 NATIVE (4.2)

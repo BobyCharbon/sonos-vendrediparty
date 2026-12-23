@@ -11,7 +11,8 @@ l'User-Agent, en-tête X-Party-Native: ios, `AppConfig.isStoreApp` / `storeLocke
 ## DEDANS
 - Connexion (téléphone + code SMS), « Faisons connaissance » (profil : prénom, nom, surnom, photo facultative), CGU.
 - Réglages natifs : compte, confidentialité, notifications, personnes bloquées, suppression du compte, CGU, politique de
-  confidentialité, assistance (/support).
+  confidentialité. Assistance : l'e-mail d'assistance dans les CGU et la politique, l'URL /support sur la fiche App Store,
+  aucune ligne native.
 - Réglages › Administration : seulement pour les comptes de l'équipe (signalements, membres et rôles, journal, annonce,
   coût de l'IA), jamais pour les comptes de démo ; décrite aux examinateurs dans la partie A des notes.
 - Événements : liste, recherche, fiche, « + Proposer » (formulaire), Modifier, Inviter (liens, personnes, groupes),
