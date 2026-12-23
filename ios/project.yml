@@ -17,7 +17,8 @@ settings:
     # Identifiant d'équipe Apple Developer.
     DEVELOPMENT_TEAM: GS2B6GA9JA
     CODE_SIGN_STYLE: Automatic
-    # Trousseau partagé par l'app et son extension « Partager » (session de l'invité), une par variante.
+    # Trousseau partagé des extensions gardées pour plus tard (PartyShare, PartyWidgets), une par variante. L'app ne s'en
+    # sert plus depuis qu'aucune extension n'est embarquée (16.12) : ni droit keychain-access-groups ni PartyKeychainGroup.
     PARTY_KEYCHAIN_GROUP: "$(DEVELOPMENT_TEAM).ch.bobycharbon.party$(PARTY_BUNDLE_SUFFIX).session"
   configs:
     # Deux apps distinctes (identifiant, nom, site) :
@@ -61,7 +62,6 @@ targets:
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         PartyBaseURL: "$(PARTY_BASE_URL)"
-        PartyKeychainGroup: "$(PARTY_KEYCHAIN_GROUP)"
         # Plus d'Activité en direct (16.12) : « Ton titre arrive » (Musique) n'est plus dans l'app, l'extension PartyWidgets
         # n'est plus embarquée ; NSSupportsLiveActivities et …FrequentUpdates sont retirés.
         UILaunchScreen:
@@ -80,12 +80,15 @@ targets:
         # Appui long sur une image de la page (photo d'événement, billet QR) › « Ajouter à Photos » : sans ce texte, iOS
         # ferme l'app (WKWebView garde son menu d'image).
         NSPhotoLibraryAddUsageDescription: "$(PARTY_USAGE_PHOTO_ADD_$(PARTY_VARIANT))"
-        NSSpeechRecognitionUsageDescription: "Pour transformer ta voix en texte quand tu dictes (la description d'un événement pour l'assistant IA, ton avis). La transcription est faite par Apple."
-        NSMicrophoneUsageDescription: "Seulement quand tu touches le micro : pour dicter un texte (la description d'un événement à l'assistant IA, ton avis) ou enregistrer un message vocal dans une discussion."
+        # « Ton avis » sorti de l'app (16.12) : la dictée ne sert plus qu'à « Créer avec l'IA », le micro aussi aux vocaux.
+        NSSpeechRecognitionUsageDescription: "Pour transformer ta voix en texte quand tu dictes la description d'un événement à l'assistant IA (« Créer avec l'IA »). La transcription est faite par Apple."
+        NSMicrophoneUsageDescription: "Seulement quand tu touches le micro : pour dicter la description d'un événement à l'assistant IA (« Créer avec l'IA ») ou enregistrer un message vocal dans une discussion."
         # Agenda (17.11) : « Rien ne quitte ton iPhone » n'est plus vrai quand on partage ses dispos (conformite.md, règle 8).
         NSCalendarsFullAccessUsageDescription: "$(PARTY_USAGE_CALENDAR_$(PARTY_VARIANT))"
         NSCalendarsUsageDescription: "$(PARTY_USAGE_CALENDAR_$(PARTY_VARIANT))"
-        NSContactsUsageDescription: "Pour afficher les membres Party qui sont dans tes contacts sous le nom que tu leur as donné, te les proposer quand tu écris un nouveau message, et lister dans « À inviter » ceux qui n'ont pas encore de compte, pour les inviter par SMS si tu le choisis. Seule une empreinte des numéros est comparée ; tes contacts restent sur ton iPhone."
+        # Plus de NSContactsUsageDescription (16.12) : « Mes amis dans Party » et les noms des contacts sont sortis de l'app ;
+        # le binaire distribué ne lie ni Contacts ni ContactsUI. La BETA locale garde le code, sans phrase : il ne demande
+        # jamais l'accès sans elle (DeviceContacts.access). À remettre avec la fonction.
         ITSAppUsesNonExemptEncryption: false
         # Actions rapides de l'icône (appui long) : Party/QuickActions.swift, compilé dans la BETA locale seulement (16.12) :
         # « Ajouter un titre », « Zicou » et « Cadeau du jour ». L'app App Store et la BETA TestFlight n'en ont aucune.
@@ -95,12 +98,10 @@ targets:
         aps-environment: development
         com.apple.developer.associated-domains:
           - applinks:$(PARTY_HOST)
-        keychain-access-groups:
-          - $(PARTY_KEYCHAIN_GROUP)
-    # PartyWidgets n'est plus embarquée (16.12) : sa seule fonction hors BETA était l'Activité en direct de la Musique,
-    # sortie de l'app (une extension vide serait refusée, 4.4). La cible reste plus bas pour plus tard.
-    dependencies:
-      - target: PartyShare
+    # Aucune extension embarquée (décision de l'admin du 16.12, version 1.0) : PartyWidgets (Activité en direct de la
+    # Musique, sortie de l'app ; une extension vide serait refusée, 4.4) et PartyShare (« Partager › Party », sortie de
+    # l'app). Les deux cibles restent plus bas pour plus tard ; les rembarquer = remettre ici `dependencies:`, le droit
+    # keychain-access-groups et PartyKeychainGroup (session partagée, Party/Shared), et leur signature dans le workflow.
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: ch.bobycharbon.party$(PARTY_BUNDLE_SUFFIX)
@@ -127,6 +128,8 @@ targets:
 
   # Extension « Partager › Party » : un lien Spotify, YouTube, Deezer ou Apple Music partagé depuis une autre app
   # part dans la file de la soirée. Elle reprend la session de l'app (trousseau partagé, Party/Shared).
+  # Gardée pour plus tard, mais embarquée par AUCUNE app depuis le 16.12 (sortie de l'app par l'admin, version 1.0) ;
+  # elle ne se compile plus qu'avec PARTY_SWIFT_CONDITIONS=BETA (Party/Shared et ses modèles sont sous #if BETA).
   PartyShare:
     type: app-extension
     platform: iOS

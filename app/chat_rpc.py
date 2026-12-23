@@ -45,6 +45,8 @@ RELAY = {
     "group_admin_panel", "group_my_rights", "set_group_right", "set_group_role", "set_group_join_approval",
     "decide_group_join", "transfer_group",
 } | set(LOCAL)  # + lectures composées et écritures dans les tables, faites par le serveur (app/group_pages.py)
+# Contacts du répertoire (BETA locale seulement depuis le 16.12) : refusés à l'app App Store et à sa BETA.
+CONTACT_FNS = {"contacts_match", "member_mini_contact"}
 # Signaler depuis les Discussions : messages, profils, photos ; le reste a ses propres écrans.
 REPORT_KINDS = {"group_message", "direct_message", "event_message", "profile", "profile_photo", "group_photo"}
 STATUS = {**ERROR_STATUS, "limit": 429, "pin_limit": 409, "request_pending": 409, "edit_window": 409, "locked": 409,
@@ -153,6 +155,12 @@ def chat_rpc_router(chats: GroupChats, invite_url=None) -> APIRouter:
         if body.fn not in RELAY:
             raise HTTPException(404, "Fonction inconnue")
         args = dict(body.args)
+        # « Mes amis dans Party » et les contacts sont sortis de l'app App Store et de sa BETA (16.12) : ni empreintes des
+        # numéros, ni mini-profil « contact », ni preuve de contact pour écrire depuis l'app (le site n'utilise pas ce relais).
+        if store_app.is_store(request) and not store_app.CONTACTS_IN_APP:
+            if body.fn in CONTACT_FNS:
+                raise HTTPException(404, "Fonction inconnue")
+            args.pop("contact_hash", None)
         if body.fn == "report_content":
             if str(args.get("p_kind", "")) not in REPORT_KINDS:
                 raise HTTPException(404, "Fonction inconnue")

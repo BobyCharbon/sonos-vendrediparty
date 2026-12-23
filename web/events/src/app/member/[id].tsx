@@ -13,7 +13,7 @@ import { PhotoTap } from '@/components/ProfilePhotoViewer';
 import { Avatar, Button, Card, Cascade, ConfirmButton, Empty, ErrorText, Loading, Reveal, Screen, Section, T, Title } from '@/components/ui';
 import { personLabel, useContactNames } from '@/lib/contactNames';
 import { useQuery } from '@/lib/data';
-import { discussionsOn } from '@/lib/features';
+import { discussionsOn, storeApp } from '@/lib/features';  // app App Store : aucun accès aux contacts (16.12)
 import { supabase } from '@/lib/supabase';
 import { roleName } from '@/lib/roles';
 import { type MemberRole } from '@/lib/types';
@@ -141,14 +141,14 @@ export default function MemberScreen() {
             <Button small label="Appeler" style={{ flex: 1 }} onPress={() => void Linking.openURL(`tel:${phone}`)} />
             <Button small variant="secondary" label="Message" style={{ flex: 1 }} onPress={() => void Linking.openURL(`sms:${phone}`)} />
           </View>
-          {!data.me && !inContacts ? (
+          {!data.me && !inContacts && !storeApp ? (
             // vCard préremplie (numéro, nom public sinon pseudo) ; dans l'app iPhone, la fiche Contacts d'Apple.
             <Button small variant="ghost" label="Ajouter aux contacts"
               onPress={() => void addToContacts({ phone, firstName: data.first_name, lastName: data.last_name, nickname: data.display_name })} />
           ) : null}
         </Card>
       ) : !data.me && !data.restricted ? (
-        <T muted size={13}>{data.display_name || 'Ce membre'} ne montre pas son numéro dans vos groupes : impossible de l’ajouter aux contacts depuis Party.</T>
+        <T muted size={13}>{data.display_name || 'Ce membre'} ne montre pas son numéro dans vos groupes{storeApp ? '.' : ' : impossible de l’ajouter aux contacts depuis Party.'}</T>
       ) : null}
       {/* Ma note privée (avis ede29a5bb24e) : visible par moi seul. */}
       {!data.me ? <PrivateNote userId={data.id} name={data.display_name || 'ce membre'} style={{ marginHorizontal: 0, marginTop: 0 }} /> : null}

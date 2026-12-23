@@ -106,18 +106,33 @@ GAME_FILES = ("games.", "games-admin.", "game-audio.", "president.", "president-
               "guest-gate-admin.", "profile-card.", "brain/")
 MUSIC_FILES = ("music.", "music-admin.", "people-admin.", "now-progress.", "tv.")
 CLOSED = "Introuvable"
+# Sortis de l'app par l'admin (décision du 16.12, manifeste docs/app-store/manifeste-v1.md) : « Ton avis » (retours des
+# membres, la boîte de l'hôte comprise : elle se gère sur le site) et « Mes amis dans Party » (contacts du téléphone).
+# L'extension « Partager › Party » n'est plus embarquée ; ses seules routes (recherche et ajout d'un titre) sont celles de
+# la Musique, déjà fermées. Le site, l'admin du site (navigateur) et Android gardent tout : seule l'app est refusée.
+FEEDBACK_IN_APP = False
+CONTACTS_IN_APP = False
+# « Ton avis » : envoi, IA des avis (/api/feedback/ai/* : l'app demande l'accord IA par /api/account/ai/*), modification,
+# lecture, « vu », liste commune des deux sites, boîte de l'hôte.
+FEEDBACK_ROUTES = ("/api/feedback", "/api/feedback-sync", "/api/admin/feedback")
+# Noms des contacts (empreintes des numéros, clé de Party) et « Mes amis dans Party ».
+CONTACTS_ROUTES = ("/api/account/contacts",)
+FEEDBACK_FILES = ("feedback-ai.", "feedback-admin.")
 
 
 def closed(path: str) -> bool:
-    """Route refusée à l'app App Store (Jeux, Musique : porte fermée)."""
-    routes = (() if GAMES_IN_APP else GAME_ROUTES) + (() if MUSIC_IN_APP else MUSIC_ROUTES)
+    """Route refusée à l'app App Store (Jeux, Musique, « Ton avis », contacts : porte fermée)."""
+    routes = ((() if GAMES_IN_APP else GAME_ROUTES) + (() if MUSIC_IN_APP else MUSIC_ROUTES)
+              + (() if FEEDBACK_IN_APP else FEEDBACK_ROUTES) + (() if CONTACTS_IN_APP else CONTACTS_ROUTES))
     return any(path == r or path.startswith(r + "/") for r in routes) or (not MUSIC_IN_APP and path in MUSIC_PAGES)
 
 
 def closed_file(rel: str) -> bool:
-    """Fichier de /static/ (chemin relatif, résolu) jamais servi à l'app App Store (Jeux, Musique : porte fermée)."""
+    """Fichier de /static/ (chemin relatif, résolu) jamais servi à l'app App Store (Jeux, Musique, « Ton avis » : porte
+    fermée)."""
     rel = rel.lower().lstrip("/")
-    files = (() if GAMES_IN_APP else GAME_FILES) + (() if MUSIC_IN_APP else MUSIC_FILES)
+    files = ((() if GAMES_IN_APP else GAME_FILES) + (() if MUSIC_IN_APP else MUSIC_FILES)
+             + (() if FEEDBACK_IN_APP else FEEDBACK_FILES))
     return rel.startswith(files) if files else False
 
 

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { Avatar, Button, Card, Empty, ErrorText, LinkRow, Loading, RowDivider, Screen, Section, Segmented, T, ToggleRow } from '@/components/ui';
-import { AI_CONSENT_TEXT, aiConsentLabel, aiConsentStatus, setAiConsent } from '@/lib/aiConsent';
+import { AI_CONSENT_SCOPE, AI_CONSENT_TEXT, aiConsentLabel, aiConsentStatus, setAiConsent } from '@/lib/aiConsent';
 import { useQuery } from '@/lib/data';
 import { discussionsOn } from '@/lib/features';
 import { myBlocks, setBlocked, TERMS_PATH, useTerms } from '@/lib/moderation';
@@ -145,7 +145,7 @@ export default function PrivacySettings() {
               : <Button small label="J’accepte" loading={busy === 'ai'} onPress={() => void answerAi(true)} />}
           </View>
         ) : null}
-        <T muted size={13}>Sans accord, tout marche sans l’IA. Un seul accord pour toute l’IA de Party (Ton avis, assistant des événements, tickets).</T>
+        <T muted size={13}>{AI_CONSENT_SCOPE}</T>
         <ErrorText error={ai.error} />
       </Section>
       <ErrorText error={actionError} />

@@ -1,3 +1,7 @@
+// « Ton avis » : compilé dans la BETA seulement (PARTY_SWIFT_CONDITIONS=BETA) ; absent du binaire de l'App Store et de la
+// BETA TestFlight (décision de l'admin du 16.12, 2.5.19 : « Ton avis » sorti de l'app, le site le garde).
+#if BETA
+
 import Foundation
 
 /// Un retour envoyé par cet invité (GET /api/feedback, app/feedback.py `mine`).
@@ -87,3 +91,5 @@ enum FeedbackRules {
         return "\(count) / \(maximumLength) · encore \(missing) caractère\(missing > 1 ? "s" : "") minimum"
     }
 }
+
+#endif

@@ -203,20 +203,22 @@ class Assistant:
     def over_global_budget(self, now: float) -> bool:
         return self.usage.spent_total_this_month(now) >= self.global_budget
 
-    def consent(self, uid: str) -> str:
-        """« accepted », « declined » ou « » (jamais demandé, ou texte d'accord changé)."""
-        return self.consents.state(assistant_consent_key(uid)) if self.consents is not None else CONSENT_ACCEPTED
+    def consent(self, uid: str, full: bool = False) -> str:
+        """« accepted », « declined » ou « » (jamais demandé, ou texte d'accord changé). full : accord donné avec le texte
+        du site (ai_feedback.ConsentBox.state) ; sinon l'accord de l'app suffit (création, tickets)."""
+        return self.consents.state(assistant_consent_key(uid), full) if self.consents is not None else CONSENT_ACCEPTED
 
-    def consent_at(self, uid: str) -> float | None:
+    def consent_at(self, uid: str, full: bool = False) -> float | None:
         """Date de l'accord en cours (Réglages › Confidentialité : « Accord donné le … ») ; None sans accord."""
-        return self.consents.accepted_at(assistant_consent_key(uid)) if self.consents is not None else None
+        return self.consents.accepted_at(assistant_consent_key(uid), full) if self.consents is not None else None
 
-    def set_consent(self, token: str, accept: bool) -> dict:
+    def set_consent(self, token: str, accept: bool, app: bool = False) -> dict:
+        """app : accord donné dans l'app App Store, avec son texte (ai_feedback.APP_SCOPE) ; sinon le texte du site."""
         uid = self.accounts._uid(token)
         if self.consents is None:
             raise AccountError("L'assistant IA n'est pas encore configuré sur ce serveur.")
-        self.consents.set(assistant_consent_key(uid), accept)
-        return self.status(token)
+        self.consents.set(assistant_consent_key(uid), accept, scope="app" if app else "")
+        return self.status(token, full=not app)
 
     def _client_or_error(self):
         if self.client_factory is None:
@@ -225,19 +227,21 @@ class Assistant:
             self._client = self.client_factory()
         return self._client
 
-    def status(self, token: str) -> dict:
+    def status(self, token: str, full: bool = False) -> dict:
+        """full : vu du site (son texte d'accord) ; un accord donné seulement dans l'app y est « à demander »."""
         uid = self.accounts._uid(token)
         now = time.time()
         return {"allowed": "ai.use" in self.accounts._perms(token), "configured": self.client_factory is not None,
-                "consent": self.consent(uid), "consent_at": self.consent_at(uid), "global_full": self.over_global_budget(now),
+                "consent": self.consent(uid, full), "consent_at": self.consent_at(uid, full), "global_full": self.over_global_budget(now),
                 "spent_usd": round(self.usage.spent_this_month(uid, now), 4), "budget_usd": self.budget}
 
-    def allowed(self, token: str) -> str:
-        """Le compte a le droit « Utiliser l'assistant IA » et a donné son accord ; renvoie son identifiant."""
+    def allowed(self, token: str, full: bool = False) -> str:
+        """Le compte a le droit « Utiliser l'assistant IA » et a donné son accord ; renvoie son identifiant. full : usage
+        décrit seulement par le texte du site (« Modifier avec l'IA ») : l'accord de l'app ne suffit pas."""
         uid = self.accounts._uid(token)
         if "ai.use" not in self.accounts._perms(token):
             raise AccountError("L'assistant IA n'est pas activé pour ton compte. Demande à l'admin.")
-        if self.consent(uid) != CONSENT_ACCEPTED:
+        if self.consent(uid, full) != CONSENT_ACCEPTED:
             raise ConsentRequired(CONSENT_REQUIRED)
         return uid
 
@@ -245,9 +249,9 @@ class Assistant:
     def warn(what: str, error: Exception):
         logging.getLogger(__name__).warning("%s : %s: %s", what, type(error).__name__, error)
 
-    def _check(self, token: str) -> str:
-        """Avant un appel à l'IA : droit, plafond du mois et débit."""
-        uid = self.allowed(token)
+    def _check(self, token: str, full: bool = False) -> str:
+        """Avant un appel à l'IA : droit, plafond du mois et débit. full : usage que seul le texte d'accord du site décrit."""
+        uid = self.allowed(token, full)
         now = time.time()
         if self.over_global_budget(now):
             raise AccountError(GLOBAL_OVER_BUDGET)

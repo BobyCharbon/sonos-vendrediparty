@@ -105,7 +105,7 @@ publicité, aucun SDK d'analyse. Pour chaque type ci-dessous : **lié à l'ident
 | Contact Info | Phone Number | Connexion par SMS | oui |
 | Financial Info | **Payment Info** | IBAN et titulaire du compte (organisateur, Pot commun) : coordonnées de paiement (26.11) | oui (`NSPrivacyCollectedDataTypePaymentInfo`, déjà dans le manifeste) ; à cocher dans App Store Connect |
 | Financial Info | Other Financial Info | Liens Twint/PayPal/Revolut de l'organisateur et du Pot commun | oui |
-| Contacts | Contacts | Empreintes chiffrées des numéros du répertoire comparées (rien n'est gardé) | oui (prudent : non stocké, donc facultatif, mais le garder est plus sûr) |
+| ~~Contacts~~ | ~~Contacts~~ | Retiré le 16.12 (version 1.0) : « Mes amis dans Party » et les noms des contacts sont sortis de l'app | **non** : à décocher |
 | User Content | Photos or Videos | Photo de profil, d'événement, ticket du Pot commun, captures données à l'IA | oui |
 | User Content | Emails or Text Messages | Messages de la Discussion d'un événement, messages à l'hôte | oui |
 | User Content | Other User Content | Événements, sondages, votes, avis (et leurs modifications), titres demandés, dépenses | oui |
@@ -113,9 +113,9 @@ publicité, aucun SDK d'analyse. Pour chaque type ci-dessous : **lié à l'ident
 | Identifiers | User ID | Identifiant du compte | oui |
 | Identifiers | Device ID | Identifiant d'invité tiré au hasard, jeton de notifications APNs, inscription Wallet | oui |
 | Usage Data | Product Interaction | Journal d'usage de l'IA (plafond mensuel), journal admin | oui |
-| Diagnostics | **Other Diagnostic Data** | Modèle de l'appareil, version d'iOS et de l'app joints à chaque avis (« Ton avis ») | oui (ajouté le 14.11) |
+| ~~Diagnostics~~ | ~~Other Diagnostic Data~~ | Retiré le 16.12 : il n'était joint qu'aux avis (« Ton avis », sorti de l'app) | **non** : à décocher |
 | User Content | **Audio Data** | Messages vocaux des Discussions | oui (16.11) |
-| User Content | **Customer Support** | « Ton avis » (idées, bugs) | oui (16.11) |
+| ~~User Content~~ | ~~Customer Support~~ | Retiré le 16.12 : « Ton avis » est sorti de l'app | **non** : à décocher |
 | Purchases | **Purchase History** | « J'ai payé » d'un événement (et commandes du bar, sur le web seulement) | oui (16.11) |
 | Search History | **Search History** | Recherches de personnes (« Ajouter quelqu'un » à un groupe, numéro exact ou nom) gardées 1 h pour limiter les abus ; texte tapé dans la recherche d'un lieu (envoyé à Google Places) | oui (27.11, `NSPrivacyCollectedDataTypeSearchHistory`, lot 6 iPhone) |
 
@@ -124,7 +124,12 @@ et la ville du covoiturage sont du contenu), santé, historique de navigation, d
 `purity.scrub`),
 Crash Data / Performance Data, publicité.
 
-**27.11.2026, fait foi** : le manifeste déclare exactement **17 types** : les 16 ci-dessous + **Search History**
+**16.12.2026 (version 1.0, docs/app-store/manifeste-v1.md), fait foi** : le manifeste déclare exactement **13 types** :
+ceux du tableau sans Gameplay Content (Jeux, 16.12), Contacts, Other Diagnostic Data ni Customer Support
+(« Mes amis dans Party » et « Ton avis » sortis de l'app). Cocher exactement ces 13 dans App Store Connect (à reprendre
+par le lot documents avec la politique de confidentialité de l'app).
+
+**27.11.2026 (historique)** : le manifeste déclarait exactement 17 types : les 16 ci-dessous + **Search History**
 (recherches de personnes gardées 1 h, texte d'une recherche de lieu envoyé à Google Places ; lié à l'identité, sans
 suivi, App Functionality ; `NSPrivacyCollectedDataTypeSearchHistory`, ajouté par le lot 6 iPhone, commit d7d4fddf).
 Cocher exactement ces 17 dans App Store Connect et vérifier qu'ils sont dans le build choisi.

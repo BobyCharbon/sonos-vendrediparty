@@ -183,6 +183,7 @@
   </section>
   <!-- </store-cut> -->
 
+  <!-- <store-cut> : « Ton avis » et la boîte « Retours », hors de l'app App Store (version 1.0, 16.12) -->
   <!-- Réglages → « Ton avis » / « Retours » (sorti de la barre d'onglets le 4.11 pour l'onglet Zicou). -->
   <section data-view="feedback" class="nav-screen hidden" aria-labelledby="fbScreenTitle">
     <header class="nav-head">
@@ -236,6 +237,7 @@
     <div id="fbMine" class="list"></div>
     </div>
   </section>
+  <!-- </store-cut> -->
 
   <section data-view="events chats account" class="events-panel hidden" aria-label="Événements du groupe">
     <p class="sub" id="eventsLoading" role="status">Ouverture des événements…</p>
@@ -287,6 +289,7 @@
     <div id="iArrows" aria-hidden="true"></div>
   </div>
 
+  <!-- <store-cut> : feuille d'accord de « Ton avis », hors de l'app App Store (16.12) -->
   <!-- Accord avant le 1er envoi à l'IA (Apple 5.1.2(i)) : enregistré par compte, révocable sous « Ton avis ». -->
   <div id="fbAiConsent" class="i-modal hidden" role="dialog" aria-modal="true" aria-labelledby="fbAiConsentTitle" data-nav="sheet" data-nav-surface=".i-sheet" data-nav-close="#fbAiNo">
     <div class="i-sheet fb-ai-sheet">
@@ -297,12 +300,13 @@
       <button type="button" id="fbAiNo" class="secondary">Écrire sans l'IA</button>
     </div>
   </div>
+  <!-- </store-cut> -->
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
 <script src="/static/motion.js"></script>
 <script src="/static/nav.js"></script>
-<script src="/static/feedback-ai.js"></script>
+<script src="/static/feedback-ai.js"></script> <!-- store-cut -->
 <script src="/static/segmented.js"></script>
 <script src="/static/list-motion.js"></script>
 <script src="/static/toast.js"></script>
@@ -554,7 +558,7 @@ const HOME_TAB = STORE_APP ? "events" : "music";  // repli d'un onglet inconnu o
 // Les événements utilisent leur compte SMS ; les accès musique/jeux restent indépendants.
 function showTab(tab, eventTarget) {
   if (!["music", "games", "pet", "events", "chats", "feedback", "account", "host", "notice", "stats"].includes(tab)) tab = HOME_TAB;
-  // <store> if (["music", "games", "stats", "host"].includes(tab)) tab = "events";
+  // <store> if (["music", "games", "stats", "host", "feedback"].includes(tab)) tab = "events";  // « Ton avis » aussi (16.12)
   if (tab === "notice" && !fbIsAdmin()) tab = "account";
   if (tab === "pet" && !compagnonOn) tab = HOME_TAB;
   // « Ton avis » : réservé à l'hôte et aux comptes qui ont le droit d'écrire un avis (liens profonds compris).
@@ -586,7 +590,7 @@ function showTab(tab, eventTarget) {
   // sans barre, il fallait relancer l'app (avis 8d5ec90f63da, Purify Test, 11.11).
   if (typeof syncGameChrome === "function") syncGameChrome(); // <store-cut/>
   $("appTitle").textContent = ({ music: "Musique", games: "Jeux", pet: "Zicou", events: "Événements", chats: "Discussions", feedback: fbIsAdmin() ? "Retours" : "Ton avis", account: account ? "Réglages" : "Se connecter", host: "Invités et messages", notice: "Annonce et maintenance", stats: "Mes stats de jeu" })[tab]; // <store-cut/>
-  // <store> $("appTitle").textContent = ({ events: "Événements", chats: "Discussions", feedback: fbIsAdmin() ? "Retours" : "Ton avis", account: account ? "Réglages" : "Se connecter", notice: "Annonce et maintenance" })[tab];
+  // <store> $("appTitle").textContent = ({ events: "Événements", chats: "Discussions", account: account ? "Réglages" : "Se connecter", notice: "Annonce et maintenance" })[tab];
   $("navBarTitle").textContent = $("appTitle").textContent;
   store("vp_tab", tab);
   // Un autre onglet : l'adresse oublie l'événement partagé (un rechargement ne ramène plus dessus).
@@ -596,7 +600,7 @@ function showTab(tab, eventTarget) {
   if (tab === "pet") window.Pet?.openTab?.($("petTab"));
   else if (previous === "pet") window.Pet?.leaveTab?.();
   window.ZicouHome?.tabChanged?.(tab); // <store-cut/>
-  if (tab === "feedback") loadFeedback();
+  if (tab === "feedback") loadFeedback(); // <store-cut/>
   if (tab === "music" && musicAdminMounted && fbIsAdmin()) MusicAdmin.show(); // <store-cut/>
   if (tab === "music" && !$("hello").classList.contains("hidden")) maybeInstallSheet(); // <store-cut/>
   if (tab === "host" && musicAdminMounted) { MusicAdmin.refresh(); window.AuditAdmin?.refresh(); } // <store-cut/>
@@ -750,8 +754,9 @@ function freshToken() {
 // « Ton avis » : réservé à l'hôte et aux comptes qui ont le droit « Écrire un avis » (Guest+ et au-dessus).
 // Un Guest ou un non connecté ne voit plus l'onglet (la barre native suit : bouton masqué = absent).
 function fbAllowed() {
-  try { return fbIsAdmin() || !!account?.feedback; }
-  catch { return !!account?.feedback; }  // tout début du chargement : fbIsAdmin n'est pas encore définie
+  try { return fbIsAdmin() || !!account?.feedback; } // <store-cut/>
+  catch { return !!account?.feedback; }  // tout début du chargement : fbIsAdmin n'est pas encore définie // <store-cut/>
+  // <store> return false;  // « Ton avis » sorti de l'app App Store (16.12) : ni onglet ni ligne, l'hôte compris
 }
 // Sorti de la barre (4.11) : une ligne des Réglages (module Événements et Réglages natifs, voir fbShare).
 function fbSyncAccess() {
@@ -765,7 +770,8 @@ let fbCount = 0, hostUnread = 0;
 window.fbInfo = () => {
   let admin = false;
   try { admin = fbIsAdmin(); } catch { /* tout début du chargement */ }
-  return { allowed: fbAllowed(), label: admin ? "Retours" : "Ton avis", badge: fbCount ? String(fbCount > 99 ? "99+" : fbCount) : null };
+  return { allowed: fbAllowed(), label: admin ? "Retours" : "Ton avis", badge: fbCount ? String(fbCount > 99 ? "99+" : fbCount) : null }; // <store-cut/>
+  // <store> return { allowed: false, label: "", badge: null };
 };
 function fbShare() {
   const frame = $("eventsFrame");
@@ -963,7 +969,7 @@ function fbBadge() {
 // Les outils admin sont chargés en bas de page : une session admin obtenue avant (réseau rapide) attend qu'ils
 // soient là, sinon ils ne se montaient jamais et le compte admin restait sans outils (bug du 26.10).
 const adminToolsReady = () => !!(window.MusicAdmin && window.PeopleAdmin && window.GamesAdmin && window.AuditAdmin && window.FeedbackAdmin && window.NoticeAdmin); // <store-cut/>
-// <store> const adminToolsReady = () => !!(window.FeedbackAdmin && window.NoticeAdmin);
+// <store> const adminToolsReady = () => !!window.NoticeAdmin;  // « Retours » (feedback-admin.js) : hors de l'app (16.12)
 // Message pour tout le monde (notice.js) : l'admin garde la main pendant une maintenance (bandeau + « Gérer »).
 window.partyIsAdmin = () => fbIsAdmin();
 window.partyOpenNotice = () => showTab("notice");
@@ -991,9 +997,12 @@ function fbSyncRole() {
   }
   if (!admin && hostUnread) { hostUnread = 0; accountBadge(); }
   window.PartyNotice?.render();
+  // <store-cut> : « Ton avis » et la boîte « Retours », hors de l'app App Store (16.12)
   $("fbScreenTitle").textContent = admin ? "Retours" : "Ton avis";
   if (document.body.dataset.tab === "feedback") $("appTitle").textContent = admin ? "Retours" : "Ton avis";
+  // </store-cut>
   fbShare();
+  // <store-cut> : « Ton avis » et la boîte « Retours », hors de l'app App Store (16.12)
   $("fbSwitch").classList.toggle("hidden", !admin);
   const showAdmin = admin && fbView === "admin";
   $("fbAdmin").classList.toggle("hidden", !showAdmin);
@@ -1005,8 +1014,10 @@ function fbSyncRole() {
   }
   $("fbClassify").classList.toggle("hidden", !admin);
   loadFeedback(false);
+  // </store-cut>
   fbBadge();
 }
+// <store-cut> : « Ton avis » (liste, modification, lecture), hors de l'app App Store (16.12)
 // Ses avis : l'auteur peut réécrire un avis encore ouvert, à tout moment (retour de l'admin, 08.11).
 let fbMineItems = [];
 const fbWhen = (t) => new Date(t * 1000).toLocaleString("fr-CH", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -1080,7 +1091,9 @@ document.addEventListener("click", (ev) => {
   fbSyncRole();
   loadFeedback();
 });
+// </store-cut>
 fbSyncRole();  // au chargement : rôle (compte admin déjà connu) et pastille des retours terminés
+// <store-cut> : « Ton avis » (formulaire, envoi, IA des avis), hors de l'app App Store (16.12)
 document.addEventListener("click", (ev) => {
   const k = ev.target.closest("[data-fb-kind]");
   if (!k) return;
@@ -1130,6 +1143,7 @@ async function fbPost(text, kind, context, ai) {
   toast("Merci ! Ton message est bien arrivé 🙏", "ok");
 }
 FeedbackAI.mount();
+// </store-cut>
 
 // <store-cut> : soirée Musique, hors de l'app App Store (version 1.0, 16.12)
 // 🔔 Notifications : l'invité choisit d'être prévenu quand son titre passe.
@@ -1598,7 +1612,7 @@ function listen() {
 <script src="/static/games.js"></script> <!-- store-cut -->
 <script src="/static/guest-gate.js"></script> <!-- store-cut -->
 <script src="/static/profile-card.js"></script> <!-- store-cut -->
-<script src="/static/feedback-admin.js"></script>
+<script src="/static/feedback-admin.js"></script> <!-- store-cut -->
 <script src="/static/music-admin.js"></script> <!-- store-cut -->
 <script src="/static/guest-gate-admin.js"></script> <!-- store-cut -->
 <script src="/static/people-admin.js"></script> <!-- store-cut -->

@@ -109,10 +109,12 @@ def test_iphone_settings_have_the_same_switches():
     assert 'case ("message_requests", let v as Bool): p.messageRequests = v' in read("ios/Party/Settings/SettingsStore.swift")
 
 
-def test_contacts_permission_says_they_are_also_suggested_for_new_messages():
-    text = usage_texts(targets()["Party"])["NSContactsUsageDescription"]
-    assert "quand tu écris un nouveau message" in text and "empreinte des numéros" in text and "chiffrée" not in text
-    assert text.startswith("Pour")
+def test_no_contacts_permission_since_contacts_left_the_app():
+    """« Mes amis dans Party » et les contacts proposés dans « Nouveau message » sont sortis de l'app le 16.12 : plus de
+    phrase Contacts ; « Nouveau message » propose les personnes croisées et la recherche par nom
+    (tests/test_ios_v1_minimale.py::test_new_message_works_without_contacts)."""
+    for variant in ("STORE", "STORE_beta"):
+        assert "NSContactsUsageDescription" not in usage_texts(targets()["Party"], variant)
 
 
 def test_review_notes_describe_discussions_v2_within_4000_characters():

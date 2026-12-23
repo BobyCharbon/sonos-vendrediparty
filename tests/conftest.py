@@ -54,3 +54,13 @@ def store_doors_open(monkeypatch):
     monkeypatch.setattr(store_app, "GAMES_IN_APP", True)
     monkeypatch.setattr(store_app, "MUSIC_IN_APP", True)
     yield
+
+
+@pytest.fixture
+def store_feedback_open(monkeypatch):
+    """« Ton avis » est sorti de l'app App Store et de sa BETA (décision de l'admin du 16.12) : store_app.FEEDBACK_IN_APP
+    ferme ses routes à l'app. L'écran natif reste compilé dans la BETA locale : les tests de ce chemin rouvrent la porte.
+    La porte fermée elle-même : tests/test_store_sans_partage_amis_avis.py."""
+    from app import store_app
+    monkeypatch.setattr(store_app, "FEEDBACK_IN_APP", True)
+    yield

@@ -93,8 +93,10 @@ def test_profile_photos_leave_after_the_account_with_a_checked_retry(monkeypatch
 
 
 def test_the_ai_consent_names_the_event_edit_everywhere_and_asks_again():
-    assert ai_feedback.CONSENT_VERSION == 4
-    for path in ("app/static/index.html", "ios/Party/Feedback/FeedbackAI.swift", "web/events/src/lib/aiConsent.ts"):
+    """Le texte du site (et de la BETA locale) cite « Modifier avec l'IA » ; celui de l'app App Store, non : la fonction
+    n'y est pas (16.12, version 5 de l'accord, portée « app » côté serveur)."""
+    assert ai_feedback.CONSENT_VERSION == 5
+    for path in ("app/static/index.html", "ios/Party/Assistant/AIConsentSheet.swift", "web/events/src/lib/aiConsent.ts"):
         text = (ROOT / path).read_text(encoding="utf-8")
         assert "pour modifier un événement avec l" in text and "prix et infos de paiement" in text, path
 

@@ -22,8 +22,9 @@
   // qui ouvre encore dans la page les écrans du compte pas encore natifs (profil, confidentialité…).
   const NATIVE_SCREENS = ["music", "feedback", "chats", "account"]; // <store-cut/>
   // App App Store et BETA, version 1.0 (décision de l'admin du 16.12) : ni Musique ni Jeux, jamais décrits à l'app.
-  // <store> const NATIVE_SCREENS = ["feedback", "chats", "account"];
-  // <store> const OUT_OF_APP = ["music", "games", "stats", "host"];
+  // « Ton avis » et la boîte « Retours » de l'hôte aussi (sortis de l'app, 16.12) : ni écran natif ni page décrite.
+  // <store> const NATIVE_SCREENS = ["chats", "account"];
+  // <store> const OUT_OF_APP = ["music", "games", "stats", "host", "feedback"];
   // fbIsAdmin est déclarée plus loin dans index.html : tant qu'elle n'existe pas, on est invité.
   const isHost = () => typeof fbIsAdmin === "function" && fbIsAdmin();
 
@@ -39,7 +40,8 @@
       // Page affichée, y compris une page des Réglages sans bouton dans la barre (« Ton avis » : écran natif).
       screen,
       // Ligne « Ton avis » / « Retours » des Réglages natifs (sortie de la barre le 4.11) : libellé et pastille.
-      feedback: typeof window.fbInfo === "function" ? window.fbInfo() : null,
+      feedback: typeof window.fbInfo === "function" ? window.fbInfo() : null, // <store-cut/>
+      // <store> feedback: null,
       // Un jeu en plein écran masque la barre web (display: none) : la barre native suit.
       hidden: getComputedStyle(bar).display === "none",
       // Un écran derrière (couche de la page ou page du module) : bouton Retour de la barre verticale (iPhone Duo).

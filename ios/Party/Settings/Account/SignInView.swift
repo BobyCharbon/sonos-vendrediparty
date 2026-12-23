@@ -327,11 +327,14 @@ struct PrivacyView: View {
             }
             .listRowBackground(Color.clear)
             Section {
+                // Noms des contacts : BETA seulement (l'app App Store ne lit jamais le répertoire, 16.12).
+                #if BETA
                 NavigationLink { ContactNamesSettingsView() } label: {
                     SettingsRow(symbol: "person.crop.circle.badge.checkmark", tint: .green, title: "Noms de mes contacts",
                                 hint: ContactNames.shared.access.canRead ? "Activé" : "Reconnaître les membres de ton répertoire")
                 }
                 .accessibilityIdentifier("contacts-settings")
+                #endif
                 if let moderation {
                     NavigationLink { BlockedPeopleView(store: moderation) } label: {
                         SettingsRow(symbol: "hand.raised.fill", tint: .red, title: "Personnes bloquées",

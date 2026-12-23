@@ -1,3 +1,8 @@
+// « Mes amis dans Party » et noms des contacts : compilé dans la BETA seulement (PARTY_SWIFT_CONDITIONS=BETA) ; absent
+// du binaire de l'App Store et de la BETA TestFlight (décision de l'admin du 16.12, 2.5.19 : ni Contacts ni
+// ContactsUI, aucune phrase d'autorisation des contacts). Le site garde la fonction.
+#if BETA
+
 import SwiftUI
 
 /// Réglages › Mes amis dans Party (avis 84fab3987f68) : les personnes de mes contacts inscrites sur Party, A–Z sous
@@ -320,24 +325,4 @@ struct EmptyState: View {
     }
 }
 
-/// Fiche d'un membre › « Invité par » : admins seulement (droit « Voir qui a invité qui », vérifié par la base).
-struct InvitedBySection: View {
-    let rows: [InvitedBy]
-
-    var body: some View {
-        Section {
-            ForEach(rows) { row in
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(row.inviter.isEmpty ? "Compte supprimé" : row.inviter).font(.body.weight(.medium))
-                    Text(row.how + (row.at.map { " · " + $0.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted, locale: .party)) } ?? ""))
-                        .font(.footnote).foregroundStyle(.secondary)
-                }
-                .accessibilityElement(children: .combine)
-            }
-        } header: {
-            Text("Invité par")
-        } footer: {
-            Text("Visible seulement des admins (droit « Voir qui a invité qui »).")
-        }
-    }
-}
+#endif

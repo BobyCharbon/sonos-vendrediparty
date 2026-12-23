@@ -1,3 +1,8 @@
+// « Mes amis dans Party » et noms des contacts : compilé dans la BETA seulement (PARTY_SWIFT_CONDITIONS=BETA) ; absent
+// du binaire de l'App Store et de la BETA TestFlight (décision de l'admin du 16.12, 2.5.19 : ni Contacts ni
+// ContactsUI, aucune phrase d'autorisation des contacts). Le site garde la fonction.
+#if BETA
+
 import SwiftUI
 
 /// Onglet « À inviter » : contacts du répertoire sans compte Party (d'après leur numéro), mobiles d'abord. Calculé sur
@@ -86,3 +91,5 @@ private struct InviteRow: View {
         candidate.name.split(separator: " ").prefix(2).compactMap { $0.first.map(String.init) }.joined().uppercased()
     }
 }
+
+#endif

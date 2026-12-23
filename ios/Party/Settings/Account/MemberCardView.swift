@@ -161,7 +161,10 @@ struct MemberCardView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @ObservedObject private var contacts = ContactNames.shared
+    #if BETA
+    /// « Ajouter aux contacts » / « Voir le contact » : BETA seulement (l'app App Store ne touche pas au répertoire, 16.12).
     @State private var contactSheet: ContactSheetItem?
+    #endif
     /// « Écrire » : message direct dans Discussions (nil : indisponible, bouton caché).
     @Environment(\.writeDirect) private var writeDirect
     @State private var writing = false
@@ -184,11 +187,13 @@ struct MemberCardView: View {
                                 .opensProfilePhoto(card.photo, name: card.displayName)
                             let known = contacts.label(for: card.me ? nil : card.id, pseudo: card.displayName)
                             Text(known.primary.isEmpty ? "Profil à compléter" : known.primary).font(.title2.weight(.bold))
+                            #if BETA
                             if let nick = known.secondary {
                                 // Nom de mon répertoire en titre ; le pseudo Party juste dessous (avis f780431defe7).
                                 Label("\(nick) · dans tes contacts", systemImage: "person.crop.circle.badge.checkmark")
                                     .font(.subheadline).foregroundStyle(.secondary)
                             }
+                            #endif
                             if !card.fullName.isEmpty { Text(card.fullName).foregroundStyle(.secondary) }
                             Text((card.root ? "👑 Root" : card.role.label) + (card.me ? " · c'est toi" : ""))
                                 .font(.footnote).foregroundStyle(.secondary)
@@ -224,12 +229,18 @@ struct MemberCardView: View {
                             Text(phone).font(.headline)
                             Button("Appeler") { if let url = URL(string: "tel:\(phone)") { openURL(url) } }
                             Button("Message") { if let url = URL(string: "sms:\(phone)") { openURL(url) } }
+                            #if BETA
                             if !card.me { contactButton(card, phone: phone) }
+                            #endif
                         }
                     } else if !card.me && !card.restricted {
                         Section {
                         } footer: {
+                            #if BETA
                             Text("\(card.displayName.isEmpty ? "Ce membre" : card.displayName) ne montre pas son numéro dans vos groupes : impossible de l'ajouter aux contacts depuis Party.")
+                            #else
+                            Text("\(card.displayName.isEmpty ? "Ce membre" : card.displayName) ne montre pas son numéro dans vos groupes.")
+                            #endif
                         }
                     }
                     if !card.groups.isEmpty {
@@ -273,9 +284,11 @@ struct MemberCardView: View {
                     else if let id = card?.id { write(id) }
                 }
             }
+            #if BETA
             .sheet(item: $contactSheet) { item in
                 ContactCardSheet(mode: item.mode) { contactSheet = nil }.ignoresSafeArea()
             }
+            #endif
             // Fiche arrivée : fondu de la roue vers le profil, plutôt qu'un remplacement sec.
             .motion(Motion.smooth, value: card == nil)
             .task {
@@ -293,12 +306,14 @@ struct MemberCardView: View {
     }
 }
 
+#if BETA
 /// « Ajouter aux contacts » (nouvelle fiche Contacts préremplie : numéro, prénom et nom, sinon le pseudo) ou
 /// « Voir le contact » s'il est déjà dans le répertoire. Enregistré : le nom du contact s'affiche aussitôt dans l'app.
 private struct ContactSheetItem: Identifiable {
     let id = UUID()
     let mode: ContactCardSheet.Mode
 }
+#endif
 
 private extension MemberCardView {
     /// « Envoyer un message » : conversation ou demande de message (la base décide) ; sinon la raison.
@@ -318,6 +333,7 @@ private extension MemberCardView {
         }
     }
 
+    #if BETA
     @ViewBuilder func contactButton(_ card: MemberCard, phone: String) -> some View {
         if let identifier = contacts.contactIdentifier(for: card.id), contacts.access.canRead {
             Button {
@@ -337,6 +353,7 @@ private extension MemberCardView {
             .accessibilityIdentifier("member-add-contact")
         }
     }
+    #endif
 }
 
 /// Fiche › Confidentialité : bloquer (blocage commun à toute l'app) et signaler le profil ou la photo.

@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// Accord « IA de Party » d'un compte (un seul pour « Ton avis », l'assistant des événements et les tickets), lu et
-/// changé par POST /api/account/ai/status et /api/account/ai/consent. Réglages › Confidentialité le montre à TOUS les
-/// comptes, même sans « Écrire un avis » (Apple 5.1.2(i), nLPD) : on le voit, on le retire, on le redonne.
+/// Accord « IA de Party » d'un compte (un seul pour l'assistant des événements et les tickets du Pot commun ; « Ton avis »
+/// aussi dans la BETA locale), lu et changé par POST /api/account/ai/status et /api/account/ai/consent. Réglages ›
+/// Confidentialité le montre à TOUS les comptes (Apple 5.1.2(i), nLPD) : on le voit, on le retire, on le redonne.
 struct AIConsentState: Decodable, Equatable {
     /// "accepted" · "declined" · "" (jamais demandé, ou texte d'accord changé)
     let consent: String
@@ -45,9 +45,7 @@ extension PartyAPI {
 
 extension AIConsentSheet.Copy {
     /// Réglages › Confidentialité › IA de Party : redonner son accord.
-    static let settings = AIConsentSheet.Copy(title: FeedbackAI.consentTitle, text: FeedbackAI.consentText,
-                                              footnote: FeedbackAI.consentFootnote, decline: "Pas maintenant",
-                                              acceptID: "settings-ai-accept")
+    static let settings = shared(decline: "Pas maintenant", acceptID: "settings-ai-accept")
 }
 
 /// Section « IA de Party » de Réglages › Confidentialité : état de l'accord, « Retirer mon accord » ou « Donner mon
@@ -75,7 +73,7 @@ struct AIConsentSection: View {
         } header: {
             Text("IA de Party")
         } footer: {
-            Text("Un seul accord pour toute l'IA de Party (Ton avis, assistant des événements, tickets). Sans accord, tout marche sans l'IA.")
+            Text(AIConsent.scope)
         }
         .task { await store.loadAIConsent() }
         .sheet(isPresented: $asking) {

@@ -8,7 +8,7 @@ import UIKit
 /// Claude et ses questions ; l'adresse est cherchée sur le téléphone (Plans d'Apple) et le lien ouvre Google Maps.
 enum AIEvent {
     /// Feuille d'accord (AIConsentSheet) : ce que l'assistant envoie à l'IA (Apple 5.1.2(i)).
-    static let consentText = FeedbackAI.consentText
+    static let consentText = AIConsent.text
     static let consentDeclined = "Sans ton accord, l'assistant ne peut rien envoyer à l'IA. Tu peux créer l'événement à la main."
 
     /// 403 du serveur « accord requis » (assistant des événements sans accord) : la feuille d'accord s'ouvre.
@@ -396,8 +396,10 @@ final class AIEventStore: ObservableObject {
         return shots.count
     }
 
+    #if BETA
     /// « Partager › Party › Créer l'événement » : l'app vient peut-être de s'ouvrir, la page (et la session) se charge
     /// encore ; on attend la session (15 s au plus) au lieu d'afficher « Connecte-toi », et le lien n'est jamais perdu.
+    /// BETA seulement : l'app App Store et la BETA TestFlight n'embarquent plus l'extension (décision du 16.12).
     func start(link: String) async {
         reset()
         for _ in 0..<30 {
@@ -411,6 +413,7 @@ final class AIEventStore: ObservableObject {
         }
         await send(link)
     }
+    #endif
 
     func detach(_ shot: AIEvent.Shot) {
         images.removeAll { $0.id == shot.id }
@@ -469,7 +472,7 @@ final class AIEventStore: ObservableObject {
     /// Avant la 1re demande : accord déjà donné (serveur, par compte), sinon la feuille d'accord.
     func ensureConsent(token: String) async -> Bool {
         if consentAccepted { return true }
-        if await api.aiConsentAccepted(web: web, token: token) {
+        if await api.aiConsentAccepted(token: token) {
             consentAccepted = true
             return true
         }
@@ -482,7 +485,7 @@ final class AIEventStore: ObservableObject {
         let accepted = await withCheckedContinuation { consentAnswer = $0 }
         guard accepted else { return false }
         do {
-            consentAccepted = try await api.acceptAIConsent(web: web, token: token)
+            consentAccepted = try await api.acceptAIConsent(token: token)
         } catch {
             self.error = error.localizedDescription
             return false

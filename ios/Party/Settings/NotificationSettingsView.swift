@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Réglages › Notifications : un interrupteur par type, rangés par catégorie (cet iPhone, Musique, Jeux, Ton avis,
-/// Événements). Chaque choix est enregistré tout de suite ; un échec remet l'interrupteur et l'explique.
+/// Réglages › Notifications : un interrupteur par type, rangés par catégorie (cet iPhone, Événements ; Musique, Jeux et
+/// Ton avis dans la BETA locale seulement). Chaque choix est enregistré tout de suite ; un échec remet l'interrupteur et l'explique.
 struct NotificationSettingsView: View {
     @ObservedObject var store: SettingsStore
 
@@ -14,8 +14,9 @@ struct NotificationSettingsView: View {
             #if BETA
             if !AppConfig.isStoreApp || store.hostMode { music }
             games
-            #endif
+            // « Ton avis » sorti de l'app le 16.12 (le serveur n'envoie plus ses notifications à l'app).
             feedback
+            #endif
             events
         }
         .listStyle(.insetGrouped)
@@ -61,7 +62,7 @@ struct NotificationSettingsView: View {
     private static let deviceHint = AppConfig.isStoreApp ? "Événements, discussions et jeux arrivent ici" : "Événements, discussions, musique et jeux arrivent ici"
     private static let signedOutFooter = AppConfig.isStoreApp ? "Connecte-toi (Événements) ou entre le code à 6 chiffres de la soirée (champ Code de l'onglet Jeux) pour recevoir les notifications." : "Connecte-toi (Événements) ou entre le code de la soirée (onglet Musique) pour recevoir les notifications."
     #else
-    private static let deviceHint = "Événements, discussions et réponses à tes avis arrivent ici"
+    private static let deviceHint = "Événements et discussions arrivent ici"
     private static let signedOutFooter = "Connecte-toi avec ton numéro (Réglages) pour recevoir les notifications de tes événements."
     #endif
 
@@ -97,17 +98,17 @@ struct NotificationSettingsView: View {
     }
     #endif
 
+    #if BETA
     private var feedback: some View {
         Section("💬 Ton avis") {
             guestToggle("feedback", "arrowshape.turn.up.left.fill", .green, "Réponse à mes avis",
                         "Ton idée ou ton bug est terminé, ou l'organisateur te répond")
-            #if BETA
             if store.hostMode {
                 hostToggle("feedback", "lightbulb.fill", .yellow, "Nouvel avis reçu", "Un invité envoie une idée ou signale un bug")
             }
-            #endif
         }
     }
+    #endif
 
     // MARK: Événements
 
@@ -256,12 +257,15 @@ struct NotificationSettingsView: View {
         }
         #endif
 
-        // Mes amis dans Party : chaque type a son interrupteur (aussi sur le web).
+        // Mes amis dans Party : chaque type a son interrupteur (aussi sur le web). « Un contact arrive » : BETA seulement,
+        // les contacts sont sortis de l'app le 16.12 (le lien d'invitation personnel, lui, reste).
         Section("Amis") {
             eventToggle("referral_joins", "envelope.open.fill", .purple, "Quelqu'un rejoint Party grâce à moi",
                         "Une personne s'inscrit avec ton lien d'invitation", p.referralJoins != false)
+            #if BETA
             eventToggle("contact_joins", "person.crop.circle.badge.checkmark", .green, "Un contact arrive sur Party",
                         "Quelqu'un de tes contacts vient de s'inscrire (calculé sur cet iPhone)", p.contactJoins != false)
+            #endif
         }
 
         // Compagnon (onglet Jeux) : un interrupteur par type (aussi sur le web). Au plus une notification par jour
@@ -423,12 +427,13 @@ struct NotificationSettingsView: View {
 
     // MARK: Éléments
 
+    #if BETA
+    /// Notifications de l'invité de la soirée (titre qui passe, réponse à ses avis) : BETA seulement depuis le 16.12.
     private func guestToggle(_ kind: String, _ symbol: String, _ tint: Color, _ title: String, _ hint: String) -> some View {
         toggle(kind, symbol, tint, title, hint, isOn: store.deviceSubscribed && store.guest?.prefs[kind] == true,
                enabled: store.guest != nil) { on in await store.setGuest(kind, on) }
     }
 
-    #if BETA
     private func hostToggle(_ kind: String, _ symbol: String, _ tint: Color, _ title: String, _ hint: String) -> some View {
         toggle("host." + kind, symbol, tint, title, hint + " · hôte",
                isOn: store.permission == "granted" && store.host?.prefs[kind] == true) { on in await store.setHost(kind, on) }

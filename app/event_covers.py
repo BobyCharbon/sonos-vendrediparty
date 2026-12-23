@@ -229,7 +229,7 @@ class EventCovers:
     def _ai_uid(self, token: str) -> tuple[str | None, str]:
         """La personne peut-elle utiliser l'IA maintenant ? (uid, raison sinon) — jamais bloquant pour les photos."""
         try:
-            return self.ai._check(token), ""
+            return self.ai._check(token, full=True), ""  # éditeur de couverture : site seulement, texte d'accord du site
         except ConsentRequired:
             return None, "consent"
         except AccountError:
@@ -338,7 +338,8 @@ class EventCovers:
     # ── Image officielle ────────────────────────────────────────────────────────────────────────────────────────
     def official(self, token: str, eid: str, store: bool = False) -> dict:
         e, uid = self._event(token, eid)
-        ai_uid = self.ai._check(token)  # recherche web par Claude : droit « IA », accord et plafonds (message clair sinon)
+        # Recherche web par Claude : droit « IA », accord du site (éditeur de couverture, site seulement) et plafonds.
+        ai_uid = self.ai._check(token, full=True)
         client = self.ai._client_or_error()  # « pas encore configuré » sans clé
         if store and drinky(e.get("title"), e.get("description")):
             return {"found": False, "message": "Pas d'image officielle proposée pour cet événement dans l'app."}

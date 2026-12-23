@@ -41,6 +41,22 @@ enum NativeBridge {
     private static let pronosScript = "null"
     private static let agendaScript = "null"
     #endif
+    /// Noms des contacts (avis f780431defe7) : promesse de { user_id: "Nom du contact" } pour « Nom · pseudo » dans le
+    /// module Événements ; noms lus sur cet iPhone, donnés seulement aux pages de Party. « Mes amis dans Party » et les
+    /// contacts sont sortis de l'app App Store et de la BETA TestFlight (16.12) : null, sans gestionnaire.
+    #if BETA
+    private static let contactsScript = """
+        {
+          names: function () { return window.webkit.messageHandlers.\(ContactNamesBridge.handler).postMessage("names"); },
+          // « Ajouter aux contacts » (fiche d'un membre) : fiche Contacts d'Apple préremplie ; promesse à sa fermeture.
+          add: function (person) {
+            return window.webkit.messageHandlers.\(ContactNamesBridge.handler).postMessage(Object.assign({ action: "add" }, person || {}));
+          }
+        }
+        """
+    #else
+    private static let contactsScript = "null"
+    #endif
     /// Souvenirs : aucun écran natif dans l'app App Store (contrôle Apple du 26.11) : null, sans gestionnaire.
     #if BETA || E2E_HOOKS
     private static let souvenirsScript = AppConfig.storeLocked ? "null" : SouvenirsBridge.script
@@ -142,15 +158,7 @@ enum NativeBridge {
         scan: {
           qr: function () { return window.webkit.messageHandlers.\(scanHandler).postMessage("qr"); }
         },
-        // Noms des contacts (avis f780431defe7) : promesse de { user_id: "Nom du contact" } pour « Nom · pseudo »
-        // dans le module Événements ; noms lus sur cet iPhone, donnés seulement aux pages de Party.
-        contacts: {
-          names: function () { return window.webkit.messageHandlers.\(ContactNamesBridge.handler).postMessage("names"); },
-          // « Ajouter aux contacts » (fiche d'un membre) : fiche Contacts d'Apple préremplie ; promesse à sa fermeture.
-          add: function (person) {
-            return window.webkit.messageHandlers.\(ContactNamesBridge.handler).postMessage(Object.assign({ action: "add" }, person || {}));
-          }
-        },
+        contacts: \(contactsScript),
         // Sondage de dates (avis 9ddbdea7fe8f) : toutes les dates dans le calendrier de l'iPhone, puis, la date fixée,
         // la bonne reste et les autres partent. Promesses : add → { added, total } ou { denied } ; status → { added } ;
         // settle → { changed } ; pending → [identifiants d'événements].
@@ -195,7 +203,9 @@ enum NativeBridge {
         #endif
         controller.addScriptMessageHandler(ScanHandler(model: model), contentWorld: .page, name: scanHandler)
         controller.addScriptMessageHandler(WalletHandler(), contentWorld: .page, name: NativeWallet.handler)
+        #if BETA
         controller.addScriptMessageHandler(ContactNamesBridge(), contentWorld: .page, name: ContactNamesBridge.handler)
+        #endif
         controller.addScriptMessageHandler(NativeCalendarBridge(), contentWorld: .page, name: NativeCalendarBridge.handler)
         #if BETA || E2E_HOOKS
         if !AppConfig.storeLocked {
@@ -382,6 +392,7 @@ private final class PushHandler: NSObject, WKScriptMessageHandlerWithReply {
     }
 }
 
+#if BETA
 /// `PartyNative.contacts.names()` → { identifiant de compte : nom du contact } (vide sans accès aux contacts).
 final class ContactNamesBridge: NSObject, WKScriptMessageHandlerWithReply {
     static let handler = "partyContacts"
@@ -399,6 +410,7 @@ final class ContactNamesBridge: NSObject, WKScriptMessageHandlerWithReply {
         return (true, nil)
     }
 }
+#endif
 
 extension WKSecurityOrigin {
     var url: URL {

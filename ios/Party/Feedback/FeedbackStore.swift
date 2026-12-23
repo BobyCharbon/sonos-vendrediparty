@@ -1,3 +1,7 @@
+// « Ton avis » : compilé dans la BETA seulement (PARTY_SWIFT_CONDITIONS=BETA) ; absent du binaire de l'App Store et de la
+// BETA TestFlight (décision de l'admin du 16.12, 2.5.19 : « Ton avis » sorti de l'app, le site le garde).
+#if BETA
+
 import Combine
 import Foundation
 
@@ -243,3 +247,5 @@ final class FeedbackStore: ObservableObject {
         }
     }
 }
+
+#endif

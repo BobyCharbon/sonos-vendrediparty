@@ -1,3 +1,7 @@
+// Compilé dans la BETA seulement : « Ton avis », « Mes amis dans Party » (contacts) et l'extension « Partager » sont
+// sortis de l'app App Store et de la BETA TestFlight (décision de l'admin du 16.12, 2.5.19).
+#if BETA
+
 import Contacts
 import Foundation
 import Testing
@@ -161,3 +165,5 @@ struct ContactJoinHookTests {
         #expect(seen == [[], ["u-tom"]])
     }
 }
+
+#endif

@@ -14,11 +14,14 @@ from app import main, store_app, store_static
 STORE_UA = "Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 PartyApp-iOS/1.0.0 PartyStore"
 WEB_UA = "Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1"
 NATIVE = {"X-Party-Native": "ios", "User-Agent": "Party/1 CFNetwork"}
-# Restent à l'app : annonce et maintenance (flux /api/events), fonctions, avis, événements, compte, notifications.
-KEPT = ("/", "/api/events", "/api/features", "/api/notice", "/api/feedback", "/api/account/link", "/api/notify",
-        "/api/push/subscribe", "/api/push/key", "/api/admin/notice", "/api/admin/feedback", "/api/admin/notify",
+# Restent à l'app : annonce et maintenance (flux /api/events), fonctions, événements, compte, notifications. « Ton avis »
+# (/api/feedback, /api/admin/feedback) est sorti de l'app le 16.12 : tests/test_store_sans_partage_amis_avis.py.
+KEPT = ("/", "/api/events", "/api/features", "/api/notice", "/api/account/link", "/api/notify",
+        "/api/push/subscribe", "/api/push/key", "/api/admin/notice", "/api/admin/notify",
         "/api/admin/push/subscribe", "/api/admin/login", "/api/account/admin", "/events", "/support")
-# Routes de l'invité de la soirée Musique (session du code) gardées : notifications des réponses aux avis.
+# Routes de l'invité de la soirée Musique (session du code) gardées : préférences de notification et abonnement de
+# l'appareil. Leur raison d'être dans l'app (réponses aux avis) a disparu le 16.12 (« Ton avis » sorti) ; à refermer
+# avec la décision de l'admin (tests/test_store_sans_partage_amis_avis.py).
 GUEST_KEPT = {"/api/notify", "/api/push/subscribe"}
 
 
@@ -92,7 +95,8 @@ def test_the_app_page_has_no_games_nor_music_tab_screen_script_or_word():
         assert f"/{name}.js" not in page, name
     # Ouverture : toujours Événements ; un onglet coupé (lien, notification, QR, ancien état gardé) mène à Événements.
     assert '<h1 id="appTitle" class="app-title">Événements</h1>' in page
-    assert 'if (["music", "games", "stats", "host"].includes(tab)) tab = "events";' in page
+    # (« Ton avis » aussi depuis le 16.12 : tests/test_store_sans_partage_amis_avis.py)
+    assert 'if (["music", "games", "stats", "host", "feedback"].includes(tab)) tab = "events";' in page
     assert 'function startTab() {\n  return "events";\n}' in page
     # Les builds en circulation appellent encore ces ponts : définis, muets.
     assert "window.joinMusicByCode = () => {};" in page and "window.PartyMusic = { check() {}, leave() {} };" in page
@@ -126,7 +130,7 @@ def test_the_web_still_gets_the_game_and_music_files():
 def test_the_native_tab_bar_never_describes_games_nor_music_to_the_app():
     store = TestClient(main.app, headers={"User-Agent": STORE_UA})
     js = store.get("/static-store/native-tabs.js").text
-    assert 'const NATIVE_SCREENS = ["feedback", "chats", "account"];' in js and '"music", "feedback"' not in js
+    assert 'const NATIVE_SCREENS = ["chats", "account"];' in js and '"music", "feedback"' not in js
     assert "!OUT_OF_APP.includes(button.dataset.tab)" in js
     web = TestClient(main.app, headers={"User-Agent": WEB_UA}).get("/static/native-tabs.js").text
     assert 'const NATIVE_SCREENS = ["music", "feedback", "chats", "account"];' in web
@@ -166,12 +170,12 @@ def test_music_and_game_notifications_never_go_to_the_app_and_the_web_keeps_them
     main.notify_admin({"title": "🚩 Signalement · Quiz", "tag": "report-1234"}, kind="feedback")  # log_game_report
     assert pushes.sent == [([WEB["endpoint"]], "🎶 Ton titre passe !"), ([WEB["endpoint"]], "💬 Léa"),
                            ([WEB["endpoint"]], "🎮 Quiz"), ([WEB["endpoint"]], "🚩 Signalement · Quiz")]
-    # Ce qui n'est ni Jeux ni Musique part toujours vers l'app (réponse à un avis, nouvel avis pour l'hôte).
+    # « Ton avis » est sorti de l'app aussi (16.12) : réponse à un avis, nouvel avis pour l'hôte, sur le web seulement
+    # (tests/test_store_sans_partage_amis_avis.py).
     pushes.sent.clear()
     main.notify_guest("g1", {"title": "✅ Ton avis"}, kind="feedback")
     main.notify_admin({"title": "💡 Idée de Léa"}, kind="feedback")
-    assert pushes.sent == [([APP["endpoint"], WEB["endpoint"]], "✅ Ton avis"),
-                           ([APP["endpoint"], WEB["endpoint"]], "💡 Idée de Léa")]
+    assert pushes.sent == [([WEB["endpoint"]], "✅ Ton avis"), ([WEB["endpoint"]], "💡 Idée de Léa")]
 
 
 def test_no_live_activity_is_pushed_to_the_app(pushes, monkeypatch):
@@ -207,9 +211,9 @@ def test_the_feedback_ai_of_the_app_never_proposes_games_music_nor_the_party_scr
     assert (app_draft["area"], app_draft["game"]) == ("general", "")
     assert (web_draft["area"], web_draft["game"]) == ("music", "quiz")
     assert aif.schema(games, store=True)["properties"]["game"]["enum"] == [""]
+    # « Ton avis » sorti de l'app (16.12) : son script n'est plus servi à l'app ; le site le garde, avec ses zones.
     store = TestClient(main.app, headers={"User-Agent": STORE_UA})
-    js = store.get("/static-store/feedback-ai.js").text
-    assert "🎵 Musique" not in js and "🎲 Jeux" not in js and "📺 Apple TV" not in js
+    assert store.get("/static-store/feedback-ai.js").status_code == 404
     assert "🎵 Musique" in TestClient(main.app, headers={"User-Agent": WEB_UA}).get("/static/feedback-ai.js").text
 
 

@@ -57,20 +57,27 @@ struct AppStoreReadinessTests {
         #expect(!AIEvent.needsConsent(PartyAPIError.offline))
     }
 
-    @Test("Feuille d'accord : même composant que « Ton avis », dit ce qui part chez Anthropic")
+    @Test("Feuille d'accord : un seul composant, dit ce qui part chez Anthropic ; texte de l'app sans avis ni GitHub")
     func consentCopy() {
-        #expect(AIConsentSheet.Copy.feedback.text == FeedbackAI.consentText)
         #expect(AIConsentSheet.Copy.event.text.contains("Anthropic (Claude)"))
         #expect(AIConsentSheet.Copy.event.text.contains("captures d'écran"))
-        #expect(AIConsentSheet.Copy.event.acceptID != AIConsentSheet.Copy.feedback.acceptID)
-        // Accord version 3 (25.11) : un seul texte (avis, voix, captures, photos, liens, tickets, GitHub), le même que le web.
-        #expect(FeedbackAI.consentVersion == 4)
-        for copy in [AIConsentSheet.Copy.feedback, .event, .receipt] {
-            #expect(copy.title == "✨ Utiliser l'IA de Party ?" && copy.text == FeedbackAI.consentText)
+        #expect(AIConsentSheet.Copy.event.acceptID != AIConsentSheet.Copy.receipt.acceptID)
+        // Accord version 5 (16.12) : texte de l'app (« Créer avec l'IA », tickets du Pot commun) ; la BETA locale garde le
+        // texte du site (avis, GitHub, « Modifier avec l'IA »), le serveur distingue les deux (portée « app »).
+        #expect(AIConsent.version == 5)
+        for copy in [AIConsentSheet.Copy.event, .receipt, .settings] {
+            #expect(copy.title == "✨ Utiliser l'IA de Party ?" && copy.text == AIConsent.text && copy.footnote == AIConsent.footnote)
         }
-        for part in ["transcription de ta voix", "tes photos", "liens", "ticket du pot commun", "publié sur GitHub"] {
-            #expect(FeedbackAI.consentText.contains(part))
+        #if BETA
+        #expect(AIConsentSheet.Copy.feedback.text == AIConsent.text && AIConsent.text.contains("publié sur GitHub"))
+        #else
+        for part in ["Créer avec l'IA", "tes photos", "liens", "ticket du Pot commun"] {
+            #expect(AIConsent.text.contains(part))
         }
+        for gone in ["avis", "GitHub", "modifier", "Modifier"] {
+            #expect(!AIConsent.text.contains(gone) && !AIConsent.footnote.contains(gone) && !AIConsent.scope.contains(gone))
+        }
+        #endif
     }
 
     @Test("CGU : même texte que le web, sans Zicou ; contact support@vendrediparty.ch par défaut")
@@ -146,8 +153,8 @@ struct AppStoreReadinessTests {
         #expect(!declined.accepted && declined.label.hasPrefix("Pas d'accord"))
         let old: AIConsentState = try decode(#"{"consent": "accepted"}"#)
         #expect(old.label == "Accord donné.")
-        #expect(AIConsentSheet.Copy.settings.text == FeedbackAI.consentText)
-        #expect(FeedbackAI.consentFootnote.contains("Réglages › Confidentialité"))
+        #expect(AIConsentSheet.Copy.settings.text == AIConsent.text)
+        #expect(AIConsent.footnote.contains("Réglages › Confidentialité"))
     }
 
     @Test("CGU : aucune tolérance, signalements traités sous 24 heures")
@@ -195,8 +202,9 @@ struct AppStoreReadinessTests {
         #if BETA
         #expect(QuickAction.allCases == [.zicou, .gift, .addTrack])
         #else
-        // 16.12 : plus aucune action rapide hors BETA (QuickActions.swift non compilé), Musique et Zicou absents.
-        #expect(WebModel.cutTabs(locked: false) == ["pet"] && WebModel.cutTabs(locked: true) == ["music", "games", "pet"])
+        // 16.12 : plus aucune action rapide hors BETA (QuickActions.swift non compilé), Musique, Zicou et « Ton avis » absents.
+        #expect(WebModel.cutTabs(locked: false) == ["pet", "feedback"]
+                && WebModel.cutTabs(locked: true) == ["music", "games", "pet", "feedback"])
         #endif
     }
 

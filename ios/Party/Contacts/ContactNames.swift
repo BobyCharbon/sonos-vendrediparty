@@ -1,3 +1,9 @@
+// « Mes amis dans Party » et noms des contacts : compilé dans la BETA seulement (PARTY_SWIFT_CONDITIONS=BETA) ; absent
+// du binaire de l'App Store et de la BETA TestFlight (décision de l'admin du 16.12, 2.5.19 : ni Contacts ni
+// ContactsUI, aucune phrase d'autorisation des contacts). Le site garde la fonction. Sans BETA : MemberNames, plus bas
+// (#else), même interface, toujours le surnom.
+#if BETA
+
 import Contacts
 import CryptoKit
 import Foundation
@@ -218,7 +224,12 @@ final class ContactNames: ObservableObject {
 
 /// Le vrai répertoire de l'iPhone (CNContactStore).
 struct DeviceContacts: ContactsSource {
+    /// Phrase d'autorisation retirée d'Info.plist le 16.12 (contacts sortis de l'app) : sans elle, iOS fermerait l'app à
+    /// la demande d'accès ; la BETA locale fait alors comme un accès refusé, jusqu'au retour de la phrase.
+    static var hasUsageText: Bool { Bundle.main.object(forInfoDictionaryKey: "NSContactsUsageDescription") != nil }
+
     func access() -> ContactsAccess {
+        guard Self.hasUsageText else { return .restricted }
         let status = CNContactStore.authorizationStatus(for: .contacts)
         if #available(iOS 18, *), status == .limited { return .limited }
         switch status {
@@ -230,7 +241,8 @@ struct DeviceContacts: ContactsSource {
     }
 
     func requestAccess() async -> Bool {
-        (try? await CNContactStore().requestAccess(for: .contacts)) ?? false
+        guard Self.hasUsageText else { return false }
+        return (try? await CNContactStore().requestAccess(for: .contacts)) ?? false
     }
 
     func entries() async throws -> [ContactEntry] {
@@ -281,3 +293,24 @@ struct PartyContactsMatcher: ContactsMatching, @unchecked Sendable {
         return reply.matches
     }
 }
+
+#else
+
+import Combine
+
+/// « Mes amis dans Party » et les noms des contacts sont sortis de l'app App Store et de la BETA TestFlight (décision de
+/// l'admin du 16.12, 2.5.19) : ce binaire ne lit jamais le répertoire (ni Contacts ni ContactsUI). Chaque membre
+/// s'affiche sous son surnom ; même interface que la reconnaissance des contacts de la BETA locale, plus haut.
+typealias ContactNames = MemberNames
+
+@MainActor
+final class MemberNames: ObservableObject {
+    static let shared = MemberNames()
+    let names: [String: String] = [:]
+
+    func displayName(for userID: String?, fallback pseudo: String) -> String { pseudo }
+
+    func label(for userID: String?, pseudo: String) -> PersonLabel { PersonLabel(contact: nil, pseudo: pseudo) }
+}
+
+#endif

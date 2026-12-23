@@ -1,3 +1,7 @@
+// « Ton avis » : compilé dans la BETA seulement (PARTY_SWIFT_CONDITIONS=BETA) ; absent du binaire de l'App Store et de la
+// BETA TestFlight (décision de l'admin du 16.12, 2.5.19 : « Ton avis » sorti de l'app, le site le garde).
+#if BETA
+
 import SwiftUI
 
 /// Onglet « Ton avis » natif : même contenu que la page web (index.html, section data-view="feedback").
@@ -400,4 +404,6 @@ private struct AdminNoticeHost: View {
 
     var body: some View { AdminNotice(notice: $store.notice) }
 }
+#endif
+
 #endif

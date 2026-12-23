@@ -54,13 +54,15 @@ def targets() -> dict[str, dict]:
 BETA_ONLY = re.compile(r"\A(?:\s*//[^\n]*\n)*\s*#if BETA\b")  # fichier entier sous #if BETA… : absent du binaire App Store
 
 
-def swift_of(target: dict, store: bool = False) -> str:
-    """store : sans les fichiers compilés seulement dans la BETA locale / les recettes (#if BETA || E2E_HOOKS en tête)."""
+def swift_of(target: dict, store: bool = False, flags: set[str] | None = None) -> str:
+    """store : sans les fichiers compilés seulement dans la BETA locale / les recettes (#if BETA || E2E_HOOKS en tête).
+    flags : le code tel que le compilateur le voit avec ces conditions (set() : le binaire distribué)."""
     files = []
     for src in target["sources"]:
         path = os.path.join("ios", src)
         files += [path] if path.endswith(".swift") else glob.glob(os.path.join(path, "**", "*.swift"), recursive=True)
-    return "\n".join(t for t in map(read, files) if not (store and BETA_ONLY.match(t)))
+    texts = [t for t in map(read, files) if not (store and BETA_ONLY.match(t))]
+    return "\n".join(texts if flags is None else (swift_compiled(t, flags) for t in texts))
 
 
 REQUIRED_REASON_APIS = {
@@ -141,7 +143,9 @@ def usage_texts(target: dict, variant: str = "STORE") -> dict[str, str]:
 @pytest.mark.parametrize("name", ["Party", "PartyTV"])
 def test_every_permission_asked_by_the_code_has_its_text_in_french(name):
     target = targets()[name]
-    code = swift_of(target)
+    # Le binaire distribué (sans BETA, 16.12) : la BETA locale garde des fonctions sorties de l'app (contacts) qui ne
+    # demandent jamais l'accès sans leur phrase (DeviceContacts.hasUsageText, test plus bas).
+    code = swift_of(target, flags=set())
     texts = usage_texts(target)
     if name == "Party":
         beta = usage_texts(target, "STORE_beta")
@@ -157,12 +161,26 @@ def test_every_permission_asked_by_the_code_has_its_text_in_french(name):
     assert "ATTrackingManager" not in code  # aucun suivi publicitaire, donc jamais la demande de suivi
 
 
-def test_feedback_sends_the_device_so_the_manifest_declares_diagnostics():
-    assert "systemVersion" in read("ios/Party/Feedback/FeedbackAI.swift")
+def test_feedback_left_the_app_so_the_manifest_no_longer_declares_diagnostics():
+    """« Ton avis » (qui joignait l'appareil à chaque avis) est sorti de l'app le 16.12 : FeedbackAI n'est compilé que
+    dans la BETA locale, et le manifeste ne déclare plus ni diagnostic ni support ; aucun contact non plus."""
+    feedback = read("ios/Party/Feedback/FeedbackAI.swift")
+    assert "systemVersion" in feedback and BETA_ONLY.match(feedback)
+    assert "systemVersion" not in swift_of(targets()["Party"], flags=set())
     with open(MANIFESTS["Party"], "rb") as f:
         types = {e["NSPrivacyCollectedDataType"] for e in plistlib.load(f)["NSPrivacyCollectedDataTypes"]}
-    assert "NSPrivacyCollectedDataTypeOtherDiagnosticData" in types
-    assert "Other Diagnostic Data" in read("ios/appstore/app-store-connect.md")
+    for gone in ("OtherDiagnosticData", "CustomerSupport", "Contacts"):
+        assert "NSPrivacyCollectedDataType" + gone not in types, gone
+
+
+def test_the_beta_contacts_code_never_asks_without_its_permission_text():
+    """La BETA locale garde « Mes amis dans Party » sans phrase NSContactsUsageDescription (retirée le 16.12) : iOS
+    fermerait l'app à la demande d'accès ; elle fait donc comme un accès refusé tant que la phrase n'est pas revenue."""
+    names = swift_compiled(read("ios/Party/Contacts/ContactNames.swift"), {"BETA"})
+    assert 'forInfoDictionaryKey: "NSContactsUsageDescription"' in names
+    assert "guard Self.hasUsageText else { return .restricted }" in names
+    assert "guard Self.hasUsageText else { return false }" in names
+    assert "NSContactsUsageDescription:" not in targets()["Party"]["text"]
 
 
 # ── 5.1.1(v) : suppression du compte ──

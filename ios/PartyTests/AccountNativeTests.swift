@@ -229,6 +229,7 @@ struct AccountNativeTests {
     }
     #endif
 
+    #if BETA  // « Ton avis » : BETA seulement (sorti de l'app le 16.12)
     @Test("Ton avis : 30 caractères au moins, le compteur dit combien il en manque")
     func feedbackMinimum() {
         #expect(FeedbackRules.minimumLength == 30)
@@ -237,6 +238,7 @@ struct AccountNativeTests {
         #expect(FeedbackRules.counter(30) == "30 / 1000")
         #expect(FeedbackRules.counter(3, minimum: FeedbackRules.adminMinimumLength) == "3 / 1000 · encore 2 caractères minimum")
     }
+    #endif
 
     @Test("Guest+ : au niveau de Guest ; « Ton avis » suit le droit « Écrire un avis » du compte")
     func guestPlus() throws {

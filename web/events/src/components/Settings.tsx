@@ -148,8 +148,9 @@ export function Settings({ topInset = false }: { topInset?: boolean }) {
           </>
         )}
         {/* « Ton avis » : Guest+ et au-dessus (droit « Écrire un avis »), et l’hôte (« Retours »). Sorti de la barre
-            d’onglets le 4.11 (onglet Zicou) : la pastille des avis à traiter / réponses reçues est sur cette ligne. */}
-        {can('feedback.write') || feedback?.allowed ? (
+            d’onglets le 4.11 (onglet Zicou) : la pastille des avis à traiter / réponses reçues est sur cette ligne. Sorti de
+            l’app App Store le 16.12 (le serveur refuse /api/feedback* à l’app) : jamais dans l’app. */}
+        {!storeApp && (can('feedback.write') || feedback?.allowed) ? (
           <>
             <LinkRow icon="💬" tint="#30D158" label={feedback?.label ?? 'Ton avis'}
               hint={feedback?.label === 'Retours' ? 'Les idées et bugs des invités ; ton avis aussi' : 'Une idée, un bug ? Écris à l’organisateur'}

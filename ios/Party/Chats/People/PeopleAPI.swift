@@ -467,16 +467,20 @@ final class PeopleStore {
     /// Contact du répertoire : l'empreinte de son numéro prouve qu'on se connaît, et la base propose alors une demande de
     /// message au lieu de « none » (member_mini_contact ; recette de nuit du 28.11 : bouton grisé pour un contact).
     func mini(_ user: String) async throws -> MemberMini {
+        // Contacts de l'iPhone : BETA seulement (l'app App Store ne lit jamais le répertoire, 16.12).
+        #if BETA
         // Serveur ou base d'avant (fonction pas encore là) : repli sur member_mini, jamais un mini-profil en erreur.
         if let hash = ContactNames.shared.contactHash(for: user),
            let m = try? await call("member_mini_contact", ["target": user, "contact_hash": hash], as: MemberMini.self) {
             return m
         }
+        #endif
         return try await call("member_mini", ["target": user])
     }
 
+    #if BETA
     /// « Tes contacts sur Party » : les membres reconnus sur cet iPhone (empreintes calculées ici, contacts_match), avec
-    /// leur lien d'après la base ; jamais de « none ». 20 au plus.
+    /// leur lien d'après la base ; jamais de « none ». 20 au plus. BETA seulement (16.12).
     func contactPeople() async -> [ChatPerson] {
         let contacts = ContactNames.shared
         let ids = contacts.names.sorted { $0.value.localizedCaseInsensitiveCompare($1.value) == .orderedAscending }.map(\.key).prefix(20)
@@ -494,12 +498,15 @@ final class PeopleStore {
             return p
         }
     }
+    #endif
 
     /// La conversation à deux (créée au besoin, statut décidé par la base). L'empreinte du numéro (contacts de
     /// l'iPhone) prouve qu'on se connaît.
     func resolveDirect(_ user: String) async -> DirectOpen.Outcome {
         var args: [String: Any] = ["target": user]
+        #if BETA
         if let hash = ContactNames.shared.contactHash(for: user) { args["contact_hash"] = hash }
+        #endif
         do {
             let r: DirectOpen = try await call("open_direct_chat", args)
             return r.outcome

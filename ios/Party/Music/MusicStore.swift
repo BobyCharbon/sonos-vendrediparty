@@ -14,10 +14,14 @@ protocol WebStorage: AnyObject {
     func guestIdentity() async -> GuestIdentity?
     func readLocal(_ key: String) async -> String?
     func writeLocal(_ key: String, _ value: String?)
-    /// Copie la session pour l'extension « Partager ».
+    #if BETA
+    /// Copie la session pour l'extension « Partager » (BETA seulement : l'app App Store n'embarque plus l'extension).
     func shareSession() async
-    /// La page recalcule la pastille de « Ton avis » (retours vus ou envoyés depuis l'écran natif).
+    #endif
+    #if BETA
+    /// La page recalcule la pastille de « Ton avis » (retours vus ou envoyés depuis l'écran natif ; BETA seulement).
     func refreshFeedbackBadge()
+    #endif
     /// Ouvre une adresse du site dans la page (QR code d'une partie de jeu…).
     func openInPage(_ url: URL)
     /// Jeton de session du compte (Supabase), renouvelé par la page s'il expire ; nil : pas connecté.

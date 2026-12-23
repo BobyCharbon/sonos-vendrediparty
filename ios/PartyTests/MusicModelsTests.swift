@@ -113,6 +113,7 @@ struct TabBarStateTests {
     }
 }
 
+#if BETA  // extension « Partager » et « Ton avis » : BETA seulement (sortis de l'app le 16.12)
 /// Extension « Partager › Party » : ce qui est recherché à partir du partage.
 struct SharedLinkTests {
     @Test("Le lien est extrait du texte partagé par Spotify, YouTube…", arguments: [
@@ -136,8 +137,6 @@ struct SharedLinkTests {
     }
 }
 
-
-#if BETA
 /// Mode de l'hôte pour la Musique : retenu d'une ouverture de l'app à l'autre.
 @MainActor
 struct HostModeTests {
@@ -152,7 +151,6 @@ struct HostModeTests {
         #expect(!WebModel(start: base).hostManages("music"))
     }
 }
-#endif
 
 /// « Ton avis » : réponses du serveur (app/feedback.py `mine`) et mots affichés.
 struct FeedbackTests {
@@ -177,6 +175,7 @@ struct FeedbackTests {
         #expect(FeedbackKind.allCases.map(\.rawValue) == ["idea", "bug", "other"])
     }
 }
+#endif
 
 #if BETA
 /// QR code de l'hôte (app/main.py : /qr.svg et QR d'une partie).

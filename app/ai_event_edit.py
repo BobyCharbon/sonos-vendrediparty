@@ -133,7 +133,7 @@ class EventEditor:
         return rows[0]
 
     def _check(self, token: str, e: dict) -> str:
-        uid = self.events.ai.allowed(token)
+        uid = self.events.ai.allowed(token, full=True)  # « Modifier avec l'IA » : décrit par le texte du site seulement
         perms = self.accounts._perms(token)
         mine = e.get("created_by") == uid or any(x["user_id"] == uid for x in e.get("event_organizers") or [])
         if not (mine or "events.manage_all" in perms):

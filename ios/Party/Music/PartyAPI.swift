@@ -240,7 +240,8 @@ final class PartyAPI {
         try await postDecoding("/api/account/subscriptions/set", body: ["token": token, "kind": kind, "id": id, "on": on])
     }
 
-    // MARK: Ton avis (pas besoin du code de la soirée)
+    // MARK: Ton avis (pas besoin du code de la soirée) : BETA seulement, sorti de l'app App Store le 16.12
+    #if BETA
 
     /// token : jeton du compte, dans l'en-tête (jamais dans l'adresse) : les avis du même numéro envoyés depuis l'autre
     /// site (test ↔ prod) ou l'autre app reviennent aussi.
@@ -274,6 +275,7 @@ final class PartyAPI {
     func markFeedbackSeen(guestID: String, token: String? = nil) async throws {
         try await post("/api/feedback/seen", body: ["guest_id": guestID, "token": token ?? ""])
     }
+    #endif
 
     // Pochettes et flux en direct de la soirée (Musique) : BETA seulement (décision du 16.12).
     #if BETA

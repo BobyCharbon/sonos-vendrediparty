@@ -1,33 +1,11 @@
+// « Mes amis dans Party » et noms des contacts : compilé dans la BETA seulement (PARTY_SWIFT_CONDITIONS=BETA) ; absent
+// du binaire de l'App Store et de la BETA TestFlight (décision de l'admin du 16.12, 2.5.19 : ni Contacts ni
+// ContactsUI, aucune phrase d'autorisation des contacts). Le site garde la fonction.
+#if BETA
+
 import Contacts
 import ContactsUI
 import SwiftUI
-
-/// « Nom du contact · pseudo » : le nom du répertoire (police de l'appelant), le pseudo Party en plus petit et gris.
-/// Sans contact : le pseudo seul, comme avant.
-struct PersonName: View {
-    let id: String?
-    let pseudo: String
-    var pseudoFont: Font = .footnote
-    @ObservedObject private var contacts = ContactNames.shared
-
-    init(id: String?, pseudo: String, pseudoFont: Font = .footnote) {
-        self.id = id
-        self.pseudo = pseudo
-        self.pseudoFont = pseudoFont
-    }
-
-    var body: some View {
-        let label = contacts.label(for: id, pseudo: pseudo)
-        HStack(alignment: .firstTextBaseline, spacing: 4) {
-            Text(label.primary).lineLimit(1)
-            if let nick = label.secondary {
-                Text("· \(nick)").font(pseudoFont).foregroundStyle(.secondary).lineLimit(1).layoutPriority(-1)
-            }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(label.text)
-    }
-}
 
 /// Écran d'explication, avant la fenêtre d'iOS : à quoi sert l'accès, ce qui part (des empreintes) et ce qui reste.
 /// Un seul bouton (5.1.1(iv)) : ouvert seulement au toucher de la personne ; elle ferme d'un geste vers le bas.
@@ -268,3 +246,5 @@ struct ContactCardSheet: UIViewControllerRepresentable {
         }
     }
 }
+
+#endif

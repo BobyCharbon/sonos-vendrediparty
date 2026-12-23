@@ -10,7 +10,7 @@ def read(path: str) -> str:
 
 
 def test_ai_consent_sheet_scrolls_and_can_grow():
-    sheet = read("ios/Party/Feedback/AIConsentSheet.swift")
+    sheet = read("ios/Party/Assistant/AIConsentSheet.swift")
     assert "ScrollView {" in sheet and ".presentationDetents([.medium, .large])" in sheet
 
 

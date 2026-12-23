@@ -2,8 +2,9 @@ import SwiftUI
 import UIKit
 
 /// « Nouveau message » (maquette 1-neon/2) : « À : » + puces des personnes choisies, recherche (prénom, nom, surnom ;
-/// jamais par numéro), « Croisés récemment », « Dans tes groupes », « Tes contacts sur Party » (autorisation Contacts
-/// demandée seulement au toucher de cette section ; accès limité accepté ; empreintes calculées sur l'iPhone).
+/// jamais par numéro), « Croisés récemment », « Dans tes groupes », et dans la BETA locale seulement « Tes contacts sur
+/// Party » (autorisation Contacts demandée au toucher de cette section ; empreintes calculées sur l'iPhone). L'app App
+/// Store (16.12) ne lit jamais le répertoire : suggestions de la base et recherche par nom seulement.
 /// Une personne → « Écrire à Léa » (demande de message si la base le dit) ; plusieurs → le groupe qui existe déjà avec
 /// exactement elles, sinon « Créer un groupe avec … ». `eventID` : « Envoyer à un ami » depuis la fiche d'une soirée,
 /// la carte de la soirée part dans la conversation.
@@ -21,8 +22,10 @@ struct NewMessageView: View {
     @State private var results: [ChatPerson]?
     @State private var searchError: String?
     @State private var selected: [ChatPerson] = []
+    #if BETA
     @State private var contactPeople: [ChatPerson]?
     @State private var loadingContacts = false
+    #endif
     @State private var event: ChatEventCard?
     @State private var busy = false
     @State private var problem: String?
@@ -45,7 +48,9 @@ struct NewMessageView: View {
                         searchResults
                     } else {
                         suggestionSections
+                        #if BETA
                         contactsSection
+                        #endif
                     }
                 }
                 .padding(.horizontal, PronoTheme.Space.screen)
@@ -197,6 +202,7 @@ struct NewMessageView: View {
         }
     }
 
+    #if BETA
     /// « Tes contacts sur Party » : rien n'est demandé à iOS avant le toucher.
     @ViewBuilder
     private var contactsSection: some View {
@@ -249,6 +255,7 @@ struct NewMessageView: View {
         .padding(.vertical, 8)
         .contentShape(Rectangle())
     }
+    #endif
 
     /// Bulle de « Croisés récemment » : visage, prénom, soirée.
     private func bubble(_ p: ChatPerson) -> some View {
@@ -369,7 +376,9 @@ struct NewMessageView: View {
         } catch {
             loadError = PeopleStore.message(error)
         }
+        #if BETA
         if contacts.access.canRead, contactPeople == nil { contactPeople = await people.contactPeople() }
+        #endif
     }
 
     private func search() async {
@@ -388,6 +397,7 @@ struct NewMessageView: View {
         ChatTiming.mark("search.results")
     }
 
+    #if BETA
     /// Le toucher de la section demande l'accès (fenêtre d'iOS), puis la comparaison sur l'iPhone.
     private func askContacts() async {
         guard let people else { return }
@@ -396,6 +406,7 @@ struct NewMessageView: View {
         await contacts.requestAccess()
         if contacts.access.canRead { contactPeople = await people.contactPeople() }
     }
+    #endif
 
     private func go() {
         guard let people, !busy else { return }

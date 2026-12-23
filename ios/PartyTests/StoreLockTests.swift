@@ -6,7 +6,7 @@ import Testing
 /// même si la page les décrit, et tout lien ou notification vers eux ouvre Événements (WebModel.cutTabs / storeTarget,
 /// TabBarState.removing / shows).
 struct StoreLockTests {
-    private let cut: Set<String> = ["music", "games", "pet"]
+    private let cut: Set<String> = ["music", "games", "pet", "feedback"]
 
     private func tab(_ id: String, _ active: Bool) -> [String: Any] {
         ["id": id, "label": id, "active": active, "soon": false]
@@ -17,6 +17,8 @@ struct StoreLockTests {
         "https://party.bobycharbon.ch/?pin=123456", "https://party.bobycharbon.ch/?tab=music",
         "https://party.bobycharbon.ch/?tab=pet", "https://party.bobycharbon.ch/?tab=games&pet=1",
         "https://party.bobycharbon.ch/?pet=1#chest",
+        // « Ton avis » (notification « Réponse à ton avis », ancien lien) : sorti de l'app le 16.12.
+        "https://party.bobycharbon.ch/?tab=feedback",
     ])
     func cutLinksOpenEvents(_ link: String) throws {
         let url = try #require(URL(string: link))
@@ -52,10 +54,12 @@ struct StoreLockTests {
 
     @Test("Hors BETA, Zicou est toujours coupé ; Jeux et Musique le sont dès que l'app se comporte en App Store")
     func cutTabsByBuild() {
+        // « Ton avis » (feedback) aussi depuis le 16.12 : jamais compilé sans BETA, coupé par le verrou en BETA.
         #if BETA
-        #expect(WebModel.cutTabs(locked: true) == ["music", "games"] && WebModel.cutTabs(locked: false).isEmpty)
+        #expect(WebModel.cutTabs(locked: true) == ["music", "games", "feedback"] && WebModel.cutTabs(locked: false).isEmpty)
         #else
-        #expect(WebModel.cutTabs(locked: true) == ["music", "games", "pet"] && WebModel.cutTabs(locked: false) == ["pet"])
+        #expect(WebModel.cutTabs(locked: true) == ["music", "games", "pet", "feedback"]
+                && WebModel.cutTabs(locked: false) == ["pet", "feedback"])
         #endif
     }
 }

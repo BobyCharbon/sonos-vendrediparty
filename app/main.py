@@ -288,11 +288,13 @@ def guest_prefs(guest_id: str) -> dict:
 # Version 1.0 (décision de l'admin du 16.12) : ni Jeux ni Musique dans l'app App Store et sa BETA. Leurs notifications
 # (« Ton titre passe », message d'un invité de la soirée, nouvelle partie, signalement dans un jeu) ne partent jamais vers
 # l'app : abonnements APNs (apns.TOPICS = nos deux apps, App Store et BETA). Le Web Push (site, Android) les garde.
-MUSIC_PUSH, GAME_PUSH = ("track", "messages"), ("games",)
+# « Ton avis » sorti de l'app aussi (16.12) : « Nouvel avis reçu » (hôte) et « Réponse à ton avis » (invité) jamais par APNs.
+MUSIC_PUSH, GAME_PUSH, FEEDBACK_PUSH = ("track", "messages"), ("games",), ("feedback",)
 
 
 def push_targets(subs, kind: str) -> list:
-    if (kind in MUSIC_PUSH and not store_app.MUSIC_IN_APP) or (kind in GAME_PUSH and not store_app.GAMES_IN_APP):
+    if ((kind in MUSIC_PUSH and not store_app.MUSIC_IN_APP) or (kind in GAME_PUSH and not store_app.GAMES_IN_APP)
+            or (kind in FEEDBACK_PUSH and not store_app.FEEDBACK_IN_APP)):
         return [sub for sub in subs if "apns" not in sub]
     return list(subs)
 
@@ -2811,9 +2813,10 @@ def account_tricount_receipt(body: TcReceipt):
 
 
 @app.post("/api/account/ai/status")
-def account_ai_status(body: MemberToken):
-    """Droit, configuration, accord (« accepted », « declined », « ») et plafonds de l'assistant IA."""
-    return account_call(lambda: assistant.status(body.token), 401)
+def account_ai_status(body: MemberToken, request: Request):
+    """Droit, configuration, accord (« accepted », « declined », « ») et plafonds de l'assistant IA. Vu du site, un
+    accord donné seulement dans l'app (texte plus court, ai_feedback.APP_SCOPE) est « à demander »."""
+    return account_call(lambda: assistant.status(body.token, full=not store_app.is_store(request)), 401)
 
 
 class AiConsent(MemberToken):
@@ -2821,10 +2824,11 @@ class AiConsent(MemberToken):
 
 
 @app.post("/api/account/ai/consent")
-def account_ai_consent(body: AiConsent):
+def account_ai_consent(body: AiConsent, request: Request):
     """Même accord « IA » que les avis (/api/feedback/ai/consent, clé acct:<uid>) : un seul pour toute l'IA de Party.
-    Refus ou retrait : plus aucun appel de l'assistant ni du scan de ticket (403 « Accord requis »)."""
-    return account_call(lambda: assistant.set_consent(body.token, body.accept), 401)
+    Refus ou retrait : plus aucun appel de l'assistant ni du scan de ticket (403 « Accord requis »). Donné dans l'app
+    App Store (seule route d'accord de l'app depuis le 16.12) : avec son texte, portée « app » (ai_feedback.APP_SCOPE)."""
+    return account_call(lambda: assistant.set_consent(body.token, body.accept, app=store_app.is_store(request)), 401)
 
 
 class AiPhoto(MemberToken):
@@ -4810,7 +4814,7 @@ def send_feedback(body: FeedbackIn, request: Request):
     # jamais chez Claude (may_send_to_claude).
     who = feedback_author_subject(body)
     context["ai_who"] = who
-    context["ai_ok"] = "1" if ai_consents.state(who) == ai_feedback.ACCEPTED else ""
+    context["ai_ok"] = "1" if ai_consents.state(who, full=True) == ai_feedback.ACCEPTED else ""
     owner = feedback_owner(body.token)
     feedback.add(body.guest_id, name, kind, text, context, owner)
     summary = structured["title"] if structured else text[:140]
@@ -5228,7 +5232,7 @@ def may_send_to_claude(item: dict) -> bool:
         return True
     ctx = item.get("context") or {}
     subject = ctx.get("ai_who") or "guest:" + str(item.get("guest_id", ""))
-    now = ai_consents.state(subject)
+    now = ai_consents.state(subject, full=True)  # avis chez Claude (GitHub) : décrit par le texte du site seulement
     if now:  # accord connu sur ce site : il fait foi (un retrait l'emporte)
         return now == ai_feedback.ACCEPTED
     return ctx.get("ai_ok") == "1"  # avis venu de l'autre site : l'accord donné en l'écrivant

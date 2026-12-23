@@ -1,9 +1,10 @@
-import Contacts
 import Foundation
+
+#if BETA
+import Contacts
 
 extension PartyAPI {
     private struct FriendsReply: Decodable { let friends: [PartyFriend] }
-    private struct PreviewReply: Decodable { let invite: AppInvitePreview? }
 
     /// Comptes reconnus dans mes contacts → surnom, photo, arrivée sur Party, groupes en commun (jamais de numéro).
     func contactFriends(token: String, ids: [String]) async throws -> [PartyFriend] {
@@ -14,64 +15,6 @@ extension PartyAPI {
 
     func myAppInvite(token: String, renew: Bool = false) async throws -> AppInviteLink {
         try await postDecoding("/api/account/invite", body: ["token": token, "renew": renew])
-    }
-
-    func appInvitePreview(_ invite: String) async throws -> AppInvitePreview? {
-        let reply: PreviewReply = try await postDecoding("/api/account/invite/preview", body: ["invite": invite])
-        return reply.invite
-    }
-
-    func claimAppInvite(token: String, invite: String) async throws -> AppInviteClaim {
-        try await postDecoding("/api/account/invite/claim", body: ["token": token, "invite": invite])
-    }
-
-    private struct InvitedByReply: Decodable { let invitedBy: [InvitedBy]?; enum CodingKeys: String, CodingKey { case invitedBy = "invited_by" } }
-
-    /// nil : pas le droit « Voir qui a invité qui ».
-    func invitedBy(token: String, id: String) async throws -> [InvitedBy]? {
-        let reply: InvitedByReply = try await postDecoding("/api/account/card/invited-by", body: ["token": token, "id": id])
-        return reply.invitedBy
-    }
-}
-
-struct AppInvitePreview: Decodable, Equatable, Sendable { let inviter: String }
-
-/// Le nom de l'inviteur n'est jamais renvoyé à l'invité : « qui a invité qui » est réservé aux admins.
-struct AppInviteClaim: Decodable, Equatable, Sendable { let new: Bool }
-
-/// Une arrivée par lien, pour la fiche d'un membre (admins) : qui, par quel lien, quand.
-struct InvitedBy: Decodable, Equatable, Identifiable, Sendable {
-    let inviter: String
-    let via: String
-    let targetName: String?
-    let at: Date?
-
-    var id: String { "\(via)-\(at?.timeIntervalSince1970 ?? 0)-\(targetName ?? "")" }
-
-    enum CodingKeys: String, CodingKey { case inviter, via, at, targetName = "target_name" }
-
-    init(inviter: String, via: String, targetName: String?, at: Date?) {
-        self.inviter = inviter
-        self.via = via
-        self.targetName = targetName
-        self.at = at
-    }
-
-    init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        inviter = try c.decodeIfPresent(String.self, forKey: .inviter) ?? ""
-        via = try c.decode(String.self, forKey: .via)
-        targetName = try c.decodeIfPresent(String.self, forKey: .targetName)
-        at = (try c.decodeIfPresent(String.self, forKey: .at)).flatMap(PartyDates.parse)
-    }
-
-    /// « via le groupe Les amis », « via l'événement Halloween », « avec son lien Party ».
-    var how: String {
-        switch via {
-        case "group": return "via le groupe \(targetName ?? "(supprimé)")"
-        case "event": return "via l'événement \(targetName ?? "(supprimé)")"
-        default: return "avec son lien Party"
-        }
     }
 }
 
@@ -98,9 +41,13 @@ struct DeviceDirectory: DirectorySource {
     }
 }
 
-/// Réglages › Mes amis dans Party : amis reconnus, contacts à inviter, mon lien personnel, invitation reçue par lien.
+#endif
+
+/// Réglages › Mes amis dans Party : amis reconnus, contacts à inviter, mon lien personnel (BETA seulement depuis le 16.12),
+/// invitation reçue par lien (/events/join/<lien> ouvert dans l'app : gardée partout, elle ne lit pas le répertoire).
 @MainActor
 final class FriendsStore: ObservableObject {
+    #if BETA
     @Published private(set) var friends: [PartyFriend] = []
     @Published private(set) var loaded = false
     @Published private(set) var loading = false
@@ -112,16 +59,22 @@ final class FriendsStore: ObservableObject {
     @Published private(set) var invited: [String: Date]
     @Published private(set) var myGroups: [GroupList.Group] = []
     @Published var notice: String?
+    #endif
     /// Lien /events/join/<lien> ouvert dans l'app : la feuille « X t'invite sur Party » s'affiche.
     @Published var pendingInvite: String?
 
     private let api: PartyAPI
     private weak var web: WebStorage?
+    #if BETA
     private let directory: DirectorySource
+    #endif
     private let defaults: UserDefaults
+    #if BETA
     private static let invitedKey = "party.friends.invited"
+    #endif
     private static let pendingKey = "party.friends.pendingInvite"
 
+    #if BETA
     init(api: PartyAPI, web: WebStorage?, directory: DirectorySource = DeviceDirectory(), defaults: UserDefaults = .standard) {
         self.api = api
         self.web = web
@@ -131,7 +84,16 @@ final class FriendsStore: ObservableObject {
         invited = stored.mapValues { Date(timeIntervalSince1970: $0) }
         pendingInvite = defaults.string(forKey: Self.pendingKey)
     }
+    #else
+    init(api: PartyAPI, web: WebStorage?, defaults: UserDefaults = .standard) {
+        self.api = api
+        self.web = web
+        self.defaults = defaults
+        pendingInvite = defaults.string(forKey: Self.pendingKey)
+    }
+    #endif
 
+    #if BETA
     // MARK: Chargement
 
     /// Contacts relus (empreintes), puis les amis reconnus, la liste à inviter et mon lien.
@@ -204,6 +166,8 @@ final class FriendsStore: ObservableObject {
         let numbers = contact.phoneNumbers.map { LabeledNumber(value: $0.value.stringValue, label: $0.label) }
         return (numbers.first { n in PhoneNumbers.e164(n.value).map { FriendsLogic.isMobile(n, e164: $0) } ?? false } ?? numbers.first)?.value
     }
+
+    #endif
 
     // MARK: Invitation reçue par lien (/events/join/<lien>)
 

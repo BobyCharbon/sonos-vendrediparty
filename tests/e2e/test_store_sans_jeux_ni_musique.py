@@ -65,7 +65,7 @@ def test_every_entry_of_the_app_opens_events_without_error_nor_closed_route(brow
     assert page.locator('[data-tab="music"], [data-tab="games"], [data-view="music"], [data-view="games"]').count() == 0
     assert page.evaluate("typeof refreshGame === 'undefined' && typeof MusicAdmin === 'undefined' && typeof join === 'undefined'")
     # Onglet natif touché (build précédent), page demandée par le module, ponts de la Musique : Événements, sans bruit.
-    for tab in ("music", "games", "stats", "host"):
+    for tab in ("music", "games", "stats", "host", "feedback"):  # « Ton avis » sorti de l'app aussi (16.12)
         page.evaluate(f"PartyTabs.select('{tab}')")
         assert page.evaluate("document.body.dataset.tab") == "events", tab
         page.evaluate(f"window.postMessage({{ type: 'party-events:open-tab', tab: '{tab}' }}, location.origin)")
@@ -79,7 +79,9 @@ def test_every_entry_of_the_app_opens_events_without_error_nor_closed_route(brow
     ctx.close()
 
 
-def test_the_host_keeps_announcements_and_feedback_in_the_app_without_music_tools(browser, server):
+def test_the_host_keeps_announcements_in_the_app_without_music_tools_nor_feedback(browser, server):
+    """L'hôte garde « Annonce et maintenance » dans l'app ; la Musique et, depuis le 16.12, « Ton avis » / « Retours »
+    (boîte de réception) se gèrent sur le site : ni écran, ni ligne, ni appel à /api/feedback ou /api/admin/feedback."""
     ctx, page, errors, calls = open_app(browser, server, "/")
     # Hôte : compte admin et session admin ouverte (sans nouvelle demande au serveur de test).
     page.evaluate("() => { account = { name: 'Hôte', admin: true }; adminSession = true; adminFailedAt = Date.now(); fbSyncRole(); }")
@@ -88,9 +90,10 @@ def test_the_host_keeps_announcements_and_feedback_in_the_app_without_music_tool
     assert {t["id"] for t in state["tabs"]} <= APP_TABS
     page.evaluate("showTab('notice')")
     assert page.evaluate("document.body.dataset.tab") == "notice" and page.locator("#noticeAdmin").is_visible()
-    for tab in ("host", "music", "games"):
+    for tab in ("host", "music", "games", "feedback"):
         page.evaluate(f"showTab('{tab}')")
         assert page.evaluate("document.body.dataset.tab") == "events", tab
+    assert described(page)["feedback"] is None and page.locator('[data-view="feedback"], #fbAiConsent').count() == 0
     assert errors == [] and calls == []
     ctx.close()
 

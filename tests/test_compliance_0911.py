@@ -55,14 +55,18 @@ def test_privacy_settings_show_the_ai_consent_on_the_web_and_the_iphone():
 
 
 def test_the_web_consent_text_is_the_sheet_text():
-    swift = read("ios/Party/Feedback/FeedbackAI.swift")
-    sheet = re.search(r'static let consentText = "(.*?)"\n', swift).group(1)
-    web = re.search(r"AI_CONSENT_TEXT = '(.*?)';", read("web/events/src/lib/aiConsent.ts")).group(1)
-    assert web.replace("’", "'").startswith(sheet)
+    """Même texte d'accord dans la feuille native et dans le module, pour l'app (16.12 : texte de l'app) comme pour la
+    BETA locale / le site (texte du site, avec les avis et GitHub)."""
+    swift = read("ios/Party/Assistant/AIConsentSheet.swift")
+    beta, store = re.findall(r'static let text = "(.*?)"\n', swift)
+    ts = read("web/events/src/lib/aiConsent.ts")
+    site = re.search(r"const SITE_TEXT = '(.*?)';", ts).group(1)
+    app = re.search(r"const APP_TEXT = '(.*?)';", ts).group(1)
+    assert site.replace("’", "'").startswith(beta) and app.replace("’", "'").startswith(store)
 
 
 def test_withdrawing_points_to_confidentialite_everywhere():
-    for path in ("web/events/src/app/privacy.tsx", "ios/Party/Feedback/FeedbackAI.swift", "app/static/index.html",
+    for path in ("web/events/src/app/privacy.tsx", "ios/Party/Assistant/AIConsentSheet.swift", "app/static/index.html",
                  "ios/Party/Settings/Account/SignInView.swift"):
         text = read(path)
         assert "Réglages › Ton avis ;" not in text and "dans Réglages › Ton avis." not in text, path
@@ -107,9 +111,10 @@ def test_privacy_manifest_matches_the_app_store_app():
     assert "NSPrivacyCollectedDataTypeDeviceID" in types
     # 1.0 « strict minimum » (16.12) : ni jeux ni stats de jeux dans l'app, donc plus de Gameplay Content déclaré.
     assert "NSPrivacyCollectedDataTypeGameplayContent" not in types
-    # 16.11 : bar (commandes liées au compte, Purchase History), Discussions (messages vocaux, Audio Data), « Ton avis ».
-    assert {"NSPrivacyCollectedDataTypePurchaseHistory", "NSPrivacyCollectedDataTypeAudioData",
-            "NSPrivacyCollectedDataTypeCustomerSupport"} <= types
+    # 16.11 : bar (commandes liées au compte, Purchase History), Discussions (messages vocaux, Audio Data). « Ton avis »
+    # (Customer Support) est sorti de l'app le 16.12.
+    assert {"NSPrivacyCollectedDataTypePurchaseHistory", "NSPrivacyCollectedDataTypeAudioData"} <= types
+    assert "NSPrivacyCollectedDataTypeCustomerSupport" not in types
     assert {"NSPrivacyCollectedDataTypeOtherFinancialInfo", "NSPrivacyCollectedDataTypePhoneNumber",
             "NSPrivacyCollectedDataTypeOtherUserContent"} <= types
     assert all(e["NSPrivacyCollectedDataTypeLinked"] and not e["NSPrivacyCollectedDataTypeTracking"] for e in entries)

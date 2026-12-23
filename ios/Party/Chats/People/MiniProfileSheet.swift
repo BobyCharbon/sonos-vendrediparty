@@ -165,7 +165,9 @@ struct MiniProfileSheet: View {
     private func subtitle(_ m: MemberMini) -> String? {
         var parts: [String] = []
         if let nick = m.nickname, !nick.isEmpty, nick != title(m) { parts.append(nick) }
+        #if BETA
         if contacts.names[m.id] != nil { parts.append("dans tes contacts") }
+        #endif
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 

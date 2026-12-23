@@ -97,7 +97,7 @@ final class TricountStore: ObservableObject {
 
     func ensureAIConsent(token: String) async -> Bool {
         if aiConsentAccepted { return true }
-        if await api.aiConsentAccepted(web: web, token: token) {
+        if await api.aiConsentAccepted(token: token) {
             aiConsentAccepted = true
             return true
         }
@@ -109,7 +109,7 @@ final class TricountStore: ObservableObject {
         askingAIConsent = true
         guard await withCheckedContinuation({ consentAnswer = $0 }) else { return false }
         do {
-            aiConsentAccepted = try await api.acceptAIConsent(web: web, token: token)
+            aiConsentAccepted = try await api.acceptAIConsent(token: token)
         } catch {
             notice = error.localizedDescription
             return false

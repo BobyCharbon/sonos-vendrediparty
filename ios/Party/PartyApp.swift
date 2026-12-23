@@ -20,9 +20,14 @@ struct PartyApp: App {
                     if phase == .active { model.music?.start() } else if phase == .background { model.music?.stop() }
                     #endif
                     // « Partager › Party › Créer un événement » : l'assistant IA démarre avec le lien mis de côté.
+                    // BETA seulement : l'app App Store et la BETA TestFlight n'embarquent plus l'extension (16.12).
+                    #if BETA
                     if phase == .active, let link = SharedSession.takePendingEvent() { model.startAIEvent(link: link) }
-                    // Noms des contacts : accès changé dans Réglages, ou reconnaissance ancienne (12 h).
+                    #endif
+                    // Noms des contacts : accès changé dans Réglages, ou reconnaissance ancienne (12 h). BETA seulement.
+                    #if BETA
                     if phase == .active { ContactNames.shared.appBecameActive() }
+                    #endif
                     // Agenda : pastille des demandes relue ; plages « pris » renvoyées si cet iPhone partage ses dispos.
                     #if BETA || E2E_HOOKS
                     if phase == .active, model.settings?.agendaOn == true, let agenda = model.settings?.agenda { Task { await agenda.appBecameActive() } }
@@ -140,19 +145,15 @@ struct ContentView: View {
                             }
                         }
                         #endif
+                        // « Ton avis » et la boîte « Retours » de l'hôte : BETA seulement (sortis de l'app le 16.12).
+                        #if BETA
                         if model.nativeScreen == "feedback", let feedback = model.feedback {
                             // Page des Réglages depuis le 4.11 (l'onglet Zicou a pris sa place) : « ‹ Réglages ».
-                            #if BETA
                             FeedbackView(store: feedback, topInset: proxy.safeAreaInsets.top, admin: model.isHost ? model.feedbackAdmin : nil,
                                          back: model.tabs?.isSubScreen == true ? { Motion.animate(Motion.smooth) { model.selectTab("account") } } : nil)
                                 .sideSafeArea(proxy)
-                            #else
-                            // Boîte « Retours » native de l'hôte : BETA seulement (l'hôte a la Boîte de réception de la page).
-                            FeedbackView(store: feedback, topInset: proxy.safeAreaInsets.top,
-                                         back: model.tabs?.isSubScreen == true ? { Motion.animate(Motion.smooth) { model.selectTab("account") } } : nil)
-                                .sideSafeArea(proxy)
-                            #endif
                         }
+                        #endif
                         if model.nativeScreen == "chats", let chats = model.chats {
                             ChatsView(store: chats, topInset: proxy.safeAreaInsets.top)
                                 .sideSafeArea(proxy, ChatNeon.bg)
@@ -166,9 +167,8 @@ struct ContentView: View {
                             .zicouBubbleSetting(model.zicouBubble != nil)
                             .sideSafeArea(proxy)
                             #else
-                            // « Gérer la soirée » de l'hôte (Musique) : BETA seulement (décision du 16.12).
-                            SettingsView(store: settings, topInset: proxy.safeAreaInsets.top, isHost: model.isHost,
-                                         feedbackEntry: model.tabs?.feedback) { place in
+                            // « Gérer la soirée » de l'hôte (Musique) et « Ton avis » : BETA seulement (décision du 16.12).
+                            SettingsView(store: settings, topInset: proxy.safeAreaInsets.top, isHost: model.isHost) { place in
                                 Motion.animate(Motion.smooth) { model.show(place) }
                             }
                             .sideSafeArea(proxy)

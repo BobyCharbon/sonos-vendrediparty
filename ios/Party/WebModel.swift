@@ -88,11 +88,11 @@ final class WebModel: ObservableObject {
         self.start = start
     }
 
-    /// Onglets natifs (Musique, Ton avis), avec la même session que la page.
+    /// Onglets natifs (Musique, Ton avis : BETA seulement depuis le 16.12), avec la même session que la page.
     #if BETA
     private(set) var music: MusicStore?
-    #endif
     private(set) var feedback: FeedbackStore?
+    #endif
     private(set) var settings: SettingsStore?
     #if BETA
     private(set) var hostMusic: HostMusicStore?
@@ -113,7 +113,9 @@ final class WebModel: ObservableObject {
         didSet { UserDefaults.standard.set(hostNativeMusic, forKey: "hostNativeMusic") }
     }
     #endif
+    #if BETA
     private var cookieWatcher: CookieWatcher?
+    #endif
 
     /// Page du compte ouverte depuis les Réglages natifs (Mon profil, Confidentialité…) : la page s'affiche à la
     /// place de l'écran natif ; « Réglages » (ou l'onglet) y revient.
@@ -140,15 +142,18 @@ final class WebModel: ObservableObject {
         self.api = api
         refreshFeatures()
         // Session d'hôte (vp_admin) ou code saisi après le chargement de la page : l'extension « Partager »
-        // reçoit la session à jour à chaque changement de cookie.
+        // reçoit la session à jour à chaque changement de cookie. BETA seulement : l'app App Store et la BETA TestFlight
+        // n'embarquent plus l'extension (décision du 16.12), rien ne part dans un trousseau partagé.
+        #if BETA
         cookieWatcher = CookieWatcher(store: cookieStore) { [weak self] in
             Task { await self?.shareSession() }
         }
+        #endif
         #if BETA
         music = MusicStore(api: api, web: self)
         music?.start()  // suivi de la file dès le lancement (PartyApp le relance au retour au premier plan)
-        #endif
         feedback = FeedbackStore(api: api, web: self) { [weak self] in self?.lastContentTab }
+        #endif
         #if BETA
         hostMusic = HostMusicStore(api: api, web: self)
         feedbackAdmin = FeedbackAdminStore(api: api, web: self)
@@ -177,7 +182,10 @@ final class WebModel: ObservableObject {
         }
         #endif
         // Noms des contacts (« Nom · pseudo ») : reconnaissance au lancement, puis à chaque changement du répertoire.
+        // BETA seulement : l'app App Store ne lit jamais le répertoire (16.12).
+        #if BETA
         ContactNames.shared.configure(api: api, web: self)
+        #endif
         #if BETA
         settings = SettingsStore(api: api, web: self, isHost: { [weak self] in self?.isHost ?? false },
                                  trackChanged: { [weak self] on, subscribed in
@@ -190,7 +198,9 @@ final class WebModel: ObservableObject {
         pending = nil
     }
 
-    /// Crée un événement avec l'IA à partir d'un lien (partagé depuis Safari, Instagram…).
+    #if BETA
+    /// Crée un événement avec l'IA à partir d'un lien (partagé depuis Safari, Instagram… par l'extension « Partager »,
+    /// BETA seulement depuis le 16.12).
     func startAIEvent(link: String) {
         guard let store = settings?.aiEvent else {
             SharedSession.savePendingEvent(link)  // l'app n'est pas prête : on réessaiera à la prochaine ouverture
@@ -200,6 +210,7 @@ final class WebModel: ObservableObject {
         aiEventOpen = true
         Task { await store.start(link: link) }
     }
+    #endif
 
     /// Ouvre le lecteur QR natif pour un billet ; rend le texte lu, ou nil si l'on ferme (une demande à la fois).
     func scanTicket() async -> String? {
@@ -321,10 +332,11 @@ final class WebModel: ObservableObject {
     /// TestFlight (décision du 16.12, `storeLocked` ; les recettes E2E_HOOKS les gardent), Zicou partout où il n'est pas
     /// compilé (binaire sans BETA).
     nonisolated static func cutTabs(locked: Bool = AppConfig.storeLocked) -> Set<String> {
+        // « Ton avis » (feedback) : sorti de l'app le 16.12 (le serveur refuse /api/feedback* à l'app, même en BETA locale).
         #if BETA
-        return locked ? ["music", "games"] : []
+        return locked ? ["music", "games", "feedback"] : []
         #else
-        return locked ? ["music", "games", "pet"] : ["pet"]
+        return locked ? ["music", "games", "pet", "feedback"] : ["pet", "feedback"]
         #endif
     }
 
@@ -498,7 +510,9 @@ final class WebModel: ObservableObject {
     }
 
     func pageLoaded() {
+        #if BETA
         Task { await shareSession() }
+        #endif
         // Notifications du compte sur cet iPhone dès l'ouverture, sans passer par les Réglages (retour du 19.11).
         Task { [weak self] in try? await Task.sleep(nanoseconds: 3_000_000_000); await self?.settings?.syncAccountPushQuietly() }
         if let fold { webView?.evaluateJavaScript(fold.script) }  // page rechargée : elle reçoit l'état aussitôt
@@ -814,6 +828,7 @@ final class WebModel: ObservableObject {
 }
 
 extension WebModel: WebStorage {
+    #if BETA
     /// Copie la session (identité + cookies du site) dans le trousseau partagé avec l'extension « Partager ».
     func shareSession() async {
         guard let webView, var me = await guestIdentity() else { return }
@@ -826,6 +841,7 @@ extension WebModel: WebStorage {
             .filter { PartyAPI.cookie($0, appliesTo: start) }
         SharedSession.save(SessionSnapshot(base: start, guestID: me.id, name: me.name, cookies: cookies.map(StoredCookie.init)))
     }
+    #endif
 
     func guestIdentity() async -> GuestIdentity? {
         guard let id = await readLocal("vp_guest"), !id.isEmpty else { return nil }
@@ -883,9 +899,11 @@ extension WebModel: WebStorage {
         return (value as? String).flatMap { $0.isEmpty ? nil : $0 }
     }
 
+    #if BETA
     func refreshFeedbackBadge() {
         webView?.evaluateJavaScript("typeof loadFeedback === 'function' && loadFeedback(false)")
     }
+    #endif
 
     #if BETA
     func musicChanged() {
@@ -925,7 +943,9 @@ final class WebCookieJar: CookieJar {
     }
 }
 
-/// Prévient à chaque changement de cookie de la vue web (WKHTTPCookieStoreObserver), regroupé sur 0,5 s.
+#if BETA
+/// Prévient à chaque changement de cookie de la vue web (WKHTTPCookieStoreObserver), regroupé sur 0,5 s (session de
+/// l'extension « Partager », BETA seulement).
 @MainActor
 final class CookieWatcher: NSObject, WKHTTPCookieStoreObserver {
     private let store: WKHTTPCookieStore
@@ -953,4 +973,4 @@ final class CookieWatcher: NSObject, WKHTTPCookieStoreObserver {
         }
     }
 }
-
+#endif

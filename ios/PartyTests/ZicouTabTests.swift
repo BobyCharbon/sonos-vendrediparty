@@ -38,10 +38,12 @@ struct ZicouTabTests {
     func feedbackEntryIsDecoded() throws {
         let s = try #require(state(screen: "account", feedback: ["allowed": true, "label": "Retours", "badge": "3"]))
         #expect(s.feedback == TabBarState.FeedbackEntry(allowed: true, label: "Retours", badge: "3"))
+        #if BETA  // ligne « Ton avis » des Réglages : BETA seulement (sortie de l'app le 16.12)
         #expect(SettingsView.feedbackTitle(isHost: true, entry: s.feedback) == "Retours")
         #expect(SettingsView.feedbackTitle(isHost: false, entry: nil) == "Ton avis")
         #expect(SettingsView.showsFeedback(isHost: false, account: false, entry: s.feedback))
         #expect(!SettingsView.showsFeedback(isHost: false, account: false, entry: nil))
+        #endif
         let none = try #require(state(screen: "account", feedback: ["allowed": false, "label": "Ton avis", "badge": NSNull()]))
         #expect(none.feedback?.badge == nil)
         // Une description illisible ne casse pas la barre : la ligne garde ses règles d'avant.

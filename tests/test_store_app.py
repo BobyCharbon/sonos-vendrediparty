@@ -761,12 +761,15 @@ def test_round_five_group_pronos_page_is_guarded_privacy_and_consent_are_exact()
         text = (_root() / path).read_text(encoding="utf-8")
         assert "hébergé en Suisse" not in text and "hébergé en France" in text, path
         assert "où sont hébergés le serveur de Party" not in text, path
-    for path in ("app/static/index.html", "web/events/src/lib/aiConsent.ts", "ios/Party/Feedback/FeedbackAI.swift"):
+    # Texte du site (et de la BETA locale, AIConsent sous #if BETA) ; celui de l'app App Store n'a plus ni avis ni GitHub
+    # depuis le 16.12 (tests/test_store_sans_partage_amis_avis.py).
+    for path in ("app/static/index.html", "web/events/src/lib/aiConsent.ts", "ios/Party/Assistant/AIConsentSheet.swift"):
         assert "publié sur GitHub, où tout le monde peut le lire, puis lu par Claude, sans ton prénom ni ton numéro" in (_root() / path).read_text(encoding="utf-8"), path
     # Le texte a changé (GitHub public dit en clair) : un accord d'avant ne vaut plus (5.1.2(ii)).
     from app import ai_feedback
     assert ai_feedback.CONSENT_VERSION >= 4
-    assert "static let consentVersion = 4" in (_root() / "ios/Party/Feedback/FeedbackAI.swift").read_text(encoding="utf-8")
+    # 16.12 : version 5 (texte propre à l'app), la même dans l'app (AIConsent.version) et sur le serveur.
+    assert f"static let version = {ai_feedback.CONSENT_VERSION}" in (_root() / "ios/Party/Assistant/AIConsentSheet.swift").read_text(encoding="utf-8")
 
 
 def test_every_module_screen_names_its_back_button_in_french_and_safari_gets_support_not_a_dead_button():

@@ -39,9 +39,9 @@ def test_guest_sends_without_party_code_and_sees_own_messages(monkeypatch, tmp_p
     assert c.get("/api/feedback", params={"guest_id": "feedback-other-0001"}).json()["mine"] == []
 
 
-def test_native_app_request_is_accepted(monkeypatch, tmp_path):
-    # App iOS (ios/Party/Feedback, PartyAPI.sendFeedback) : prénom parfois vide, contexte « tab » seul,
-    # en-tête de l'app ; puis « vu » quand l'onglet natif s'affiche.
+def test_native_app_request_is_accepted(monkeypatch, tmp_path, store_feedback_open):
+    # App iOS (ios/Party/Feedback, PartyAPI.sendFeedback, BETA locale seulement depuis le 16.12 : porte rouverte ici) :
+    # prénom parfois vide, contexte « tab » seul, en-tête de l'app ; puis « vu » quand l'onglet natif s'affiche.
     monkeypatch.setattr(main, "feedback", FeedbackBox(tmp_path / "feedback.json"))
     c = TestClient(main.app, headers={"X-Party-Native": "ios"})
     r = c.post("/api/feedback", json={"guest_id": GUEST, "name": "", "kind": "bug", "text": "Le quiz se fige après la 3e question",

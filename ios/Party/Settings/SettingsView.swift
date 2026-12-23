@@ -9,9 +9,10 @@ struct SettingsView: View {
     #if BETA
     var hostMusic: HostMusicStore?
     #endif
-    /// « Ton avis » / « Retours » (page, native-tabs.js) : libellé et pastille des avis à traiter ou des réponses.
-    var feedbackEntry: TabBarState.FeedbackEntry?
     #if BETA
+    /// « Ton avis » / « Retours » (page, native-tabs.js) : libellé et pastille des avis à traiter ou des réponses. BETA
+    /// seulement : « Ton avis » est sorti de l'app App Store le 16.12 (l'hôte gère les avis sur le site).
+    var feedbackEntry: TabBarState.FeedbackEntry?
     /// Zicou présent sur ce site (la page a décrit sa bulle) : ligne « Bulle de Zicou » (BETA seulement).
     var zicouAvailable = false
     #endif
@@ -54,6 +55,8 @@ struct SettingsView: View {
                                             hint: "Les groupes dont tu fais partie ; crée les tiens")
                             }
                         }
+                        // « Mes amis dans Party » (contacts du téléphone) : BETA seulement, sorti de l'app le 16.12.
+                        #if BETA
                         NavigationLink {
                             FriendsView(store: store.friends, privacy: store.privacy)
                         } label: {
@@ -61,6 +64,7 @@ struct SettingsView: View {
                                         hint: "Tes contacts inscrits sur Party ; invite les autres")
                         }
                         .accessibilityIdentifier("settings-friends")
+                        #endif
                     }
                 }
                 if store.account != nil {
@@ -151,8 +155,9 @@ struct SettingsView: View {
                         }
                     }
                 }
+                // « Mes stats de jeu » et « Ton avis » : BETA seulement (sortis de l'app le 16.12) ; sans eux, pas de section vide.
+                #if BETA
                 Section {
-                    #if BETA
                     if store.account != nil {
                         NavigationLink {
                             GameStatsView(store: store.session) { open(.tab("games")) }
@@ -161,9 +166,9 @@ struct SettingsView: View {
                                         hint: Self.statsHint)
                         }
                     }
-                    #endif
                     // « Ton avis » : l'hôte (« Retours »), et les comptes Guest+ et au-dessus (droit « Écrire un avis »).
-                    // Sorti de la barre d'onglets le 4.11 (onglet Zicou) : sa pastille est reportée ici.
+                    // Sorti de la barre d'onglets le 4.11 (onglet Zicou) : sa pastille est reportée ici. BETA seulement
+                    // depuis le 16.12 (ni ligne ni écran dans l'app App Store, l'hôte compris : les avis se gèrent sur le site).
                     if Self.showsFeedback(isHost: isHost, account: store.account?.feedback == true, entry: feedbackEntry) {
                         page(.tab("feedback"), "bubble.left.and.bubble.right.fill", .green, Self.feedbackTitle(isHost: isHost, entry: feedbackEntry),
                              isHost ? "Les idées et bugs des invités ; ton avis aussi" : "Une idée, un bug ? Écris à l'équipe de Party",
@@ -171,6 +176,7 @@ struct SettingsView: View {
                         .accessibilityIdentifier("settings-feedback")
                     }
                 }
+                #endif
                 Section {
                     NavigationLink { PrivacyView(moderation: store.account != nil ? store.moderation : nil,
                                              chatPrefs: store.account != nil ? store.chatPrefs : nil) } label: {
@@ -203,7 +209,9 @@ struct SettingsView: View {
             .motion(Motion.smooth, value: store.account != nil)
             .motion(Motion.smooth, value: store.account?.admin)
             .motion(Motion.smooth, value: store.account?.groupAdmin)
+            #if BETA
             .motion(Motion.smooth, value: store.account?.feedback)
+            #endif
             .background(AppConfig.background)
             .navigationTitle("Réglages")
             // Lien d'invitation dans Party ouvert dans l'app (/events/join/<lien>) : « X t'invite sur Party ».
@@ -287,7 +295,7 @@ struct SettingsView: View {
     static let signInHint = "Avec ton numéro : événements, jeux à compte et tes stats sur tous tes appareils"
     static let signOutHint = "Cet iPhone oublie ton compte ; tu restes invité de la soirée"
     #else
-    static let notificationsHint = "Événements et avis ; catégories et tags suivis"
+    static let notificationsHint = "Événements et discussions ; catégories et tags suivis"
     static let signInHint = "Avec ton numéro : tes événements et tes groupes sur tous tes appareils"
     static let signOutHint = "Cet iPhone oublie ton compte"
     #endif
@@ -312,6 +320,7 @@ struct SettingsView: View {
     }
     #endif
 
+    #if BETA
     static func showsFeedback(isHost: Bool, account: Bool, entry: TabBarState.FeedbackEntry?) -> Bool {
         isHost || account || entry?.allowed == true
     }
@@ -319,6 +328,7 @@ struct SettingsView: View {
     static func feedbackTitle(isHost: Bool, entry: TabBarState.FeedbackEntry?) -> String {
         entry?.label ?? (isHost ? "Retours" : "Ton avis")
     }
+    #endif
 
     private func page(_ place: WebModel.PagePlace, _ symbol: String, _ tint: Color, _ title: String, _ hint: String,
                       badge: String? = nil) -> some View {

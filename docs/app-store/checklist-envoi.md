@@ -331,7 +331,7 @@ après la fusion de fix-143 » veut dire désormais : depuis main après la fusi
             un pot (Réglages › Pot commun › Nouveau pot commun, une dépense), puis **supprimer ce compte pour de vrai**
             (Réglages › Gérer mon compte › SUPPRIMER › Supprimer définitivement mon compte) : la suppression doit passer, sans message de connexion ;
       - [ ] code fixe d'« Apple-test 2 » vérifié en s'y connectant (B2 dit « same fixed code as the first demo account ») ;
-      - [ ] manifeste du build choisi : **17 types**, `NSPrivacyCollectedDataTypeSearchHistory` compris (§ 6) ; sinon
+      - [ ] manifeste du build choisi : **13 types** (16.12), `NSPrivacyCollectedDataTypeSearchHistory` compris (§ 6) ; sinon
             l'ajouter avant l'archive, ou retirer Search History d'App Store Connect et de `app-store-connect.md` § 5 ;
       - [ ] `20261127110000` (suppression-blocage) en prod : sinon retirer du guide (B4.5, B7) et du tutoriel (3.5) la phrase
             « noté présent / ajouté en co-organisateur » par une personne bloquée, et régénérer le PDF ;
@@ -364,7 +364,7 @@ après la fusion de fix-143 » veut dire désormais : depuis main après la fusi
             **20.12** : `2026-12-15-demo-redate-apply.sql` les remet à neuf (soirée à 28 jours, demande datée du jour) ;
             le jour de l'envoi, le rejouer avec `--force` si la soirée est à moins de 14 jours ;
       - [ ] dépôt GitHub passé en **PRIVÉ** (ou `GITHUB_REPO` sur un dépôt privé à part) ;
-      - [ ] App Privacy : les **17 types** du manifeste cochés (Search History compris), ni plus ni moins (§ 6 et `ios/appstore/app-store-connect.md` § 5) ;
+      - [ ] App Privacy : les **13 types** du manifeste cochés (Search History compris), ni plus ni moins (§ 6 et `ios/appstore/app-store-connect.md` § 5) ;
       - [ ] clé `storage_secret_key` ajoutée dans le coffre Supabase de prod (contrôle : une ligne dans
             `private.chat_files_gc_runs`) ;
       - [ ] captures 6,9" et Duo refaites : les **4 onglets** (Jeux, Événements, Discussions, Réglages), **rien de vrai**
@@ -533,10 +533,11 @@ Pour chaque type : **lié à l'identité : oui · suivi : non · finalité : App
       envoyé à Google Places)
 - [ ] Non collecté : e-mail, adresse, localisation, santé, navigation, données sensibles, crash / performance,
       publicité.
-- [ ] Manifeste `ios/Party/PrivacyInfo.xcprivacy` (27.11) : **17 types**, exactement ceux ci-dessus (Name,
-      Phone Number, Payment Info, Other Financial Info, Contacts, Photos or Videos, Audio Data, Emails or Text Messages,
-      Gameplay Content, Customer Support, Other User Content, Purchase History, User ID, Device ID, Product Interaction,
-      Other Diagnostic Data, **Search History**) : cocher les mêmes 17 dans App Store Connect, vérifier qu'ils sont dans le
+- [ ] Manifeste `ios/Party/PrivacyInfo.xcprivacy` (16.12, version 1.0) : **13 types**, exactement ceux-ci (Name,
+      Phone Number, Payment Info, Other Financial Info, Photos or Videos, Audio Data, Emails or Text Messages,
+      Other User Content, Purchase History, User ID, Device ID, Product Interaction, **Search History**) ; Gameplay
+      Content (Jeux), Contacts (« Mes amis dans Party »), Customer Support et Other Diagnostic Data (« Ton avis ») sont
+      sortis avec leurs fonctions : cocher les mêmes 13 dans App Store Connect, vérifier qu'ils sont dans le
       build choisi (`NSPrivacyCollectedDataTypeSearchHistory` : lot 6 iPhone, commit d7d4fddf, à fusionner avec ces textes).
 - [ ] Textes d'autorisation (project.yml, annoncés par le coordinateur) : Caméra (`PARTY_USAGE_CAMERA_STORE`) « Pour scanner un QR
       code (code de la soirée ou d'un jeu, billet) ou un ticket du Pot commun, et prendre une photo de profil,

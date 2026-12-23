@@ -27,7 +27,11 @@ MAX_TOKENS = 2000
 FEATURE = "feedback"  # nom de l'appel dans le journal ai_usage
 # 2 (04.11) : un seul accord pour toute l'IA de Party (avis, assistant des événements avec captures, photos et liens,
 # scan des tickets) ; l'accord donné pour les seuls avis est redemandé une fois.
-CONSENT_VERSION = 4  # 3 (25.11) : GitHub public dit en clair ; 4 (27.11) : « Modifier avec l’IA » cité ; à augmenter si ce qui est envoyé change : l'accord est redemandé
+CONSENT_VERSION = 5  # 3 (25.11) : GitHub public dit en clair ; 4 (27.11) : « Modifier avec l’IA » cité ; 5 (16.12) : texte propre à l'app App Store (ni avis, ni GitHub, ni « Modifier avec l’IA », sortis de l'app) ; à augmenter si ce qui est envoyé change : l'accord est redemandé
+# Portée de l'accord (16.12) : l'app App Store montre un texte plus court (« Créer avec l'IA » et tickets du Pot commun
+# seulement). Un accord donné dans l'app (APP_SCOPE) vaut pour ces usages, jamais pour ce que seul le texte du site
+# décrit (IA des avis, avis confié à Claude par GitHub, « Modifier avec l'IA ») : le site redemande alors avec son texte.
+APP_SCOPE = "app"
 MAX_CONSENTS = 5000
 ACCEPTED, DECLINED = "accepted", "declined"
 
@@ -173,21 +177,28 @@ class ConsentBox:
         except (OSError, ValueError):
             self.items = {}
 
-    def state(self, subject: str) -> str:
+    def state(self, subject: str, full: bool = False) -> str:
+        """full : l'usage n'est décrit que par le texte du site (avis, GitHub, modification) ; un accord donné dans l'app
+        (portée APP_SCOPE) n'y vaut pas, on redemande. Un refus ou un retrait vaut partout."""
         entry = self.items.get(subject) or {}
         if entry.get("state") == ACCEPTED and entry.get("version") != CONSENT_VERSION:
             return ""  # texte d'accord changé : on redemande
+        if full and entry.get("state") == ACCEPTED and entry.get("scope") == APP_SCOPE:
+            return ""  # accordé avec le texte de l'app seulement
         return entry.get("state", "")
 
-    def accepted_at(self, subject: str) -> float | None:
+    def accepted_at(self, subject: str, full: bool = False) -> float | None:
         """Date (secondes) de l'accord en cours ; None sans accord valable (jamais donné, refusé, retiré, ancien texte)."""
-        if self.state(subject) != ACCEPTED:
+        if self.state(subject, full) != ACCEPTED:
             return None
         return (self.items.get(subject) or {}).get("at")
 
-    def set(self, subject: str, accepted: bool) -> str:
+    def set(self, subject: str, accepted: bool, scope: str = "") -> str:
+        """scope APP_SCOPE : accord donné avec le texte de l'app ; il ne remplace jamais un accord du site en cours."""
         with self.lock:
             entry = {"state": ACCEPTED if accepted else DECLINED, "at": time.time(), "version": CONSENT_VERSION}
+            if accepted and scope == APP_SCOPE and self.state(subject, full=True) != ACCEPTED:
+                entry["scope"] = APP_SCOPE
             items = {**self.items, subject: entry}
             if len(items) > MAX_CONSENTS:  # les plus anciens partent (rien n'est jamais envoyé sans accord)
                 items = dict(sorted(items.items(), key=lambda kv: kv[1].get("at", 0))[-MAX_CONSENTS:])
@@ -229,7 +240,8 @@ class FeedbackWriter:
         return DAILY_LIMIT if host else max(0, DAILY_LIMIT - self.used_today(subject, time.time()))
 
     def status(self, subject: str, host: bool = False) -> dict:
-        return {"configured": self.ai.client_factory is not None, "consent": self.consents.state(subject),
+        # IA des avis : décrite seulement par le texte du site (l'app n'a plus « Ton avis ») : accord du site exigé.
+        return {"configured": self.ai.client_factory is not None, "consent": self.consents.state(subject, full=True),
                 "remaining": self.remaining(subject, host), "daily_limit": DAILY_LIMIT,
                 "max_turn": MAX_TURN, "max_turns": MAX_TURNS}
 
@@ -247,7 +259,7 @@ class FeedbackWriter:
                 store: bool = False) -> dict:
         """Ce que la personne a dit (description, puis réponses ou corrections) → avis structuré, ou une question.
         PermissionError sans accord (aucun appel) ; ValueError pour un texte vide ou trop long ; Unavailable sinon."""
-        if self.consents.state(subject) != ACCEPTED:
+        if self.consents.state(subject, full=True) != ACCEPTED:
             raise PermissionError("Accepte d'abord que ton texte soit envoyé à l'IA, ou écris ton avis sans elle.")
         turns = [" ".join(str(t).split()) for t in turns if str(t).strip()]
         if not turns or len(turns) > MAX_TURNS:

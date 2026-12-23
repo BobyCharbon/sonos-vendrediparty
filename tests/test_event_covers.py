@@ -74,7 +74,8 @@ class AI:
     def __init__(self, client=None, refuse=None):
         self.client, self.refuse, self.logged = client, refuse, []
 
-    def _check(self, token):
+    def _check(self, token, full=False):
+        assert full  # éditeur de couverture (site seulement) : l'accord du site, jamais celui de l'app (16.12)
         if self.refuse:
             raise self.refuse
         return token
