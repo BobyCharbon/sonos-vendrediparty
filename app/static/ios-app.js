@@ -15,7 +15,18 @@ document.addEventListener("gesturestart", function (e) { e.preventDefault(); }, 
   if (/PartyStore/.test(navigator.userAgent)) root.classList.add("party-store");
   // App iOS native (ios/) : la barre d'onglets est native (UITabBar, native-tabs.js) et la vue web s'arrête
   // au-dessus d'elle. Le bug ci-dessus ne concerne que l'app ajoutée depuis Safari : pas de correctif ici.
-  if (window.PartyNative && window.PartyNative.tabs) { root.classList.add("native-tabs"); return; }
+  if (window.PartyNative && window.PartyNative.tabs) {
+    root.classList.add("native-tabs");
+    // Clavier (lot C2, 23.12) : l'app raccourcit la vue web jusqu'au clavier APRÈS le toucher du champ (PartyApp.swift).
+    // WebKit ne remonte qu'un champ que le clavier recouvre : celui qui était sous le futur clavier (« Chercher un lieu »
+    // du formulaire) restait caché jusqu'à la première lettre. Quand la page ou le module Événements (iframe de même
+    // origine) rétrécit, son champ actif caché revient au milieu de la partie visible, comme WebKit le fait d'habitude.
+    follow(window);
+    document.addEventListener("load", function (e) {
+      if (e.target.tagName === "IFRAME") try { follow(e.target.contentWindow); } catch (err) { /* autre origine */ }
+    }, true);
+    return;
+  }
   if (navigator.standalone !== true) return;  // seulement l'app installée sur l'écran d'accueil d'un iPhone / iPad
   root.classList.add("ios-app");
   function fit() {
@@ -27,4 +38,26 @@ document.addEventListener("gesturestart", function (e) { e.preventDefault(); }, 
   fit();
   window.addEventListener("orientationchange", fit);
   window.addEventListener("resize", fit);
+
+  function follow(win) {
+    if (!win || win.__partyField) return;
+    win.__partyField = true;
+    win.addEventListener("resize", function () { revealField(win); });
+  }
+
+  // Seuls les conteneurs à défilement bougent, jamais html / body (en overflow: hidden dans le module : ils resteraient
+  // décalés clavier fermé). Tests : tests/e2e/test_native_tabs.py ; essai réel : ios/PartyUITests/ClavierBandeUITests.
+  function revealField(win) {
+    var field = win.document.activeElement;
+    if (!field || !(field.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(field.tagName))) return;
+    var r = field.getBoundingClientRect(), h = win.innerHeight;
+    if (r.top >= 0 && r.bottom <= h) return;
+    var delta = Math.min((r.top + r.bottom - h) / 2, r.top);  // au milieu, son haut jamais caché
+    for (var box = field.parentElement; box && Math.abs(delta) >= 1; box = box.parentElement) {
+      if (!/(auto|scroll)/.test(win.getComputedStyle(box).overflowY) || box.scrollHeight <= box.clientHeight) continue;
+      var before = box.scrollTop;
+      box.scrollTop = before + delta;
+      delta -= box.scrollTop - before;
+    }
+  }
 })();

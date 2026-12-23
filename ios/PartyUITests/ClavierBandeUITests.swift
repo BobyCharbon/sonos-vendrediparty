@@ -6,6 +6,7 @@ import XCTest
 /// barre ‹ ˅ ✓ à 488, bande de 59 pt ; barre d'onglets remontée de 791 à 610). Après : page 478, bande 10 pt (marge de la
 /// barre flottante d'iOS), barre d'onglets immobile à 791. Mesures (cadres de la vue web, de la barre d'onglets, du clavier
 /// et de sa barre, hauteur visible de la page par une sonde visualViewport) dans $CLAVIER_DIR/mesures.txt.
+/// Lot C2 (23.12) : un champ touché sous le futur clavier (« Chercher un lieu ») remonte au-dessus du clavier (ios-app.js).
 /// Lancé à la main contre un serveur Party local branché sur la base de TEST (build Release, ENABLE_TESTABILITY=YES
 /// PARTY_SWIFT_CONDITIONS=E2E_HOOKS PARTY_BASE_URL=http://127.0.0.1:<port>) :
 ///   TEST_RUNNER_CLAVIER_DIR=… TEST_RUNNER_CLAVIER_EVENT=<événement publié du compte> [TEST_RUNNER_CLAVIER_PHONE=0790000303]
@@ -257,13 +258,10 @@ final class ClavierBandeUITests: XCTestCase {
         let lowBand = measure("champ bas, clavier ouvert", field: low)
         shot("champ-bas-clavier")
         if let lowBand { XCTAssertLessThanOrEqual(lowBand, tolerance, "champ bas : bande vide de \(lowBand) pt") }
-        // Défaut PRÉEXISTANT, distinct de la bande (mesuré avant ET après le correctif du 16.12) : un champ touché sous le
-        // futur clavier n'est pas remonté (la vue web rétrécit pendant que le clavier monte, WebKit ne le révèle pas).
-        let known = XCTExpectedFailure.Options()
-        known.isStrict = false
-        XCTExpectFailure("champ du bas caché par le clavier : défaut préexistant, hors de la bande", options: known) {
-            XCTAssertLessThanOrEqual(low.frame.maxY, (keyboardTop ?? .greatestFiniteMagnitude) + 1, "le champ du bas reste caché par le clavier")
-        }
+        // Lot C2 (23.12) : la vue web rétrécit APRÈS le toucher, WebKit ne remonte plus rien ; ios-app.js remet le champ
+        // au milieu de la page visible (avant : 618→667 pt pour une page visible jusqu'à 505, caché).
+        XCTAssertLessThanOrEqual(low.frame.maxY, (keyboardTop ?? .greatestFiniteMagnitude) + 1, "le champ du bas reste caché par le clavier")
+        XCTAssertGreaterThanOrEqual(low.frame.minY, app.webViews.firstMatch.frame.minY, "le champ du bas est passé au-dessus de la page")
         closeKeyboard()
         measure("champ bas, clavier fermé")
         shot("champ-bas-ferme")

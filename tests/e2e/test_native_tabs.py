@@ -236,3 +236,49 @@ def test_back_of_the_duo_vertical_bar_follows_the_page_stack(app):
     app.evaluate("PartyTabs.back()")
     app.wait_for_function("document.getElementById('installSheet').classList.contains('hidden')")
     app.wait_for_function("window.__tabStates[window.__tabStates.length - 1].back === false")
+
+
+# Module Événements simulé : iframe de même origine, html / body en overflow: hidden (postbuild.mjs), formulaire dans un
+# conteneur à défilement (ScrollView de react-native-web), un champ en haut et un champ sous le futur clavier.
+FRAME_FORM = """() => new Promise((done) => {
+  const f = document.createElement('iframe');
+  f.id = 'kbFrame';
+  f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:99';
+  f.srcdoc = '<style>html,body{height:100%;margin:0;overflow:hidden}</style>'
+    + '<div id="scroller" style="height:100%;overflow-y:auto"><input id="top" style="display:block;margin:20px">'
+    + '<div style="height:560px"></div><input id="low" style="display:block;margin:0 20px">'
+    + '<div style="height:900px"></div></div>';
+  f.onload = () => done();
+  document.body.appendChild(f);
+})"""
+
+
+def test_keyboard_brings_back_the_field_hidden_by_the_shrinking_web_view(app):
+    """Clavier (lot C2, 23.12) : l'app raccourcit la vue web jusqu'au clavier APRÈS le toucher du champ ; WebKit ne
+    remontait plus le champ qui était sous le futur clavier (« Chercher un lieu » du formulaire, caché). ios-app.js le
+    remet au milieu de la partie visible, par son conteneur à défilement seulement (jamais html / body du module, qui
+    resteraient décalés clavier fermé) ; un champ resté visible (Titre) ne bouge pas. Essai réel : ClavierBandeUITests."""
+    app.evaluate(FRAME_FORM)
+    frame = app.frame_locator("#kbFrame")
+    child = next(f for f in app.frames if f.parent_frame is not None and f.url == "about:srcdoc")
+    box = lambda sel: child.evaluate(f"document.querySelector('{sel}').getBoundingClientRect().toJSON()")
+    # Champ du haut : reste à sa place quand la vue web rétrécit.
+    frame.locator("#top").focus()
+    top = box("#top")
+    app.set_viewport_size({"width": 390, "height": 470})
+    app.wait_for_timeout(300)
+    assert box("#top")["top"] == top["top"]
+    app.set_viewport_size({"width": 390, "height": 760})
+    app.wait_for_timeout(300)
+    # Champ du bas, visible avant le clavier (≈ 600 px), sous le haut du clavier une fois la vue web rétrécie.
+    frame.locator("#low").focus()
+    assert box("#low")["bottom"] < 760
+    app.set_viewport_size({"width": 390, "height": 470})
+    app.wait_for_timeout(300)
+    low, height = box("#low"), child.evaluate("innerHeight")
+    assert height == 470
+    assert 0 <= low["top"] and low["bottom"] <= height, (low, height)
+    assert abs((low["top"] + low["bottom"]) / 2 - height / 2) <= 2  # au milieu, comme WebKit
+    # Seul le conteneur a défilé : html / body du module (overflow: hidden) jamais.
+    assert child.evaluate("[document.documentElement.scrollTop, document.body.scrollTop]") == [0, 0]
+    assert child.evaluate("document.getElementById('scroller').scrollTop") > 0
