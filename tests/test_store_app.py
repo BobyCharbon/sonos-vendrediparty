@@ -1049,8 +1049,8 @@ def test_apple_check_round_two_texts_say_what_the_build_really_does():
     flat = " ".join(guide.split("## PART B", 1)[1].split())
     assert len(notes) <= 4000 and notes in guide
     assert '"Mes amis dans Party"' not in notes and "numbers are hashed" not in flat  # 1.0 : contacts hors de l'app
-    assert "Pronos, Agenda, companion, Souvenirs, cover editor." in notes
-    assert '"Montrer mes moyens de paiement dans ce pot"' in notes and '"Signaler" on expenses and receipts' in notes
+    assert "Pronos, availability sharing, virtual pet, Souvenirs, cover editor." in notes
+    assert '"Montrer mes moyens de paiement dans ce pot"' in notes and '"Signaler" on others\' expenses and receipts' in notes
     assert "**Montrer mes moyens de paiement dans ce pot**" in part_b
     assert "**Signaler le groupe**" in part_b.split("#### B4.13", 1)[1].split("#### B4.14", 1)[0]
     assert "**Signaler le groupe**" in part_b.split("### B6.", 1)[1].split("### B7.", 1)[0]
@@ -1457,7 +1457,7 @@ def test_the_pot_invitation_on_iphone_can_be_reported_and_b1_says_how_the_music_
     join = (_root() / "ios/Party/Tricount/TricountListView.swift").read_text(encoding="utf-8")
     assert "🚩 Signaler cette invitation · Traité sous 24 h · \\(TermsView.supportEmail)" in join
     guide = (_root() / "docs/app-store/notes-for-review.md").read_text(encoding="utf-8")
-    assert "no tab in the App Store app" not in guide and "This build has no games and no music" in guide  # 1.0
+    assert "no tab in the App Store app" not in guide and "This build has no games, no music and no party bar" in guide  # 1.0
 
 
 def test_review_notes_after_the_apple_control_of_28_11():

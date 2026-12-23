@@ -310,7 +310,15 @@ def send_to_review(asc: Asc, app: str, version_id: str) -> str:
     return done["data"]["attributes"].get("state", "")
 
 
+# Premier build possible de la 1.0 : celui de main après la BETA 240 (contrôle du 23.12). Les builds 201 à 233 de l'app
+# (jeux, musique, bar, extension) restent VALID chez Apple : jamais l'un d'eux en revue, ni par une faute de frappe.
+FIRST_V1_BUILD = 241
+
+
 def submit(key: str, version: str, build: str) -> int:
+    if not build.isdigit() or int(build) < FIRST_V1_BUILD:
+        raise SystemExit(f"Build {build!r} refusé : la 1.0 part avec le build de main (au moins {FIRST_V1_BUILD}), "
+                         "jamais un ancien build (jeux, musique, bar)")
     notes = NOTES_FILE.read_text().strip()
     if not notes or len(notes) > NOTES_MAX:
         raise SystemExit(f"Notes de revue vides ou trop longues ({len(notes)} / {NOTES_MAX})")

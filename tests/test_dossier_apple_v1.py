@@ -185,7 +185,7 @@ def test_round_one_admin_section_sign_in_reason_and_web_code_are_true_for_the_ap
         assert f'"{label}"' in text and f"**{label}**" in flat_b and f"**{label}**" in flat_tuto, label
     assert 'Section("Administration")' in settings and "masquer, avertir, suspendre, bannir" in admin
     assert all(f'"{b}"' in reports for b in ("Masquer le contenu", "Avertir", "Bannir le compte")) and 'Button("Suspendre' in reports
-    assert ('Accounts of our team (not the demo accounts) also see Settings > "Administration": reports queue (hide, warn, '
+    assert ('Team accounts (not demo accounts) also see Settings > "Administration": reports queue (hide, warn, '
             'suspend, ban), approvals, members and roles, journal, announcement banner, AI usage.') in NOTES
     # Lien d'invitation lisible sans compte : route hors de la garde de session, page gardée seule, aperçu permis à anon.
     assert "Sign-in first: every feature is personal" in NOTES and "an invitation link can be read without an account" in NOTES
@@ -206,7 +206,7 @@ def test_round_two_bar_wallet_pot_exit_and_legal_dates_are_true_for_the_app_stor
     built = lambda path: code(swift_compiled(read(path), set()))
     flat_b, flat_tuto = " ".join(PART_B.split()), " ".join(TUTO.split())
     checklist = " ".join(re.sub(r"\n\s*> ", "\n", read("docs/app-store/checklist-envoi.md")).split())  # citations à plat
-    assert "no games, no music and no party bar" in NOTES and "our server turns all three off for this app" in NOTES
+    assert "no games, no music and no party bar" in NOTES and "our server refuses all three to this app" in NOTES
     assert "no longer contains any game, music party or party bar" in checklist  # réponse du Resolution Center
     assert '("Ton billet", Apple Wallet on iPhone)' in NOTES and "on iPhone, Apple's badge" in flat_b
     assert "PKAddPassesViewController.canAddPasses()" in built("ios/Party/NativeWallet.swift")

@@ -104,7 +104,9 @@ MUSIC_PAGES = ("/tv", "/api/tv", "/art", "/qr.svg")
 # Fichiers de /static/ (et /static-store/) des jeux et de la musique : jamais servis à l'app (début du chemin).
 GAME_FILES = ("games.", "games-admin.", "game-audio.", "president.", "president-fx.", "neon.", "island.", "island-scene.",
               "heist.", "heist-scene.", "quiz.", "likely.", "debate.", "psy.", "reflet.", "guest-gate.",
-              "guest-gate-admin.", "profile-card.", "brain/")
+              "guest-gate-admin.", "profile-card.", "brain/",
+              # Bibliothèque 3D et budget de rendu : seuls heist-scene.js et island-scene.js les chargent (tour 3, 23.12).
+              "render-budget.", "vendor/three/")
 MUSIC_FILES = ("music.", "music-admin.", "people-admin.", "now-progress.", "tv.")
 CLOSED = "Introuvable"
 # Sortis de l'app par l'admin (décision du 16.12, manifeste docs/app-store/manifeste-v1.md) : « Ton avis » (retours des
@@ -118,6 +120,9 @@ CONTACTS_IN_APP = False
 FEEDBACK_ROUTES = ("/api/feedback", "/api/feedback-sync", "/api/admin/feedback")
 # Noms des contacts (empreintes des numéros, clé de Party) et « Mes amis dans Party ».
 CONTACTS_ROUTES = ("/api/account/contacts",)
+# Création du lien personnel « X t'invite sur Party » (« Mes amis dans Party », écran BETA seulement) : chemin EXACT.
+# Recevoir un lien (/api/account/invite/preview, /claim : InvitedBy.swift, compilé dans l'app) reste ouvert.
+CONTACTS_PAGES = ("/api/account/invite",)
 FEEDBACK_FILES = ("feedback-ai.", "feedback-admin.")
 # Déjà dehors (manifeste), refusés aussi par le serveur (double verrou, tour 1 de contrôle de la 1.0) : « Modifier avec
 # l'IA » (edit/load, edit/draft, edit/save) ; les notifications de la soirée (/api/notify : « Mon titre passe »,
@@ -134,7 +139,8 @@ def closed(path: str) -> bool:
               + (() if FEEDBACK_IN_APP else FEEDBACK_ROUTES) + (() if CONTACTS_IN_APP else CONTACTS_ROUTES)
               + (() if AI_EDIT_IN_APP else AI_EDIT_ROUTES)
               + (() if MUSIC_IN_APP or FEEDBACK_IN_APP else PARTY_NOTIFY_ROUTES))
-    return any(path == r or path.startswith(r + "/") for r in routes) or (not MUSIC_IN_APP and path in MUSIC_PAGES)
+    return (any(path == r or path.startswith(r + "/") for r in routes) or (not MUSIC_IN_APP and path in MUSIC_PAGES)
+            or (not CONTACTS_IN_APP and path in CONTACTS_PAGES))
 
 
 def closed_file(rel: str) -> bool:

@@ -66,8 +66,8 @@ nom et prénom** (Réglages › Mon profil, éteint par défaut).
 ## 3. Événements
 
 ### 3.1 La liste
-Pastilles **À venir · Sondages · Brouillons · Passés · Filtres** ; en haut à droite **+ Proposer** (« + » seul sur les
-petits iPhone ; il passe en bas à droite dès qu'on fait défiler), loupe et cloche (Activité) ; **✨ Avec l'IA** sous
+Pastilles **À venir · Sondages · Brouillons · Passés · Filtres** ; en haut à droite **+ Proposer** (sur une deuxième ligne
+sur les très petits écrans ; il passe en bas à droite dès qu'on fait défiler), loupe et cloche (Activité) ; **✨ Avec l'IA** sous
 l'en-tête (il flotte en bas à droite après défilement). 📸 (liste avec des événements de démo, sans données réelles)
 
 ### 3.2 La fiche

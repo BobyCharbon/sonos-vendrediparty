@@ -449,3 +449,14 @@ def test_visuals_accepts_that_apple_keeps_a_visual_already_submitted_once(monkey
     # Assert
     out = capsys.readouterr().out
     assert code == 0 and "gardé par Apple (déjà soumis une fois), sans placement" in out
+
+
+@pytest.mark.parametrize("build", ["216", "233", "240", "abc", ""])
+def test_submit_refuses_any_build_from_before_the_1_0(monkeypatch, build):
+    """Contrôle du 23.12 : les builds 201 à 233 (jeux, musique, bar) restent VALID chez Apple ; submit n'envoie que le
+    build de main (au moins 241), avant tout appel à Apple."""
+    called = []
+    monkeypatch.setattr(appstore_submit, "api", lambda *a, **k: called.append(a) or {})
+    with pytest.raises(SystemExit, match="refusé"):
+        appstore_submit.submit("cle.p8", "1.0.0", build)
+    assert not called

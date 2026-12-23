@@ -1396,6 +1396,9 @@ function installWait() {
     || (["events", "account", "chats"].includes(document.body.dataset.tab) && !account?.name);
 }
 function offerInstall() {
+  // Dans l'app iPhone (vue web de l'app native), rien ne propose d'installer Party (recette du 10.11 ; tour 3 du 23.12 :
+  // le bandeau pouvait s'ouvrir sur l'écran « Annonce et maintenance »).
+  if (window.PartyNative || /PartyApp-iOS\//.test(navigator.userAgent)) return;
   if (standalone || store("vp_install_dismissed")) return;
   if (installWait()) return void setTimeout(offerInstall, 5000);
   if (!$("installSheet").classList.contains("hidden")) return;  // guide déjà ouvert : le bandeau masquerait la flèche

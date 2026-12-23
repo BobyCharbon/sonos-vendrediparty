@@ -33,13 +33,13 @@
 
 ---
 
-## PART A — Text for the "Notes" field (3,918 bytes + 23 line breaks = 3,941, limit 4,000)
+## PART A — Text for the "Notes" field (3,915 bytes + 23 line breaks = 3,938, limit 4,000)
 
 ```text
 ABOUT
 "Vendredi Party": free app by Ludovic Trombert, individual developer in France, for anyone organising real-world events. French, 18+. No ads, tracking or IAP. PDF guide attached.
 CHANGES SINCE THE 1.4.3 REJECTION
-This build has no games, no music and no party bar: games and music are not in the binary, and our server turns all three off for this app; our website is separate. The app keeps only events and what helps people get there: invitations, answers, QR tickets, chats, groups, shared expenses. Also left out: the share extension, phone contacts and in-app feedback.
+This build has no games, no music and no party bar: games and music are not in the binary, and our server refuses all three to this app; our website is separate. The app keeps only events and what helps people get there: invitations, answers, QR tickets, chats, groups, shared expenses. Also left out: the share extension, phone contacts and in-app feedback.
 SIGN-IN
 Sign-in first: every feature is personal (invitations, answers, tickets, chats); an invitation link can be read without an account. Last tab "Se connecter" > "Se connecter": phone + 6-digit code. Demo "Apple-test": number and code in the sign-in fields, no SMS.
 TRY IT
@@ -49,13 +49,13 @@ TRY IT
 NATIVE (4.2)
 Tab bar, Settings, Discussions (event chats included), Groups, AI assistant "Créer avec l'IA", "Pot commun" with receipt scan, push, Apple Wallet, QR scanner, Calendar.
 WEB CONTENT (2.5.2)
-The Events tab is our own site in a WKWebView, the same for every user of this app; other sites open in Safari. It can only call a fixed set of native features; no native code is downloaded. Not in this version (only a future reviewed version could add them): Pronos, Agenda, companion, Souvenirs, cover editor.
+The Events tab is our own site in a WKWebView, the same for all users; other sites open in Safari. It can only call a fixed set of native features; no native code is downloaded. Not in this version (only a future reviewed version could add them): Pronos, availability sharing, virtual pet, Souvenirs, cover editor.
 EVENTS
 Links for one person or "Plusieurs"; guests make and stop their own links. Not public: a guest's guest waits ("... attend ton accord"). Date poll, calendar feed, carpool (no money). Events need a complete profile (nickname max 12 characters). Updates live; tap a name to open the profile; each answer shows its time.
 PAYMENTS (3.1.3(e))
-Party never sells, holds or moves money. Events: the organiser's own Revolut/Twint/IBAN, a ticketing link (Safari) or on site; "J'ai payé" is only a note. QR tickets are for door entry; nothing digital is sold or unlocked. "Pot commun" only records who paid what: "Présent" at an event with a pot adds you; leave it in Settings; auto-added members' payment details stay hidden until they pick "Montrer mes moyens de paiement dans ce pot"; "Rembourser" shows them; "Signaler" on expenses and receipts.
+Party never sells, holds or moves money. Events: the organiser's own Revolut/Twint/IBAN, a ticketing link (Safari) or on site; "J'ai payé" is only a note. QR tickets are for door entry; nothing digital is sold or unlocked. "Pot commun" only records who paid what: "Présent" at an event with a pot adds you; leave it in Settings; auto-added members' payment details stay hidden until they pick "Montrer mes moyens de paiement dans ce pot"; "Rembourser" shows them; "Signaler" on others' expenses and receipts.
 DISCUSSIONS (1.2)
-Event chats: "Présent"/"Peut-être" guests and organisers only. DMs only with a real link (shared group or private event); others send a message request: one text, no photo/link/number. "Demandes de message" in Settings. "Nouveau message": real links, search by name; 2+ people: private group, not read by admins. Terms first, word filter, "Signaler" on each message; "Bloquer": messages from a blocked person disappear at once, moderators alerted. Reports: within 24 h. Accounts of our team (not the demo accounts) also see Settings > "Administration": reports queue (hide, warn, suspend, ban), approvals, members and roles, journal, announcement banner, AI usage. Demo "Apple-test 2" (+41 79 000 00 01, same code): sender side. Contact: support@vendrediparty.ch.
+Event chats: "Présent"/"Peut-être" guests and organisers only. DMs only with a real link (shared group or private event); others send a message request: one text, no photo/link/number. "Demandes de message" in Settings. "Nouveau message": real links, search by name; 2+ people: private group, not read by admins. Terms first, word filter, "Signaler" on each message; "Bloquer": messages from a blocked person disappear at once, moderators alerted. Reports: within 24 h. Team accounts (not demo accounts) also see Settings > "Administration": reports queue (hide, warn, suspend, ban), approvals, members and roles, journal, announcement banner, AI usage. Demo "Apple-test 2" (+41 79 000 00 01, same code): sender side. Contact: support@vendrediparty.ch.
 AI (5.1.2(i))
 "Créer avec l'IA" and receipt reading send data to Anthropic (Claude) only after "J'accepte" (consent version 5, this app's own text); withdraw in Settings > "Confidentialité". The AI never chooses guests, visibility, tickets or payments.
 DELETION
@@ -80,8 +80,8 @@ keeps only the events and what helps people get there:
 - **Settings** — profile, notifications (one switch per type), groups, shared expenses ("Pot commun"), privacy, terms,
   account deletion.
 
-**This build has no games and no music**: they are not compiled into it, and our server refuses them to this app (B7,
-B9). The app is in **French only**, rated **18+**, distributed in French-speaking countries. **No ads, no tracking, no
+**This build has no games, no music and no party bar**: games and music are not compiled into it, and our server
+refuses all three to this app (B7, B9). The app is in **French only**, rated **18+**, distributed in French-speaking countries. **No ads, no tracking, no
 third-party analytics SDK, no in-app purchase, nothing is sold.** The in-app terms and privacy policy describe this
 app only (publisher based in France).
 
@@ -154,7 +154,7 @@ Tab **Événements**:
 
 - Pills: **À venir** (upcoming), **Sondages** (date polls), **Brouillons** (drafts and proposals waiting for approval),
   **Passés** (past), **Filtres** (categories, tags).
-- Top right: **+ Proposer** (just "+" on small iPhones; it moves to the bottom right once you scroll), magnifier and bell.
+- Top right: **+ Proposer** (on a second line on very small screens; it moves to the bottom right once you scroll), magnifier and bell.
   **✨ Avec l'IA**: a button under the header (it floats at the bottom right once you scroll).
 - Tap a card to open the event page. Top to bottom: the banner "Ne rate rien de cet événement" while this iPhone's
   notifications are off (B4.15); the event's picture (its cover, if it has one: B4.4); the title,
@@ -378,7 +378,7 @@ Réglages › Pot commun › (the pot) › ⋯ › **Quitter ce pot commun**. Me
 Twint) are shown to the other members if they created the pot or joined it themselves with its link; someone added
 automatically (by an event or by another member) keeps them hidden in that pot until choosing
 **Montrer mes moyens de paiement dans ce pot**; either can switch it at any time. This is stated in the privacy policy. Adding an expense or a receipt photo
-requires accepting the **Terms of use**, and each expense and receipt photo has **Signaler** (report). Receipts can be scanned
+requires accepting the **Terms of use**, and each expense and receipt photo of another member has **Signaler** (report). Receipts can be scanned
 (VisionKit; optional AI reading with consent, B4.4). It only records amounts; repayments happen outside the app: "Rembourser"
 only shows that member's own payment details (IBAN or a payment link such as Revolut, PayPal, Twint or Lydia) (opens Safari or copies it). No money goes through Party and
 nothing digital is unlocked.
@@ -437,7 +437,7 @@ same dedicated version: only events (no game, no music, no party bar). Our publi
 - **Word filter** on messages, message requests, nicknames, names, group names, events, places and "Pot commun" texts
   (threats, incitement to suicide, sexual propositions and drug sales included).
 - **Signaler** (report) on every message, profile, profile photo, event (its picture included) and poll, on group names
-  and photos (**Signaler le groupe**), and on "Pot commun" expenses and receipt photos.
+  and photos (**Signaler le groupe**), and on other members' "Pot commun" expenses and receipt photos.
 - **Bloquer** (block) from a profile, a mini-profile, a direct chat or a message request; messages from a blocked
   person disappear at once and the block is reported to moderators.
 - **Message requests**: people without a real link can only send one text message, which the recipient accepts or not;
@@ -479,7 +479,7 @@ same dedicated version: only events (no game, no music, no party bar). Our publi
 | Speech recognition | Only while you dictate to "Créer avec l'IA" (transcription by Apple) |
 | Calendars | Only in a date poll, if you choose **Juste cet événement** among the choices under **Ajouter à mon agenda**: the voted dates go into the iPhone calendar, and the unused ones are removed once the date is fixed. **Ajouter à mon agenda** itself asks for nothing: iOS offers to subscribe to the calendar "Vendredi Party" (B4.8) |
 
-No Contacts, no location, no tracking, no App Tracking Transparency prompt (nothing to track).
+No Contacts permission, no location, no tracking, no App Tracking Transparency prompt (nothing to track).
 
 App Privacy still lists "Contacts", only for the phone numbers typed to invite someone who has no account (kept 90 days
 at most, B4.5) and for the social graph (groups, blocks): the app never reads the phone's address book.

@@ -202,6 +202,8 @@ def convert(md, start="## PART B"):
     first = next((k for k, line in enumerate(lines) if line.startswith(start)), None)
     if first is None:
         raise ValueError(f"titre introuvable : {start!r}")
+    # Le PDF est joint seul (sans la partie A) : son titre ne dit pas « PART B » (tour 3 de contrôle, 23.12).
+    lines[first] = lines[first].replace("PART B — ", "", 1)
     body = "\n".join(blocks(lines[first:]))
     return (f'<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<title>{esc(TITLE)}</title>\n'
             f"<style>{CSS}</style>\n</head>\n<body>\n{body}\n</body>\n</html>\n")

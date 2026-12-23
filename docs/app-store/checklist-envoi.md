@@ -65,7 +65,10 @@ du 20.11…) sont l'HISTORIQUE ; ils ne valent que s'ils ne contredisent pas ce 
     - JUSTE AVANT L'ENVOI, rejouer `2026-12-15-demo-redate-apply.sql --force` (soirée à 28 jours, aucune réponse ni billet
       d'Apple-test, CGU retirées, « Demandes (1) » refaite).
 11. App Store Connect, version 1.0.0 :
-    - build du point 9 ;
+    - build du point 9, attaché par le mode `submit` : le 216 (jeux) y est encore attaché, donc JAMAIS « Ajouter pour
+      vérification » depuis l'écran avant que `check` affiche le build de main ;
+    - captures : Media Manager › « View All Sizes » : la ligne iPhone 6,3 pouces doit montrer les captures 6,9 pouces
+      réduites ; sinon, faire les mêmes captures en 1206 × 2622 et les ajouter à l'outil (le mode `screens` vide ce jeu) ;
     - **jamais de build tvOS** joint à la soumission de la 1.0 (ni version tvOS, ni build Apple TV) ; le workflow ne doit
       plus envoyer de tvOS sur main (correctif d'un autre lot du 23.12) : à l'exécution du point 9, vérifier qu'aucun job
       tvOS ne tourne ni n'envoie, sinon l'annuler ; un build tvOS déjà arrivé reste hors de la soumission ;
@@ -84,7 +87,7 @@ du 20.11…) sont l'HISTORIQUE ; ils ne valent que s'ils ne contredisent pas ce 
       Diagnostic Data, Customer Support et Gameplay Content ; finalité App Functionality, plus **Analytics pour Product
       Interaction** (origine d'une inscription par un lien d'invitation, notée par la base : `app-store-connect.md` § 5) ;
     - **âge** : réponses du § 5 (`app-store-connect.md` § 4), 18+ ;
-    - **notes** : `ios/appstore/review-notes.txt` envoyée par le mode `fill` (3918 octets + 23 retours à la ligne = 3941, au plus 3 950 ; App Store Connect compte 4 000
+    - **notes** : `ios/appstore/review-notes.txt` envoyée par le mode `fill` (3915 octets + 23 retours à la ligne = 3938, au plus 3 950 ; App Store Connect compte 4 000
       octets ; `check` doit dire « = dépôt ») ; **guide PDF** `guide-revue-apple.pdf` du 23.12 joint par le mode `attach` (Attachment) ;
     - **compte de démo** inchangé (Sign-in information : `+41 79 000 09 99` + code fixe ; Apple-test 2 cité dans les notes) ;
     - **publication manuelle** (Version Release : « Manually release this version », `releaseType` MANUAL envoyé par `fill`) ;
@@ -92,7 +95,7 @@ du 20.11…) sont l'HISTORIQUE ; ils ne valent que s'ils ne contredisent pas ce 
 12. **Réponse dans le Resolution Center** (au message du refus 1.4.3, en anglais), à envoyer avec la soumission :
 
     > Hello, and thank you for your review. To resolve guideline 1.4.3, version 1.0 no longer contains any game, music
-    > party or party bar: games and the music party are removed from the binary, and our server turns all three off for
+    > party or party bar: games and the music party are removed from the binary, and our server refuses all three to
     > this app. The app now only covers real-world events: invitations, answers, QR tickets, event and group chats, and
     > shared expenses. The demo accounts and an updated guide (PDF attachment) are in App Review Information. Best
     > regards, Ludovic Trombert — support@vendrediparty.ch
@@ -101,6 +104,12 @@ du 20.11…) sont l'HISTORIQUE ; ils ne valent que s'ils ne contredisent pas ce 
     Claude » non plus : claude-fix pousse sur develop).
 14. Pendant ET après la revue : aucune promotion dans les annonces de l'admin (bandeau « Annonce et maintenance »,
     « Annonces admin » et leurs notifications) : Apple 4.5.4.
+
+## Pour la 1.0.1 (relevé au tour 3 du 23.12, sans effet sur la revue)
+
+- Politique (web `privacy.tsx` ET iPhone `PrivacyView.appSections`, mot pour mot) : le paragraphe « Invitation par lien »
+  cite l'interrupteur « Invitations » ; son nom réel est « Invitation à un événement privé ». Texte compilé dans le
+  binaire : corrigé avec le prochain build, jamais sur le web seul (écart entre les deux).
 
 ## 1. Avant tout : la production
 
@@ -472,7 +481,8 @@ du 20.11…) sont l'HISTORIQUE ; ils ne valent que s'ils ne contredisent pas ce 
 ## 2. Build et version
 
 - [ ] **Nouveau build** de la 1.0 compilé depuis `main` (§ 0, point 9), configuration Release, sans BETA ; build « traité »
-      (Processing terminé) dans TestFlight. Jamais un ancien build (216 et avant : jeux, musique, extension).
+      (Processing terminé) dans TestFlight. Jamais un ancien build (233 et avant : jeux, musique, bar, extension ; le mode
+      `submit` refuse tout numéro inférieur à 241, `FIRST_V1_BUILD`).
 - [ ] Version **1.0.0** (`MARKETING_VERSION`), build choisi dans la section « Build » de la version.
 - [ ] Export compliance : `ITSAppUsesNonExemptEncryption = false` dans Info.plist → aucune question.
 - [ ] Notifications : entitlement `aps-environment` = `production` dans le build exporté ; une notification reçue sur
@@ -483,7 +493,7 @@ du 20.11…) sont l'HISTORIQUE ; ils ne valent que s'ils ne contredisent pas ce 
 
 - [ ] Nom : **Vendredi Party** · Sous-titre : **Événements, groupes et billets**.
 - [ ] Texte promotionnel, description, mots-clés : `metadata-fr.json` (= `fiche-app-store.md`), sans jeux, musique,
-      Partager, contacts ni « Ton avis » ; le texte promotionnel se colle à la main (§ 0, point 11).
+      Partager, contacts ni « Ton avis » ; tout est envoyé par le mode `fill` (§ 0, point 11).
 - [ ] Nouveautés : rien (1re version, Apple n'affiche pas ce champ).
 - [ ] URL d'assistance : `https://party.bobycharbon.ch/support` · URL de confidentialité :
       `https://party.bobycharbon.ch/events/privacy?app=ios` (ouvertes une fois dans Safari) · URL marketing : **vide**.
@@ -499,7 +509,7 @@ du 20.11…) sont l'HISTORIQUE ; ils ne valent que s'ils ne contredisent pas ce 
 - [ ] **Sign-in required** : coché.
 - [ ] **User name** : `+41 79 000 09 99` (compte « Apple-test »).
 - [ ] **Password** : le code fixe à 6 chiffres (Supabase prod › Authentication › Phone › Test OTP). **Jamais dans le dépôt.**
-- [ ] **Notes** : la partie A de `notes-for-review.md` = `ios/appstore/review-notes.txt` (3918 octets + 23 retours à la ligne = 3941 ; App Store Connect
+- [ ] **Notes** : la partie A de `notes-for-review.md` = `ios/appstore/review-notes.txt` (3915 octets + 23 retours à la ligne = 3938 ; App Store Connect
       compte 4 000 OCTETS, règle du dépôt : au plus 3 950). Puis
       `.venv/bin/python -m pytest -q tests/test_dossier_apple_v1.py tests/test_ios_app.py -p no:cacheprovider`.
 - [ ] **Pronos, Agenda, compagnon, Souvenirs, éditeur de couverture : PAS dans cette version** : les notes le disent
