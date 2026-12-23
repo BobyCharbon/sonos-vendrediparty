@@ -422,6 +422,13 @@ la barre web reste dans le DOM, sans place ni visibilité. Un nouvel onglet = un
   la ligne : App Store Connect compte 4 000 OCTETS) ; App Privacy = les 13 types de PrivacyInfo.xcprivacy. Tests :
   `test_store_sans_jeux_ni_musique.py`, `test_store_sans_partage_amis_avis.py`, `test_ios_v1_minimale.py`,
   `test_dossier_apple_v1.py`, `StoreLockTests`.
+- Binaire distribué (lot G, 23.12) : « Modifier avec l'IA » sous `#if BETA`. Une clé de `PartyNative` n'existe que là où
+  sa fonction est compilée (`trialKeys` : BETA || E2E_HOOKS ; `betaKeys` : BETA), jamais `null` dans l'app App Store. Une
+  adresse `?tab=events` n'y garde que `WebModel.eventsParams` (tab, event, ticket, chat, activity, path) : tout nouveau
+  paramètre d'une page de l'app doit y être ajouté. Un interrupteur de notification, un drapeau de /api/features ou un type
+  de signalement d'une fonction absente prend la même garde que la fonction. Aucun mot d'alcool ni de jeu dans un texte
+  compilé (`WORDS` de test_ios_v1_minimale) ; la devinette du Pot commun n'emploie que des mots du serveur. Contrôle :
+  `strings` et `nm` sur le dSYM de l'archive.
 
 ## App App Store : jeux et page servie (contrôle Apple du 26.11)
 - Depuis la 1.0 (16.12) : aucun jeu dans l'app (`GAMES_IN_APP` false, 404) ; ce qui suit vaut pour le code dormant et le
