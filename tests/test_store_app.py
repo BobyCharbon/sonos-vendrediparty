@@ -609,6 +609,27 @@ def test_support_page_and_app_versions_of_terms_and_privacy_for_the_store_listin
     assert meta["supportUrl"].endswith("/support") and meta["privacyPolicyUrl"].endswith("/events/privacy?app=ios")
 
 
+def test_terms_and_privacy_give_a_title_and_the_support_contact_without_javascript(monkeypatch, tmp_path):
+    """Contrôle du 23.12 : sans JavaScript, les adresses de la fiche (CGU, confidentialité) n'affichaient rien (le
+    <noscript> d'Expo, noir sur le fond sombre). Le serveur y met un titre et le contact : l'e-mail de /support et
+    l'adresse d'assistance tirée de PARTY_PUBLIC_URL, jamais en dur. Le reste du module garde son <noscript>."""
+    monkeypatch.setenv("PARTY_PUBLIC_URL", "https://exemple.test")
+    (tmp_path / "index.html").write_text("<html><head></head><body><noscript>Active JavaScript</noscript>"
+                                         '<div id="root"></div></body></html>', encoding="utf-8")
+    monkeypatch.setattr(main, "EVENTS_WEB", tmp_path)
+    for path, title in (("terms?app=ios", "Conditions d'utilisation"), ("privacy?app=ios", "Politique de confidentialité"),
+                        ("privacy", "Politique de confidentialité")):
+        page = client(WEB_UA).get(f"/events/{path}").text
+        block = page.split("<noscript>", 1)[1].split("</noscript>", 1)[0]
+        assert page.count("<noscript>") == 1 and f"Vendredi Party · {title}</h1>" in block, path
+        assert f'href="mailto:{main.SUPPORT_EMAIL}"' in block and 'href="https://exemple.test/support"' in block, path
+        assert "color:#F4F1FF" in block and "bobycharbon" not in block and "Active JavaScript" not in page, path
+    assert "<noscript>Active JavaScript</noscript>" in client(WEB_UA).get("/events/groups").text
+    assert f'href="mailto:{main.SUPPORT_EMAIL}">{main.SUPPORT_EMAIL}</a>' in client(WEB_UA).get("/support").text
+    (tmp_path / "index.html").write_text("<html><head></head><body></body></html>", encoding="utf-8")
+    assert "<body><noscript>" in client(WEB_UA).get("/events/terms").text  # sans <noscript> d'origine : ajouté
+
+
 def test_round_three_no_purify_stats_in_the_app_and_the_web_keeps_them():
     # « Mes stats de jeu » : le Purify Test (alcool, drogue) n'existe pas dans l'app, ni ses routes.
     html = (__import__("pathlib").Path(main.__file__).parent / "static/index.html").read_text(encoding="utf-8")

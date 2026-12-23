@@ -51,3 +51,14 @@ def test_the_demo_leaves_a_single_message_request_in_apple_tests_bell():
     assert "n.kind = 'message_request'" in REDATE and "d.id::text = n.data ->> 'chat_id'" in REDATE
     assert "kind = 'message_request') <> 1" in REDATE and "data ->> 'chat_id' = c::text" in REDATE
     assert 'insert into public.notifications' not in REDATE_BACK
+
+
+def test_the_three_demo_group_messages_follow_each_other_a_second_apart():
+    # Contrôle du 23.12 : même heure (group_messages_guard pose now()), ordre d'affichage non garanti. Ancré sur l'heure de
+    # « Salut » (rejouable : jamais created_at = created_at + …) ; « Appui long » retrouvé sans son texte.
+    assert "t0 := (select created_at from public.group_messages where id = salut and group_id = g);" in REDATE
+    assert "set created_at = t0 + case when id = reponds then interval '1 second' else interval '2 seconds' end" in REDATE
+    assert 'created_at = created_at' not in REDATE and 'Appui long sur' not in REDATE
+    # Vérifié à la fin, sinon rien n'est fait ; le retour arrière leur rend l'heure de « Salut », sans texte de message.
+    assert REDATE.index('t0 :=') < REDATE.index("is distinct from 'Salut > Réponds > Appui long'") < REDATE.index('end $$;')
+    assert 'set created_at = s.created_at' in REDATE_BACK and 'Appui long sur' not in REDATE_BACK

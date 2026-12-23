@@ -6109,6 +6109,8 @@ def events_web(resource: str, request: Request):
         elif event_id := event_preview.event_id_of_page(resource):
             # Fiche ou page de partage d'un événement PUBLIC : titre, date et image dans l'aperçu ; rien sinon.
             html = event_preview.with_preview(html, accounts, event_id, configured_public_url())
+        if resource in LEGAL_TITLES:
+            html = legal_noscript(html, resource)
         response = Response(html, media_type="text/html; charset=utf-8", headers={"Cache-Control": "no-store"})
     else:
         return Response("Les événements sont momentanément indisponibles. Réessaie dans un instant.", status_code=503, headers=NO_CACHE)
@@ -6117,12 +6119,13 @@ def events_web(resource: str, request: Request):
     return response
 
 
+SUPPORT_EMAIL = "support@vendrediparty.ch"
 SUPPORT_PAGE = """<!doctype html><html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>Vendredi Party · Assistance</title>
 <style>:root{color-scheme:light dark}body{font:16px/1.5 -apple-system,system-ui,sans-serif;max-width:640px;margin:0 auto;
 padding:24px 16px;background:Canvas;color:CanvasText}h1{font-size:1.6rem}h2{font-size:1.1rem;margin-top:1.6em}a{color:#7c5cff}</style>
 </head><body><h1>Vendredi Party · Assistance</h1>
-<p>Une question, un problème, un contenu à signaler ? Écris-nous à <a href="mailto:support@vendrediparty.ch">support@vendrediparty.ch</a>,
+<p>Une question, un problème, un contenu à signaler ? Écris-nous à <a href="mailto:{email}">{email}</a>,
 en français. Signalement : traité sous 24 h ; autre question : réponse sous 48 h.</p>
 <p>Éditeur : Ludovic Trombert, développeur indépendant établi en France.</p>
 <h2>Se connecter</h2><p>Party se connecte avec ton numéro de téléphone et un code reçu par SMS, sans mot de passe. Tu ne reçois pas le code ?
@@ -6132,7 +6135,23 @@ Vérifie le pays et le numéro, puis demande un nouveau code après une minute.<
 bloque depuis sa fiche ou une conversation. Les signalements sont traités sous 24 heures.</p>
 <h2>Notifications</h2><p>Chaque type de notification se règle dans Réglages › Notifications.</p>
 <h2>Documents</h2><p><a href="/events/terms?app=ios">Conditions d'utilisation</a> · <a href="/events/privacy?app=ios">Politique de confidentialité</a></p>
-</body></html>"""
+</body></html>""".replace("{email}", SUPPORT_EMAIL)
+
+LEGAL_TITLES = {"terms": "Conditions d'utilisation", "privacy": "Politique de confidentialité"}
+
+
+def legal_noscript(html: str, resource: str) -> str:
+    """CGU et confidentialité (liens de la fiche App Store) sans JavaScript : un titre et le contact d'assistance, en
+    clair sur le fond sombre du module (le <noscript> d'Expo, noir sur noir, ne montrait rien)."""
+    support = escape(configured_public_url() + "/support")
+    block = ('<noscript><div style="max-width:640px;margin:0 auto;padding:24px 16px;color:#F4F1FF;'
+             'font:16px/1.5 -apple-system,system-ui,sans-serif;-webkit-user-select:text;user-select:text">'
+             f'<h1 style="font-size:1.5rem;margin:0 0 12px">Vendredi Party · {LEGAL_TITLES[resource]}</h1>'
+             '<p style="margin:0">Ce document s\'affiche avec JavaScript. Pour le recevoir autrement ou poser une question, '
+             f'écris-nous à <a style="color:#C9B8FF" href="mailto:{SUPPORT_EMAIL}">{SUPPORT_EMAIL}</a> '
+             f'(assistance : <a style="color:#C9B8FF" href="{support}">{support}</a>).</p></div></noscript>')
+    html, found = re.subn(r"<noscript>.*?</noscript>", lambda _: block, html, count=1, flags=re.S)
+    return html if found else html.replace("<body>", "<body>" + block, 1)
 
 
 @app.get("/support")

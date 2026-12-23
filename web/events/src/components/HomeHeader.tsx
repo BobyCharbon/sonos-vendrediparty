@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Title } from '@/components/ui';
 import { BADGE_RED } from '@/lib/activityBadge';
 import { duration, enter, pressTransition, transition } from '@/lib/motion';
-import { agendaOn } from '@/lib/features';
+import { agendaOn, storeApp } from '@/lib/features';
 import { colors, font } from '@/lib/theme';
 
 /** Icônes au trait (même dessin que les maquettes), en SVG dans la page : le module ne tourne que sur le web. */
@@ -42,14 +42,24 @@ export function HomeHeader({ searchOpen, onToggleSearch, important, onBell, agen
   const side = useSafeAreaInsets();
   // Largeur vraiment disponible : sans la colonne de la barre d'état de l'iPhone Duo plié (sinon titre en 28 et coupé).
   const width = screen.width - side.left - side.right;
+  // App App Store (contrôle du 23.12) : « + Proposer » toujours en toutes lettres, le mot des notes de revue (iPad en mode
+  // compatible = écran étroit) : titre en 20 sous 385 pt, et sous 375 pt « + Proposer » passe sur une deuxième ligne.
+  const storeNarrow = storeApp && !!onPropose && width < 385;
+  const stacked = storeNarrow && width < 375;
   // Le titre cède un peu de place au bouton Agenda sur un téléphone (jamais coupé : « Événem… »).
-  const titleSize = width < 380 ? 22 : width < 430 ? (onPropose ? 22 : 24) : 28;
-  // « + Proposer » en toutes lettres (c'est le mot des notes de revue Apple) ; très petit écran : « + » seul.
+  const titleSize = storeNarrow && !stacked ? 20 : width < 380 ? 22 : width < 430 ? (onPropose ? 22 : 24) : 28;
+  // « + Proposer » en toutes lettres (c'est le mot des notes de revue Apple) ; très petit écran : « + » seul (site).
   // Avec « 📅 Agenda » sur un téléphone, la place manque : l'Agenda passe en icône et « + Proposer » en « + ».
   const crowded = !!onPropose && agendaOn && width < 430;
-  const proposeLabel = width < 385 || crowded ? '+' : '+ Proposer';
+  const proposeLabel = !storeApp && (width < 385 || crowded) ? '+' : '+ Proposer';
   const many2 = agendaPending > 1 ? 's' : '';
-  return (
+  const propose = onPropose ? (
+    <Pressable accessibilityRole="button" accessibilityLabel="Proposer un événement" testID="home-propose" onPress={onPropose}
+      style={({ pressed }) => [st.propose, pressTransition, pressed && st.pressed]}>
+      <Text style={proposeLabel === '+' ? st.proposePlus : st.proposeText}>{proposeLabel}</Text>
+    </Pressable>
+  ) : null;
+  const header = (
     <View style={st.header}>
       <Title level={1} size={titleSize} style={st.title}>Événements</Title>
       {agendaOn ? <Pressable accessibilityRole="button" testID="home-agenda"
@@ -63,12 +73,7 @@ export function HomeHeader({ searchOpen, onToggleSearch, important, onBell, agen
           </View>
         ) : null}
       </Pressable> : null}
-      {onPropose ? (
-        <Pressable accessibilityRole="button" accessibilityLabel="Proposer un événement" testID="home-propose" onPress={onPropose}
-          style={({ pressed }) => [st.propose, pressTransition, pressed && st.pressed]}>
-          <Text style={proposeLabel === '+' ? st.proposePlus : st.proposeText}>{proposeLabel}</Text>
-        </Pressable>
-      ) : null}
+      {stacked ? null : propose}
       <Pressable accessibilityRole="button" accessibilityLabel={searchOpen ? 'Fermer la recherche' : 'Rechercher'}
         accessibilityState={{ expanded: searchOpen }} testID="home-search" onPress={onToggleSearch}
         style={({ pressed }) => [st.round, searchOpen && st.roundOn, pressTransition, pressed && st.pressed]}>
@@ -85,6 +90,8 @@ export function HomeHeader({ searchOpen, onToggleSearch, important, onBell, agen
       </Pressable>
     </View>
   );
+  // Deuxième ligne alignée à droite, au-dessus de « ✨ Avec l'IA » (même colonne).
+  return stacked ? <>{header}<View style={st.under}>{propose}</View></> : header;
 }
 
 export type PillItem<K extends string> = { key: K; label: string; count?: number; selected: boolean; outline?: boolean };
@@ -116,6 +123,7 @@ export function HomePills<K extends string>({ items, onPress }: { items: PillIte
 
 const st = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  under: { flexDirection: 'row', justifyContent: 'flex-end' },
   agenda: { flexDirection: 'row', alignItems: 'center', minHeight: 44, paddingHorizontal: 11, borderRadius: 22, backgroundColor: colors.surface,
     borderWidth: 1, borderColor: 'rgba(255,79,154,0.55)' },
   agendaText: { color: colors.text, fontSize: 14, ...font.semibold },

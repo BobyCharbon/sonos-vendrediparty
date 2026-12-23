@@ -2,7 +2,8 @@ name: App iOS → TestFlight
 
 # Compile l'app iOS (ios/) sur le Mac de l'admin (runner auto-hébergé « party-mac », ~/actions-runner), la signe et
 # l'envoie à App Store Connect / TestFlight.
-# main → VendrediParty (ch.bobycharbon.party, site principal, App Store), à chaque push qui touche l'app ;
+# main → VendrediParty (ch.bobycharbon.party, site principal, App Store), à chaque push qui touche l'app, iPhone seulement
+# (l'Apple TV ne part plus que dans la BETA, à la demande : job tvos) ;
 # BETA (ch.bobycharbon.party.beta, site de test) : seulement à la demande (onglet Actions, site « test »), plus à
 # chaque push sur develop (dépôt privé : décision du 24.11). « envoi » décoché = compilation seule, rien ne part chez Apple.
 # Mac persistant : DerivedData dans le dossier temporaire du job, archive et profils téléchargés effacés à la fin ;
@@ -171,11 +172,12 @@ jobs:
             done
           fi
 
-  # App Apple TV (ios/PartyTV) : même app TestFlight que l'iPhone (achat universel), comme lui :
-  # site « test » (à la demande) → « Party BETA » (site de test, publiée sur le lien public « Invités », copie exacte de
-  # l'app App Store) ;
-  # main → « Party » dans VendrediParty (site principal, groupe interne « Équipe », qui reçoit tous les builds).
+  # App Apple TV (ios/PartyTV) : même app TestFlight que l'iPhone (achat universel). Version 1.0 (contrôle Apple du 23.12) :
+  # aucune app Apple TV (jeux, musique) dans la fiche de VendrediParty, donc plus rien sur un push sur main ni à la demande
+  # « production » ; seulement la BETA du site de test, à la demande (site « test » → « Party BETA », publiée sur le lien
+  # public « Invités », copie exacte de l'app App Store ; « envoi » décoché = compilation seule).
   tvos:
+    if: github.event_name == 'workflow_dispatch' && inputs.site == 'test'
     runs-on: [self-hosted, party-mac]
     timeout-minutes: 80
     env:

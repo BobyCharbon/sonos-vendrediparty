@@ -1,10 +1,12 @@
 -- Retour arrière de 2026-11-26-pot-cgu-signaler-apply.sql : chaque ajout est retiré par la même ancre (définitions
--- remises comme avant). Les signalements de dépenses ('tc_expense') sont effacés avant de resserrer la contrainte ;
--- une dépense déjà masquée par la modération le reste.
+-- remises comme avant). Refuse (rien n'est modifié) s'il existe déjà des signalements de dépenses ('tc_expense') : à
+-- traiter d'abord par la modération, jamais effacés ici. Une dépense déjà masquée par la modération le reste.
 begin;
-delete from public.content_reports where target_kind = 'tc_expense';
 do $$ declare def text; f text;
 begin
+  if exists (select 1 from public.content_reports where target_kind = 'tc_expense') then
+    raise exception 'signalements tc_expense présents : rien n''est modifié';
+  end if;
   foreach f in array array['public.tc_create(text,text,text,text)', 'public.tc_update_group(uuid,text,text,text,boolean)',
                            'public.tc_join(uuid,text,uuid)', 'public.tc_add_member(uuid,text)',
                            'public.tc_rename_member(uuid,text)', 'public.tc_save_expense(uuid,jsonb)',

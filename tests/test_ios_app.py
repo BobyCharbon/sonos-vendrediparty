@@ -179,3 +179,15 @@ def test_workflows_run_on_the_admin_machines_and_testflight_never_on_develop():
     push = testflight.split("  push:\n", 1)[1].split("\n  workflow_dispatch:", 1)[0]
     assert "branches: [main]" in push and "develop" not in push
     assert "envoi:" in testflight and "UPLOAD" in testflight
+
+
+def test_testflight_never_sends_the_apple_tv_app_on_main_only_the_test_site_beta_on_demand():
+    """Version 1.0 (contrôle Apple du 23.12) : aucune app Apple TV (jeux, musique) dans la fiche de VendrediParty. Le job tvos
+    ne tourne ni sur un push sur main ni à la demande « production » : seulement la BETA du site de test, à la demande
+    (site « test », « envoi » coché ou non). L'iPhone part toujours sur main."""
+    from pathlib import Path
+    workflow = (Path(__file__).resolve().parents[1] / ".github/workflows/ios-testflight.yml").read_text(encoding="utf-8")
+    tvos = workflow.split("\n  tvos:\n", 1)[1]
+    assert tvos.startswith("    if: github.event_name == 'workflow_dispatch' && inputs.site == 'test'\n")
+    iphone = workflow.split("\n  testflight:\n", 1)[1].split("\n  tvos:\n", 1)[0]
+    assert "\n    if:" not in iphone

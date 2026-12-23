@@ -28,6 +28,18 @@ def test_the_rollback_removes_it_without_any_notification_text():
     assert 'queue_notification' not in ROLLBACK and 'insert into public.notifications' not in ROLLBACK
 
 
+def test_the_pot_rollbacks_of_the_26th_refuse_existing_reports_like_this_one():
+    """Contrôle du 23.12 : comme ce retour arrière, ceux du 26.11 refusent, avant tout changement, s'il existe déjà des
+    signalements du type qu'ils retirent de la contrainte ; jamais effacés en silence."""
+    for name, kind in (('2026-11-26-pot-cgu-signaler', 'tc_expense'), ('2026-11-26-pot-paiement-geste', 'group')):
+        text = (ROOT / f'supabase/prod/{name}-rollback.sql').read_text()
+        body = text.split('begin;', 1)[1]
+        guard = f"if exists (select 1 from public.content_reports where target_kind = '{kind}') then"
+        assert f"{guard}\n    raise exception 'signalements {kind} présents : rien n''est modifié';" in body, name
+        assert body.index(guard) < body.index('execute') < body.index('drop constraint content_reports_target_kind_check'), name
+        assert 'delete from public.content_reports' not in text, name
+
+
 def test_the_checklist_lists_it_fourteenth():
     text = (ROOT / 'docs/app-store/checklist-envoi.md').read_text()
     assert text.index('13. `2026-11-27-blocage-pot-commun`') < text.index('14. `2026-11-27-blocage-notifications-pot`')

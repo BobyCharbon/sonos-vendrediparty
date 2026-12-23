@@ -1,11 +1,14 @@
 -- Retour arrière de 2026-11-26-pot-paiement-geste-apply.sql (20261126140000) : chaque ajout est retiré par la même
--- ancre (définitions remises comme avant), règles d'avant remises, colonne show_payment retirée en dernier. Les
--- signalements de noms de groupe ('group') sont effacés avant de resserrer la contrainte ; un nom déjà remplacé par la
--- modération le reste. Essayé sur la base de TEST le 26.11 (puis migration réappliquée).
+-- ancre (définitions remises comme avant), règles d'avant remises, colonne show_payment retirée en dernier. Refuse (rien
+-- n'est modifié) s'il existe déjà des signalements de noms de groupe ('group') : à traiter d'abord par la modération,
+-- jamais effacés ici. Un nom déjà remplacé par la modération le reste. Essayé sur la base de TEST le 26.11 (puis
+-- migration réappliquée), avant l'ajout de cette garde (23.12).
 begin;
-delete from public.content_reports where target_kind = 'group';
 do $$ declare def text;
 begin
+  if exists (select 1 from public.content_reports where target_kind = 'group') then
+    raise exception 'signalements group présents : rien n''est modifié';
+  end if;
   def := pg_get_functiondef('private.tc_group_json(uuid)'::regprocedure);
   if position('m.show_payment' in def) > 0 then
     def := replace(def, $a$'left', m.left_at is not null, 'show_payment', m.show_payment,$a$, $a$'left', m.left_at is not null,$a$);

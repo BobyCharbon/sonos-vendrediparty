@@ -14,9 +14,13 @@
 --    la notification « veut t'écrire » de l'ancienne demande part (16.12 : sinon la cloche en montrait deux).
 -- 3 bis. Apple-test n'a pas accepté les CGU en vigueur (la revue voit la feuille au premier contenu, B4.3).
 -- 4. Le message du groupe « Démo Apple » « …la Soirée démo du 12 décembre 🎉 » perd sa date (« …la Soirée démo 🎉 »).
+-- 5. Les trois messages de ce groupe (« Salut… », « Réponds… », « Appui long… »), écrits le 16.11 dans la même
+--    transaction, ont la même heure (group_messages_guard pose now()) : leur ordre d'affichage n'était pas garanti (tri
+--    par created_at). Ils se suivent à une seconde d'écart, dans cet ordre, depuis l'heure de « Salut » (rejouable) ;
+--    « Appui long », dont l'identifiant n'est pas dans ce dépôt, est l'autre message du groupe à ces heures-là.
 -- La fin vérifie ce que verra la revue (soirée à venir, billets allumés, pas de réponse d'Apple-test, une demande en
--- attente avec son message, une seule « veut t'écrire » dans sa cloche) : sinon tout est annulé. Retour arrière :
--- 2026-12-15-demo-redate-rollback.sql.
+-- attente avec son message, une seule « veut t'écrire » dans sa cloche, les trois messages du groupe dans l'ordre) :
+-- sinon tout est annulé. Retour arrière : 2026-12-15-demo-redate-rollback.sql.
 begin;
 do $$
 declare
@@ -26,6 +30,10 @@ declare
   s timestamptz := (((now() at time zone 'Europe/Zurich')::date + 28) + time '19:00') at time zone 'Europe/Zurich';
   c uuid;
   v text := (select terms_version from private.moderation_settings where id = 1);
+  g uuid := 'ab637a9d-1b7f-4110-bbc3-f24d591a4e79';  -- groupe « Démo Apple »
+  salut uuid := '260f1866-0a88-41bf-800a-a7a24884b2a9';
+  reponds uuid := 'ddf88011-452f-4cba-a604-8307b9b0d398';
+  t0 timestamptz;
 begin
   if not exists (select 1 from public.events where id = e and title = 'Soirée démo Vendredi Party' and status = 'published') then
     raise exception 'Démo : « Soirée démo Vendredi Party » introuvable ou pas publiée, rien n''est fait.';
@@ -33,6 +41,10 @@ begin
   update public.events set starts_at = s, ends_at = s + interval '6 hours' where id = e;
   update public.group_messages set body = 'Salut ! Ici on prépare la Soirée démo 🎉'
    where id = '260f1866-0a88-41bf-800a-a7a24884b2a9' and body = 'Salut ! Ici on prépare la Soirée démo du 12 décembre 🎉';
+  -- Salut à t0, Réponds à t0 + 1 s, Appui long à t0 + 2 s (jamais created_at + intervalle : un nouvel essai dériverait).
+  t0 := (select created_at from public.group_messages where id = salut and group_id = g);
+  update public.group_messages set created_at = t0 + case when id = reponds then interval '1 second' else interval '2 seconds' end
+   where group_id = g and id <> salut and created_at between t0 and t0 + interval '2 seconds';
   delete from public.event_tickets where event_id = e and user_id = apple;
   -- La revue doit voir la feuille des CGU au premier contenu (B4.3, B4.4, B4.12) : l'acceptation de la version en
   -- vigueur par Apple-test (faite pendant la recette en prod) est retirée.
@@ -76,6 +88,15 @@ begin
      or not exists (select 1 from public.notifications where user_id = apple and kind = 'message_request'
                     and data ->> 'chat_id' = c::text) then
     raise exception 'Démo : la cloche d''Apple-test doit avoir une seule demande de message, celle d''Apple-test 2 (une autre personne lui en a envoyé une ? la refuser d''abord), rien n''est fait.';
+  end if;
+  if (select string_agg(case when deleted_at is not null then '?'
+                             when id = salut and created_at = t0 then 'Salut'
+                             when id = reponds and created_at = t0 + interval '1 second' then 'Réponds'
+                             when id not in (salut, reponds) and created_at = t0 + interval '2 seconds' then 'Appui long'
+                             else '?' end, ' > ' order by created_at, id)
+        from public.group_messages where group_id = g and created_at between t0 and t0 + interval '2 seconds')
+     is distinct from 'Salut > Réponds > Appui long' then
+    raise exception 'Démo : les trois messages du groupe « Démo Apple » ne se suivent pas (Salut, Réponds, Appui long), rien n''est fait.';
   end if;
 end $$;
 insert into supabase_migrations.schema_migrations (version, name) values ('20261215090000', 'demo_redate')
