@@ -56,7 +56,8 @@ def test_server_says_production_features(prod_origin):
                                                               'bar': False,  # bar de la soirée : en construction
                                                               'patates': False,  # confettis des Pronos v2 (clé « patates ») : bêta
                                                               'agenda': False, 'pronos': False,  # gardés en test (19.11)
-                                                              'souvenirs': False, 'covers': False}  # gardés en test (26.11)
+                                                              'souvenirs': False, 'covers': False,  # gardés en test (26.11)
+                                                              'games': True, 'music': True}  # le site les garde ; l'app 1.0 non (16.12)
     page = httpx.get(prod_origin).text
     assert 'data-discussions="off"' in page and 'data-compagnon="off"' in page and 'data-events=' not in page
     assert 'data-souvenirs="off"' in page and 'data-covers="off"' in page
