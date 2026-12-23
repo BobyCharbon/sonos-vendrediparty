@@ -263,8 +263,7 @@ du 20.11…) sont l'HISTORIQUE ; ils ne valent que s'ils ne contredisent pas ce 
       Méninges ; « Partager › Party » (nouveau build) ne propose que « Créer l'événement ».
 - [ ] NOUVEAU build Release compilé depuis `main` après la fusion de `fix-143` (jamais le 216 : ses CGU, sa confidentialité,
       ses stats Purify, son action rapide Musique, ses emojis 🍻 🍷 et son extension de partage Musique sont dans le binaire).
-- [ ] Captures 6,9" et Duo : **fait le 23.12 (lot F, version 1.0)** : 3 onglets (Événements, Discussions, Réglages), les 10 écrans de `fiche-app-store.md`, ni jeu ni musique ; vidéo d'aperçu à supprimer dans App Store Connect.
-- [ ] Captures 6,9" et Duo : **fait le 23.12 (lot F, version 1.0)** : 3 onglets (Événements, Discussions, Réglages), les 10 écrans de `fiche-app-store.md`, ni jeu ni musique ; envoyées par `tools/appstore_submit.py screens`, vidéo d'aperçu supprimée.
+- [ ] Captures 6,9" et Duo : **fait le 23.12 (lot F, version 1.0)** : 3 onglets (Événements, Discussions, Réglages), les 10 écrans de `fiche-app-store.md`, ni jeu ni musique. RESTE : les envoyer (`tools/appstore_submit.py screens`, qui retire aussi les anciennes) et supprimer l'ancienne vidéo d'aperçu (6,9" et Duo) dans App Store Connect.
 - [ ] Tour 4 (25.11) : `2026-11-25-surnom-sans-logo-apply.sql` retire aussi U+F8FF des 27 notifications déjà envoyées
       et (tour 7) des 3 noms du Pot commun (`tc_members`, dont « Cobalt Project Paintball ») ; contrôle : 0 ligne
       `notifications` / `tc_members` avec chr(63743). Son retour arrière ne remet PAS les notifications (leur texte n'entre

@@ -1392,7 +1392,7 @@ def test_apple_check_round_six_group_link_and_texts_match_the_app_store_build():
     assert "`https://party.bobycharbon.ch/events/privacy?app=ios`" in fiche and "musique.png" not in fiche
     assert "un bar payant n'existe que" not in guide
     checklist = (root / "docs/app-store/checklist-envoi.md").read_text(encoding="utf-8")
-    assert 'Captures 6,9" et Duo **refaites avec le binaire de la 1.0**' in checklist and "aperçu vidéo SUPPRIMÉ" in checklist
+    assert 'Captures 6,9" et Duo : **fait le 23.12 (lot F, version 1.0)**' in checklist and "supprimer l'ancienne vidéo d'aperçu" in checklist
 
 
 def test_b5_names_every_feature_the_app_store_build_switches_off_by_itself():
