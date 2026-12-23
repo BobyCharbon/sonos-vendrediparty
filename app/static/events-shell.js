@@ -88,6 +88,13 @@ window.PartyEvents.frameInsets = function frameInsets() {
     left: rail ? 0 : parseFloat(cs.paddingLeft) || 0,
   };
   probe.remove();
+  // App iPhone sur iPad (mode compatible, iPadOS 26 et plus : User-Agent « iPad » + « PartyApp-iOS/ », vérifié le 23.12
+  // sur le simulateur) : la pastille des boutons de fenêtre (● ● ●) couvre le coin haut gauche de la fenêtre, et toucher
+  // le début de « ‹ Événements » ouvrait ces boutons au lieu de revenir (recette de la BETA 240). Le module descend
+  // sous la pastille (zone morte jusqu'à ~72 pt) ; l'iPhone, l'iPhone Duo et le web ne changent pas.
+  if (/PartyApp-iOS\//.test(navigator.userAgent) && /\biPad\b/.test(navigator.userAgent)) {
+    insets.top = Math.max(insets.top, 32) + 40;
+  }
   return insets;
 };
 // Hauteur réelle de la barre d’onglets (barre d’accueil comprise) : le module s’arrête pile au-dessus.

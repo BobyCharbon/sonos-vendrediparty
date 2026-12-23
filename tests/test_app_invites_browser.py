@@ -159,3 +159,26 @@ def test_a_broken_event_invitation_still_lets_people_discover_party(browser, eve
         page.wait_for_url('**/?tab=events*', timeout=15000)
     finally:
         context.close()
+
+
+def test_inside_the_app_the_join_screen_never_offers_to_download_party(browser, events_origin):  # noqa: F811
+    """Contrôle de clôture du 23.12 : déjà dans Party installée (app iPhone), l'écran « X t'invite sur Party » ne propose
+    jamais « Télécharger » ni « Après avoir installé l'app » ; « Continuer » reste. (L'app ouvre d'habitude ce lien en
+    natif ; ceci est la garde de prudence.)"""
+    ua = ('Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 '
+          'PartyApp-iOS/1.0.0 PartyStore')
+    context = browser.new_context(viewport={'width': 390, 'height': 844}, user_agent=ua)
+    page = context.new_page()
+    errors = []
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    try:
+        mock_services(page)
+        mock_invites(page)
+        page.goto(f'{events_origin}/events/join/{TOKEN}', wait_until='domcontentloaded')
+        pw.expect(page.get_by_text(f'{SNEAKY} t’invite sur Party', exact=True)).to_be_visible(timeout=15000)
+        pw.expect(page.get_by_role('button', name='Continuer', exact=True)).to_be_visible()
+        assert page.get_by_role('button', name='Télécharger sur l’App Store').count() == 0
+        assert page.get_by_text('Après avoir installé l’app', exact=False).count() == 0
+        assert not errors, errors
+    finally:
+        context.close()
