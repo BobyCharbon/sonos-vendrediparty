@@ -70,15 +70,15 @@ du 20.11…) sont l'HISTORIQUE ; ils ne valent que s'ils ne contredisent pas ce 
       plus envoyer de tvOS sur main (correctif d'un autre lot du 23.12) : à l'exécution du point 9, vérifier qu'aucun job
       tvOS ne tourne ni n'envoie, sinon l'annuler ; un build tvOS déjà arrivé reste hors de la soumission ;
     - **captures** de la 1.0 (liste de `fiche-app-store.md` : 3 onglets, aucun écran de jeu ni de musique) et **vidéo
-      d'aperçu supprimée** (6,9" et Duo) ;
-    - **visuels créatifs** (en-tête 3840 × 1646 et image des résultats de recherche) : les RETIRER, ou les remplacer par des
-      visuels de la 1.0 sans jeux ni musique, dans la version 1.0.0 ET dans l'Asset Library : ceux du 20.11 montrent jeux
-      et musique (2.3.14). Leurs fichiers (`docs/app-store/visuels/app-store-connect/`) sont retirés du dépôt (23.12) ;
-    - fiche : `metadata-fr.json` (sous-titre « Événements, groupes et billets », description sans jeux), envoyée par
-      `tools/appstore_submit.py fill` ; **à la main**, car `fill` ne les envoie pas : coller le **texte promotionnel**
-      (`promotionalText` de `metadata-fr.json`) et régler la **catégorie secondaire** sur Réseaux sociaux (principale :
-      Style de vie) ; puis relire toute la fiche à l'écran (nom, sous-titre, texte promotionnel, description, mots-clés,
-      URL, catégories) ;
+      d'aperçu supprimée** (6,9" et Duo) : workflow « App iOS → revue App Store », mode `screens` ;
+    - **visuels créatifs** (en-tête 3840 × 1646 et image des résultats de recherche) : les RETIRER, dans la version 1.0.0
+      ET dans l'Asset Library (ceux du 20.11 montrent jeux et musique, 2.3.14) : mode `check` (les lister), puis mode
+      `visuals` (placements de la version, puis visuels non placés de l'Asset Library), puis `check` encore ; ce qui
+      reste se retire à la main. Leurs fichiers (`docs/app-store/visuels/app-store-connect/`) sont retirés du dépôt (23.12) ;
+    - fiche : `metadata-fr.json` (sous-titre « Événements, groupes et billets », description sans jeux, **texte
+      promotionnel**, catégories **Style de vie** / **Réseaux sociaux**, classification par âge complète), envoyée par le
+      mode `fill` (qui sort en erreur si Apple refuse un envoi) ; puis `check`, et relire toute la fiche à l'écran (nom,
+      sous-titre, texte promotionnel, description, mots-clés, URL, catégories, âge) ;
     - **App Privacy** : les **14 types** du § 6, Contacts compris (numéros invités, graphe social) ; DÉCOCHER Other
       Diagnostic Data, Customer Support et Gameplay Content ; finalité App Functionality, plus **Analytics pour Product
       Interaction** (origine d'une inscription par un lien d'invitation, notée par la base : `app-store-connect.md` § 5) ;
@@ -487,7 +487,7 @@ du 20.11…) sont l'HISTORIQUE ; ils ne valent que s'ils ne contredisent pas ce 
 - [ ] URL d'assistance : `https://party.bobycharbon.ch/support` · URL de confidentialité :
       `https://party.bobycharbon.ch/events/privacy?app=ios` (ouvertes une fois dans Safari) · URL marketing : **vide**.
 - [ ] Droits d'auteur : `© 2026 Ludovic Trombert`.
-- [ ] Catégories : Style de vie / Réseaux sociaux (« Divertissement » venait des jeux), réglées à la main (§ 0, point 11).
+- [ ] Catégories : Style de vie / Réseaux sociaux (« Divertissement » venait des jeux), envoyées par le mode `fill` (§ 0, point 11).
 - [ ] Captures 6,9" et Duo **refaites avec le code de la 1.0** (23.12, lot F ; liste et légendes dans `fiche-app-store.md`) :
       barre à 3 onglets, aucun écran de jeu ni de musique ; `03-jeux.png` et `09-meninges.png` retirées du dépôt ; envoyées
       par `tools/appstore_submit.py screens` (qui retire les anciennes) ; aperçu vidéo SUPPRIMÉ.
