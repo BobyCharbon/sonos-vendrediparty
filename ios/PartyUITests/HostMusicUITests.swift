@@ -1,5 +1,9 @@
 import XCTest
 
+// « Gérer la soirée » (Musique de l'hôte) n'existe que dans la BETA locale (Debug, PARTY_SWIFT_CONDITIONS=BETA) : hors du
+// binaire de la version 1.0 (App Store et BETA TestFlight, décision du 16.12), comme son état de démonstration (HostDemo,
+// `#if DEBUG && BETA` dans PartyApp.swift). Ailleurs, cette suite n'est pas compilée (elle échouait faute d'écran).
+#if DEBUG && BETA
 /// « Gérer la soirée » natif, avec de vrais gestes : la poignée ≡ (appui long puis glisser) réorganise la file,
 /// les sections se replient. État de démonstration (PARTY_DEBUG_HOST_DEMO) : aucun serveur nécessaire.
 final class HostMusicUITests: XCTestCase {
@@ -94,3 +98,4 @@ final class HostMusicUITests: XCTestCase {
         }
     }
 }
+#endif

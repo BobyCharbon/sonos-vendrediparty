@@ -153,10 +153,9 @@ final class ParcoursExaminateurUITests: XCTestCase {
         launch(fresh: true)
         sleep(8)
         record("premier-lancement")
-        // App App Store : pas d'onglet Musique hors d'une soirée (il apparaît après Jeux › Code à 6 chiffres, 27.11).
-        for (label, name) in [("Jeux", "visiteur-jeux"), ("Événements", "visiteur-evenements")] {
-            visitTab(label, name)
-        }
+        // App 1.0 (décision du 16.12) : ni Jeux ni Musique ; un visiteur a Événements et « Se connecter ».
+        XCTAssertFalse(app.tabBars.buttons["Jeux"].exists || app.tabBars.buttons["Musique"].exists, "Jeux / Musique dans l'app 1.0")
+        visitTab("Événements", "visiteur-evenements")
         signIn(phone)
         // Compte neuf : Réglages › « Profil à compléter » (prénom, nom, surnom ; CGU au premier surnom).
         let row = app.staticTexts["Profil à compléter"].firstMatch
@@ -188,8 +187,8 @@ final class ParcoursExaminateurUITests: XCTestCase {
             // Pas un compte neuf (profil déjà complet) : on s'arrête, jamais de suppression d'un compte de recette existant.
             return XCTFail("« Profil à compléter » absent après la connexion d'un compte neuf : compte gardé, test arrêté")
         }
-        for (label, name) in [("Jeux", "membre-jeux"), ("Événements", "membre-evenements"),
-                              ("Discussions", "membre-discussions"), ("Réglages", "membre-reglages")] {
+        for (label, name) in [("Événements", "membre-evenements"), ("Discussions", "membre-discussions"),
+                              ("Réglages", "membre-reglages")] {
             visitTab(label, name)
         }
         scrollAndRecord("membre-reglages")
@@ -253,22 +252,26 @@ final class ParcoursExaminateurUITests: XCTestCase {
     func testDemoAccountTabs() {
         launch()
         if !tab("Discussions").waitForExistence(timeout: 15) { signIn("0790000004") }
-        for (label, name) in [("Jeux", "admin-jeux"), ("Événements", "admin-evenements"),
-                              ("Discussions", "admin-discussions"), ("Réglages", "admin-reglages")] {
+        // App 1.0 : Événements, Discussions, Réglages (ni Jeux ni Musique, décision du 16.12).
+        XCTAssertFalse(app.tabBars.buttons["Jeux"].exists || app.tabBars.buttons["Musique"].exists, "Jeux / Musique dans l'app 1.0")
+        for (label, name) in [("Événements", "admin-evenements"), ("Discussions", "admin-discussions"), ("Réglages", "admin-reglages")] {
             visitTab(label, name, wait: 5)
             if app.buttons["Plus tard"].exists { app.buttons["Plus tard"].tap(); sleep(1) }
         }
         scrollAndRecord("admin-reglages", pages: 4)
-        // Chaque page des Réglages, ouverte puis refermée (écran vide, texte suspect, bouton retour).
-        for title in ["Notifications", "Groupes", "Mes amis dans Party", "Assistant IA", "Mes stats de jeu", "Pot commun",
-                      "Confidentialité", "Connexions récentes", "Invités et messages", "Administration du groupe", "Gérer mon compte"] {
+        // Chaque page des Réglages, ouverte puis refermée (écran vide, texte suspect, bouton retour). « Mes amis dans Party »,
+        // « Mes stats de jeu » et « Invités et messages » (Musique de l'hôte) sont hors de l'app 1.0 : jamais affichés
+        // (le balayage complet des Réglages est dans RecetteV1MinimaleUITests.testJ_Settings).
+        tab("Réglages").tap()
+        for title in ["Mes amis dans Party", "Mes stats de jeu", "Invités et messages", "Bulle de Zicou", "Ton avis"] {
+            XCTAssertFalse(app.staticTexts[title].exists, "« \(title) » dans les Réglages de l'app 1.0")
+        }
+        for title in ["Notifications", "Groupes", "Assistant IA", "Pot commun", "Confidentialité", "Connexions récentes",
+                      "Administration du groupe", "Gérer mon compte"] {
             openSettingsRow(title)
         }
         tab("Événements").tap()
         sleep(3)
         scrollAndRecord("admin-evenements", pages: 2)
-        tab("Jeux").tap()
-        sleep(3)
-        scrollAndRecord("admin-jeux", pages: 2)
     }
 }

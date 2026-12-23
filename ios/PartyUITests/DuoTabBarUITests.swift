@@ -19,55 +19,65 @@ final class DuoTabBarUITests: XCTestCase {
         add(shot)
     }
 
+    /// Version 1.0 (décision du 16.12) : ni Jeux ni Musique dans l'app ; la barre a Événements et l'onglet du compte
+    /// (« Se connecter », ou Discussions et Réglages une fois connecté). Les deux premiers boutons servent de repères.
+    private func accountTab(_ app: XCUIApplication) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label IN {'Réglages', 'Se connecter'}")).firstMatch
+    }
+
     func testTheTabBarFollowsTheSystemAndTouchesReachThePage() {
         let app = XCUIApplication()
-        // Départ connu : l'onglet Musique (la page le retient dans vp_tab).
-        app.launchEnvironment["PARTY_DEBUG_JS"] = "localStorage.setItem('vp_tab','music');"
+        // Départ connu : l'onglet Événements (la page le retient dans vp_tab).
+        app.launchEnvironment["PARTY_DEBUG_JS"] = "localStorage.setItem('vp_tab','events');"
         app.launch()
         // Barre du bas : élément « tab bar » ; barre verticale du système : rangée dans une « toolbar ».
-        let games = app.buttons["Jeux"]
-        let music = app.buttons["Musique"]
-        XCTAssertTrue(games.waitForExistence(timeout: 40), app.debugDescription)
+        let events = app.buttons["Événements"]
+        let account = accountTab(app)
+        XCTAssertTrue(events.waitForExistence(timeout: 40), app.debugDescription)
+        XCTAssertTrue(account.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertFalse(app.buttons["Jeux"].exists, "onglet Jeux dans l'app 1.0")
+        XCTAssertFalse(app.buttons["Musique"].exists, "onglet Musique dans l'app 1.0")
         let screen = app.windows.firstMatch.frame
         if ProcessInfo.processInfo.environment["PARTY_DUO_VERTICAL"] == "1" {
             // Écran extérieur du Duo : boutons empilés dans la colonne de droite (sous la barre d'état).
-            XCTAssertEqual(games.frame.midX, music.frame.midX, accuracy: 2)
-            XCTAssertGreaterThan(games.frame.midY, music.frame.midY)
-            XCTAssertGreaterThan(games.frame.minX, screen.width * 0.75, "barre verticale à droite attendue : \(games.frame)")
+            XCTAssertEqual(events.frame.midX, account.frame.midX, accuracy: 2)
+            XCTAssertGreaterThan(account.frame.midY, events.frame.midY)
+            XCTAssertGreaterThan(events.frame.minX, screen.width * 0.75, "barre verticale à droite attendue : \(events.frame)")
         } else {
             // Autres iPhone (et Duo ouvert en portrait) : la barre du bas, comme avant.
-            XCTAssertTrue(app.tabBars.buttons["Jeux"].exists)
-            XCTAssertEqual(games.frame.midY, music.frame.midY, accuracy: 2)
-            XCTAssertGreaterThan(games.frame.minY, screen.height * 0.8)
+            XCTAssertTrue(app.tabBars.buttons["Événements"].exists)
+            XCTAssertEqual(events.frame.midY, account.frame.midY, accuracy: 2)
+            XCTAssertGreaterThan(events.frame.minY, screen.height * 0.8)
         }
         snapshot(app, "duo-1-depart")
 
-        games.tap()
+        account.tap()
         let selected = NSPredicate(format: "isSelected == true")
-        wait(for: [expectation(for: selected, evaluatedWith: games)], timeout: 10)
-        snapshot(app, "duo-2-jeux")
+        wait(for: [expectation(for: selected, evaluatedWith: account)], timeout: 10)
+        snapshot(app, "duo-2-compte")
 
-        music.tap()
-        wait(for: [expectation(for: selected, evaluatedWith: music)], timeout: 10)
-        XCTAssertFalse(games.isSelected)
+        events.tap()
+        wait(for: [expectation(for: selected, evaluatedWith: events)], timeout: 10)
+        XCTAssertFalse(account.isSelected)
     }
 
     /// « Retour » en haut de la barre verticale (comme Safari) quand la page a un écran derrière ; il le referme.
     func testBackSitsAtTheTopOfTheVerticalBarAndClosesThePageLayer() throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["PARTY_DUO_VERTICAL"] == "1", "iPhone Duo seulement")
         let app = XCUIApplication()
-        // Onglet Jeux (page), puis une feuille de la page (pile Nav) s'ouvre : il y a un écran derrière.
+        // Onglet Événements (page ; plus de Jeux dans l'app 1.0), puis une feuille de la page (pile Nav) s'ouvre : il y a
+        // un écran derrière.
         app.launchEnvironment["PARTY_DEBUG_JS"] = """
-        localStorage.setItem('vp_tab','games');
+        localStorage.setItem('vp_tab','events');
         addEventListener('load', function () { setTimeout(function () {
           document.getElementById('installSheet').classList.remove('hidden'); }, 1500); });
         """
         app.launch()
         let back = app.buttons["duo-back"]
         XCTAssertTrue(back.waitForExistence(timeout: 40), app.debugDescription)
-        let games = app.buttons["Jeux"]
-        XCTAssertEqual(back.frame.midX, games.frame.midX, accuracy: 4, "Retour dans la barre verticale : \(back.frame)")
-        XCTAssertLessThan(back.frame.midY, games.frame.midY, "Retour au-dessus des onglets")
+        let events = app.buttons["Événements"]
+        XCTAssertEqual(back.frame.midX, events.frame.midX, accuracy: 4, "Retour dans la barre verticale : \(back.frame)")
+        XCTAssertLessThan(back.frame.midY, events.frame.midY, "Retour au-dessus des onglets")
         snapshot(app, "duo-4-retour")
         back.tap()
         wait(for: [expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: back)], timeout: 10)
@@ -98,25 +108,28 @@ final class DuoTabBarUITests: XCTestCase {
         snapshot(app, "duo-7-retour-reglages")
     }
 
-    /// Écrans natifs (Musique, Discussions, Réglages) sur l'écran extérieur du Duo : rien sous la colonne de la barre d'état
-    /// ni sous la barre verticale (recette du 19.11 : « Entrer » et la fin de la consigne de Musique passaient dessous).
+    /// Écrans natifs (Discussions, Réglages ; la Musique n'est plus dans l'app 1.0) sur l'écran extérieur du Duo : rien sous
+    /// la colonne de la barre d'état ni sous la barre verticale (recette du 19.11 : « Entrer » et la fin de la consigne de
+    /// l'écran natif de la Musique passaient dessous). Ici, Réglages sans compte : la ligne « Se connecter » et ses lignes.
     func testNativeScreensStayLeftOfTheStatusColumn() throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["PARTY_DUO_VERTICAL"] == "1", "iPhone Duo seulement")
         let app = XCUIApplication()
-        app.launchEnvironment["PARTY_DEBUG_JS"] = "localStorage.setItem('vp_tab','music');"
+        app.launchEnvironment["PARTY_DEBUG_JS"] = "localStorage.setItem('vp_tab','events');"
         app.launch()
-        let music = app.buttons["Musique"]
-        XCTAssertTrue(music.waitForExistence(timeout: 40), app.debugDescription)
-        music.tap()
-        let scan = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Scanner le QR'")).firstMatch
-        XCTAssertTrue(scan.waitForExistence(timeout: 30), "Musique (écran natif) : « Scanner le QR de l'hôte »")
+        let account = accountTab(app)
+        XCTAssertTrue(account.waitForExistence(timeout: 40), app.debugDescription)
+        account.tap()
+        let signIn = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Se connecter, '")).firstMatch
+        let notifications = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Notifications'")).firstMatch
+        XCTAssertTrue(signIn.waitForExistence(timeout: 30) || notifications.waitForExistence(timeout: 5),
+                      "Réglages (écran natif)\n\(app.debugDescription)")
         sleep(2)
-        snapshot(app, "duo-6-musique")
+        snapshot(app, "duo-6-reglages")
         // La colonne de droite (heure, réseau, barre d'onglets) commence au bord gauche des boutons d'onglets.
-        let column = music.frame.minX
-        XCTAssertLessThanOrEqual(scan.frame.maxX, column, "« Scanner le QR » sous la colonne de droite : \(scan.frame) / \(column)")
-        let code = app.buttons.matching(NSPredicate(format: "label == 'Entrer'")).firstMatch
-        if code.exists { XCTAssertLessThanOrEqual(code.frame.maxX, column, "« Entrer » sous la colonne de droite : \(code.frame)") }
+        let column = account.frame.minX
+        for row in [signIn, notifications] where row.exists {
+            XCTAssertLessThanOrEqual(row.frame.maxX, column, "« \(row.label) » sous la colonne de droite : \(row.frame) / \(column)")
+        }
     }
 
     /// Onglet Événements (module web dans le cadre de la page), compte connecté : l'accueil prend toute la largeur jusqu'à
@@ -137,7 +150,7 @@ final class DuoTabBarUITests: XCTestCase {
         XCTAssertTrue(propose.waitForExistence(timeout: 30), "« + Proposer »")
         sleep(3)
         snapshot(app, "duo-7-evenements")
-        let column = app.buttons["Musique"].frame.minX
+        let column = app.buttons["Événements"].frame.minX  // bord gauche de la barre verticale (plus de Musique en 1.0)
         // Une seule ligne pour « Événements » (coupé en trois avant : ~90 pt de haut).
         XCTAssertLessThan(title.frame.height, 64, "titre « Événements » sur plusieurs lignes : \(title.frame)")
         // Le contenu va jusqu'à la colonne (marge de la page comprise), « + Proposer » reste dans le contenu.
@@ -241,8 +254,9 @@ final class DuoTabBarUITests: XCTestCase {
         wait(for: [expectation(for: gone, evaluatedWith: moduleSettings)], timeout: 5)
     }
 
-    /// Parcours de l'examinateur (captures du 28.11, 6,9") : app neuve, compte ACTIF, connexion par Réglages, puis Jeux,
-    /// puis Événements : l'onglet montrait encore la page Réglages du module, même 90 s plus tard. Il montre la liste.
+    /// Parcours de l'examinateur (captures du 28.11, 6,9") : app neuve, compte ACTIF, connexion par Réglages, puis un autre
+    /// onglet (Jeux à l'époque ; Discussions dans l'app 1.0, qui n'a plus de Jeux), puis Événements : l'onglet montrait
+    /// encore la page Réglages du module, même 90 s plus tard. Il montre la liste.
     /// TEST_RUNNER_PARTY_DUO_PHONE / _CODE (numéro de test d'un compte actif), TEST_RUNNER_PARTY_DUO_EXPECT (titre
     /// d'un événement que ce compte voit, facultatif).
     func testAfterSignInThenGamesTheEventsTabShowsTheList() throws {
@@ -271,13 +285,15 @@ final class DuoTabBarUITests: XCTestCase {
         codeField.tap()
         app.typeText(code)
         XCTAssertTrue(bar.buttons["Réglages"].waitForExistence(timeout: 30), "connecté : onglet « Réglages »")
-        // Pause après la connexion et dans Jeux (TEST_RUNNER_PARTY_DUO_PAUSE, secondes ; 0 par défaut : le module se
-        // recharge encore, comme le test des captures qui touchait aussitôt).
+        // Pause après la connexion et dans l'autre onglet (TEST_RUNNER_PARTY_DUO_PAUSE, secondes ; 0 par défaut : le module
+        // se recharge encore, comme le test des captures qui touchait aussitôt).
         let pause = UInt32(env["PARTY_DUO_PAUSE"] ?? "0") ?? 0
         sleep(pause)
-        bar.buttons["Jeux"].tap()
+        XCTAssertFalse(bar.buttons["Jeux"].exists, "onglet Jeux dans l'app 1.0")
+        XCTAssertTrue(bar.buttons["Discussions"].waitForExistence(timeout: 20), "connecté : onglet Discussions")
+        bar.buttons["Discussions"].tap()
         sleep(pause)
-        snapshot(app, "examinateur-1-jeux")
+        snapshot(app, "examinateur-1-discussions")
         bar.buttons["Événements"].tap()
         let moduleSettings = app.webViews.staticTexts["Réglages"]
         sleep(12)
@@ -312,7 +328,7 @@ final class DuoTabBarUITests: XCTestCase {
         show.tap()
         sleep(3)
         snapshot(app, "lot23-billet")
-        let barLeft = bar.buttons["Jeux"].frame.minX
+        let barLeft = bar.buttons["Événements"].frame.minX  // bord gauche de la barre verticale (plus de Jeux en 1.0)
         for label in ["Fermer", "Nouveau QR (l’ancien ne marchera plus)", "Fermer la fenêtre"] {
             let b = app.buttons[label].firstMatch
             if b.exists { XCTAssertLessThanOrEqual(b.frame.maxX, barLeft, "« \(label) » sous la barre verticale") }

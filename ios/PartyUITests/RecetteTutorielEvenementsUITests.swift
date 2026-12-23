@@ -214,13 +214,13 @@ final class RecetteTutorielEvenementsUITests: XCTestCase {
         record("connexion-faite")
     }
 
-    /// Barre d'onglets native (tutoriel §1) : Jeux, Événements, Discussions, Réglages ; pas de Musique hors soirée.
+    /// Barre d'onglets native (tutoriel §1) : Événements, Discussions, Réglages ; ni Jeux ni Musique (app 1.0, 16.12).
     private func checkTabBar(signedIn: Bool) {
         let bar = app.tabBars.firstMatch
         guard bar.waitForExistence(timeout: 20) else { return fail("\(prefix) : barre d'onglets NATIVE (UITabBar) absente") }
         let labels = bar.buttons.allElementsBoundByIndex.map(\.label)
         append("onglets.txt", "\(prefix) : \(labels)\n")
-        let expected = signedIn ? ["Jeux", "Événements", "Discussions", "Réglages"] : ["Jeux", "Événements", "Se connecter"]
+        let expected = signedIn ? ["Événements", "Discussions", "Réglages"] : ["Événements", "Se connecter"]
         if labels != expected { gap("onglets \(labels), le tutoriel §1 dit \(expected)") }
     }
 

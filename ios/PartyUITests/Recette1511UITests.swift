@@ -2,9 +2,10 @@ import XCTest
 
 /// Recette RÉELLE des nouveautés du 15.11.2026 dans le simulateur (configuration Release, comme l'App Store) : serveur
 /// Party local branché sur la base de TEST, réglages de prod (Invitations v2, Zicou éteint, CGU exigées).
-/// - Jeux : accueil « Salle de jeux » (Créer une salle / ou rejoindre + code), « 🧠 Jeux solo », rejoindre la salle d'un
-///   2e téléphone (navigateur WebKit piloté par fichiers dans R15_DIR : r1.txt, go_likely, change, r2.txt, lea_in, stop),
-///   puis « 🎮 Changer de jeu » de l'animateur (alerte d'iOS).
+/// - Jeux (app 1.0, décision du 16.12) : absents de l'app, l'onglet retenu ramène à Événements (test1). Le parcours d'avant
+///   (accueil « Salle de jeux », « 🧠 Jeux solo », salle d'un 2e téléphone piloté par fichiers dans R15_DIR : r1.txt,
+///   go_likely, change, r2.txt, lea_in, stop, puis « 🎮 Changer de jeu ») est gardé en test1b pour la mise à jour qui les
+///   rouvrira (TEST_RUNNER_R15_GAMES=1) ; sur le site, la salle reste protégée par les tests e2e (test_room_votes_ui.py…).
 /// - Paiement (invité Guest A) : « Paiement en ligne » et « Payer avec Revolut » ouvrent Safari (jamais une page coincée
 ///   dans l'app), retour dans Party, fenêtre de paiement (✕, glisser vers le bas, sous la barre d'état), « J'ai payé »
 ///   pour « On me paie » seulement (en ligne : jamais, avis du 16.11).
@@ -160,9 +161,26 @@ final class Recette1511UITests: XCTestCase {
         }
     }
 
-    // MARK: 1. Jeux : accueil, rejoindre la salle d'un autre, changer de jeu
+    // MARK: 1. Jeux : hors de l'app 1.0 (décision du 16.12) ; la salle de jeux reste protégée sur le site (tests e2e)
 
-    func test1GamesHomeJoinAndChangeGame() throws {
+    /// App 1.0 : l'onglet Jeux retenu par la page (vp_tab) ne revient pas ; l'app ouvre Événements, sans Jeux ni Musique.
+    func test1GamesStayOutOfTheApp() throws {
+        launch("localStorage.removeItem('vp_game');localStorage.removeItem('vp_room');localStorage.setItem('vp_tab','games');")
+        let events = app.tabBars.buttons["Événements"]
+        XCTAssertTrue(events.waitForExistence(timeout: 90), "onglet Événements (barre native)")
+        let selected = NSPredicate(format: "isSelected == true")
+        wait(for: [expectation(for: selected, evaluatedWith: events)], timeout: 30)
+        sleep(2)
+        shot("jeux-hors-app")
+        XCTAssertFalse(app.tabBars.buttons["Jeux"].exists, "onglet Jeux dans l'app 1.0")
+        XCTAssertFalse(app.tabBars.buttons["Musique"].exists, "onglet Musique dans l'app 1.0")
+        XCTAssertFalse(webButton("Créer une salle").exists, "accueil des Jeux affiché dans l'app 1.0")
+    }
+
+    /// Le parcours des Jeux d'avant la 1.0, gardé pour la mise à jour qui les rouvrira dans l'app (TEST_RUNNER_R15_GAMES=1,
+    /// serveur avec store_app.GAMES_IN_APP) : accueil, rejoindre la salle d'un autre, changer de jeu.
+    func test1bGamesHomeJoinAndChangeGame() throws {
+        try XCTSkipUnless(env["R15_GAMES"] == "1", "Jeux hors de l'app 1.0 (TEST_RUNNER_R15_GAMES=1 quand une mise à jour les rouvre)")
         launch("localStorage.removeItem('vp_game');localStorage.removeItem('vp_room');localStorage.setItem('vp_name','iPhone');"
                + "localStorage.setItem('vp_tab','games');")
         let games = app.tabBars.buttons["Jeux"]
