@@ -441,6 +441,10 @@ la barre web reste dans le DOM, sans place ni visibilité. Un nouvel onglet = un
   resserre `content_reports_target_kind_check` refuse s'il reste un signalement du type retiré, jamais d'effacement.
   Suppression du compte (politique, web = iPhone) : messages directs, de groupe et d'événement effacés (cascade +
   `chat_files_of_account`) ; ce qui reste pour les autres y est listé.
+- App iPhone sur iPad (mode compatible, iPadOS 26+) : la pastille des boutons de fenêtre (● ● ●) couvre le coin haut
+  gauche ; `frameInsets` (app/static/events-shell.js) donne au module 40 pt de plus en haut quand le User-Agent dit
+  « iPad » ET « PartyApp-iOS/ » (relevé sur le simulateur), jamais sur iPhone ni sur le web. Test :
+  `tests/test_ipad_window_buttons_browser.py` ; recette simulateur du 23.12 (retour « ‹ Événements » aux 4 endroits).
 
 ## App App Store : jeux et page servie (contrôle Apple du 26.11)
 - Depuis la 1.0 (16.12) : aucun jeu dans l'app (`GAMES_IN_APP` false, 404) ; ce qui suit vaut pour le code dormant et le
