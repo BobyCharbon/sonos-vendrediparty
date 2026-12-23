@@ -371,10 +371,14 @@ def fill(key: str, version: str) -> int:
     jamais écrit ici (saisi à la main). Tout est tenté ; code de sortie 1 si Apple refuse un envoi (un attribut refusé
     annule tout son PATCH)."""
     meta = json.loads(METADATA_FILE.read_text())
+    notes = NOTES_FILE.read_text().strip()
+    if not notes or len(notes) > NOTES_MAX:
+        raise SystemExit(f"Notes de revue vides ou trop longues ({len(notes)} / {NOTES_MAX})")
     asc = Asc(key)
     app = app_id(asc)
     v = editable_version(asc, app, version)
-    ok, infos = True, 0
+    # Publication manuelle (checklist § 0) : l'admin décide du jour de sortie, même après l'accord d'Apple.
+    ok, infos = patch(asc, "appStoreVersions", v["id"], {"releaseType": "MANUAL"}, "Publication manuelle"), 0
     for info in asc.data(f"/v1/apps/{app}/appInfos"):
         if state(info) not in EDITABLE:
             continue
@@ -403,12 +407,13 @@ def fill(key: str, version: str) -> int:
                         ("description", "promotionalText", "keywords", "supportUrl", "marketingUrl")},
                         "Description, texte promotionnel, mots-clés et URL")
     current = review_detail(asc, v["id"])
-    attrs = {"demoAccountRequired": True, "demoAccountName": meta["demoAccountName"]}
+    attrs = {"notes": notes, "demoAccountRequired": True, "demoAccountName": meta["demoAccountName"]}
     if current:
-        ok &= patch(asc, "appStoreReviewDetails", current["id"], attrs, "Compte de démo (nom ; code à saisir à la main)")
+        ok &= patch(asc, "appStoreReviewDetails", current["id"], attrs,
+                    "Notes pour les examinateurs et compte de démo (nom ; code à saisir à la main)")
     else:
         save_review_detail(asc, v["id"], None, attrs)
-        print("Compte de démo (nom) créé ; code à saisir à la main")
+        print("Notes et compte de démo (nom) créés ; code à saisir à la main")
     return 0 if ok else 1
 
 

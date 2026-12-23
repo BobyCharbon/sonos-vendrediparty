@@ -356,6 +356,10 @@ def test_fill_sends_promotional_text_categories_and_the_whole_age_rating(monkeyp
     assert loc["promotionalText"] == META["promotionalText"] and loc["marketingUrl"] is None
     sent = json.dumps(fake.sent)
     assert "INFREQUENT_OR_MILD" not in sent and "demoAccountPassword" not in sent
+    # Notes de la partie A et publication manuelle (checklist § 0), jamais le code de démo
+    review = bodies["/v1/appStoreReviewDetails/rd"]["data"]["attributes"]
+    assert review["notes"] == appstore_submit.NOTES_FILE.read_text().strip() and review["demoAccountRequired"] is True
+    assert bodies["/v1/appStoreVersions/ver"]["data"]["attributes"] == {"releaseType": "MANUAL"}
 
 
 def test_fill_tries_everything_and_fails_when_apple_refuses_a_patch(monkeypatch):
