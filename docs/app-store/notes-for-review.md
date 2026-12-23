@@ -33,29 +33,29 @@
 
 ---
 
-## PART A — Text for the "Notes" field (3,654 bytes + 23 line breaks = 3,677, limit 4,000)
+## PART A — Text for the "Notes" field (3,921 bytes + 23 line breaks = 3,944, limit 4,000)
 
 ```text
 ABOUT
 "Vendredi Party": free app by Ludovic Trombert, individual developer in France, for anyone organising real-world events. French, 18+. No ads, tracking or IAP. PDF guide attached.
 CHANGES SINCE THE 1.4.3 REJECTION
-This build has no games and no music at all: they are not in the binary, and our server refuses them to this app. The app keeps only events and what helps people get there: invitations, answers, QR tickets, chats, groups, shared expenses. Also left out of this version: the share extension, phone contacts and in-app feedback. Our website is separate.
+This build has no games and no music: they are not in the binary, and our server refuses them to this app. The app keeps only events and what helps people get there: invitations, answers, QR tickets, chats, groups, shared expenses. Also left out of this version: the share extension, phone contacts and in-app feedback. Our website is separate.
 SIGN-IN
-Last tab "Se connecter" > "Se connecter": phone + 6-digit code. Demo "Apple-test": number and code in the sign-in fields, no SMS.
+Sign-in first: every feature is personal (invitations, answers, tickets, chats); an invitation link can be read without an account. Last tab "Se connecter" > "Se connecter": phone + 6-digit code. Demo "Apple-test": number and code in the sign-in fields, no SMS.
 TRY IT
 1. Events > "Soirée démo Vendredi Party" (you are co-organiser): answer "Présent", open "Discussion", then in the "Billets QR" card tap "Remettre à tous les présents": your QR ticket appears ("Ton billet", Apple Wallet).
 2. Events > "+ Proposer" > "Sur invitation" > tick group "Démo Apple" > "Publier": live at once. A public event goes to our moderators first (1.2).
 3. Discussions > "Demandes": a message request from "Apple-test 2" ("Accepter", "Supprimer", "Bloquer", "Signaler"). In group "Démo Apple", long-press a message > "Signaler".
 NATIVE (4.2)
-Tab bar, Settings, Discussions (direct messages, requests, group and event chats), Groups, AI assistant "Créer avec l'IA", "Pot commun" with receipt scan, push, Apple Wallet, QR scanner, Calendar.
+Tab bar, Settings, Discussions (event chats included), Groups, AI assistant "Créer avec l'IA", "Pot commun" with receipt scan, push, Apple Wallet, QR scanner, Calendar.
 WEB CONTENT (2.5.2)
-The Events tab is our own site in a WKWebView, the same for every user of this app; other sites open in Safari. It can only call a fixed set of native features; no code is downloaded. Not in this version (only a future reviewed version could add them): Pronos, Agenda (availability, booking links), companion, Souvenirs, cover editor.
+The Events tab is our own site in a WKWebView, the same for every user of this app; other sites open in Safari. It can only call a fixed set of native features; no native code is downloaded. Not in this version (only a future reviewed version could add them): Pronos, Agenda (availability, booking links), companion, Souvenirs, cover editor.
 EVENTS
-Links for one person or "Plusieurs"; guests make and stop their own links. Not public: a guest's guest waits ("... attend ton accord"). Date poll, calendar feed, carpool (no money), QR ticket + Wallet. Events need sign-in and a complete profile (nickname max 12 characters). Updates live; tap a name to open the profile; each answer shows its time.
+Links for one person or "Plusieurs"; guests make and stop their own links. Not public: a guest's guest waits ("... attend ton accord"). Date poll, calendar feed, carpool (no money). Events need a complete profile (nickname max 12 characters). Updates live; tap a name to open the profile; each answer shows its time.
 PAYMENTS (3.1.3(e))
 Party never sells, holds or moves money. Events: the organiser's own Revolut/Twint/IBAN, a ticketing link (Safari) or on site; "J'ai payé" is only a note. QR tickets are for door entry; nothing digital is sold or unlocked. "Pot commun" only records who paid what: "Présent" at an event with a pot adds you; leave it in Settings; auto-added members' payment details stay hidden until they pick "Montrer mes moyens de paiement dans ce pot"; "Rembourser" shows them; "Signaler" on expenses and receipts.
 DISCUSSIONS (1.2)
-Event chats: "Présent"/"Peut-être" guests and organisers only. DMs only with a real link (shared group or private event); others send a message request: one text, no photo/link/number. "Demandes de message" in Settings. "Nouveau message": real links, search by name; 2+ people: private group, not read by admins. Terms first, word filter, "Signaler" on each message; "Bloquer": messages from a blocked person disappear at once, moderators alerted. Reports: within 24 h. Demo "Apple-test 2" (+41 79 000 00 01, same code): sender side. Contact: support@vendrediparty.ch.
+Event chats: "Présent"/"Peut-être" guests and organisers only. DMs only with a real link (shared group or private event); others send a message request: one text, no photo/link/number. "Demandes de message" in Settings. "Nouveau message": real links, search by name; 2+ people: private group, not read by admins. Terms first, word filter, "Signaler" on each message; "Bloquer": messages from a blocked person disappear at once, moderators alerted. Reports: within 24 h. Accounts of our team (not the demo accounts) also see Settings > "Administration": reports queue (hide, warn, suspend, ban), approvals, members and roles, journal, announcement banner, AI usage. Demo "Apple-test 2" (+41 79 000 00 01, same code): sender side. Contact: support@vendrediparty.ch.
 AI (5.1.2(i))
 "Créer avec l'IA" and receipt reading send data to Anthropic (Claude) only after "J'accepte" (consent version 5, this app's own text); withdraw in Settings > "Confidentialité". The AI never chooses guests, visibility, tickets or payments.
 DELETION
@@ -118,9 +118,20 @@ There is no other tab. Native screens opened from the Events tab: "Créer avec l
 discussion, group pages, Apple's QR scanner (organisers checking tickets), the "Add to Apple Wallet" sheet, Calendar
 (date polls only, B4.8) and the share sheet.
 
+**Administration** (accounts of our team only; the demo accounts do not see it): one more section of Réglages, with
+what each team account's rights allow: **Annonce et maintenance** (the announcement banner),
+**Assistant IA** (who uses the AI and what it costs this month), **Connexions récentes** (recent sign-ins) and
+**Administration du groupe**: **Propositions à valider** (event proposals), **Demandes d'adhésion** (membership
+requests), **Membres**, **Rôles et droits**, **Journal des membres**, **Utilisateurs**, **Signalements** (the reports
+queue: hide, warn, suspend, ban), **Annonces admin** and **Catégories et tags**.
+
 ### B4. Step-by-step tutorials
 
 #### B4.1 Sign in
+
+Why sign-in comes first: every feature is personal (invitations, answers, tickets, chats, groups, shared expenses). An
+invitation link can be read without an account (who invites, the event, its date, the name of the place and who comes;
+the exact address only after answering); answering it asks for the phone sign-in below.
 
 1. Tap the last tab, **Se connecter**.
 2. Tap the row **Se connecter** ("Avec ton numéro : tes événements et tes groupes sur tous tes appareils").
@@ -403,8 +414,8 @@ same dedicated version: only events (no game, no music, no party bar). Our publi
   event assistant, "Pot commun", offline screen, announcement banner, QR scanner, Wallet, Calendar, push notifications.
 - The page can only call a fixed set of native features exposed by the app (`window.PartyNative`: tabs, push, Wallet,
   calendar, QR scan, AI screen, event chat, announcement, haptics, and the group chat, direct message and "Nouveau
-  message" screens). Server content never adds or changes native features, and no executable code is downloaded into
-  the binary (2.5.2).
+  message" screens). Server content never adds or changes native features, and no native code is downloaded: the
+  pages' scripts run in WebKit only (2.5.2).
 - 4.7: the pages and scripts served to the app and the native bridge `window.PartyNative` are written by the publisher.
   No third-party mini app or plug-in runs in the app, and the bridge is only injected into our own pages.
 - Only our domain and our authentication provider open inside the app; **every other link opens in Safari** (no
@@ -433,7 +444,8 @@ same dedicated version: only events (no game, no music, no party bar). Our publi
   "Demandes de message: Personne" turns them off. Direct messages and private groups are never read by our admins;
   reported content (with its photo or voice message) is copied for moderators.
 - **Moderation**: reports are read and handled by the publisher within 24 hours, with a copy of the content; the
-  publisher hides content (the author is told why and how to appeal), warns, suspends or bans accounts.
+  publisher hides content (the author is told why and how to appeal), warns, suspends or bans accounts, also in the
+  app (Réglages › **Administration** › **Administration du groupe** › **Signalements**, team accounts only, B3).
 - **Contact** published in the app (Settings › Confidentialité › Conditions d'utilisation) and on the support page:
   support@vendrediparty.ch.
 

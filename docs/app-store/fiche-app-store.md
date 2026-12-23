@@ -70,15 +70,16 @@ modération = « signalements lus et traités par l'éditeur sous 24 heures ». 
 peuvent pas en créer) ni soirée Musique. Les billets n'existent que si l'organisateur les allume ; « Sur place » est décrit
 sans promesse. Aucun nom de marque tierce dans les mots-clés.
 
-## Mots-clés (100 car.)
+## Mots-clés (100 OCTETS : un « é » ou un « ê » en compte 2)
 
 ```text
-fête,soirée,événement,invitation,sondage,anniversaire,covoiturage,billet,groupe,discussion,dépenses
+fête,soirée,événement,invitation,sondage,anniversaire,covoiturage,billet,discussion,dépenses
 ```
 
-(99 caractères ; 23.12 : « quiz » retiré, « discussion » et « dépenses » ajoutés ; sans espaces ; ni « party » ni
-« vendredi », déjà dans le nom ; aucune marque : ni Spotify, Sonos, YouTube, Twint, Revolut, Claude, Apple — règle
-2.3.7 ; aucun mot d'alcool.)
+(97 octets, 92 caractères ; 23.12 : « quiz » retiré, « discussion » et « dépenses » ajoutés, puis « groupe » retiré au
+contrôle du tour 1 : 104 octets pour 100 au plus, et « groupes » est déjà dans le sous-titre ; sans espaces ; ni « party »
+ni « vendredi », déjà dans le nom ; aucune marque : ni Spotify, Sonos, YouTube, Twint, Revolut, Claude, Apple — règle
+2.3.7 ; aucun mot d'alcool. Test : `tests/test_dossier_apple_v1.py`, en octets.)
 
 ## Nouveautés de cette version
 

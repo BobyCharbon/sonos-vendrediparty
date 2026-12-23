@@ -38,7 +38,18 @@ L'app s'ouvre sur **Événements**. Barre d'onglets native, **sans autre onglet*
 d'Apple (billets, côté organisation), feuille « Ajouter à Cartes », Calendrier (sondage de dates seulement), feuille de
 partage.
 
+**Administration** (comptes de l'équipe seulement ; ni Apple-test ni Apple-test 2, aucun droit d'administration en prod,
+lu le 23.12) : section **Administration** des Réglages, selon les droits du compte : **Annonce et maintenance** (bandeau
+d'annonce), **Assistant IA** (qui l'utilise, ce que ça coûte ce mois-ci), **Connexions récentes** et **Administration du
+groupe** : **Propositions à valider**, **Demandes d'adhésion**, **Membres**, **Rôles et droits**, **Journal des
+membres**, **Utilisateurs**, **Signalements** (masquer, avertir, suspendre, bannir), **Annonces admin**, **Catégories et
+tags**.
+
 ## 2. Se connecter
+
+Pourquoi la connexion d'abord : tout est personnel (invitations, réponses, billets, discussions, groupes, Pot commun).
+Un lien d'invitation se lit sans compte (qui invite, l'événement, la date, le nom du lieu, qui vient ; l'adresse exacte
+après la réponse) ; répondre demande la connexion ci-dessous.
 
 1. Onglet **Se connecter** › ligne **Se connecter** (« Avec ton numéro : tes événements et tes groupes sur tous tes
    appareils »).
@@ -221,5 +232,6 @@ pour tous ses utilisateurs : les événements seulement (ni jeux, ni musique, ni
 liens de réservation), Zicou, Souvenirs et l'éditeur de couverture ne sont pas dans cette version. Natif : barre
 d'onglets, Réglages, Discussions (discussions d'événement comprises), Groupes, assistant IA, Pot commun, écran hors ligne,
 bandeau d'annonce, lecteur QR, Cartes, Calendrier, notifications. La page n'appelle que les fonctions natives prévues
-(`window.PartyNative`) ; tout autre site s'ouvre dans Safari. Toute grosse fonction livrée par le site doit figurer dans
+(`window.PartyNative`) et aucun code natif n'est téléchargé (le JavaScript des pages tourne dans WebKit) ; tout autre
+site s'ouvre dans Safari. Toute grosse fonction livrée par le site doit figurer dans
 les notes AVANT son ouverture en prod (règle CLAUDE.md, Apple 2.3.1(a)).

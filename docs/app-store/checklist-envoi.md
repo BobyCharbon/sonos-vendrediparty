@@ -26,9 +26,16 @@ du 20.11…) sont l'HISTORIQUE ; ils ne valent que s'ils ne contredisent pas ce 
 4. PUIS send-push et send-web-push redéployées (`SUPABASE_ACCESS_TOKEN=… npx supabase@latest functions deploy <nom>
    --project-ref gsuetixzobooggeaubvb --use-api --no-verify-jwt --yes`), puis une notification de contrôle reçue.
 5. **Étape de l'admin, lui seul** : poser la clé `storage_secret_key` dans le coffre Supabase de la prod (Vault ; absente
-   au 25.11 ; sans elle, `chat_files_gc` n'efface rien : photos et vocaux des comptes supprimés resteraient, contrairement
-   à la politique). Contrôle : une ligne dans `private.chat_files_gc_runs` après le redémarrage du serveur du point 6
-   (lecture seule, `sbq.py prod`).
+   au 25.11 ; sans elle, `chat_files_gc` et la purge des tickets du Pot commun n'effacent rien : photos et vocaux des
+   comptes supprimés, photos de tickets sans dépense resteraient, contrairement à la politique). Contrôles en lecture
+   seule (`sbq.py prod`), après le redémarrage du serveur du point 6 :
+   - une ligne dans `private.chat_files_gc_runs` dont `last_at` est POSTÉRIEUR au redémarrage (sans la clé, la fonction
+     répond `skipped` et n'écrit rien) ;
+   - la purge des tickets (`tc-receipts-purge` → `private.tc_purge_receipts`, chaque heure à xx:23, 200 photos au plus par
+     passage ; sans la clé, elle rend 0 sans rien dire) : après le passage suivant, plus aucune photo de `tc-receipts`
+     vieille de plus d'un jour et sans dépense (dans `storage.objects` : `bucket_id = 'tc-receipts'`, `created_at` de plus
+     d'un jour, aucun `public.tc_expenses.receipt_path` égal à `name`, comme la fonction) ; au-delà de 200 photos, ce
+     compte baisse chaque heure.
 6. Fusion develop → main (avance rapide, depuis origin/main), push sur main ; CI de main : tests puis image `latest` ;
    Dockhand la tire seul (~2 min) ; `deploy/update.sh prod` en repli seulement 5 min après l'image. Vérifier CHAQUE
    MINUTE que la prod sert le nouveau code : `/api/features` avec l'User-Agent « PartyStore » porte les clés `games` et
@@ -45,18 +52,31 @@ du 20.11…) sont l'HISTORIQUE ; ils ne valent que s'ils ne contredisent pas ce 
    si une extension revient). **AUCUNE version tvOS** jointe à la 1.0.0 ; annuler l'exécution « Android → Play ». BETA depuis
    **main** (même `headSha`) : même binaire, seuls le nom, l'icône, le site et la base de TEST changent.
 10. Recette Release (simulateur + vrai iPhone) avec Apple-test et Apple-test 2 sur la prod : TRY IT 1 à 3 des notes. Puis
-    supprimer ce qu'elle a créé (événement de TRY IT 2, messages, signalements, billets des autres présents), RETIRER
-    l'accord IA d'Apple-test s'il a été donné, et JUSTE AVANT L'ENVOI rejouer `2026-12-15-demo-redate-apply.sql --force`
-    (soirée à 28 jours, aucune réponse ni billet d'Apple-test, CGU retirées, « Demandes (1) » refaite).
+    supprimer ce qu'elle a créé (événement de TRY IT 2, messages, signalements, billets des autres présents) et RETIRER
+    l'accord IA d'Apple-test s'il a été donné.
+    - **Étape de l'admin, lui seul** (Claude ne tape jamais ce code), AVANT le dernier `demo-redate --force` : se connecter
+      une fois avec **Apple-test 2** (`+41 79 000 00 01`) sur la prod (app TestFlight ou app de prod), avec le code fixe
+      d'Apple-test : c'est la preuve du « same code » des notes. Si la connexion échoue : ajouter ce numéro aux numéros de
+      test de Supabase de la prod (Authentication › Providers › Phone › Test OTP, même code), puis réessayer.
+    - JUSTE AVANT L'ENVOI, rejouer `2026-12-15-demo-redate-apply.sql --force` (soirée à 28 jours, aucune réponse ni billet
+      d'Apple-test, CGU retirées, « Demandes (1) » refaite).
 11. App Store Connect, version 1.0.0 :
     - build du point 9 ;
     - **captures** de la 1.0 (liste de `fiche-app-store.md` : 3 onglets, aucun écran de jeu ni de musique) et **vidéo
       d'aperçu supprimée** (6,9" et Duo) ;
-    - fiche : `metadata-fr.json` (sous-titre « Événements, groupes et billets », description sans jeux) ;
+    - **visuels créatifs** (en-tête 3840 × 1646 et image des résultats de recherche) : les RETIRER, ou les remplacer par des
+      visuels de la 1.0 sans jeux ni musique, dans la version 1.0.0 ET dans l'Asset Library : ceux du 20.11 montrent jeux
+      et musique (2.3.14). Leurs fichiers (`docs/app-store/visuels/app-store-connect/`) sont retirés du dépôt (23.12) ;
+    - fiche : `metadata-fr.json` (sous-titre « Événements, groupes et billets », description sans jeux), envoyée par
+      `tools/appstore_submit.py fill` ; **à la main**, car `fill` ne les envoie pas : coller le **texte promotionnel**
+      (`promotionalText` de `metadata-fr.json`) et régler la **catégorie secondaire** sur Réseaux sociaux (principale :
+      Style de vie) ; puis relire toute la fiche à l'écran (nom, sous-titre, texte promotionnel, description, mots-clés,
+      URL, catégories) ;
     - **App Privacy** : les **13 types** du § 6 ; DÉCOCHER Contacts, Other Diagnostic Data, Customer Support et Gameplay
-      Content ;
+      Content ; finalité App Functionality seulement, jamais Analytics (vrai avec le correctif serveur du 23.12 en prod :
+      `app-store-connect.md` § 5) ;
     - **âge** : réponses du § 5 (`app-store-connect.md` § 4), 18+ ;
-    - **notes** : `ios/appstore/review-notes.txt` recollée (3654 octets + 23 retours à la ligne = 3677, au plus 3 950 ; App Store Connect compte 4 000
+    - **notes** : `ios/appstore/review-notes.txt` recollée (3921 octets + 23 retours à la ligne = 3944, au plus 3 950 ; App Store Connect compte 4 000
       octets) ; **guide PDF** `guide-revue-apple.pdf` du 23.12 joint (Attachment) ;
     - **compte de démo** inchangé (Sign-in information : `+41 79 000 09 99` + code fixe ; Apple-test 2 cité dans les notes) ;
     - **publication manuelle** (Version Release : « Manually release this version ») ;
@@ -452,12 +472,12 @@ du 20.11…) sont l'HISTORIQUE ; ils ne valent que s'ils ne contredisent pas ce 
 
 - [ ] Nom : **Vendredi Party** · Sous-titre : **Événements, groupes et billets**.
 - [ ] Texte promotionnel, description, mots-clés : `metadata-fr.json` (= `fiche-app-store.md`), sans jeux, musique,
-      Partager, contacts ni « Ton avis ».
+      Partager, contacts ni « Ton avis » ; le texte promotionnel se colle à la main (§ 0, point 11).
 - [ ] Nouveautés : rien (1re version, Apple n'affiche pas ce champ).
 - [ ] URL d'assistance : `https://party.bobycharbon.ch/support` · URL de confidentialité :
       `https://party.bobycharbon.ch/events/privacy?app=ios` (ouvertes une fois dans Safari) · URL marketing : **vide**.
 - [ ] Droits d'auteur : `© 2026 Ludovic Trombert`.
-- [ ] Catégories : Style de vie / Réseaux sociaux (« Divertissement » venait des jeux).
+- [ ] Catégories : Style de vie / Réseaux sociaux (« Divertissement » venait des jeux), réglées à la main (§ 0, point 11).
 - [ ] Captures 6,9" et Duo **refaites avec le code de la 1.0** (23.12, lot F ; liste et légendes dans `fiche-app-store.md`) :
       barre à 3 onglets, aucun écran de jeu ni de musique ; `03-jeux.png` et `09-meninges.png` retirées du dépôt ; envoyées
       par `tools/appstore_submit.py screens` (qui retire les anciennes) ; aperçu vidéo SUPPRIMÉ.
@@ -468,7 +488,7 @@ du 20.11…) sont l'HISTORIQUE ; ils ne valent que s'ils ne contredisent pas ce 
 - [ ] **Sign-in required** : coché.
 - [ ] **User name** : `+41 79 000 09 99` (compte « Apple-test »).
 - [ ] **Password** : le code fixe à 6 chiffres (Supabase prod › Authentication › Phone › Test OTP). **Jamais dans le dépôt.**
-- [ ] **Notes** : la partie A de `notes-for-review.md` = `ios/appstore/review-notes.txt` (3654 octets + 23 retours à la ligne = 3677 ; App Store Connect
+- [ ] **Notes** : la partie A de `notes-for-review.md` = `ios/appstore/review-notes.txt` (3921 octets + 23 retours à la ligne = 3944 ; App Store Connect
       compte 4 000 OCTETS, règle du dépôt : au plus 3 950). Puis
       `.venv/bin/python -m pytest -q tests/test_dossier_apple_v1.py tests/test_ios_app.py -p no:cacheprovider`.
 - [ ] **Pronos, Agenda, compagnon, Souvenirs, éditeur de couverture : PAS dans cette version** : les notes le disent
@@ -534,6 +554,7 @@ Pour chaque type : **lié à l'identité : oui · suivi : non · finalité : App
 
 ## 20.11.2026 : contrôle complet avant le nouvel envoi
 - [x] En-tête (3840 × 1646) et Résultats de recherche (3840 × 2560) : `visuels/app-store-connect/` (zones sûres d'Apple).
+      23.12 : ils montrent jeux et musique, fichiers retirés du dépôt ; à retirer d'App Store Connect (§ 0, point 11).
 - [ ] Captures iPhone Duo (10) : à REFAIRE sur le nouveau build (barre sans Musique, 25.11) ; vidéo d'aperçu (grand écran) : à SUPPRIMER (26.11).
 - [x] Classification par âge : nouvelles questions « Position partagée » = Non, « Rencontres et relations » = Non (18+).
 - [x] Confidentialité (sans suivi ; 17 types depuis le 27.11, Search History compris : § 6), conformité (DSA déclaré ; Chine hors distribution), prix et 26 pays,

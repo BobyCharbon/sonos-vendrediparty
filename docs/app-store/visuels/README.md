@@ -82,13 +82,15 @@ L'ancien tour de l'app (25.11) montrait l'onglet Musique : il est retiré du dé
 (6,9" et Duo) ; `tools/appstore_submit.py screens` retire aussi tous les aperçus vidéo de la fiche fr-FR (`appPreviews`,
 chaque `previewType`). `apercu.sh` reste pour en refaire un plus tard (886 × 1920, 15 à 30 s, 3 onglets).
 
-### `bannieres/` et `app-store-connect/` : hors captures
+### `bannieres/` : hors captures ; plus de visuels créatifs
 
 `bannieres/` (en-tête 1920 × 1080, partage Open Graph 1200 × 630, carré 1080 × 1080) sert au site, qui garde tout : nom
 « Vendredi Party », sous-titre « Musique, jeux et soirées », pastilles Soirées / Jeux / Musique (`maquettes.py` les
-redessine à l'identique à chaque lancement ; jamais envoyées à Apple). `app-store-connect/` (en-tête 3840 × 1646, recherche 3840 × 2560 et leurs
-sources) montre encore « Événements, jeux, musique » et un écran de jeux : **à ne pas utiliser pour la 1.0** (aucun outil
-ne les envoie ; à refaire si l'App Store les demande).
+redessine à l'identique à chaque lancement ; jamais envoyées à Apple). L'ancien dossier `app-store-connect/` (visuels
+créatifs du 20.11 : en-tête 3840 × 1646, résultats de recherche 3840 × 2560 et leurs sources) montrait « Événements, jeux,
+musique » et un écran de jeux : **retiré du dépôt le 23.12** (aucun test ni outil n'en dépendait ; 2.3.14) ; ces visuels
+sont aussi à retirer d'App Store Connect, version 1.0.0 et Asset Library (`checklist-envoi.md` § 0, point 11). À refaire
+avec des écrans de la 1.0 seulement si l'App Store les demande.
 
 ### `brut/` : captures brutes du simulateur (sans titre ni fond)
 

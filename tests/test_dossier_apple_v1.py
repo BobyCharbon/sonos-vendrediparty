@@ -76,7 +76,8 @@ def test_the_store_listing_names_only_what_the_app_does():
     assert not store_app.drinky(LISTING) and not store_app.OTHER_PLATFORM_RE.search(LISTING)
     bars = lambda t: t.replace("Tab bar", "").replace("tab bar", "").replace("UITabBar", "")  # barre d'onglets, pas un bar
     assert not store_app.drinky(bars(NOTES)) and not store_app.OTHER_PLATFORM_RE.search(NOTES + PART_B)
-    assert len(META["subtitle"]) <= 30 and len(META["keywords"]) <= 100 and len(META["promotionalText"]) <= 170
+    # Mots-clés : 100 OCTETS (contrôle du tour 1 : 104 octets pour 99 caractères, « é » = 2).
+    assert len(META["subtitle"]) <= 30 and len(META["keywords"].encode("utf-8")) <= 100 and len(META["promotionalText"]) <= 170
     assert META["description"] in read("docs/app-store/fiche-app-store.md")
     assert META["marketingUrl"] == "" and META["privacyPolicyUrl"].endswith("/events/privacy?app=ios")
 
@@ -136,6 +137,7 @@ LABELS = {  # libellé cité par la partie A → fichier qui l'affiche dans l'ap
     "Gérer mon compte": "ios/Party/Settings/SettingsView.swift",
     "Supprimer définitivement mon compte": "ios/Party/Settings/Account/SignInView.swift",
     '"Pot commun"': "ios/Party/Settings/SettingsView.swift",
+    '"Administration"': "ios/Party/Settings/SettingsView.swift",
 }
 
 
@@ -149,6 +151,37 @@ def test_every_label_of_part_a_exists_in_the_app_store_build():
     redate = read("supabase/prod/2026-12-15-demo-redate-apply.sql")
     for name in ("Soirée démo Vendredi Party", "Démo Apple", "Apple-test 2"):  # données de la démo (prod après demo-redate)
         assert name in redate and name in NOTES, name
+
+
+def test_round_one_admin_section_sign_in_reason_and_web_code_are_true_for_the_app_store_build():
+    """Contrôle du tour 1 de la 1.0 (23.12) : les notes nomment la section Administration des comptes de l'équipe (2.3.1),
+    disent pourquoi la connexion vient d'abord et qu'une invitation se lit sans compte, et ne disent plus « no code is
+    downloaded » (le JavaScript des pages l'est) ; chaque libellé cité est dans le binaire de l'App Store (sans BETA)."""
+    built = lambda path: code(swift_compiled(read(path), set()))
+    settings = built("ios/Party/Settings/SettingsView.swift")
+    admin = built("ios/Party/Settings/GroupAdmin/GroupAdminView.swift")
+    reports = built("ios/Party/Settings/Moderation/ReportsAdminView.swift")
+    labels = {"Annonce et maintenance": settings, "Assistant IA": settings, "Connexions récentes": settings,
+              "Administration du groupe": settings, "Propositions à valider": admin, "Demandes d'adhésion": admin,
+              "Membres": admin, "Rôles et droits": admin, "Journal des membres": admin, "Utilisateurs": admin,
+              "Signalements": admin, "Annonces admin": admin, "Catégories et tags": admin}
+    flat_b, flat_tuto = " ".join(PART_B.split()), " ".join(TUTO.split())
+    for label, text in labels.items():
+        assert f'"{label}"' in text and f"**{label}**" in flat_b and f"**{label}**" in flat_tuto, label
+    assert 'Section("Administration")' in settings and "masquer, avertir, suspendre, bannir" in admin
+    assert all(f'"{b}"' in reports for b in ("Masquer le contenu", "Avertir", "Bannir le compte")) and 'Button("Suspendre' in reports
+    assert ('Accounts of our team (not the demo accounts) also see Settings > "Administration": reports queue (hide, warn, '
+            'suspend, ban), approvals, members and roles, journal, announcement banner, AI usage.') in NOTES
+    # Lien d'invitation lisible sans compte : route hors de la garde de session, page gardée seule, aperçu permis à anon.
+    assert "Sign-in first: every feature is personal" in NOTES and "an invitation link can be read without an account" in NOTES
+    layout = read("web/events/src/app/_layout.tsx")
+    before = layout[: layout.index('name="invite/[token]"')]
+    assert before.count("<Stack.Protected") == before.count("</Stack.Protected>")
+    assert "const ALONE = /^\\/(invite|" in read("web/events/src/lib/partyShell.ts")
+    assert "grant execute on function public.invite_preview(uuid, boolean) to anon, authenticated;" in read(
+        "supabase/migrations/20261105200000_invitations_v2.sql")
+    assert "no native code is downloaded" in NOTES and "no code is downloaded" not in NOTES
+    assert "no native code is downloaded" in flat_b and "executable code" not in flat_b
 
 
 def test_the_legal_texts_of_the_app_say_nothing_of_what_is_out_and_tell_the_invited_numbers():
