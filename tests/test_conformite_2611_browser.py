@@ -54,20 +54,24 @@ def test_the_event_says_present_joins_its_common_pot_before_and_how_to_leave_aft
 
 BAR_TAG = {'id': 'aaaaaaaa-0000-4000-8000-000000000001', 'name': 'bar', 'color': '#FF4F9A', 'archived': False}
 GAME_TAG = {'id': 'aaaaaaaa-0000-4000-8000-000000000002', 'name': 'jeux', 'color': '#7B6CF6', 'archived': False}
-TAGS = {'event_tags': [{'tag_id': BAR_TAG['id'], 'tags': BAR_TAG}, {'tag_id': GAME_TAG['id'], 'tags': GAME_TAG}]}
+KART_TAG = {'id': 'aaaaaaaa-0000-4000-8000-000000000003', 'name': 'karting', 'color': '#D4F24A', 'archived': False}
+TAGS = {'event_tags': [{'tag_id': t['id'], 'tags': t} for t in (BAR_TAG, GAME_TAG, KART_TAG)]}
 
 
 def test_a_drink_tag_never_shows_on_the_event_in_the_app_store_app_but_the_site_keeps_it(browser, events_origin):  # noqa: F811
+    """Tour 1 de contrôle de la 1.0 : « #jeux » non plus (l'app n'a aucun jeu) ; une étiquette ordinaire reste."""
     context, page, errors = open_fiche(browser, events_origin, TAGS, ua=STORE_UA)
     try:
-        pw.expect(page.get_by_text('#jeux', exact=True)).to_be_visible(timeout=15000)
+        pw.expect(page.get_by_text('#karting', exact=True)).to_be_visible(timeout=15000)
         pw.expect(page.get_by_text('#bar', exact=True)).to_have_count(0)
+        pw.expect(page.get_by_text('#jeux', exact=True)).to_have_count(0)
         assert not errors, errors
     finally:
         context.close()
     context, page, errors = open_fiche(browser, events_origin, TAGS)
     try:
         pw.expect(page.get_by_text('#bar', exact=True)).to_be_visible(timeout=15000)
+        pw.expect(page.get_by_text('#jeux', exact=True)).to_be_visible()
     finally:
         context.close()
 

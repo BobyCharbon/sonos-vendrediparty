@@ -98,7 +98,8 @@ MUSIC_ROUTES = ("/api/join", "/api/leave", "/api/state", "/api/search", "/api/he
                 "/api/admin/purge", "/api/admin/playback", "/api/admin/volume", "/api/admin/speakers",
                 "/api/admin/skip", "/api/admin/search", "/api/admin/add", "/api/admin/state", "/api/admin/queue",
                 "/api/admin/undo", "/api/admin/messages", "/api/admin/event")
-# Seulement ces chemins exacts : écran de la soirée (TV), pochettes, QR du code (/api/tv/zicou garde le refus de Zicou).
+# Seulement ces chemins exacts : écran de la soirée (TV), pochettes, QR du code (/api/tv/zicou : refus de Zicou,
+# compagnon_off, lui aussi « Introuvable » pour l'app).
 MUSIC_PAGES = ("/tv", "/api/tv", "/art", "/qr.svg")
 # Fichiers de /static/ (et /static-store/) des jeux et de la musique : jamais servis à l'app (début du chemin).
 GAME_FILES = ("games.", "games-admin.", "game-audio.", "president.", "president-fx.", "neon.", "island.", "island-scene.",
@@ -118,12 +119,21 @@ FEEDBACK_ROUTES = ("/api/feedback", "/api/feedback-sync", "/api/admin/feedback")
 # Noms des contacts (empreintes des numéros, clé de Party) et « Mes amis dans Party ».
 CONTACTS_ROUTES = ("/api/account/contacts",)
 FEEDBACK_FILES = ("feedback-ai.", "feedback-admin.")
+# Déjà dehors (manifeste), refusés aussi par le serveur (double verrou, tour 1 de contrôle de la 1.0) : « Modifier avec
+# l'IA » (edit/load, edit/draft, edit/save) ; les notifications de la soirée (/api/notify : « Mon titre passe »,
+# « Réponse à mes avis »), tant que ni la Musique ni « Ton avis » ne sont dans l'app. « Créer avec l'IA »
+# (/api/account/ai/event/draft, create) et /api/admin/notify restent.
+AI_EDIT_IN_APP = False
+AI_EDIT_ROUTES = ("/api/account/ai/event/edit",)
+PARTY_NOTIFY_ROUTES = ("/api/notify",)
 
 
 def closed(path: str) -> bool:
-    """Route refusée à l'app App Store (Jeux, Musique, « Ton avis », contacts : porte fermée)."""
+    """Route refusée à l'app App Store (Jeux, Musique, « Ton avis », contacts, « Modifier avec l'IA » : porte fermée)."""
     routes = ((() if GAMES_IN_APP else GAME_ROUTES) + (() if MUSIC_IN_APP else MUSIC_ROUTES)
-              + (() if FEEDBACK_IN_APP else FEEDBACK_ROUTES) + (() if CONTACTS_IN_APP else CONTACTS_ROUTES))
+              + (() if FEEDBACK_IN_APP else FEEDBACK_ROUTES) + (() if CONTACTS_IN_APP else CONTACTS_ROUTES)
+              + (() if AI_EDIT_IN_APP else AI_EDIT_ROUTES)
+              + (() if MUSIC_IN_APP or FEEDBACK_IN_APP else PARTY_NOTIFY_ROUTES))
     return any(path == r or path.startswith(r + "/") for r in routes) or (not MUSIC_IN_APP and path in MUSIC_PAGES)
 
 
@@ -138,6 +148,19 @@ def closed_file(rel: str) -> bool:
 
 def drinky(text) -> bool:
     return _drinky(str(text or ""))
+
+
+# Étiquettes et catégories de jeu (tour 1 de contrôle de la 1.0 : « jeux », active en prod) : l'app App Store n'a aucun
+# jeu, donc ni dans les filtres, ni dans les abonnements, ni dans « Créer avec l'IA ». Noms courts seulement (jamais un
+# titre d'événement : « Soirée jeux de société » reste). Même liste que GAME_LABEL_RE du module (storeEvents.ts).
+GAME_LABEL_RE = re.compile(r"\bjeux?\b|\bgames?\b|\bgaming\b|\bgamers?\b|\bquiz|\bloto\b|\bbingo\b|\btombolas?\b"
+                           r"|\bloteries?\b|🎮|🎲|🕹|🃏|🎰", re.IGNORECASE)
+
+
+def hidden_label(name) -> bool:
+    """Étiquette ou catégorie jamais montrée à l'app App Store : boisson (drinky) ou jeu (GAME_LABEL_RE)."""
+    text = unicodedata.normalize("NFC", str(name or ""))
+    return drinky(text) or bool(GAME_LABEL_RE.search(text))
 
 
 @lru_cache(maxsize=None)  # banques fixes : chaque texte n'est examiné qu'une fois

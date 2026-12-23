@@ -47,8 +47,9 @@ class AccountAuth:
         if r.status_code not in (200, 204):
             raise AccountError(_message(r, "Le code n'a pas pu être envoyé. Réessaie dans un instant."))
 
-    def verify(self, phone: str, code: str) -> dict:
-        """Code reçu → session (jetons + compte) et la clé où la page la range."""
+    def verify(self, phone: str, code: str, note: bool = True) -> dict:
+        """Code reçu → session (jetons + compte) et la clé où la page la range. note : l'origine de l'inscription est
+        notée (faux pour l'app App Store : mesure absente de sa fiche App Privacy, tour 1 de contrôle de la 1.0)."""
         if not E164.match(phone) or not re.fullmatch(r"\d{6}", code):
             raise AccountError("Code incorrect ou expiré")
         r = self._auth("POST", "/auth/v1/verify", json={"type": "sms", "phone": phone, "token": code})
@@ -59,8 +60,9 @@ class AccountAuth:
             session["expires_at"] = int(time.time()) + int(session.get("expires_in") or 3600)
         # Origine des inscriptions (22.11) : la base note « app iPhone » pour un compte de moins de 24 h ; sans effet sinon.
         # Jamais bloquant : la connexion réussit même si la note échoue.
-        with contextlib.suppress(Exception):
-            self.accounts._get("POST", "/rest/v1/rpc/note_signup", session["access_token"], json={"platform": "ios"})
+        if note:
+            with contextlib.suppress(Exception):
+                self.accounts._get("POST", "/rest/v1/rpc/note_signup", session["access_token"], json={"platform": "ios"})
         return {"session": session, "storage_key": storage_key()}
 
     def sign_out(self, token: str) -> None:

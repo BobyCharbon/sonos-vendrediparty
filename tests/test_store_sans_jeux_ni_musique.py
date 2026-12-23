@@ -16,13 +16,13 @@ WEB_UA = "Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 S
 NATIVE = {"X-Party-Native": "ios", "User-Agent": "Party/1 CFNetwork"}
 # Restent à l'app : annonce et maintenance (flux /api/events), fonctions, événements, compte, notifications. « Ton avis »
 # (/api/feedback, /api/admin/feedback) est sorti de l'app le 16.12 : tests/test_store_sans_partage_amis_avis.py.
-KEPT = ("/", "/api/events", "/api/features", "/api/notice", "/api/account/link", "/api/notify",
+KEPT = ("/", "/api/events", "/api/features", "/api/notice", "/api/account/link",
         "/api/push/subscribe", "/api/push/key", "/api/admin/notice", "/api/admin/notify",
         "/api/admin/push/subscribe", "/api/admin/login", "/api/account/admin", "/events", "/support")
-# Routes de l'invité de la soirée Musique (session du code) gardées : préférences de notification et abonnement de
-# l'appareil. Leur raison d'être dans l'app (réponses aux avis) a disparu le 16.12 (« Ton avis » sorti) ; à refermer
-# avec la décision de l'admin (tests/test_store_sans_partage_amis_avis.py).
-GUEST_KEPT = {"/api/notify", "/api/push/subscribe"}
+# Route de l'invité de la soirée Musique (session du code) gardée : l'abonnement de l'appareil. Ses préférences de
+# notification (/api/notify : « Mon titre passe », « Réponse à mes avis ») sont fermées à l'app depuis le tour 1 de
+# contrôle de la 1.0 (tests/test_controle_v1_tour1.py) : Musique et « Ton avis » sont sortis le 16.12.
+GUEST_KEPT = {"/api/push/subscribe"}
 
 
 def routes():

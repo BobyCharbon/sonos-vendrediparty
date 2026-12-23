@@ -32,6 +32,26 @@ export const DRINK_RE = new RegExp(
   'iu',
 );
 
+/**
+ * Étiquettes et catégories de jeu (tour 1 de contrôle de la 1.0 : « #jeux », active en prod) : l'app App Store n'a aucun
+ * jeu, donc ni filtre, ni abonnement, ni choix du formulaire, ni étiquette sur la fiche. Noms courts seulement, jamais un
+ * titre d'événement (« Soirée jeux de société » reste). Même liste que GAME_LABEL_RE du serveur (app/store_app.py).
+ */
+export const GAME_LABEL_RE = new RegExp(
+  ['\\bjeux?\\b', '\\bgames?\\b', '\\bgaming\\b', '\\bgamers?\\b', '\\bquiz', '\\bloto\\b', '\\bbingo\\b', '\\btombolas?\\b',
+    '\\bloteries?\\b', '🎮', '🎲', '🕹', '🃏', '🎰']
+    .map((w) => w.replace(/^\\b/, '(?:^|[^\\p{L}\\p{N}_])').replace(/\\b$/, '(?![\\p{L}\\p{N}_])'))
+    .join('|'),
+  'iu',
+);
+
+/** Étiquette ou catégorie que l'app App Store ne montre jamais : boisson (DRINK_RE) ou jeu (GAME_LABEL_RE) ; le site, tout. */
+export function storeHiddenLabel(name: string | null | undefined): boolean {
+  if (!storeApp || !name) return false;
+  const text = name.normalize('NFC');
+  return DRINK_RE.test(text) || GAME_LABEL_RE.test(text);
+}
+
 type StoreFields = {
   polls?: { question: string; poll_options?: { label: string }[] }[];
   bring_items?: { label: string }[];

@@ -1,3 +1,4 @@
+import { storeApp } from '@/lib/features';
 import { supabase } from '@/lib/supabase';
 
 /**
@@ -27,8 +28,10 @@ export function signupPlatform(): 'ios' | 'web' {
   return typeof window !== 'undefined' && (window as Window & { PartyNative?: unknown }).PartyNative ? 'ios' : 'web';
 }
 
-/** Après la connexion par SMS : jamais bloquant (la connexion a déjà réussi). */
+/** Après la connexion par SMS : jamais bloquant (la connexion a déjà réussi). App App Store : jamais (mesure absente de sa
+ * fiche App Privacy, tour 1 de contrôle de la 1.0 ; le serveur ne la note pas non plus, /api/account/verify). */
 export async function noteSignup(): Promise<void> {
+  if (storeApp) return;
   try {
     await supabase.rpc('note_signup', { platform: signupPlatform(), shared_event: sharedEvent() });
     sessionStorage.removeItem(KEY);

@@ -105,12 +105,13 @@ STORE_UA = {"User-Agent": "Mozilla/5.0 (iPhone) PartyStore/1.0"}
 
 
 def test_the_app_store_app_never_gets_zicou_even_when_it_is_on(on):
-    """Contrôle Apple du 26.11 : l'app App Store n'a jamais Zicou, quel que soit le réglage du site."""
+    """Contrôle Apple du 26.11 : l'app App Store n'a jamais Zicou, quel que soit le réglage du site. Tour 1 de contrôle
+    de la 1.0 : son refus est neutre (« Introuvable »), jamais « Zicou arrive bientôt. »."""
     assert on.get("/api/features").json()["compagnon"] is True
     assert on.get("/api/features", headers=STORE_UA).json()["compagnon"] is False
     for path in ("/api/pet/status", "/zicou/", "/static/pet/zicou-home.js", "/api/tv/zicou"):
         r = on.get(path, headers=STORE_UA)
-        assert r.status_code == 404 and r.json()["detail"] == SOON, path
+        assert r.status_code == 404 and r.json()["detail"] == "Introuvable", path
     html = on.get("/", headers=STORE_UA).text
     assert 'data-compagnon="off"' in html.split(">", 2)[1] and "<!-- compagnon -->" not in html
     assert '<html data-compagnon="off"' not in on.get("/").text

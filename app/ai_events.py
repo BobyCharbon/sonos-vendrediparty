@@ -451,10 +451,12 @@ class EventAssistant:
     def _options(self, token: str, keep: str | None = None, store: bool = False) -> Options:
         """keep : le public actuel d'un événement modifié (ai_event_edit), gardé même hors de ses groupes, pour ne
         jamais changer la visibilité sans que la personne le demande. store : app App Store (refus Apple 1.4.3), jamais
-        une étiquette à boisson (« #bar »…), comme le formulaire de l'app (fetchTaxonomy, web/events/src/lib/data.ts)."""
-        categories = {c["name"]: c["id"] for c in self._rows(token, "/rest/v1/categories?select=id,name&archived=eq.false&order=sort")}
+        une étiquette ni une catégorie à boisson (« #bar »…) ou de jeu (« #jeux » : l'app n'a aucun jeu), comme le
+        formulaire de l'app (fetchTaxonomy, web/events/src/lib/data.ts)."""
+        categories = {c["name"]: c["id"] for c in self._rows(token, "/rest/v1/categories?select=id,name&archived=eq.false&order=sort")
+                      if not (store and store_app.hidden_label(c["name"]))}
         tags = {t["name"]: t["id"] for t in self._rows(token, "/rest/v1/tags?select=id,name&archived=eq.false&order=name")
-                if not (store and store_app.DRINK_RE.search(t["name"]))}
+                if not (store and store_app.hidden_label(t["name"]))}
         mine = self.accounts.groups(token)
         # Seulement les groupes dont la personne fait partie, Vendredi Party compris (question de l'admin, 06.11 ;
         # la base le garantit : migration 20261106090000) ; un admin (events.manage_all) garde tous ses groupes.

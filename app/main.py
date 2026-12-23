@@ -2061,7 +2061,8 @@ def account_verify(body: PhoneVerify, request: Request):
     if msg := otp_limiter.blocked(ip):
         raise HTTPException(429, msg)
     try:
-        result = account_auth.verify(body.phone.strip(), body.code.strip())
+        # App App Store : l'origine de l'inscription n'est pas notée (mesure absente d'App Privacy, tour 1 de la 1.0).
+        result = account_auth.verify(body.phone.strip(), body.code.strip(), note=not store_app.is_store(request))
     except AccountError as e:
         otp_limiter.fail(ip)
         raise HTTPException(400, str(e))
@@ -2920,6 +2921,16 @@ def account_event_cover_deleted(body: CoverRef):
         r = accounts._get("GET", f"/rest/v1/events?id=eq.{body.event_id}&select=id", body.token)
         if r.status_code != 200 or r.json():
             return {"removed": 0}
+        # La date suivante d'un événement récurrent recopie la couverture (spawn_series) sans passer par le registre :
+        # un fichier encore porté par un autre événement reste, noté pour lui. Lecture impossible : rien n'est effacé.
+        for name in covers.names_of(body.event_id, uid):
+            q = accounts._get("GET", f"/rest/v1/events?cover_url=like.*/covers/{name}&select=id,created_by", body.token)
+            rows = q.json() if q.status_code == 200 else None
+            if not isinstance(rows, list):
+                return {"removed": 0}
+            for row in rows:
+                if isinstance(row, dict) and row.get("id"):
+                    covers.attach(f"{covers.public_url}/covers/{name}", row["id"], row.get("created_by") or "")
         return {"removed": covers.release(body.event_id, uid)}
     return account_call(run)
 
@@ -3520,24 +3531,32 @@ class SubscriptionSet(MemberToken):
     on: bool
 
 
+def store_subscriptions(out: dict, request: Request) -> dict:
+    """App App Store : sans catégorie ni tag de boisson (« bar »…) ni de jeu (« jeux » : l'app n'a aucun jeu ;
+    store_app.hidden_label), comme le module Événements (fetchTaxonomy) ; « N suivis » ne compte que ce qui se voit."""
+    if store_app.is_store(request):
+        for key, ids in (("categories", "category_ids"), ("tags", "tag_ids")):
+            out[key] = [row for row in out[key] if not store_app.hidden_label(row.get("name"))]
+            shown = {row.get("id") for row in out[key]}
+            out[ids] = [i for i in out.get(ids, []) if i in shown]
+    return out
+
+
 @app.post("/api/account/subscriptions")
 def account_subscriptions(body: MemberToken, request: Request):
-    """Réglages natifs › Abonnements. App App Store : sans catégorie ni tag de boisson (« bar »…, store_app.drinky),
-    comme le module Événements (fetchTaxonomy)."""
+    """Réglages natifs › Abonnements (filtrés pour l'app App Store : store_subscriptions)."""
     try:
         out = accounts.subscriptions(body.token)
     except AccountError as e:
         raise HTTPException(401, str(e))
-    if store_app.is_store(request):
-        for key in ("categories", "tags"):
-            out[key] = [row for row in out[key] if not store_app.drinky(row.get("name"))]
-    return out
+    return store_subscriptions(out, request)
 
 
 @app.post("/api/account/subscriptions/set")
-def account_subscription_set(body: SubscriptionSet):
+def account_subscription_set(body: SubscriptionSet, request: Request):
+    # Réponse filtrée comme la lecture : sinon « #bar » et « #jeux » revenaient dans l'écran natif après un toucher.
     try:
-        return accounts.set_subscription(body.token, body.kind, body.id, body.on)
+        return store_subscriptions(accounts.set_subscription(body.token, body.kind, body.id, body.on), request)
     except AccountError as e:
         raise HTTPException(400, str(e))
 
@@ -4454,7 +4473,16 @@ PRONOS_PATHS = ("/api/account/pronos/", "/prono/")
 # Souvenirs et couverture d'événement (contrôle Apple du 26.11) : site de test seulement, jamais dans l'app App Store.
 SOUVENIRS_PATHS = ("/api/account/souvenirs/", "/api/souvenirs/")
 COVERS_PATHS = ("/api/account/event-cover/",)
+# Ménage, pas l'éditeur (tour 1 de contrôle de la 1.0) : un événement supprimé libère sa couverture même couvertures
+# éteintes (prod, app App Store). La route n'efface qu'un fichier du créateur dont la base ne montre plus l'événement.
+COVER_DELETED = "/api/account/event-cover/deleted"
 APPS_OFF = "Bientôt dans Party."
+
+
+def feature_off(request: Request, text: str) -> JSONResponse:
+    """404 d'une fonction éteinte : « Bientôt… » sur le site ; pour l'app App Store, le refus neutre store_app.CLOSED."""
+    return JSONResponse({"detail": store_app.CLOSED if store_app.is_store(request) else text}, status_code=404,
+                        headers=NO_CACHE)
 
 
 @app.middleware("http")
@@ -4463,18 +4491,19 @@ async def apps_off(request: Request, call_next):
     store = store_app.is_store(request)  # app App Store : Agenda et Pronos toujours éteints (version 1.0.0)
     if (path.startswith(AGENDA_PATHS) and (store or not agenda_enabled())) \
             or (path.startswith(PRONOS_PATHS) and (store or not pronos_enabled())):
-        return JSONResponse({"detail": APPS_OFF}, status_code=404, headers=NO_CACHE)
+        return feature_off(request, APPS_OFF)
     if (path.startswith(SOUVENIRS_PATHS) and not souvenirs_enabled(request)) \
-            or (path.startswith(COVERS_PATHS) and not covers_enabled(request)):
-        return JSONResponse({"detail": APPS_OFF}, status_code=404, headers=NO_CACHE)
+            or (path.startswith(COVERS_PATHS) and path != COVER_DELETED and not covers_enabled(request)):
+        return feature_off(request, APPS_OFF)
     return await call_next(request)
 
 
 @app.middleware("http")
 async def compagnon_off(request: Request, call_next):
-    """Compagnon éteint : aucune de ses routes ne répond (404 « Le Compagnon arrive bientôt. »), rien ne se calcule."""
+    """Compagnon éteint : aucune de ses routes ne répond (404 « Zicou arrive bientôt. », « Introuvable » pour l'app App
+    Store), rien ne se calcule."""
     if request.url.path.startswith(COMPAGNON_PATHS) and not compagnon_enabled(request):
-        return JSONResponse({"detail": COMPAGNON_SOON}, status_code=404, headers=NO_CACHE)
+        return feature_off(request, COMPAGNON_SOON)
     return await call_next(request)
 
 
@@ -5722,7 +5751,7 @@ NO_CACHE = {"Cache-Control": "no-cache"}
 @app.middleware("http")
 async def no_cache_static(request: Request, call_next):
     path = request.url.path
-    # (Zicou, /static/pet/ : déjà 404 « Zicou arrive bientôt. » pour l'app, compagnon_off.)
+    # (Zicou, /static/pet/ : déjà 404 « Introuvable » pour l'app, compagnon_off.)
     # App App Store (26.11) : fichiers des jeux cachés refusés, et tout script ou style par /static/ (la page de l'app
     # n'utilise que /static-store/, tour 2 du contrôle : `/static/%2e%2e/static/purity.js` passait).
     # Pages HTML brutes (index.html, admin.html, tv.html… lues telles quelles) et /admin : jamais pour l'app App Store

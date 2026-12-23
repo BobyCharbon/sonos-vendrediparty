@@ -14,7 +14,7 @@ import { TicketsManager } from '@/components/TicketsManager';
 import { CalendarButton } from '@/components/CalendarButton';
 import { EventGiftsLink } from '@/components/EventGifts';
 import { barOn, compagnonOn, coversOn, discussionsOn, invitesV2On, pronosOn, souvenirsOn, storeApp } from '@/lib/features';
-import { DRINK_RE, drinkyEvent, fetchVipGroupId, storePublic } from '@/lib/storeEvents';
+import { drinkyEvent, fetchVipGroupId, storeHiddenLabel, storePublic } from '@/lib/storeEvents';
 import { coverDeleted } from '@/lib/eventCover';
 import { GuestListCard } from '@/components/GuestListCard';
 import { AnnounceStatusCard } from '@/components/AnnounceStatusCard';
@@ -298,8 +298,9 @@ export default function EventScreen() {
     || (isOrganizer && (ev.status !== 'published' || can('events.edit_own_published') || ev.created_by === me.id));
   // App iPhone et droit IA : « ✨ IA » ouvre l'écran natif où l'on dit ce qui change (« décale à 21h »…).
   const native = (globalThis as { PartyNative?: { ai?: { editEvent?: (id: string) => void } } }).PartyNative;
-  // App App Store (refus 1.4.3) : jamais une étiquette à boisson (« #bar »…) sur la fiche, comme dans les filtres.
-  const shownTags = ev.event_tags.filter(({ tags: t }) => !!t && !(storeApp && DRINK_RE.test(t.name)));
+  // App App Store : jamais une étiquette à boisson (« #bar », refus 1.4.3) ni de jeu (« #jeux ») sur la fiche, comme dans
+  // les filtres.
+  const shownTags = ev.event_tags.filter(({ tags: t }) => !!t && !storeHiddenLabel(t.name));
   // App App Store : pas de « ✨ IA » sur la fiche (l'exemple natif du build 216 citait des bouteilles de vin, refus 1.4.3).
   const aiEdit = !storeApp && can('ai.use') && native?.ai?.editEvent ? (id: string) => native.ai!.editEvent!(id) : null;
   const narrow = width < (aiEdit && canEdit ? NARROW_HEADER_WIDTH_WITH_AI : NARROW_HEADER_WIDTH) || fontScale > 1.15;
@@ -674,7 +675,8 @@ export default function EventScreen() {
             onConfirm={async () => {
               const { error: failed } = await supabase.from('events').delete().eq('id', ev.id);
               if (failed) return setError(failed.message);
-              if (coversOn) void coverDeleted(ev.id);
+              // Toujours, couvertures éteintes comprises (prod, app App Store) : l'image de l'IA part avec l'événement.
+              void coverDeleted(ev.id);
               if (router.canGoBack()) router.back();
               else router.replace('/');
             }} />
@@ -686,7 +688,7 @@ export default function EventScreen() {
           confirmLabel="Oui, supprimer"
           onConfirm={async () => {
             await run(supabase.from('events').delete().eq('id', ev.id));
-            if (coversOn) void coverDeleted(ev.id);
+            void coverDeleted(ev.id);  // le serveur n'efface que si la base ne montre plus l'événement
             if (router.canGoBack()) router.back();
             else router.replace('/');
           }}

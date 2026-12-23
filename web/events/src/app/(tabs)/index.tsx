@@ -37,10 +37,14 @@ export default function Home() {
   const { can } = useAuth();
   const isAdmin = can('events.approve');
   // App iPhone et droit « Utiliser l'assistant IA » : l'événement se décrit à voix haute dans un écran natif.
-  const native = (globalThis as { PartyNative?: { ai?: { createEvent?: () => void } } }).PartyNative;
+  const native = (globalThis as { PartyNative?: { ai?: { createEvent?: () => void }; settings?: { openSubscriptions?: () => void } } }).PartyNative;
   // « + Proposer » seulement avec le droit de créer (campagne des bots : Membres et Guests remplissaient tout pour rien).
   const canPropose = can('events.create');
   const aiEvent = can('ai.use') && can('events.create') && native?.ai?.createEvent ? () => native.ai!.createEvent!() : null;
+  // « Choisir mes abonnements » : la page web des notifications (texte de navigateur) ne s'ouvre jamais dans l'app App
+  // Store ; l'écran natif seulement, si l'app en donne le pont (aucun dans la 1.0 : le bouton n'apparaît pas).
+  const chooseSubscriptions = !storeApp ? () => router.push('/settings/notifications?topics=1')
+    : native?.settings?.openSubscriptions ? () => native.settings!.openSubscriptions!() : null;
   const [tab, setTab] = useState<Tab>('upcoming');
   const [filter, setFilter] = useState<Filter>({ kind: 'all' });
   const [search, setSearch] = useState('');
@@ -289,8 +293,8 @@ export default function Home() {
                 : tab === 'past' ? 'Les événements passés apparaîtront ici.'
                 : 'Le groupe attend son premier événement. Lance une idée !'}
             </Empty>
-            {filter.kind === 'subscribed' ? (
-              <Button label="Choisir mes abonnements" variant="secondary" onPress={() => router.push('/settings/notifications?topics=1')} />
+            {filter.kind === 'subscribed' && chooseSubscriptions ? (
+              <Button label="Choisir mes abonnements" variant="secondary" onPress={chooseSubscriptions} />
             ) : null}
             {search.trim() || filter.kind !== 'all' ? (
               <Button label="Effacer la recherche et les filtres" variant="ghost" onPress={() => { setSearch(''); setFilter({ kind: 'all' }); }} />

@@ -2,7 +2,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { storeApp } from './features';
-import { DRINK_RE, fetchVipGroupId, STORE_EVENT_EXTRA, storeVisible } from './storeEvents';
+import { fetchVipGroupId, STORE_EVENT_EXTRA, storeHiddenLabel, storeVisible } from './storeEvents';
 import { onBlocksChanged } from './moderation';
 import { must, supabase } from './supabase';
 import type { Category, EventRow, Rsvp, Tag } from './types';
@@ -190,9 +190,12 @@ export async function fetchTaxonomy(includeArchived = false): Promise<Taxonomy> 
     tq = tq.eq('archived', false);
   }
   const [categories, tags] = await Promise.all([cq, tq]);
-  const all = must(tags) as Tag[];
-  // App App Store (refus Apple 1.4.3) : jamais une étiquette « #bar » (filtres, abonnements, formulaire) ; le site les garde.
-  return { categories: must(categories) as Category[], tags: storeApp ? all.filter((t) => !DRINK_RE.test(t.name)) : all };
+  // App App Store : jamais une étiquette ni une catégorie à boisson (« #bar », refus Apple 1.4.3) ou de jeu (« #jeux » :
+  // l'app n'a aucun jeu, tour 1 de contrôle de la 1.0) dans les filtres, les abonnements et le formulaire ; le site garde tout.
+  return {
+    categories: (must(categories) as Category[]).filter((c) => !storeHiddenLabel(c.name)),
+    tags: (must(tags) as Tag[]).filter((t) => !storeHiddenLabel(t.name)),
+  };
 }
 
 export type EventListItem = EventRow & {

@@ -84,6 +84,11 @@ class Covers:
                 index[name].setdefault("events", {})[eid] = owner
             self._write_index(index)
 
+    def names_of(self, eid: str, owner: str) -> list[str]:
+        """Fichiers notés pour cet événement de ce créateur (registre)."""
+        with self.lock:
+            return [n for n, entry in self._index().items() if entry.get("events", {}).get(eid) == owner]
+
     def release(self, eid: str, owner: str) -> int:
         """Événement supprimé par son créateur : ses fichiers que plus rien n'utilise sont effacés ; leur nombre."""
         return self._release(lambda e, o: e == eid and o == owner)
