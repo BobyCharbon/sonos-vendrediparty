@@ -539,7 +539,9 @@ def visuals(key: str, version: str) -> int:
     """Visuels créatifs (en-tête de la page produit, image des résultats de recherche) : retirés de chaque fiche de la
     version (placements), puis supprimés de l'Asset Library quand plus rien ne les utilise (Apple refuse de supprimer
     un visuel encore placé). Jamais une capture ni un aperçu (mode screens) ; ne crée jamais de version.
-    Code de sortie 1 s'il reste un visuel créatif (refus d'Apple, ou encore placé ailleurs)."""
+    Code de sortie 1 s'il reste un visuel créatif PLACÉ ou un refus inattendu. Un visuel déjà soumis une fois à Apple ne se
+    supprime jamais de la bibliothèque (409 ASSET_PREVIOUSLY_SUBMITTED_FOR_REVIEW, essai du 23.12) : sans placement, il
+    ne s'affiche nulle part et ne part pas en revue ; il est seulement signalé."""
     asc = Asc(key)
     app = app_id(asc)
     v = next((x for x in versions(asc, app) if x["attributes"]["versionString"] == version), None)
@@ -564,10 +566,14 @@ def visuals(key: str, version: str) -> int:
             if x["attributes"].get("category") != "CREATIVE_ASSETS":  # jamais une capture ni un aperçu de la bibliothèque
                 continue
             out = api(asc.key, "DELETE", f"/v1/{res}/{x['id']}")
+            if "error" in out and "ASSET_PREVIOUSLY_SUBMITTED_FOR_REVIEW" in str(out.get("detail")):
+                print(f"Asset Library, {x['attributes'].get('fileName')} : gardé par Apple (déjà soumis une fois), "
+                      "sans placement : ne s'affiche nulle part")
+                continue
             left += "error" in out
             print(f"Asset Library, {x['attributes'].get('fileName')} : "
                   f"{'gardé, HTTP ' + str(out['error']) + ' ' + str(out['detail'])[:300] if 'error' in out else 'supprimé'}")
-    print("Plus aucun visuel créatif" if not left else f"{left} visuel(s) créatif(s) restant(s) : voir ci-dessus")
+    print("Plus aucun visuel créatif placé ni supprimable" if not left else f"{left} visuel(s) créatif(s) restant(s) : voir ci-dessus")
     return 1 if left else 0
 
 

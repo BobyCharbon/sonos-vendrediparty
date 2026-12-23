@@ -73,8 +73,9 @@ du 20.11…) sont l'HISTORIQUE ; ils ne valent que s'ils ne contredisent pas ce 
       d'aperçu supprimée** (6,9" et Duo) : workflow « App iOS → revue App Store », mode `screens` ;
     - **visuels créatifs** (en-tête 3840 × 1646 et image des résultats de recherche) : les RETIRER, dans la version 1.0.0
       ET dans l'Asset Library (ceux du 20.11 montrent jeux et musique, 2.3.14) : mode `check` (les lister), puis mode
-      `visuals` (placements de la version, puis visuels non placés de l'Asset Library), puis `check` encore ; ce qui
-      reste se retire à la main. Leurs fichiers (`docs/app-store/visuels/app-store-connect/`) sont retirés du dépôt (23.12) ;
+      `visuals` (placements de la version, puis visuels non placés de l'Asset Library), puis `check` encore. FAIT le
+      23.12 : les deux placements sont retirés ; Apple garde les deux fichiers dans l'Asset Library (déjà soumis une fois,
+      409 ASSET_PREVIOUSLY_SUBMITTED_FOR_REVIEW), sans placement : ils ne s'affichent nulle part et ne partent pas en revue. Leurs fichiers (`docs/app-store/visuels/app-store-connect/`) sont retirés du dépôt (23.12) ;
     - fiche : `metadata-fr.json` (sous-titre « Événements, groupes et billets », description sans jeux, **texte
       promotionnel**, catégories **Style de vie** / **Réseaux sociaux**, classification par âge complète), envoyée par le
       mode `fill` (qui sort en erreur si Apple refuse un envoi) ; puis `check`, et relire toute la fiche à l'écran (nom,

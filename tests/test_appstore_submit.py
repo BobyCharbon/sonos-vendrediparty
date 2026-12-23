@@ -427,3 +427,25 @@ def test_the_workflow_offers_the_visuals_mode():
     workflow = (ROOT / ".github/workflows/ios-appstore.yml").read_text(encoding="utf-8")
     assert "options: [check, fill, screens, visuals, attach, submit, cancel]" in workflow
     assert 'tools/appstore_submit.py visuals "$KEY_PATH" "$VERSION"' in workflow
+
+
+def test_visuals_accepts_that_apple_keeps_a_visual_already_submitted_once(monkeypatch, capsys):
+    """Essai réel du 23.12 : les placements partent, mais Apple refuse de supprimer de la bibliothèque un visuel déjà
+    soumis (409 ASSET_PREVIOUSLY_SUBMITTED_FOR_REVIEW). Sans placement, il ne s'affiche nulle part : code 0."""
+    # Arrange
+    fake = FakeAsc()
+    real = fake.__call__
+
+    def call(key, method, path, body=None):
+        if method == "DELETE" and path.startswith(("/v1/appAssetLibraryImages/", "/v1/appAssetLibraryVideos/")):
+            fake.calls.append((method, path))
+            return {"error": 409, "detail": '{"errors":[{"code":"STATE_ERROR.ASSET_PREVIOUSLY_SUBMITTED_FOR_REVIEW"}]}'}
+        return real(key, method, path, body)
+    monkeypatch.setattr(appstore_submit, "api", call)
+
+    # Act
+    code = appstore_submit.visuals("cle.p8", "1.0.0")
+
+    # Assert
+    out = capsys.readouterr().out
+    assert code == 0 and "gardé par Apple (déjà soumis une fois), sans placement" in out
