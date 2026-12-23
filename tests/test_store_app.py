@@ -746,7 +746,7 @@ def test_round_four_review_notes_present_an_app_for_everyone_and_nothing_dormant
     assert "group of friends" not in guide and "for friends:" not in notes
     assert "wait for our approval" not in notes and 'tick group "Démo Apple" > "Publier": live at once' in notes
     assert "off for this app on our server" not in notes and "switched off for this app on our server" not in guide
-    assert "only a future reviewed version could add them" in notes.split("Not in this version", 1)[1].split("\n", 1)[0]
+    assert "only a future reviewed version would add them" in notes.split("Not in this version", 1)[1].split("\n", 1)[0]
     assert "see attached video" not in notes and "video" not in guide.split("PART B", 1)[1].lower()  # 26.11 : aucune vidéo
     assert "grouped as Général, Musique" not in guide
     checklist = (_root() / "docs/app-store/checklist-envoi.md").read_text(encoding="utf-8")

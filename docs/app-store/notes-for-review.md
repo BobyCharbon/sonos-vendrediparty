@@ -39,7 +39,7 @@
 ABOUT
 "Vendredi Party": free app by Ludovic Trombert, individual developer in France, for anyone organising real-world events. French, 18+. No ads, tracking or IAP. PDF guide attached.
 CHANGES SINCE THE 1.4.3 REJECTION
-This build has no games, no music and no party bar: games and music are not in the binary, and our server refuses all three to this app; our website is separate. The app keeps only events and what helps people get there: invitations, answers, QR tickets, chats, groups, shared expenses. Also left out: the share extension, phone contacts and in-app feedback.
+This build has no games, no music and no party bar: none is in the binary, and our server offers none to this app; our website is separate. The app keeps only events and what helps people get there: invitations, answers, QR tickets, chats, groups, shared expenses. Also left out: the share extension, phone contacts and in-app feedback.
 SIGN-IN
 Sign-in first: every feature is personal (invitations, answers, tickets, chats); an invitation link can be read without an account. Last tab "Se connecter" > "Se connecter": phone + 6-digit code. Demo "Apple-test": number and code in the sign-in fields, no SMS.
 TRY IT
@@ -49,13 +49,13 @@ TRY IT
 NATIVE (4.2)
 Tab bar, Settings, Discussions (event chats included), Groups, AI assistant "Créer avec l'IA", "Pot commun" with receipt scan, push, Apple Wallet, QR scanner, Calendar.
 WEB CONTENT (2.5.2)
-The Events tab is our own site in a WKWebView, the same for all users; other sites open in Safari. It can only call a fixed set of native features; no native code is downloaded. Not in this version (only a future reviewed version could add them): Pronos, availability sharing, virtual pet, Souvenirs, cover editor.
+The Events tab is our own site in a WKWebView, the same for every app user; other sites open in Safari. It can only call a fixed set of native features; no native code is downloaded. Not in this version (only a future reviewed version would add them): Pronos, availability sharing, virtual pet, Souvenirs, cover editor.
 EVENTS
 Links for one person or "Plusieurs"; guests make and stop their own links. Not public: a guest's guest waits ("... attend ton accord"). Date poll, calendar feed, carpool (no money). Events need a complete profile (nickname max 12 characters). Updates live; tap a name to open the profile; each answer shows its time.
 PAYMENTS (3.1.3(e))
 Party never sells, holds or moves money. Events: the organiser's own Revolut/Twint/IBAN, a ticketing link (Safari) or on site; "J'ai payé" is only a note. QR tickets are for door entry; nothing digital is sold or unlocked. "Pot commun" only records who paid what: "Présent" at an event with a pot adds you; leave it in Settings; auto-added members' payment details stay hidden until they pick "Montrer mes moyens de paiement dans ce pot"; "Rembourser" shows them; "Signaler" on others' expenses and receipts.
 DISCUSSIONS (1.2)
-Event chats: "Présent"/"Peut-être" guests and organisers only. DMs only with a real link (shared group or private event); others send a message request: one text, no photo/link/number. "Demandes de message" in Settings. "Nouveau message": real links, search by name; 2+ people: private group, not read by admins. Terms first, word filter, "Signaler" on each message; "Bloquer": messages from a blocked person disappear at once, moderators alerted. Reports: within 24 h. Team accounts (not demo accounts) also see Settings > "Administration": reports queue (hide, warn, suspend, ban), approvals, members and roles, journal, announcement banner, AI usage. Demo "Apple-test 2" (+41 79 000 00 01, same code): sender side. Contact: support@vendrediparty.ch.
+Event chats: "Présent"/"Peut-être" guests, organisers and our admins only. DMs only with a real link (e.g. shared group or private event); others send a message request: one text, no photo/link/number. "Demandes de message" in Settings. "Nouveau message": real links, search by name; 2+ people: private group, not read by admins. Terms first, word filter, "Signaler" on each message; "Bloquer": messages from a blocked person disappear at once, moderators alerted. Reports: within 24 h. Team accounts (not demo accounts) also see Settings > "Administration": reports queue (hide, warn, suspend, ban), approvals, members and roles, journal, announcement banner, AI usage. Demo "Apple-test 2" (+41 79 000 00 01, same code): sender side. Contact: support@vendrediparty.ch.
 AI (5.1.2(i))
 "Créer avec l'IA" and receipt reading send data to Anthropic (Claude) only after "J'accepte" (consent version 5, this app's own text); withdraw in Settings > "Confidentialité". The AI never chooses guests, visibility, tickets or payments.
 DELETION
@@ -80,8 +80,8 @@ keeps only the events and what helps people get there:
 - **Settings** — profile, notifications (one switch per type), groups, shared expenses ("Pot commun"), privacy, terms,
   account deletion.
 
-**This build has no games, no music and no party bar**: games and music are not compiled into it, and our server
-refuses all three to this app (B7, B9). The app is in **French only**, rated **18+**, distributed in French-speaking countries. **No ads, no tracking, no
+**This build has no games, no music and no party bar**: none is compiled into it, and our server offers none to
+this app (B7, B9). The app is in **French only**, rated **18+**, distributed in French-speaking countries. **No ads, no tracking, no
 third-party analytics SDK, no in-app purchase, nothing is sold.** The in-app terms and privacy policy describe this
 app only (publisher based in France).
 
@@ -341,7 +341,7 @@ Tab **Discussions** (signed-in accounts):
 
 Each event can also have its own **Discussion** (organiser's option "Discussion de l'événement"), with the same rules: on the
 event page, **💬 Discussion** under the title or the **Discussion** card opens it (native screen). Only
-the organisers and guests who answered **Présent** or **Peut-être** are in it; on a date poll, it opens once the date
+the organisers, our admins and guests who answered **Présent** or **Peut-être** are in it; on a date poll, it opens once the date
 is fixed (the page says so). **@toutlemonde** and announcements (📣, pinned) are for the organisers only.
 
 **Ma note privée** (mini-profile or profile of a member): a private note of up to 500 characters, seen only by its
@@ -422,7 +422,7 @@ same dedicated version: only events (no game, no music, no party bar). Our publi
   unrestricted web browsing).
 - Because the Events tab is web content, it can be improved without a new binary; any **major new feature** delivered
   this way is described in these notes before it is turned on in production (2.3.1(a)). Pronos, Agenda (availability
-  sharing, booking links), the companion, Souvenirs (event photos) and the event-cover editor are not available in this
+  sharing, booking links), the companion (virtual pet), Souvenirs (event photos) and the event-cover editor are not available in this
   app; they would only come in a future app version submitted for review and approved.
 - Event covers: an event page shows its cover when it has one. In this app, an event only gets one when the AI
   assistant drafts it from a link, a photo or a screenshot (B4.4); the picture is stored on our own server and the app
@@ -488,7 +488,7 @@ at most, B4.5) and for the social graph (groups, blocks): the app never reads th
 
 No game, no music party, no share extension, no reading of the phone's contacts, no in-app feedback, no party bar, no
 Pronos, no Agenda (availability sharing, booking links; **Ajouter à mon agenda** only subscribes to the calendar
-"Vendredi Party", B4.8), no companion, no Souvenirs, no event-cover editor (in this app, a cover only comes from the AI
+"Vendredi Party", B4.8), no companion (virtual pet), no Souvenirs, no event-cover editor (in this app, a cover only comes from the AI
 assistant, B4.4). No in-app purchase, no subscription, no ads, no tracking or analytics SDK, no gambling or simulated
 gambling, no loot box, no prize, sweepstake or lottery, no cryptocurrency, no virtual currency, no rewards for ratings
 or reviews. Paying an organiser never unlocks anything in the app; the QR ticket is for door entry only. No third-party

@@ -206,7 +206,7 @@ def test_round_two_bar_wallet_pot_exit_and_legal_dates_are_true_for_the_app_stor
     built = lambda path: code(swift_compiled(read(path), set()))
     flat_b, flat_tuto = " ".join(PART_B.split()), " ".join(TUTO.split())
     checklist = " ".join(re.sub(r"\n\s*> ", "\n", read("docs/app-store/checklist-envoi.md")).split())  # citations à plat
-    assert "no games, no music and no party bar" in NOTES and "our server refuses all three to this app" in NOTES
+    assert "no games, no music and no party bar" in NOTES and "our server offers none to this app" in NOTES
     assert "no longer contains any game, music party or party bar" in checklist  # réponse du Resolution Center
     assert '("Ton billet", Apple Wallet on iPhone)' in NOTES and "on iPhone, Apple's badge" in flat_b
     assert "PKAddPassesViewController.canAddPasses()" in built("ios/Party/NativeWallet.swift")

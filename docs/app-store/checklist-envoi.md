@@ -95,10 +95,10 @@ du 20.11…) sont l'HISTORIQUE ; ils ne valent que s'ils ne contredisent pas ce 
 12. **Réponse dans le Resolution Center** (au message du refus 1.4.3, en anglais), à envoyer avec la soumission :
 
     > Hello, and thank you for your review. To resolve guideline 1.4.3, version 1.0 no longer contains any game, music
-    > party or party bar: games and the music party are removed from the binary, and our server refuses all three to
-    > this app. The app now only covers real-world events: invitations, answers, QR tickets, event and group chats, and
-    > shared expenses. The demo accounts and an updated guide (PDF attachment) are in App Review Information. Best
-    > regards, Ludovic Trombert — support@vendrediparty.ch
+    > party or party bar: games and the music party are removed from the binary, and our server offers none of the three
+    > to this app. The app now only covers real-world events: invitations, answers, QR tickets, chats, groups and shared
+    > expenses. The demo accounts and an updated guide (PDF attachment) are in App Review Information. Best regards,
+    > Ludovic Trombert — support@vendrediparty.ch
 
 13. Pendant la revue : rien en prod, et develop GELÉ (un push sur develop change ce que sert la BETA ; pas de « Envoyer à
     Claude » non plus : claude-fix pousse sur develop).
