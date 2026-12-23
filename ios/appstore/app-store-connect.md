@@ -97,12 +97,16 @@ les notes (confettis sans valeur, partage de la piste, plafonds) ; App Privacy (
 Réponse générale : **des données sont collectées** ; **aucune n'est utilisée pour le suivi (tracking)** ; aucune
 publicité, aucun SDK d'analyse. Le manifeste `ios/Party/PrivacyInfo.xcprivacy` du build déclare exactement **13 types** :
 cocher exactement ces 13 dans App Store Connect, chacun **lié à l'identité : oui**, **suivi : non**, **finalité : App
-Functionality seulement** (`tests/test_dossier_apple_v1.py` compare ce tableau au manifeste).
+Functionality**, et pour **Product Interaction seulement, la finalité Analytics EN PLUS** (`tests/test_dossier_apple_v1.py`
+compare ce tableau au manifeste).
 
-**Jamais la finalité Analytics** (contrôle du tour 1, 23.12) : l'origine des inscriptions (lien, « Partager » ou directe,
-`private.signup_sources`, lue par les statistiques de l'admin) n'est plus enregistrée pour l'app, par le correctif
-serveur du 23.12 (lot H, fait à part de ce dossier). Cette réponse ne vaut donc qu'avec ce correctif en production avant
-l'envoi (checklist § 0, point 6) ; sans lui, Analytics serait à déclarer.
+**Analytics pour Product Interaction** (contrôle du tour 1, 23.12) : depuis l'app, le serveur n'enregistre plus l'origine
+d'une inscription à la connexion (« Partager », directe, plateforme : correctif serveur du 23.12), mais la base note encore
+l'arrivée par un lien d'invitation (lien d'événement, de groupe ou personnel) d'un compte de moins de 24 h, lue par les
+statistiques de l'admin (`private.signup_sources`). Déclarer donc, par prudence, Analytics en plus d'App Functionality pour
+Product Interaction (lié à l'identité : oui, suivi : non) ; la politique le dit déjà (« Origine de ton inscription »).
+Le manifeste du build 239 ne porte pas encore cette finalité : l'ajouter (`NSPrivacyCollectedDataTypePurposeAnalytics`) au
+prochain build, jamais à l'insu de cette page.
 
 | Catégorie App Store Connect | Type | Ce que c'est dans la 1.0 | Manifeste |
 |---|---|---|---|
@@ -118,7 +122,7 @@ l'envoi (checklist § 0, point 6) ; sans lui, Analytics serait à déclarer.
 | Search History | Search History | Recherches de personnes (« Ajouter quelqu'un », « Nouveau message »), gardées 1 h ; texte d'une recherche de lieu, envoyé à Google | `NSPrivacyCollectedDataTypeSearchHistory` |
 | Identifiers | User ID | Identifiant du compte | `NSPrivacyCollectedDataTypeUserID` |
 | Identifiers | Device ID | Identifiant d'appareil tiré au hasard, jeton de notifications APNs, inscription Wallet | `NSPrivacyCollectedDataTypeDeviceID` |
-| Usage Data | Product Interaction | Journal des appels à l'IA (plafonds mensuels), journal des connexions et des actions d'administration | `NSPrivacyCollectedDataTypeProductInteraction` |
+| Usage Data | Product Interaction | Journal des appels à l'IA (plafonds mensuels), journal des connexions et des actions d'administration ; origine d'une inscription par un lien d'invitation (statistiques de l'admin : finalité Analytics en plus) | `NSPrivacyCollectedDataTypeProductInteraction` |
 
 **À DÉCOCHER dans App Store Connect** (cochés pour l'ancienne app, plus dans le manifeste de la 1.0) : **Contacts**
 (« Mes amis dans Party » et les noms des contacts sont sortis de l'app), **Other Diagnostic Data** (n'était joint qu'aux

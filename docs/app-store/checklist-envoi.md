@@ -73,8 +73,8 @@ du 20.11…) sont l'HISTORIQUE ; ils ne valent que s'ils ne contredisent pas ce 
       Style de vie) ; puis relire toute la fiche à l'écran (nom, sous-titre, texte promotionnel, description, mots-clés,
       URL, catégories) ;
     - **App Privacy** : les **13 types** du § 6 ; DÉCOCHER Contacts, Other Diagnostic Data, Customer Support et Gameplay
-      Content ; finalité App Functionality seulement, jamais Analytics (vrai avec le correctif serveur du 23.12 en prod :
-      `app-store-connect.md` § 5) ;
+      Content ; finalité App Functionality, plus **Analytics pour Product Interaction** (origine d'une inscription par un lien
+      d'invitation, notée par la base : `app-store-connect.md` § 5) ;
     - **âge** : réponses du § 5 (`app-store-connect.md` § 4), 18+ ;
     - **notes** : `ios/appstore/review-notes.txt` recollée (3921 octets + 23 retours à la ligne = 3944, au plus 3 950 ; App Store Connect compte 4 000
       octets) ; **guide PDF** `guide-revue-apple.pdf` du 23.12 joint (Attachment) ;
