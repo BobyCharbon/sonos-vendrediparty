@@ -1,3 +1,5 @@
+// Zicou : compilé dans la BETA seulement (ses interrupteurs aussi, absents du binaire distribué).
+#if BETA
 import Foundation
 import Testing
 @testable import Party
@@ -47,3 +49,4 @@ struct PetNotificationTests {
         #expect(decoded.petBar == false)
     }
 }
+#endif

@@ -38,6 +38,24 @@ struct StoreLockTests {
         #expect(WebModel.storeTarget(games, cut: []) == games)
     }
 
+    @Test("App App Store : une adresse d'Événements vers une fonction absente (rendez-vous, prono, souvenirs) ouvre Événements")
+    func eventsLinksKeepOnlyTheParamsOfTheApp() throws {
+        let id = "0b9f1c2e-1d6a-4a8e-9f3e-2a6b7c8d9e0f"
+        let base = "https://party.bobycharbon.ch/?tab=events"
+        for (link, expected) in [(base + "&booking=\(id)", base), (base + "&prono=\(id)", base),
+                                 (base + "&event=\(id)&souvenirs=1", base + "&event=\(id)")] {
+            let url = try #require(URL(string: link))
+            #expect(WebModel.storeTarget(url, cut: cut, locked: true).absoluteString == expected, "\(link)")
+            #expect(WebModel.storeTarget(url, cut: cut, locked: false) == url, "\(link)")  // recettes : la route native
+        }
+        // Fiche, billet scanné, discussion, Activité, page du module : gardés tels quels.
+        for link in [base + "&event=\(id)&ticket=" + String(repeating: "a", count: 64), base + "&event=\(id)&chat=1",
+                     base + "&activity=1", base + "&path=%2Fevent%2F\(id)%2Finvite"] {
+            let url = try #require(URL(string: link))
+            #expect(WebModel.storeTarget(url, cut: cut, locked: true) == url, "\(link)")
+        }
+    }
+
     @Test("La barre ne garde ni Jeux, ni Musique, ni Zicou ; une page restée sur l'un d'eux est repérée")
     func tabsWithoutCutOnes() throws {
         let body: [String: Any] = ["hidden": false, "native": ["music", "account"], "host": false, "screen": "games",

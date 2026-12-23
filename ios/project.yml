@@ -76,7 +76,9 @@ targets:
         # son binaire ; la BETA aussi depuis le 28.11 (copie exacte de l'app App Store : mêmes textes). PARTY_USAGE_*_STORE (App Store) ou *_STORE_beta (BETA), choisis par
         # PARTY_VARIANT (réglages de la cible Party, plus bas).
         NSCameraUsageDescription: "$(PARTY_USAGE_CAMERA_$(PARTY_VARIANT))"
-        NSPhotoLibraryUsageDescription: "Pour choisir une photo de profil, d'événement, de groupe, de discussion ou un ticket du Pot commun."
+        # Les choix de photo du binaire (PhotosPicker) : profil, groupe, discussion, images jointes à « Créer avec l'IA » et
+        # ticket du Pot commun. L'éditeur de couverture d'un événement n'est pas dans l'app (manifeste de la 1.0).
+        NSPhotoLibraryUsageDescription: "Pour choisir une photo de profil, de groupe ou à envoyer dans une discussion, une affiche ou une capture d'écran à lire par « Créer avec l'IA », ou la photo d'un ticket du Pot commun."
         # Appui long sur une image de la page (photo d'événement, billet QR) › « Ajouter à Photos » : sans ce texte, iOS
         # ferme l'app (WKWebView garde son menu d'image).
         NSPhotoLibraryAddUsageDescription: "$(PARTY_USAGE_PHOTO_ADD_$(PARTY_VARIANT))"

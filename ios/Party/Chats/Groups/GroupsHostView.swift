@@ -5,10 +5,8 @@ import SwiftUI
 /// Donné par l'app (PartyApp) ; `leave` ferme d'abord l'écran qui porte les groupes (plein écran ou feuille).
 struct GroupHub {
     #if BETA || E2E_HOOKS
-    var pronos: PronosStore?
-    #else
-    /// Binaire de l'App Store : Pronos non compilés (contrôle Apple du 26.11), toujours nil.
-    var pronos: Never?
+    /// Pronos du groupe : BETA et recettes seulement (absents du binaire de l'App Store, contrôle Apple du 26.11).
+    var pronos: PronosStore? = nil
     #endif
     /// Ferme l'écran des groupes, puis fait l'action (le temps que la fermeture se termine).
     var leave: @MainActor (_ then: @escaping @MainActor () -> Void) -> Void
@@ -106,7 +104,9 @@ enum GroupScreen: Hashable {
     case page(String)
     case settings(String)
     case invite(String)
+    #if BETA || E2E_HOOKS
     case pronos(String)
+    #endif
     case create
     /// « Qui peut… » un droit du groupe (réglages de son admin, 23.11).
     case right(String, String)
@@ -120,8 +120,6 @@ enum GroupScreen: Hashable {
         case .invite(let id): GroupInviteView(groupID: id)
         #if BETA || E2E_HOOKS
         case .pronos(let id): GroupPronosView(groupID: id)
-        #else
-        case .pronos: EmptyView()  // binaire de l'App Store : Pronos non compilés
         #endif
         case .right(let id, let key): GroupRightView(groupID: id, key: key)
         }

@@ -268,12 +268,13 @@ struct ExpenseEditor: View {
         }
     }
 
-    /// Catégorie devinée côté app pour l'aperçu (le serveur a la même règle et tranche).
+    /// Catégorie devinée côté app pour l'aperçu, avec des mots que le serveur range aussi ainsi (app/tricount_logic.py) ;
+    /// lui seul tranche à l'enregistrement. Aucun mot d'alcool dans l'app (refus 1.4.3) : « Boissons 🥤 » reste à choisir.
     static func guess(_ title: String) -> String {
         let t = " \(title.lowercased()) "
         let rules: [(String, [String])] = [("food", ["migros", "coop", "denner", "aldi", "lidl", "courses", "épicerie", "boulangerie"]),
                                            ("restaurant", ["resto", "restaurant", "pizza", "burger", "kebab", "sushi", "repas"]),
-                                           ("drinks", ["bière", "bar", "apéro", "vin", "alcool", "cocktail"]),
+                                           ("drinks", ["boissons"]),
                                            ("transport", ["essence", "train", "cff", "bus", "taxi", "uber", "parking", "avion"]),
                                            ("lodging", ["airbnb", "hôtel", "hotel", "chalet", "camping", "loyer"]),
                                            ("leisure", ["cinéma", "concert", "musée", "ski", "billet", "bowling", "karting"])]

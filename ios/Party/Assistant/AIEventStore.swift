@@ -148,8 +148,10 @@ enum AIEvent {
         let title: String
         /// Ce qui n'a pas pu être ajouté (un sondage, les tags…) : l'événement existe, à compléter à la main.
         var problems: [String] = []
+        #if BETA
         /// Événement modifié : ce qui a changé.
         var changes: [String] = []
+        #endif
         var suggested: [Suggested] = []
         /// Ce que la personne a dit spontanément de qui voit l'événement : pré-réglage de l'étape 2 (public par défaut).
         var preset: Preset?
@@ -169,12 +171,19 @@ enum AIEvent {
             status = (try? c.decodeIfPresent(String.self, forKey: .status)) ?? nil ?? "updated"  // modification : pas de statut
             title = try c.decode(String.self, forKey: .title)
             problems = (try? c.decodeIfPresent([String].self, forKey: .problems)) ?? nil ?? []
+            #if BETA
             changes = (try? c.decodeIfPresent([String].self, forKey: .changes)) ?? nil ?? []
+            #endif
             suggested = (try? c.decodeIfPresent([Suggested].self, forKey: .suggested)) ?? nil ?? []
             preset = (try? c.decodeIfPresent(Preset.self, forKey: .preset)) ?? nil
         }
 
-        private enum CodingKeys: String, CodingKey { case id, status, title, problems, changes, suggested, preset }
+        private enum CodingKeys: String, CodingKey {
+            case id, status, title, problems, suggested, preset
+            #if BETA
+            case changes
+            #endif
+        }
     }
 
     /// Les trois étapes de « Créer avec l'IA » (demande de l'admin, 06.11), mêmes mots que la page web (AIEventSteps.tsx).
@@ -290,12 +299,15 @@ final class AIEventStore: ObservableObject {
     @Published private(set) var thinking = false
     @Published private(set) var creating = false
     @Published private(set) var created: AIEvent.Created?
+    // « Modifier avec l'IA » : BETA locale seulement, absent du binaire de l'App Store et de la BETA TestFlight (2.5.19).
+    #if BETA
     /// Modifier un événement publié (« ✨ Modifier avec l'IA ») : son id ; nil = créer un événement.
     @Published private(set) var editingId: String?
     /// Ce que la demande change, en mots simples (montré avant d'enregistrer).
     @Published private(set) var changes: [String] = []
     /// Un message dans la discussion de l'événement résume les changements aux invités.
     @Published var announce = true
+    #endif
     @Published var error: String?
     /// Captures d'écran jointes (affiche, page d'un site) : réduites, envoyées avec chaque demande, 3 au plus.
     @Published private(set) var images: [AIEvent.Shot] = []
@@ -319,8 +331,10 @@ final class AIEventStore: ObservableObject {
     private weak var web: WebStorage?
     /// Dernière recherche faite (lieu et type) : on ne recherche que si l'IA a changé l'un des deux.
     private var lastSearch = ""
+    #if BETA
     /// Lieu actuel de l'événement modifié : renvoyé seulement si la personne en choisit un autre.
     private var loadedPlace: AIEvent.Place?
+    #endif
 
     init(api: PartyAPI, web: WebStorage?) {
         self.api = api
@@ -341,14 +355,17 @@ final class AIEventStore: ObservableObject {
         lastSearch = ""
         created = nil
         error = nil
-        editingId = nil
         images = []
         notice = nil
+        #if BETA
+        editingId = nil
         changes = []
         loadedPlace = nil
         announce = true
+        #endif
     }
 
+    #if BETA
     /// « ✨ Modifier avec l'IA » : l'événement publié revient en fiche, prêt à être changé en parlant.
     func startEditing(_ id: String) async {
         reset()
@@ -373,6 +390,7 @@ final class AIEventStore: ObservableObject {
             self.error = error.localizedDescription
         }
     }
+    #endif
 
     /// Description, réponse à une question ou correction : l'IA reprend le tout et renvoie le brouillon à jour.
     /// Ajoute une capture d'écran (réduite à 1600 px, JPEG) ; 3 au plus.
@@ -385,7 +403,9 @@ final class AIEventStore: ObservableObject {
     @discardableResult
     func attach(_ incoming: [UIImage]) -> Int {
         guard !incoming.isEmpty else { return 0 }
+        #if BETA
         guard editingId == nil else { notice = AIEvent.editingNotice; return 0 }
+        #endif
         let room = AIEvent.maxShots - images.count
         guard room > 0 else { notice = AIEvent.fullNotice; return 0 }
         let kept = Array(incoming.prefix(room))
@@ -422,7 +442,7 @@ final class AIEventStore: ObservableObject {
 
     func send(_ text: String) async {
         var said = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        if said.isEmpty && !images.isEmpty && turns.isEmpty && editingId == nil { said = "Crée l'événement à partir de ma capture d'écran." }
+        if said.isEmpty && !images.isEmpty && turns.isEmpty { said = "Crée l'événement à partir de ma capture d'écran." }
         guard !said.isEmpty, !thinking else { return }
         guard let token = await web?.accountToken() else {
             error = "Connecte-toi dans Réglages pour utiliser l'assistant"
@@ -441,6 +461,7 @@ final class AIEventStore: ObservableObject {
         defer { if round == generation { thinking = false } }
         do {
             let next: AIEvent.Draft
+            #if BETA
             if let editingId {
                 let edited = try await api.aiEventEditDraft(token: token, id: editingId, turns: turns)
                 next = edited.draft
@@ -448,6 +469,9 @@ final class AIEventStore: ObservableObject {
             } else {
                 next = try await api.aiEventDraft(token: token, turns: turns, previous: draft, images: images.map(\.dataURL))
             }
+            #else
+            next = try await api.aiEventDraft(token: token, turns: turns, previous: draft, images: images.map(\.dataURL))
+            #endif
             guard round == generation else { return }  // « Recommencer » touché pendant la réflexion
             draft = next
             if next.place_kind + "|" + next.place_query != lastSearch {
@@ -574,7 +598,9 @@ final class AIEventStore: ObservableObject {
     /// ont toujours une adresse où se rendre, sauf « lieu à définir » dit à l'IA.
     var canCreate: Bool {
         guard let draft, draft.ready else { return false }
+        #if BETA
         if editingId != nil { return !changes.isEmpty && (place != nil || draft.place_query.isEmpty) }
+        #endif
         return place != nil || draft.placeLater
     }
 
@@ -622,14 +648,16 @@ final class AIEventStore: ObservableObject {
     }
 
     private func save(_ draft: AIEvent.Draft, token: String) async throws {
+        #if BETA
         if let editingId {
             created = try await api.aiEventEditSave(token: token, id: editingId, draft: draft,
                                                     place: place == loadedPlace ? nil : place, announce: announce)
-        } else {
-            // Étape 1 confirmée : brouillon, sans invité ; l'étape 2 (les invités) s'ouvre au toucher de « Choisir qui
-            // est invité » (jamais d'elle-même : les boutons de « Brouillon enregistré » doivent rester touchables).
-            created = try await api.aiEventSaveDraft(token: token, draft: draft, place: place)
+            return
         }
+        #endif
+        // Étape 1 confirmée : brouillon, sans invité ; l'étape 2 (les invités) s'ouvre au toucher de « Choisir qui
+        // est invité » (jamais d'elle-même : les boutons de « Brouillon enregistré » doivent rester touchables).
+        created = try await api.aiEventSaveDraft(token: token, draft: draft, place: place)
     }
 
     /// Feuille des CGU (TermsAcceptSheet) : true une fois acceptées, false si la personne renonce.
@@ -672,6 +700,7 @@ extension PartyAPI {
         return try await postDecoding("/api/account/ai/event/draft", body: body, timeout: AIEvent.thinkingTimeout)
     }
 
+    #if BETA
     struct LoadedEvent: Decodable {
         struct Where: Decodable { let name: String; let address: String; let url: String }
         let draft: AIEvent.Draft
@@ -699,6 +728,7 @@ extension PartyAPI {
         if let place { body["place"] = ["name": place.name, "address": place.address, "url": place.url] }
         return try await postDecoding("/api/account/ai/event/edit/save", body: body, timeout: 60)
     }
+    #endif
 
     /// « Oui, continuer » : l'événement en brouillon, sans aucun invité (étape 2 : la personne invite elle-même).
     func aiEventSaveDraft(token: String, draft: AIEvent.Draft, place: AIEvent.Place?) async throws -> AIEvent.Created {

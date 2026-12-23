@@ -9,11 +9,20 @@ import SwiftUI
 /// 2. « Qui est invité » : le brouillon est enregistré, puis la page web s'ouvre d'elle-même : qui voit l'événement
 ///    (public + lien par défaut, ou ce qui a été dit à l'IA), les invités (cochés d'avance), puis Publier ;
 ///    la fiche s'ouvre ensuite (3. « C'est en ligne »).
-/// « Ouvrir l'événement » reste possible dès que le brouillon existe. Modifier avec l'IA garde son compte à rebours.
+/// « Ouvrir l'événement » reste possible dès que le brouillon existe. La modification (BETA locale seulement) garde son
+/// compte à rebours.
 struct AIEventView: View {
     @ObservedObject var store: AIEventStore
+    #if BETA
     /// Événement publié à modifier (« ✨ Modifier avec l'IA ») ; nil : créer un événement.
     var editing: String? = nil
+    private var creating: Bool { editing == nil }
+    private var title: String { creating ? "Créer avec l'IA" : "Modifier avec l'IA" }
+    #else
+    // Binaire de l'App Store et de la BETA TestFlight : l'écran ne fait que créer (modification absente, 2.5.19).
+    private let creating = true
+    private let title = "Créer avec l'IA"
+    #endif
     /// Ouvre la fiche de l'événement dans Événements.
     let open: (String) -> Void
     /// Étape 2 : ouvre la page « Qui est invité » du brouillon dans Événements.
@@ -21,20 +30,24 @@ struct AIEventView: View {
     @StateObject private var dictation = Dictation()
     @Environment(\.dismiss) private var dismiss
     @State private var typed = ""
+    #if BETA
     @State private var countdown = AIEventView.reviewSeconds
     @State private var tick: Task<Void, Never>?
+    #endif
     @State private var typing = false
     @State private var picked: [PhotosPickerItem] = []
     /// Des images survolent la barre de saisie (glisser-déposer) : la barre s'éclaire.
     @State private var dropTargeted = false
 
+    #if BETA
     static let reviewSeconds = 5
+    #endif
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    if editing == nil {
+                    if creating {
                         AIEventSteps(current: AIEvent.step(store.created)).accessibilityIdentifier("ai-steps")
                     }
                     if let created = store.created {
@@ -44,14 +57,20 @@ struct AIEventView: View {
                         // sans défiler, au-dessus des conseils (campagne 2) ; sinon sous la fiche, comme avant.
                         if errorOnTop, let error = shownError { errorLabel(error) }
                         if store.turns.isEmpty {
+                            #if BETA
                             if editing != nil { AIEditTips().transition(.opacity) } else { tips.transition(.opacity) }
+                            #else
+                            tips.transition(.opacity)
+                            #endif
                         }
                         if !store.turns.isEmpty { said }
                         if store.thinking { thinkingCard.motionTransition() }
                         if let draft = store.draft, !store.thinking {
+                            #if BETA
                             if editing != nil && !store.turns.isEmpty {
                                 AIChangesCard(changes: store.changes, announce: $store.announce).motionTransition()
                             }
+                            #endif
                             if !draft.not_understood.isEmpty { notUnderstood(draft).motionTransition() }
                             if !draft.ready { questions(draft).motionTransition() }
                             review(draft).motionTransition()
@@ -69,13 +88,13 @@ struct AIEventView: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .safeAreaInset(edge: .bottom) { if store.created == nil { inputBar } }
-            .navigationTitle(editing == nil ? "Créer avec l'IA" : "Modifier avec l'IA")
+            .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Fermer") { close() } }
                 // Écran étroit (écran extérieur de l'iPhone Duo) : le titre rétrécit un peu au lieu de finir en « Créer avec… ».
                 ToolbarItem(placement: .principal) {
-                    Text(editing == nil ? "Créer avec l'IA" : "Modifier avec l'IA").font(.headline).lineLimit(1).minimumScaleFactor(0.7)
+                    Text(title).font(.headline).lineLimit(1).minimumScaleFactor(0.7)
                 }
                 if let created = store.created, created.isDraft {
                     ToolbarItem(placement: .primaryAction) {
@@ -87,10 +106,12 @@ struct AIEventView: View {
                     }
                 }
             }
+            #if BETA
             .task(id: editing) {
                 if let editing, store.editingId != editing { await store.startEditing(editing) }
                 else if editing == nil && store.editingId != nil { store.reset() }
             }
+            #endif
             // Accord avant que quoi que ce soit parte à l'IA (Apple 5.1.2(i)), même texte et même accord que « Ton avis ».
             .sheet(isPresented: $store.askingConsent, onDismiss: store.consentDismissed) {
                 AIConsentSheet(copy: .event) { accept in store.answerConsent(accept) }
@@ -101,7 +122,9 @@ struct AIEventView: View {
                     TermsAcceptSheet(store: moderation) { accepted in store.answerTerms(accepted) }
                 }
             }
+            #if BETA
             .onChange(of: store.draft) { _ in restartCountdown() }
+            #endif
             .onChange(of: store.created != nil) { done in if done { Haptics.success() } }
             // Étape 2 : « Brouillon enregistré » reste affiché jusqu'au toucher (« Choisir qui est invité », « Ouvrir
             // l'événement » ou « Fermer ») ; plus d'ouverture automatique qui rendait ces boutons intouchables (campagne 2).
@@ -111,8 +134,12 @@ struct AIEventView: View {
                 typed = text
                 store.unsent = nil
             }
+            #if BETA
             .onChange(of: store.place) { _ in restartCountdown() }
             .onDisappear { dictation.finish(); tick?.cancel() }
+            #else
+            .onDisappear { dictation.finish() }
+            #endif
             .onChange(of: picked) { items in
                 guard !items.isEmpty else { return }
                 Task {
@@ -171,7 +198,8 @@ struct AIEventView: View {
                 example("Raclette chez moi samedi à 19 heures, chemin des Vignes 4 à Lutry, chacun amène une salade.")
                 example("Bowling au Fun Planet de Villeneuve vendredi 14 novembre à 20 heures, 25 francs, 12 places.")
                 // Jamais le pot commun ni les billets : l'IA ne les ouvre pas (app/ai_events.py), l'organisateur le fait lui-même.
-                example("Soirée jeux pour le groupe Ski chez Léa, le 14 ou le 21 décembre à 15 heures : on vote pour la date.")
+                // Ni jeu (absent de l'app 1.0) ni date figée qui passerait : des jours dits comme on les dit.
+                example("Pique-nique pour le groupe Ski au parc de Milan à Lausanne, samedi prochain ou celui d'après à midi : on vote pour la date.")
             }
         }
     }
@@ -263,16 +291,19 @@ struct AIEventView: View {
             part("Quand") { when(d) }
             part("Où") { placeRow(d) }
             part("Invités") {
-                if editing == nil {
+                if creating {
                     row("person.badge.plus", "Qui voit l'événement et qui est invité : tu le choisis à l'étape suivante")
                     if !d.invitees.isEmpty {
                         row("checkmark.circle", "Déjà cochés pour toi : " + d.invitees.joined(separator: ", ") + " (tu confirmes)")
                     }
-                } else {
+                }
+                #if BETA
+                if !creating {
                     row("person.3", d.invitees.isEmpty ? d.audience
                         : d.audience == AIEvent.onlyInvitees ? d.invitees.joined(separator: ", ")
                         : d.audience + " + " + d.invitees.joined(separator: ", "))
                 }
+                #endif
                 if !d.organizers.isEmpty { row("person.2.badge.gearshape", "Co-organisé avec " + d.organizers.joined(separator: ", ")) }
             }
             part("Réponses") {
@@ -325,12 +356,17 @@ struct AIEventView: View {
             }
             Text("Pour changer quoi que ce soit, dis-le simplement : « mets 15 places », « enlève le sondage »…")
                 .font(.caption).foregroundStyle(.secondary)
-            if editing == nil {
+            if creating {
                 if d.ready { confirmCard }
-            } else if store.canCreate { createButton }
-            else if d.ready && !store.searchingPlace {
-                Text("Confirme l'adresse sur la carte pour pouvoir enregistrer.").font(.footnote).foregroundStyle(.secondary)
             }
+            #if BETA
+            if !creating {
+                if store.canCreate { createButton }
+                else if d.ready && !store.searchingPlace {
+                    Text("Confirme l'adresse sur la carte pour pouvoir enregistrer.").font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+            #endif
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -510,6 +546,8 @@ struct AIEventView: View {
         .accessibilityIdentifier("ai-confirm")
     }
 
+    #if BETA
+    /// « Enregistrer les changements » de la modification (BETA locale seulement) ; la création passe par confirmCard.
     private var createButton: some View {
         Button {
             Haptics.press()
@@ -533,6 +571,7 @@ struct AIEventView: View {
         .onChange(of: countdown) { left in if left == 0 && store.canCreate { Haptics.tap() } }  // « Créer » devient actif
         .accessibilityIdentifier("ai-create")
     }
+    #endif
 
     // ── Étape 2 : brouillon enregistré ; « Choisir qui est invité » ouvre la page « Qui est invité » ──
     private func draftSaved(_ c: AIEvent.Created) -> some View {
@@ -583,10 +622,7 @@ struct AIEventView: View {
         VStack(spacing: 14) {
             SuccessCheck()
             Text(c.title).font(.title2.weight(.bold)).multilineTextAlignment(.center)
-            Text(c.status == "updated" ? (store.announce ? "Changements enregistrés : un message les résume aux invités."
-                                                         : "Changements enregistrés.")
-                 : c.status == "published" ? "Événement publié : les invités sont prévenus."
-                 : "Événement proposé : il sera visible une fois validé par un admin.")
+            Text(publishedText(c))
                 .foregroundStyle(.secondary).multilineTextAlignment(.center)
             if !c.problems.isEmpty {
                 Label("Pas ajouté : " + c.problems.joined(separator: ", ") + ". Ouvre l'événement pour le compléter.",
@@ -598,6 +634,16 @@ struct AIEventView: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.top, 40)
+    }
+
+    private func publishedText(_ c: AIEvent.Created) -> String {
+        #if BETA
+        if c.status == "updated" {  // « Modifier avec l'IA » (BETA locale seulement)
+            return store.announce ? "Changements enregistrés : un message les résume aux invités." : "Changements enregistrés."
+        }
+        #endif
+        return c.status == "published" ? "Événement publié : les invités sont prévenus."
+            : "Événement proposé : il sera visible une fois validé par un admin."
     }
 
     // ── Micro et clavier ──
@@ -619,7 +665,7 @@ struct AIEventView: View {
                     .motionTransition(.opacity)
             }
             HStack(alignment: .bottom, spacing: 8) {
-                if editing == nil { attachButtons }  // images : pour créer un événement (la modification se dit)
+                if creating { attachButtons }  // images : pour créer un événement (la modification se dit)
                 AIPromptField(text: $typed, focused: $typing,
                               placeholder: store.draft?.ready == false ? "Ta réponse…"
                                   : store.draft == nil ? "Écris, ou colle un lien…" : "Une correction ?",
@@ -666,7 +712,7 @@ struct AIEventView: View {
         .dropDestination(for: PastedImage.self) { items, _ in
             attachPasted(items.map(\.image))
             return true
-        } isTargeted: { dropTargeted = $0 && editing == nil }
+        } isTargeted: { dropTargeted = $0 && creating }
     }
 
     /// « Photos » et « Coller » : le bouton Coller du système lit le presse-papiers sans l'alerte d'autorisation
@@ -739,6 +785,7 @@ struct AIEventView: View {
         Task { await store.send(text) }
     }
 
+    #if BETA
     private func restartCountdown() {
         tick?.cancel()
         countdown = Self.reviewSeconds
@@ -751,12 +798,17 @@ struct AIEventView: View {
             }
         }
     }
+    #endif
 
     /// Repartir de zéro : la fiche vide (création) ou l'événement tel qu'il est en base (modification).
     private func restart() {
         dictation.finish()
         typed = ""
+        #if BETA
         if let editing { Task { await store.startEditing(editing) } } else { store.reset() }
+        #else
+        store.reset()
+        #endif
     }
 
     private func close() {

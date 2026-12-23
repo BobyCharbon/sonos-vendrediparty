@@ -15,8 +15,10 @@ final class WebModel: ObservableObject {
     #endif
     /// Écran « Créer un événement avec l'IA », demandé par le module Événements.
     @Published var aiEventOpen = false
-    /// « ✨ Modifier avec l'IA » sur un événement : son id (nil : l'écran IA crée un événement).
+    #if BETA
+    /// « ✨ Modifier avec l'IA » sur un événement : son id (nil : l'écran IA crée un événement). BETA locale seulement.
     @Published var aiEditEventId: String?
+    #endif
     /// « Scanner les billets » (module Événements) : lecteur QR natif ouvert, le texte lu revient à la page.
     @Published var ticketScanOpen = false
     /// Discussion d'un événement ouverte en natif (« Discussion » sur sa fiche, notification) : l'id de l'événement.
@@ -27,8 +29,6 @@ final class WebModel: ObservableObject {
     @Published var pronoRoute: PronoRoute?
     /// Pronos d'un groupe (page native du groupe) : seulement s'ils sont allumés sur le site.
     var groupPronos: PronosStore? { settings?.pronosOn == true ? settings?.pronos : nil }
-    #else
-    var groupPronos: Never? { nil }
     #endif
     #if BETA || E2E_HOOKS
     /// Souvenirs (24.11) : appareil photo ou story en plein écran (PartyNative.souvenirs, notification, bulle).
@@ -131,8 +131,11 @@ final class WebModel: ObservableObject {
         /// Page /admin de la soirée (Musique de l'hôte, BETA seulement).
         case admin
         #endif
-        /// Agenda (17.11) : /events/agenda dans l'onglet Événements (Réglages › Autres apps › Agenda).
+        #if BETA || E2E_HOOKS
+        /// Agenda (17.11) : /events/agenda dans l'onglet Événements (Réglages › Autres apps › Agenda). Absent du binaire
+        /// de l'App Store et de la BETA TestFlight, comme tout l'Agenda.
         case agenda
+        #endif
     }
 
     func attach(_ webView: WKWebView) {
@@ -245,12 +248,14 @@ final class WebModel: ObservableObject {
             return
         }
         var target = AppConfig.isInternal(url) ? url : start
-        // Demande de rendez-vous (Agenda) : page déjà prête → ouverte dans le module ; sinon la page la lit au chargement
-        // (events-shell.js, PartyEvents.target).
-        if tabs != nil, webView != nil, let booking = Self.bookingRequested(in: target) {
+        // Demande de rendez-vous (Agenda allumé sur ce site) : page déjà prête → ouverte dans le module ; sinon la page la
+        // lit au chargement (events-shell.js, PartyEvents.target). App App Store : storeTarget l'a déjà retirée.
+        #if BETA || E2E_HOOKS
+        if tabs != nil, webView != nil, settings?.agendaOn == true, let booking = Self.bookingRequested(in: target) {
             openAgenda(booking: booking)
             return
         }
+        #endif
         // Notification d'un prono (?tab=events&prono=<id>) : le prono en natif, la page reste sur Événements.
         #if BETA || E2E_HOOKS
         if let prono = PronoRoute.requested(in: target) {
@@ -342,11 +347,17 @@ final class WebModel: ObservableObject {
 
     /// Adresse vers un onglet coupé (?tab=games|music|pet, ?game= d'une partie, ?pin= de la soirée Musique, ?pet=) :
     /// Événements à la place (lien universel, QR, notification), sans message ni renvoi au site.
-    nonisolated static func storeTarget(_ url: URL, cut: Set<String> = cutTabs()) -> URL {
+    nonisolated static func storeTarget(_ url: URL, cut: Set<String> = cutTabs(), locked: Bool = AppConfig.storeLocked) -> URL {
         guard !cut.isEmpty, var parts = URLComponents(url: url, resolvingAgainstBaseURL: true) else { return url }
         let items = parts.queryItems ?? []
         func has(_ name: String) -> Bool { items.contains { $0.name == name } }
         let tab = items.first { $0.name == "tab" }?.value ?? ""
+        // App App Store et BETA : une adresse d'Événements ne garde que les paramètres d'une page de l'app ; celle d'une
+        // fonction absente (demande de rendez-vous de l'Agenda, prono, souvenirs…) ouvre donc Événements (fiche gardée).
+        if locked, tab == "events", items.contains(where: { !eventsParams.contains($0.name) }) {
+            parts.queryItems = items.filter { eventsParams.contains($0.name) }
+            return parts.url ?? url
+        }
         let gone = cut.contains(tab) || (cut.contains("games") && has("game")) || (cut.contains("music") && has("pin"))
             || (cut.contains("pet") && has("pet"))
         guard gone else { return url }
@@ -355,6 +366,10 @@ final class WebModel: ObservableObject {
         parts.fragment = nil
         return parts.url ?? url
     }
+
+    /// Paramètres d'Événements lus par la page (events-shell.js, PartyEvents.target) pour une page de l'app : fiche,
+    /// billet scanné, discussion, Activité, page du module (?path=, que le module garde lui-même).
+    nonisolated static let eventsParams: Set<String> = ["tab", "event", "ticket", "chat", "activity", "path"]
 
     var isHost: Bool { tabs?.host == true }
 
@@ -450,8 +465,10 @@ final class WebModel: ObservableObject {
         case .admin:
             open(start.appendingPathComponent("admin"))
         #endif
+        #if BETA || E2E_HOOKS
         case .agenda:
             openAgenda(booking: nil)
+        #endif
         }
     }
 
@@ -576,8 +593,9 @@ final class WebModel: ObservableObject {
         webView?.evaluateJavaScript("window.PartyEvents && PartyEvents.open('/events/event/new?group=\(id.uuidString.lowercased())')")
     }
 
+    #if BETA || E2E_HOOKS
     /// Agenda (17.11) : la page de l'Agenda, ou une demande de rendez-vous (toucher de la notification booking_request),
-    /// dans l'onglet Événements, sans recharger Party.
+    /// dans l'onglet Événements, sans recharger Party. BETA et recettes seulement (Agenda absent du binaire distribué).
     func openAgenda(booking: String?) {
         guard let path = Self.agendaPath(booking: booking) else { return }
         selectTab("events")
@@ -597,6 +615,7 @@ final class WebModel: ObservableObject {
               let id = items.first(where: { $0.name == "booking" })?.value.flatMap(UUID.init(uuidString:)) else { return nil }
         return id.uuidString.lowercased()
     }
+    #endif
 
     /// « Discussion » de la page d'un groupe (module Événements) : sa discussion dans l'onglet Discussions natif.
     func openGroupChat(_ id: String) {

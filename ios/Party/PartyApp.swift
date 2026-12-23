@@ -306,6 +306,7 @@ struct ContentView: View {
         #endif
         // Groupes : « Nouveau groupe », Réglages › Groupes → écrans natifs (18.11) ; sans Discussions, pages du module Événements.
         .environment(\.openGroupPage, OpenGroupPageAction { target in model.openGroupPage(target) })
+        #if BETA
         .sheet(isPresented: $model.aiEventOpen, onDismiss: { model.aiEditEventId = nil }) {
             if let settings = model.settings {
                 AIEventView(store: settings.aiEvent, editing: model.aiEditEventId,
@@ -313,6 +314,15 @@ struct ContentView: View {
                     .presentationDragIndicator(.visible)
             }
         }
+        #else
+        // « Créer avec l'IA » seulement : « Modifier avec l'IA » n'est pas dans le binaire distribué (2.5.19).
+        .sheet(isPresented: $model.aiEventOpen) {
+            if let settings = model.settings {
+                AIEventView(store: settings.aiEvent, open: { id in model.openEvent(id) }, openInvite: { created in model.openInvite(created) })
+                    .presentationDragIndicator(.visible)
+            }
+        }
+        #endif
         // Pronos (17.11) : écrans natifs par-dessus la page (bouton de la page, notification) ; « ✕ » ramène à la page.
         // BETA seulement : absents du binaire de l'App Store.
         #if BETA || E2E_HOOKS
@@ -362,15 +372,7 @@ struct ContentView: View {
         .environment(\.souvenirs, model.souvenirs)
         #endif
         // Groupes natifs : ce qu'ils ouvrent ailleurs (discussion, fiche d'un événement, création d'un événement, pronos).
-        .environment(\.groupHub, model.canWriteDirect ? GroupHub(
-            pronos: model.groupPronos,
-            leave: { then in
-                guard model.groupRoute != nil else { return then() }
-                model.groupRoute = nil
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { then() }
-            },
-            openChat: { model.openChatNow($0) }, openEvent: { model.openEvent($0) },
-            createEvent: { model.openNewEvent(group: $0) }) : nil)
+        .environment(\.groupHub, model.canWriteDirect ? groupHub : nil)
         .environment(\.chatsRoutes, model.canWriteDirect
             ? ChatsRoutes(newMessage: { AnyView(NewMessageView(eventID: $0)) },
                           miniProfile: { AnyView(MiniProfileSheet(userID: $0)) })
@@ -379,6 +381,21 @@ struct ContentView: View {
         // l'ancienne fiche (recette iPhone du 22.11) ; « Voir » ouvre la fiche de l'événement.
         .environment(\.conversationRoutes, ConversationRoutes(miniProfile: { AnyView(MiniProfileSheet(userID: $0)) },
                                                               openEvent: { model.openEvent($0) }))
+    }
+
+    private var groupHub: GroupHub {
+        var hub = GroupHub(
+            leave: { then in
+                guard model.groupRoute != nil else { return then() }
+                model.groupRoute = nil
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { then() }
+            },
+            openChat: { model.openChatNow($0) }, openEvent: { model.openEvent($0) },
+            createEvent: { model.openNewEvent(group: $0) })
+        #if BETA || E2E_HOOKS
+        hub.pronos = model.groupPronos  // Pronos du groupe : BETA et recettes seulement
+        #endif
+        return hub
     }
 }
 

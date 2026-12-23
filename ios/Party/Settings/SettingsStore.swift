@@ -40,11 +40,14 @@ final class SettingsStore: ObservableObject {
     #endif
     /// Discussions ouvertes sur ce site (/api/features.discussions) : sinon leurs réglages de notification sont cachés.
     @Published private(set) var discussions = false
+    #if BETA || E2E_HOOKS
     /// Bar de la soirée allumé sur ce site (/api/features.bar) : sinon ses réglages de notification sont cachés.
     @Published private(set) var bar = false
     /// Agenda et Pronos allumés sur ce site (/api/features, 19.11 : site de test seulement) : sinon ni ligne ni réglage.
+    /// BETA et recettes seulement : absents du binaire de l'App Store et de la BETA TestFlight, comme leurs écrans.
     @Published private(set) var agendaOn = false
     @Published private(set) var pronosOn = false
+    #endif
     @Published private(set) var events: EventsPhase = .signedOut
     #if BETA
     @Published private(set) var liveActivities = LiveActivitySetting.isEnabled
@@ -183,14 +186,18 @@ final class SettingsStore: ObservableObject {
         guard let features = try? await api.features() else { return }
         // App App Store (refus 1.4.3, 2.5.19) : Zicou, bar, Agenda et Pronos restent éteints quoi que dise le serveur ;
         // seule une version décrite à Apple pourra les rallumer.
+        #if BETA || E2E_HOOKS
         let store = AppConfig.storeLocked  // recettes Release (E2E_HOOKS) : Pronos, Agenda gardés
+        #endif
         #if BETA
         compagnon = !store && features.compagnon  // Zicou : BETA seulement
         #endif
         discussions = features.discussions
+        #if BETA || E2E_HOOKS
         bar = !store && features.bar
         agendaOn = !store && features.agenda
         pronosOn = !store && features.pronos
+        #endif
     }
 
     private func loadParty() async {
@@ -492,24 +499,28 @@ final class SettingsStore: ObservableObject {
         case ("group_invites", let v as Bool): p.groupInvites = v
         case ("group_joins", let v as Bool): p.groupJoins = v
         case ("group_added", let v as Bool): p.groupAdded = v
-        case ("booking_requests", let v as Bool): p.bookingRequests = v
-        case ("pronos", let v as Bool): p.pronos = v
         case ("ticket_pay_declared", let v as Bool): p.ticketPayDeclared = v
         case ("ticket_pay_confirmed", let v as Bool): p.ticketPayConfirmed = v
         case ("ticket_issued", let v as Bool): p.ticketIssued = v
+        case ("referral_joins", let v as Bool): p.referralJoins = v
+        case ("direct_messages", let v as Bool): p.directMessages = v
+        case ("message_requests", let v as Bool): p.messageRequests = v
+        #if BETA || E2E_HOOKS
+        case ("booking_requests", let v as Bool): p.bookingRequests = v
+        case ("pronos", let v as Bool): p.pronos = v
         case ("bar_served", let v as Bool): p.barServed = v
         case ("bar_changed", let v as Bool): p.barChanged = v
         case ("bar_refund_confirmed", let v as Bool): p.barRefundConfirmed = v
         case ("bar_refund_declared", let v as Bool): p.barRefundDeclared = v
-        case ("referral_joins", let v as Bool): p.referralJoins = v
+        #endif
+        #if BETA
         case ("contact_joins", let v as Bool): p.contactJoins = v
-        case ("direct_messages", let v as Bool): p.directMessages = v
-        case ("message_requests", let v as Bool): p.messageRequests = v
         case ("pet_daily", let v as Bool): p.petDaily = v
         case ("pet_alerts", let v as Bool): p.petAlerts = v
         case ("pet_gifts", let v as Bool): p.petGifts = v
         case ("pet_streaks", let v as Bool): p.petStreaks = v
         case ("pet_bar", let v as Bool): p.petBar = v
+        #endif
         case ("moderation_reports", let v as Bool): p.moderationReports = v
         case ("moderation_notices", let v as Bool): p.moderationNotices = v
         case ("member_signups", let v as Bool): p.memberSignups = v

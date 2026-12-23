@@ -8,7 +8,10 @@ struct ReportTarget: Identifiable, Equatable {
     enum Kind: String {
         case groupMessage = "group_message", directMessage = "direct_message", eventMessage = "event_message"
         case profile, profilePhoto = "profile_photo", event, groupPhoto = "group_photo"
+        #if BETA
+        // Contenus de Zicou : compilé dans la BETA seulement, comme Zicou.
         case petName = "pet_name", petItem = "pet_item", petOffer = "pet_offer", petShowcase = "pet_showcase", petWord = "pet_word"
+        #endif
         /// Pot commun (contrôle Apple du 26.11) : une dépense ; la copie des modérateurs garde la photo de son ticket.
         case tcExpense = "tc_expense"
         /// Un groupe (son nom, contrôle Apple du 26.11, tour 2) : la cible est l'id du groupe.

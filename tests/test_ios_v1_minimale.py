@@ -43,7 +43,7 @@ GONE = ("MusicStore", "MusicView", "HostMusic", "HostPeopleView", "PartyAdminVie
         "Ton titre arrive", "Quitter la soirée", "Gérer la soirée", "Ajouter un titre", "Ce titre est déjà dans la file",
         "Code de la soirée requis", "code de la soirée", "accounts.spotify.com", "\"/api/state\"", "\"/api/search\"",
         "\"/api/join\"", "\"/api/queue\"", "\"/api/message\"", "\"/api/activity\"", "\"/api/admin/notify\"",
-        "/api/brain", "/api/purity", "\"/api/events\"", "\"/admin\"", "souvenirs=native", "Bientôt", "🤖 Android",
+        "/api/brain", "/api/purity", "\"/api/events\"", "\"/admin\"", "Bientôt", "🤖 Android",
         "gamecontroller", "music.note", "circle.hexagongrid", "Dynamic Island", "Ta partie est gardée",
         # Lot D (16.12) : extension « Partager », « Mes amis dans Party » (contacts) et « Ton avis » hors de l'app.
         "SharedSession", "SharedKeychain", "SharedLink", "SnapshotCookieJar", "CookieWatcher", "takePendingEvent",
@@ -54,31 +54,38 @@ GONE = ("MusicStore", "MusicView", "HostMusic", "HostPeopleView", "PartyAdminVie
         "Dans tes contacts", "Ajouter aux contacts", "Voir le contact", "member_mini_contact",
         "ContactNames.shared.contactHash", "ContactCardSheet", "ContactNamesBridge", "partyContacts",
         "ContactNamesSettingsView", "PhoneNumbers", "InviteList", "contactPeople", "Noms de mes contacts",
-        "/api/feedback/ai")
+        "/api/feedback/ai",
+        # Lot G (23.12) : « Modifier avec l'IA », clés et interrupteurs des fonctions absentes (Zicou, contacts).
+        "Modifier avec l'IA", "AIEditTips", "AIChangesCard", "editEvent", "\"edit:\"", "/api/account/ai/event/edit",
+        "aiEventEdit", "aiEditEventId", "startEditing", "editingId", "editingNotice", "Enregistrer les changements",
+        "contactJoins", "contact_joins", "petDaily", "pet_daily", "petBar", "contactsScript", "zicouScript")
+# Agenda, Pronos, Souvenirs, bar : compilés aussi dans les recettes E2E_HOOKS (BETA || E2E_HOOKS), jamais dans le binaire
+# distribué (lot G : chemin natif de l'Agenda, route Pronos des groupes, clés du pont, interrupteurs).
+TRIAL = ("souvenirs=native", "openAgenda", "agendaPath", "bookingRequested", "booking", "/events/agenda", "agendaOn",
+         "pronosOn", "groupPronos", "showsPronos", "GroupPronosView", "pronosHandler", "pronosScript", "agendaScript",
+         "souvenirsScript", "secretScript", "barServed", "bar_served")
 # Mots des trois fonctions du lot D : jamais dans le binaire distribué (textes légaux compris, lot E du 23.12).
 GONE_TEXTS = ("Ton avis", "dans tes contacts", "publié sur GitHub", "pour modifier un événement avec")
 # Mots des Jeux et de la Musique : jamais dans le binaire distribué, textes légaux compris depuis le lot E (23.12 : CGU et
 # politique de l'app = variante storeApp du site, le texte complet n'est compilé que dans la BETA locale).
-WORDS = re.compile(r"Méninges|\bQuiz\b|L'Intrus|Sonos|Spotify|Créer une salle|\bjeux\b|\bMusique\b")
-# Exemple de « Créer avec l'IA » (en attente de la décision de l'admin) : une « Soirée jeux » est un événement réel.
-ALLOWED = {IOS / "Party/Assistant/AIEventView.swift": {"jeux"}}
+# Lot G (23.12) : ni mot d'alcool (refus 1.4.3 : devinette de catégorie du Pot commun) ni « Soirée jeux » (exemple de l'IA).
+WORDS = re.compile(r"Méninges|\bQuiz\b|L'Intrus|Sonos|Spotify|Créer une salle|\bjeux\b|\bMusique\b|bière|apéro|alcool|cocktail")
 
 
 def test_the_distributed_binary_compiles_no_games_no_music_and_no_native_host_inbox():
     for flags in (set(), {"E2E_HOOKS"}):
         files = compiled_files(flags)
         for f, text in files.items():
-            for word in GONE:
-                if flags and word == "souvenirs=native":
-                    continue  # Souvenirs : compilés dans les recettes E2E_HOOKS (BETA || E2E_HOOKS), jamais dans l'App Store
+            for word in GONE + (() if flags else TRIAL):
                 assert word not in text, (str(f.relative_to(ROOT)), word, sorted(flags))
             for word in GONE_TEXTS:
                 assert word not in text, (str(f.relative_to(ROOT)), word, sorted(flags))
             if not flags:  # textes : le binaire distribué (les recettes ont leurs données de démo)
-                found = [w for w in WORDS.findall(text) if w not in ALLOWED.get(f, set())]
+                found = WORDS.findall(text)
                 assert not found, (str(f.relative_to(ROOT)), found, sorted(flags))
     beta = "\n".join(compiled_files({"BETA"}).values())
-    for word in ("MusicStore", "HostMusic", "TrackActivit", "QuickAction", "FeedbackAdmin", "GameStatsView", "PartyLink"):
+    for word in ("MusicStore", "HostMusic", "TrackActivit", "QuickAction", "FeedbackAdmin", "GameStatsView", "PartyLink",
+                 "AIEditTips", "editEvent", "openAgenda", "bookingRequested", "petDaily", "showsPronos"):
         assert word in beta, word  # la BETA locale garde tout (sinon ce test ne vérifierait rien)
 
 
@@ -225,3 +232,45 @@ def test_no_feedback_entry_is_left_in_the_app():
     sheet = code(swift_compiled(read("ios/Party/Assistant/AIConsentSheet.swift"), set()))
     assert "accountAIConsent(token: token)" in sheet and "setAccountAIConsent(token: token, accept: true)" in sheet
     assert "static let version = 5" in sheet
+
+
+def test_lot_g_last_remains_of_the_v1_binary():
+    """Lot G (23.12, vérification du binaire de la 1.0) : derniers restes retirés du binaire distribué (sans BETA)."""
+    # « Créer avec l'IA » ne fait que créer : titre fixe, exemple sans jeu ni date figée, aucune route de modification.
+    view = code(swift_compiled(read("ios/Party/Assistant/AIEventView.swift"), set()))
+    assert 'private let title = "Créer avec l\'IA"' in view and "editing" not in view and "countdown" not in view
+    examples = re.findall(r'example\("([^"]*)"\)', view)
+    assert len(examples) == 3 and "on vote pour la date" in examples[2]
+    assert not [e for e in examples if re.search(r"\bjeux?\b|\d+ (?:janvier|février|mars|avril|mai|juin|juillet|août|"
+                                                 r"septembre|octobre|novembre|décembre)", e[:-1].replace("14 novembre", ""))]
+    from app import store_app
+    assert not [e for e in examples if store_app.drinky(e)]
+    for path in ("ios/Party/Assistant/AIEventEditParts.swift",):
+        assert code(swift_compiled(read(path), set())).strip() == "", path
+    # Toute adresse d'Événements vers une fonction absente (rendez-vous de l'Agenda, prono, souvenirs) ouvre Événements :
+    # liste des paramètres GARDÉS (le binaire ne nomme pas ceux qu'il refuse), verrou de l'app App Store.
+    web = code(swift_compiled(read("ios/Party/WebModel.swift"), set()))
+    target = web.split("nonisolated static func storeTarget", 1)[1].split("\n    }\n", 1)[0]
+    assert "locked: Bool = AppConfig.storeLocked" in target and 'if locked, tab == "events"' in target
+    assert 'eventsParams: Set<String> = ["tab", "event", "ticket", "chat", "activity", "path"]' in web
+    shell = read("app/static/events-shell.js")
+    for param in ("event", "ticket", "chat", "activity", "path"):
+        assert f"params.get('{param}')" in shell, param  # chaque paramètre gardé est lu par la page
+    # Pont : ni clé ni gestionnaire des fonctions absentes (la page lit une clé absente comme null).
+    bridge = code(swift_compiled(read("ios/Party/NativeBridge.swift"), set()))
+    for key in ("secret", "pronos", "souvenirs", "contacts", "agenda", "zicou", "editEvent"):
+        assert key + ": " not in bridge and key + ":" not in bridge.replace("://", ""), key
+    beta = code(swift_compiled(read("ios/Party/NativeBridge.swift"), {"BETA"}))
+    assert "pronos: \\(pronosScript)," in beta and "zicou: \\(zicouScript)," in beta and "editEvent: function" in beta
+    # Pot commun : la devinette de l'aperçu ne connaît que des mots que le serveur range aussi ainsi, aucun d'alcool.
+    from app import tricount_logic
+    editor = read("ios/Party/Tricount/ExpenseEditor.swift")
+    rules = re.findall(r'\("(\w+)", \[([^\]]*)\]\)', editor.split("static func guess", 1)[1].split("\n    }\n", 1)[0])
+    assert dict(rules)["drinks"] == '"boissons"'
+    for cat, words in rules:
+        for word in re.findall(r'"([^"]+)"', words):
+            assert word in tricount_logic.KEYWORDS[cat], (cat, word)
+    # Photothèque : l'usage réel du binaire (pas de couverture d'événement, absente de l'app).
+    photos = usage_texts(targets()["Party"])["NSPhotoLibraryUsageDescription"]
+    assert "d'événement" not in photos and "Créer avec l'IA" in photos and "ticket du Pot commun" in photos
+    assert "profil" in photos and "groupe" in photos and "discussion" in photos

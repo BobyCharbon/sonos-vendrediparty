@@ -13,14 +13,14 @@ enum NativeBridge {
     static let aiHandler = "partyAI"
     static let scanHandler = "partyScan"
     static let chatHandler = "partyChat"
-    static let pronosHandler = "partyPronos"
+    #if BETA || E2E_HOOKS
+    static let pronosHandler = "partyPronos"  // Pronos : BETA et recettes seulement
+    #endif
 
-    /// `PartyNative.zicou` : présent seulement dans la BETA (Zicou compilé) ; ailleurs null, la page garde sa pastille.
+    /// `PartyNative.zicou` : présent seulement dans la BETA (Zicou compilé) ; ailleurs absent, la page garde sa pastille.
     #if BETA
     private static let zicouScript =
         "{ update: function (state) { try { window.webkit.messageHandlers.\(ZicouBubbleHandler.handler).postMessage(state); } catch (e) {} } }"
-    #else
-    private static let zicouScript = "null"  // binaire de l'App Store : Zicou non compilé
     #endif
 
     /// App App Store : ni Pronos, ni Agenda (EventKit), ni cartes secrètes de la Pyramide (contrôle du 26.11, 2.5.19).
@@ -36,14 +36,10 @@ enum NativeBridge {
         }
         """
     private static let agendaScript = AppConfig.storeLocked ? "null" : AgendaBridge.script
-    #else
-    // Binaire de l'App Store : Pronos et Agenda non compilés (contrôle Apple du 26.11).
-    private static let pronosScript = "null"
-    private static let agendaScript = "null"
     #endif
     /// Noms des contacts (avis f780431defe7) : promesse de { user_id: "Nom du contact" } pour « Nom · pseudo » dans le
     /// module Événements ; noms lus sur cet iPhone, donnés seulement aux pages de Party. « Mes amis dans Party » et les
-    /// contacts sont sortis de l'app App Store et de la BETA TestFlight (16.12) : null, sans gestionnaire.
+    /// contacts sont sortis de l'app App Store et de la BETA TestFlight (16.12) : ni clé ni gestionnaire.
     #if BETA
     private static let contactsScript = """
         {
@@ -54,14 +50,10 @@ enum NativeBridge {
           }
         }
         """
-    #else
-    private static let contactsScript = "null"
     #endif
-    /// Souvenirs : aucun écran natif dans l'app App Store (contrôle Apple du 26.11) : null, sans gestionnaire.
+    /// Souvenirs : aucun écran natif dans l'app App Store (contrôle Apple du 26.11) : ni clé ni gestionnaire.
     #if BETA || E2E_HOOKS
     private static let souvenirsScript = AppConfig.storeLocked ? "null" : SouvenirsBridge.script
-    #else
-    private static let souvenirsScript = "null"  // binaire de l'App Store : Souvenirs non compilés
     #endif
     /// Cartes secrètes de la Pyramide (jeu absent de l'app App Store) : BETA et recettes seulement.
     #if BETA || E2E_HOOKS
@@ -72,15 +64,39 @@ enum NativeBridge {
           }
         }
         """
-    #else
-    private static let secretScript = "null"  // binaire de l'App Store : cartes secrètes non compilées
     #endif
 
     // Script injecté : aucun commentaire JavaScript n'y nomme une fonction absente de l'app App Store (contrôle Apple,
     // tour 3). `secret` = cartes à mémoriser de la Pyramide (panneau qu'une capture rend noir) ; `pronos` = écrans natifs
     // des Pronos ; `souvenirs` = appareil photo, story protégée, « Mes souvenirs » dans Photos (window.PartySouvenirs.changed
     // à la fermeture) ; `agenda` = calendriers de l'iPhone (EventKit, plages « pris » arrondies seulement) ; `zicou` =
-    // bulle native de la BETA (pet/zicou-home.js). Tous valent null dans l'app App Store.
+    // bulle native de la BETA (pet/zicou-home.js) ; `ai.editEvent` = « Modifier avec l'IA ». Le binaire de l'App Store
+    // et de la BETA TestFlight n'a pas même leurs clés (2.5.19) : la page lit une clé absente comme null (`?.`, `&&`).
+    #if BETA || E2E_HOOKS
+    private static let trialKeys = """
+        secret: \(secretScript),
+        pronos: \(pronosScript),
+        souvenirs: \(souvenirsScript),
+        agenda: \(agendaScript),
+        """
+    #else
+    private static let trialKeys = ""
+    #endif
+    #if BETA
+    private static let betaKeys = """
+        contacts: \(contactsScript),
+        zicou: \(zicouScript),
+        """
+    private static let aiEditKey = """
+        ,
+          editEvent: function (id) {
+            try { window.webkit.messageHandlers.\(aiHandler).postMessage("edit:" + id); } catch (e) {}
+          }
+        """
+    #else
+    private static let betaKeys = ""
+    private static let aiEditKey = ""
+    #endif
 
     /// Hôtes du pont, en tableau JavaScript : le script est injecté dans toutes les frames, mais ne pose rien ailleurs.
     static let bridgeHostsJS = "[" + AppConfig.bridgeHosts.map { "\"\($0)\"" }.joined(separator: ",") + "]"
@@ -110,7 +126,8 @@ enum NativeBridge {
             try { window.webkit.messageHandlers.\(PartyNoticeHandler.handler).postMessage(state || null); } catch (e) {}
           }
         },
-        secret: \(secretScript),
+        \(trialKeys)
+        \(betaKeys)
         // Barre d'onglets native : la page la décrit (app/static/native-tabs.js), l'app la dessine.
         tabs: {
           update: function (state) {
@@ -121,10 +138,7 @@ enum NativeBridge {
         ai: {
           createEvent: function () {
             try { window.webkit.messageHandlers.\(aiHandler).postMessage("event"); } catch (e) {}
-          },
-          editEvent: function (id) {
-            try { window.webkit.messageHandlers.\(aiHandler).postMessage("edit:" + id); } catch (e) {}
-          }
+          }\(aiEditKey)
         },
         // Discussion d'un événement : écran natif façon WhatsApp, poussé par-dessus la fiche (16.11). version 2 (17.11) :
         // l'écran de la discussion DANS l'événement (en-tête, cloche des notifications), et ses réglages ouverts d'emblée.
@@ -152,13 +166,10 @@ enum NativeBridge {
             try { window.webkit.messageHandlers.\(chatHandler).postMessage("settings:" + id); } catch (e) {}
           }
         },
-        pronos: \(pronosScript),
-        souvenirs: \(souvenirsScript),
         // « Scanner les billets » (Événements) : lecteur QR d'Apple ; promesse du texte lu, ou null si l'on ferme.
         scan: {
           qr: function () { return window.webkit.messageHandlers.\(scanHandler).postMessage("qr"); }
         },
-        contacts: \(contactsScript),
         // Sondage de dates (avis 9ddbdea7fe8f) : toutes les dates dans le calendrier de l'iPhone, puis, la date fixée,
         // la bonne reste et les autres partent. Promesses : add → { added, total } ou { denied } ; status → { added } ;
         // settle → { changed } ; pending → [identifiants d'événements].
@@ -168,8 +179,6 @@ enum NativeBridge {
           settle: function (req) { return window.webkit.messageHandlers.\(NativeCalendarBridge.handler).postMessage(Object.assign({ action: "settle" }, req || {})); },
           pending: function () { return window.webkit.messageHandlers.\(NativeCalendarBridge.handler).postMessage({ action: "pending" }); }
         },
-        agenda: \(agendaScript),
-        zicou: \(zicouScript),
         // « Ajouter à l'app Cartes Apple » (billet) : feuille d'ajout PassKit ; promesse résolue à sa fermeture.
         wallet: {
           available: \(NativeWallet.available ? "true" : "false"),
@@ -252,15 +261,19 @@ private final class AIHandler: NSObject, WKScriptMessageHandler {
     @MainActor
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         guard AppConfig.mayUseBridge(message.frameInfo.securityOrigin.url), let body = message.body as? String else { return }
+        #if BETA
         if body == "event" {
             model?.aiEditEventId = nil
         } else if body.hasPrefix("edit:"), !AppConfig.storeLocked, let id = UUID(uuidString: String(body.dropFirst(5))) {
-            // « Modifier avec l'IA » : jamais dans l'app App Store / BETA (coupé par l'app elle-même, pas seulement par la
-            // page ; contrôle Apple du 15.12, 2.5.19) ; le serveur vérifie que la personne peut modifier l'événement.
+            // « Modifier avec l'IA » : BETA locale seulement, et jamais quand elle se comporte en app App Store (contrôle
+            // Apple du 15.12, 2.5.19) ; le serveur vérifie que la personne peut modifier l'événement.
             model?.aiEditEventId = id.uuidString.lowercased()
         } else {
             return
         }
+        #else
+        guard body == "event" else { return }  // binaire distribué : créer seulement (« Modifier avec l'IA » absent)
+        #endif
         model?.aiEventOpen = true
     }
 }

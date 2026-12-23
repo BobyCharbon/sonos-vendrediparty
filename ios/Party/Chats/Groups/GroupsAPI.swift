@@ -197,7 +197,9 @@ struct GroupPage: Decodable, Equatable {
     /// Ce que la page montre, selon mes droits (mêmes règles que la page web du groupe).
     var showsSettings: Bool { member || manage }
     var showsInvite: Bool { canInvite && !group.system }
-    var showsPronos: Bool { member && !group.system }
+    #if BETA || E2E_HOOKS
+    var showsPronos: Bool { member && !group.system }  // Pronos : BETA et recettes seulement
+    #endif
     var canLeave: Bool { member && !group.system && group.createdBy != me }
     var canReportPhoto: Bool { group.photo != nil && !group.system && !manage }
     /// « Signaler le groupe » (son nom, contrôle Apple du 26.11) : jamais Membres Vendredi Party, jamais qui le gère.

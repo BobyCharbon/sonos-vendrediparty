@@ -15,7 +15,9 @@ struct ModerationTests {
         #expect(ReportReason.scam.label == "Arnaque ou vente")
         #expect(ReportTarget.Kind.profilePhoto.rawValue == "profile_photo")
         #expect(ReportTarget.Kind.directMessage.rawValue == "direct_message")
-        #expect(ReportTarget.Kind.petOffer.rawValue == "pet_offer")  // point d'accroche du Compagnon
+        #if BETA
+        #expect(ReportTarget.Kind.petOffer.rawValue == "pet_offer")  // point d'accroche du Compagnon (BETA seulement)
+        #endif
         #expect(ReportTarget.Kind.event.rawValue == "event")  // signaler un événement (contrôle du 05.11)
         #expect(ModerationReport.kinds["event"] == "Événement")
     }
