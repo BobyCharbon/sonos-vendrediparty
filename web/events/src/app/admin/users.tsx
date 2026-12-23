@@ -11,6 +11,7 @@ import { check, supabase } from '@/lib/supabase';
 import { colors } from '@/lib/theme';
 import { roleName, roleRank } from '@/lib/roles';
 import { arrangeUsers, defaultDescending, recentSignIns, USER_FILTERS, USER_SORTS, type UserFilter, type UserRow, type UserSort } from '@/lib/users';
+import { storeApp } from '@/lib/features';
 
 const DAY = 86_400_000;
 
@@ -77,7 +78,7 @@ export default function Users() {
 function UserCard({ user: u }: { user: UserRow }) {
   const tags = [
     u.status === 'banned' ? '⛔ Accès retiré' : roleName(u.role),
-    u.beta ? '🧪 Bêta' : null,
+    u.beta && !storeApp ? '🧪 Bêta' : null,
     !hasCompleteIdentity(u) ? 'Profil incomplet' : null,
     ...u.groups.map((g) => `👥 ${g}`),
   ].filter(Boolean).join(' · ');

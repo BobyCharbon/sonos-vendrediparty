@@ -1570,3 +1570,17 @@ def test_review_dossier_follows_the_event_labels_of_the_16_12_web_batch():
     assert "none on the demo event" in b42 and "not by the demo accounts" in b46 and "the demo event has none" in b46
     assert "aucun sur la soirée démo" in flat_tuto.lower()
     assert "can('polls.create') ? <Button" in code("components/EventForm.tsx")
+
+
+def test_no_beta_label_in_the_team_pages_of_the_app():
+    """Contrôle du 23.12 : le réglage « Bêta-testeur » est mort depuis le 04.11 ; dans l'app App Store, les pages d'équipe
+    du module (ouvertes depuis la cloche ou le bandeau des propositions) ne montrent jamais « bêta » (Apple 2.2)."""
+    admin = _root() / "web/events/src/app/admin"
+    members = (admin / "members.tsx").read_text(encoding="utf-8")
+    assert "beta && !storeApp ? ' · 🧪 Bêta-testeur'" in members
+    assert "p.status === 'active' && !storeApp ? (" in members
+    assert "hint={storeApp ? 'Inscriptions, connexions, rôles, groupes" in members
+    assert "u.beta && !storeApp ? '🧪 Bêta'" in (admin / "users.tsx").read_text(encoding="utf-8")
+    journal = (admin / "journal.tsx").read_text(encoding="utf-8")
+    assert "case 'member.beta': return storeApp" in journal and "l’accès anticipé aux Événements à ${target}" in journal
+    assert "(storeApp ? 'Inscriptions, connexions, rôles, groupes, accès retirés" in journal

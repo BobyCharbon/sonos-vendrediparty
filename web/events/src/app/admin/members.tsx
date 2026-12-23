@@ -13,6 +13,7 @@ import { check, must, supabase } from '@/lib/supabase';
 import { colors } from '@/lib/theme';
 import { belowVip, roleBook, roleName, roleRank } from '@/lib/roles';
 import { type MemberRole, type Profile } from '@/lib/types';
+import { storeApp } from '@/lib/features';
 
 const ROOT_ID = '298ff6e0-07b2-4127-bb69-d254dd63a3d5';
 
@@ -86,7 +87,7 @@ export default function Members() {
         <Card style={{ gap: 0, paddingVertical: 4 }}>
           <LinkRow label="👤 Utilisateurs" hint="Tous les inscrits : première et dernière connexion, activité, tri" onPress={() => router.push('/admin/users')} />
           <View style={s.divider} />
-          <LinkRow label="📜 Journal des membres" hint="Inscriptions, connexions, rôles, bêta, groupes, suppressions, consultations" onPress={() => router.push('/admin/journal')} />
+          <LinkRow label="📜 Journal des membres" hint={storeApp ? 'Inscriptions, connexions, rôles, groupes, suppressions, consultations' : 'Inscriptions, connexions, rôles, bêta, groupes, suppressions, consultations'} onPress={() => router.push('/admin/journal')} />
         </Card>
       ) : null}
       <SignupOriginStats />
@@ -120,12 +121,13 @@ function MemberRow({ person: p, beta, me, myRank, canRoles, canBan, canDelete, b
         <View style={{ flex: 1 }}>
           <T weight="semibold">{p.display_name || 'Profil à compléter'}{p.id === me.id ? ' (toi)' : ''}</T>
           {p.first_name || p.last_name ? <T muted>{[p.first_name, p.last_name].filter(Boolean).join(' ')}</T> : null}
-          <T muted size={12}>{root ? '👑 Root' : roleName(p.role)}{beta ? ' · 🧪 Bêta-testeur' : ''}{p.phone ? ` · +${p.phone.replace(/^\+/, '')}` : ''}</T>
+          <T muted size={12}>{root ? '👑 Root' : roleName(p.role)}{beta && !storeApp ? ' · 🧪 Bêta-testeur' : ''}{p.phone ? ` · +${p.phone.replace(/^\+/, '')}` : ''}</T>
           {canDelete ? <T muted size={12}>Inscrit le {formatMessageTime(p.created_at)}{p.last_sign_in_at ? ` · connecté le ${formatMessageTime(p.last_sign_in_at)}` : ''}</T> : null}
         </View>
       </View>
-      {/* Bêta-testeur : voit les Événements en production avant tout le monde (les admins d'office). */}
-      {canRoles && p.status === 'active' ? (
+      {/* Bêta-testeur : voit les Événements en production avant tout le monde (les admins d'office). Mort depuis
+          l'ouverture des Événements à tous (04.11) : jamais dans l'app App Store (Apple 2.2, contrôle du 23.12). */}
+      {canRoles && p.status === 'active' && !storeApp ? (
         <View style={s.wrap}>
           <Chip label="🧪 Bêta-testeur" selected={beta} disabled={busy} onPress={() => onUpdate(p.id, { beta: !beta })} />
           {beta && p.role === 'guest' ? <T muted size={13}>Encore Guest : l’onglet s’ouvre, mais il faut aussi le passer Membre VIP pour qu’il voie les événements.</T> : null}
