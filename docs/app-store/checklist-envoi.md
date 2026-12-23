@@ -110,6 +110,10 @@ du 20.11…) sont l'HISTORIQUE ; ils ne valent que s'ils ne contredisent pas ce 
 - Politique (web `privacy.tsx` ET iPhone `PrivacyView.appSections`, mot pour mot) : le paragraphe « Invitation par lien »
   cite l'interrupteur « Invitations » ; son nom réel est « Invitation à un événement privé ». Texte compilé dans le
   binaire : corrigé avec le prochain build, jamais sur le web seul (écart entre les deux).
+- iPad en mode compatible (recette de la BETA 240, simulateur iPad Air, iPadOS 26) : la pastille des boutons de fenêtre
+  (● ● ●) recouvre le début du titre « Événements » et du lien « ‹ Événements » de la fiche (le chevron reste visible,
+  la barre d'onglets aussi). Natif : adopter les guides de mise en page qui évitent ces boutons (iPadOS 26), puis passer
+  l'inset à la page (CSS) ; à vérifier sur un vrai iPad.
 
 ## 1. Avant tout : la production
 

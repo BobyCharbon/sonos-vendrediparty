@@ -77,7 +77,9 @@ export function Settings({ topInset = false }: { topInset?: boolean }) {
       </Section>
 
       {/* Inviter des amis dans Party (avis 84fab3987f68) : tout rôle qui a le droit « Inviter dans Party ». */}
-      {complete && can('members.invite') ? <AppInviteCard /> : null}
+      {/* Lien personnel « X t'invite sur Party » : « Mes amis dans Party », absent de l'app App Store (manifeste de la 1.0 ;
+          recette de la BETA 240 : la carte restait dans la page derrière les Réglages natifs). */}
+      {complete && can('members.invite') && !storeApp ? <AppInviteCard /> : null}
 
       {/* Autres apps (17.11) : ce ne sont pas des réglages mais des apps de Party, à part (iOS : SettingsView, même section). */}
       {active && (agendaOn || pronosOn) ? (

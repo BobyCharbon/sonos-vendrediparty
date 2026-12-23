@@ -46,3 +46,10 @@ def test_the_app_never_offers_to_install_party():
     assert body.lstrip().split("\n")[2].strip() == guard  # avant toute autre condition (après le commentaire)
     served = TestClient(main.app, headers={"User-Agent": STORE_UA}).get("/").text
     assert guard in served
+
+
+def test_the_personal_invite_card_never_shows_in_the_app():
+    """Recette de la BETA 240 : la carte « Inviter dans Party » (lien personnel, « Mes amis dans Party ») restait dans la page
+    Réglages du module, derrière les Réglages natifs ; dans l'app App Store, jamais."""
+    settings = (ROOT / "web/events/src/components/Settings.tsx").read_text(encoding="utf-8")
+    assert "{complete && can('members.invite') && !storeApp ? <AppInviteCard /> : null}" in settings
