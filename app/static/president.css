@@ -154,3 +154,19 @@ button.pr-card:hover { background: #fff2c9; }
 .pr-felt-center .pr-table-caption { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 /* À mon tour : onde dorée autour de mon avatar (president-fx.js › turnFx). */
 .pr-ripple { position: fixed; z-index: 60; border-radius: 50%; border: 3px solid #ffd27a; box-sizing: border-box; pointer-events: none; }
+
+/* Coup conseillé encadré (président.py › _hint), bandeau et annonce « À toi de jouer ». */
+.pr-card.pr-hint { outline: 3px dashed #7fe3a6; outline-offset: 2px; }
+.pr-card.pr-hint.pr-selected { outline-style: solid; outline-color: #f3d88c; }
+.g-pr button.secondary.pr-hint:not(:disabled) { box-shadow: 0 0 0 3px #7fe3a6, 0 0 16px rgba(127, 227, 166, .55); }
+.pr-turn-banner { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px 10px; margin: 0 0 8px; padding: 8px 12px; border-radius: 12px; text-align: center; font-weight: 800; color: #cae1d8; background: rgba(255, 255, 255, .06); }
+.pr-controls-turn .pr-turn-banner { color: #2b1a00; background: #ffd27a; font-size: 1.05rem; animation: pr-banner 1.4s ease-in-out infinite; }
+@keyframes pr-banner { 50% { box-shadow: 0 0 0 4px rgba(255, 210, 122, .35), 0 0 22px rgba(255, 210, 122, .6); } }
+.g-pr button.pr-skip { min-height: 36px; padding: 6px 12px; border-radius: 999px; background: #2b5147; color: #f7f6ec; font-size: .82rem; box-shadow: none; }
+.pr-game > .pr-skip { display: block; margin: 10px auto 0; }
+.pr-splash { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; pointer-events: none; background: rgba(16, 47, 43, .55);
+  color: #ffd27a; font: 800 clamp(2rem, 11vw, 3.4rem)/1.05 "Bricolage Grotesque", system-ui, sans-serif; text-align: center; padding: 24px;
+  text-shadow: 0 4px 24px rgba(0, 0, 0, .6); animation: pr-splash 1.3s ease-out forwards; }
+@keyframes pr-splash { 0% { opacity: 0; transform: scale(.8); } 18% { opacity: 1; transform: scale(1.04); } 70% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .pr-controls-turn .pr-turn-banner { animation: none; } .pr-splash { animation: pr-splash-fade 1.3s linear forwards; } }
+@keyframes pr-splash-fade { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
