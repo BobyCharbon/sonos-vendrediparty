@@ -182,5 +182,6 @@ button.pr-card:hover { background: #fff2c9; }
 .pr-skip-row { display: flex; justify-content: center; margin: 0 0 8px; }
 .g-pr button.pr-skip { min-height: 44px; }
 .pr-felt-center .pr-family { font-size: .78rem; padding: 2px 8px; white-space: nowrap; }
-.pr-gain { color: #7fe3a6; font-weight: 700; }
+.pr-ranking strong small { display: inline; }
+.pr-ranking strong .pr-gain { display: block; color: #7fe3a6; font-weight: 700; white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { .pr-splash { animation: pr-splash-fade 1.3s linear forwards !important; } }

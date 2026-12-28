@@ -593,7 +593,7 @@ def test_skip_on_an_open_trick_passes_for_the_slow_player():
     play(g, "player-0", ["5C"])
     skip(g)  # player-1 traîne
     s = g["president"]
-    assert s["passed"] == ["player-1"] and s["turn"] == "player-2" and "L'animateur saute le tour de J1" in s["notice"]
+    assert s["passed"] == ["player-1"] and s["turn"] == "player-2" and s["notice"] == "L'animateur saute le tour de J1, qui attend le prochain pli."
     skip(g)  # player-2 aussi : le pli revient à player-0, la table lit toujours qui a sauté
     assert s["pile"] is None and s["turn"] == "player-0" and s["notice"].startswith("L'animateur saute le tour de J2. Pli remporté")
 
@@ -784,7 +784,11 @@ def test_out_of_turn_the_missing_pair_is_framed_and_the_end_screen_explains_the_
     assert pr.view(g, "player-0")["hint"] is None  # l'auteur ne complète pas sa propre paire
     play(g, "player-2", ["JD", "JS"])
     assert "hors tour" in g["president"]["notice"]
-    g = state_with({"player-0": ["2C"], "player-1": ["4C", "5C"], "player-2": ["9D", "KD"]})
-    play(g, "player-0", ["2C"])  # finit sur un 2
-    rows = {r["name"]: r for r in pr.view(g, "player-1")["ranking"]} if g["phase"] == "end" else {}
-    assert not rows or rows["J0"]["dunce"]
+    g = state_with({"player-0": ["2C", "5D"], "player-1": ["4C"], "player-2": ["9D", "KD"]})
+    play(g, "player-0", ["5D"]); pass_turn(g, "player-1"); pass_turn(g, "player-2")  # J0 rouvre avec son dernier 2
+    play(g, "player-0", ["2C"])  # finit sur un 2 : en bas
+    play(g, "player-1", ["4C"])  # Président
+    assert g["phase"] == "end"
+    rows = {r["name"]: r for r in pr.view(g, "player-1")["ranking"]}
+    assert rows["J0"]["dunce"] and rows["J0"]["place"] == 3 and rows["J0"]["gain"] == 0
+    assert rows["J1"]["gain"] == 2 and rows["J2"]["gain"] == 1 and not rows["J1"]["dunce"]

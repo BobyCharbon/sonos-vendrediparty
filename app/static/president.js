@@ -114,8 +114,8 @@ window.President = (() => {
     if (g.phase === "end") return `<section class="pr-finish">
       <div class="pr-crown" aria-hidden="true">${crown}</div><h2>${esc(v.ranking[0]?.name || "Manche terminée")}</h2>
       <p class="pr-winner-label">Président de la manche ${g.round}</p>
-      <ol class="pr-ranking">${v.ranking.map(r => `<li class="${r.me ? "pr-is-me" : ""}"><span class="pr-place">${r.place}</span><span><b>${esc(r.name)}${r.me ? " (toi)" : ""}</b><small>${esc(r.role)}${r.dunce ? " · fini sur un 2" : ""}${r.departed ? " · abandon" : ""}</small></span><strong><small class="pr-gain">+${r.gain} · </small>${r.points}<small> pt${r.points === 1 ? "" : "s"}</small></strong></li>`).join("")}</ol>
-      <p class="pr-note">${v.ranking.some(r => r.departed) ? "+ cette manche · total. Pas d'échange à la prochaine donne : un joueur a quitté la manche." : "+ cette manche · total. Les échanges commencent à la prochaine distribution si les joueurs restent les mêmes."}</p>
+      <ol class="pr-ranking">${v.ranking.map(r => `<li class="${r.me ? "pr-is-me" : ""}"><span class="pr-place">${r.place}</span><span><b>${esc(r.name)}${r.me ? " (toi)" : ""}</b><small>${esc(r.role)}${r.dunce ? " · fini sur un 2" : ""}${r.departed ? " · abandon" : ""}</small></span><strong>${r.points}<small> pt${r.points === 1 ? "" : "s"}</small><small class="pr-gain">+${r.gain} cette manche</small></strong></li>`).join("")}</ol>
+      <p class="pr-note">${v.ranking.some(r => r.departed) ? "Points cumulés. Pas d'échange à la prochaine donne : un joueur a quitté la manche." : "Points cumulés. Les échanges commencent à la prochaine distribution si les joueurs restent les mêmes."}</p>
       ${g.is_host ? `<button type="button" class="pr-primary" data-gact="next" ${g.players.length < 3 ? "disabled" : ""}>${g.players.length < 3 ? "En attente de 3 joueurs" : "Distribuer la manche suivante"}</button>` : `<p class="pr-note">${esc(g.host_name)} peut lancer la prochaine manche.</p>`}${join}</section>`;
 
     const x = v.exchange, canChoose = g.phase === "play" || (x?.count && !x.sent);
@@ -185,7 +185,7 @@ window.President = (() => {
   // seconde), et la carte conseillée ramenée au-dessus de la barre du bas (petits écrans).
   function splash(g) {
     const v = g.president, k = v?.my_turn ? `${g.id}:${g.round}` : "";
-    if (k && k !== mineKey && !document.querySelector(".pr-splash")) {
+    if (k && k !== mineKey && shown() && !document.querySelector(".pr-splash")) {
       const el = document.createElement("div");
       el.className = "pr-splash"; el.setAttribute("role", "status"); el.textContent = "À toi de jouer !";
       el.addEventListener("animationend", () => el.remove()); setTimeout(() => el.remove(), 2000);
@@ -194,6 +194,8 @@ window.President = (() => {
     }
     mineKey = k;
   }
+  // La partie se redessine aussi quand un autre onglet est affiché : rien en plein écran ni écran allumé alors.
+  const shown = () => !!document.querySelector(".pr-game")?.offsetParent;
   // Écran allumé pendant la manche : un téléphone posé sur la table se met en veille et ne voit plus son tour.
   async function keepAwake(on) {
     if (on && !wake && !waking && navigator.wakeLock && document.visibilityState === "visible") {
@@ -202,7 +204,7 @@ window.President = (() => {
       waking = false;
     } else if (!on && wake) { wake.release().catch(() => {}); wake = null; }
   }
-  setInterval(() => { if (wake && (game?.type !== "president" || !document.querySelector(".pr-game"))) keepAwake(false); }, 5000);
+  setInterval(() => { if (wake && (game?.type !== "president" || !shown())) keepAwake(false); }, 5000);
   return {html, rules, crown, cardHtml: (c) => card(c),
-    after: (g) => { splash(g); keepAwake(["play", "exchange"].includes(g.phase) && !!g.me); window.PresidentFx?.after(g); }};
+    after: (g) => { splash(g); keepAwake(["play", "exchange"].includes(g.phase) && !!g.me && shown()); window.PresidentFx?.after(g); }};
 })();

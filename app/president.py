@@ -290,7 +290,7 @@ def pass_turn(g, gid, token):
     if s["pile"].get("locked"):
         _lack(g, s, gid, f"{_name(g, gid)} n'a pas {_de(_label(s['pile']['rank']))}")
     else:
-        _pass(g, s, gid, f"{_name(g, gid)} passe")
+        _pass(g, s, gid, f"{_name(g, gid)} passe", f"{_name(g, gid)} passe et attend le prochain pli.")
     _touch(s)
 
 
@@ -306,10 +306,10 @@ def _move_on(g, s, gid, said):
     return True
 
 
-def _pass(g, s, gid, said):
+def _pass(g, s, gid, said, waiting):
     s["passed"].append(gid)
     if _move_on(g, s, gid, said):
-        s["notice"] = f"{said} et attend le prochain pli."
+        s["notice"] = waiting
 
 
 @serialized
@@ -330,7 +330,7 @@ def skip_turn(g, token):
     elif pile.get("locked"):
         _lack(g, s, gid, who)
     else:
-        _pass(g, s, gid, who)
+        _pass(g, s, gid, who, f"{who}, qui attend le prochain pli.")
     _touch(s)
 
 
