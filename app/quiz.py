@@ -141,7 +141,7 @@ def _count(g: dict, gid: str, qid: str, ok: bool):
 
 def _active(g: dict) -> list[str]:
     """Joueurs qui jouent la question en cours (pas les éliminés de la Survie, ni ceux qui attendent)."""
-    return [p["id"] for p in g["players"] if not p.get("waiting") and not _sc(g, p["id"])["out"]]
+    return [p["id"] for p in g["players"] if not p.get("waiting") and not p.get("away") and not _sc(g, p["id"])["out"]]
 
 
 # --- Déroulement ---
@@ -292,7 +292,7 @@ def tick(g: dict, rng=random) -> bool:
     if g["phase"] == "q":
         c = Q["cur"]
         act = _active(g)
-        done = all(x in c["answers"] or x in c["locked"] for x in act)
+        done = bool(act) and all(x in c["answers"] or x in c["locked"] for x in act)  # tous absents : le temps tranche
         if now >= c["end"] or done or (Q["settings"]["mode"] == "speed" and c["winner"]):
             _reveal(g)
             changed = True
@@ -434,7 +434,14 @@ def _personal_tick(g: dict, rng) -> bool:
             _finish(g)
             return True
         return changed
+    away = {p["id"] for p in g["players"] if p.get("away")}
     for gid, P in Q["personal"].items():
+        # Levé de la table (« Je me lève ») : son chrono s'arrête et reprend à son retour, sans tomber.
+        if gid in away and not P["done"] and P.get("q") and not P.get("between"):
+            P.setdefault("left", max(0.0, P["q"]["end"] - now))
+            P["q"]["end"] = now + P["left"]
+            continue
+        P.pop("left", None)
         if P.get("between"):
             if not P.get("paused") and now >= P["between"]:
                 P.update(between=None, paused=False)
@@ -448,7 +455,8 @@ def _personal_tick(g: dict, rng) -> bool:
             P["last"] = {"qid": P["q"]["qid"], "choices": P["q"]["choices"], "c": None, "ans": P["q"]["ans"], "ok": False, "at": now}
             P.update(done=True, fell=True, level=safe)  # le gain retombe au palier assuré ; les points gagnés restent
             changed = True
-    if Q["personal"] and all(x["done"] for x in Q["personal"].values()):
+    if Q["personal"] and all(x["done"] or gid in away for gid, x in Q["personal"].items()) \
+            and any(x["done"] for x in Q["personal"].values()):
         _finish(g)
         changed = True
     return changed

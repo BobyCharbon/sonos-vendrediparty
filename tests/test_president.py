@@ -815,3 +815,55 @@ def test_out_of_turn_stays_only_for_the_pair_that_completes_a_family():
     play(g, "player-0", ["5C"])
     with pytest.raises(pr.PresidentError, match="pas ton tour"):
         play(g, "player-2", ["9C", "9D", "9H", "9S"])
+
+
+# ── « Je me lève » (demande du 29.12) : un absent garde ses cartes et ne bloque jamais la table ──
+def away(g, gid, on=True):
+    games.set_away(g, gid, gid, on)
+    games.settle_away(g)
+
+
+def test_an_away_player_passes_by_himself_and_comes_back_with_his_cards():
+    g = state_with({"player-0": ["5C", "9C"], "player-1": ["7H", "KC"], "player-2": ["8D", "QD"]})
+    away(g, "player-1")
+    play(g, "player-0", ["5C"]); games.settle_away(g)
+    s = g["president"]
+    assert s["turn"] == "player-2" and "player-1" in s["passed"] and s["notice"] == "J1 est absent : il passe pour ce pli."
+    assert s["hands"]["player-1"] == ["7H", "KC"]
+    away(g, "player-1", False)
+    play(g, "player-2", ["8D"])  # player-1 a passé ce pli : retour au prochain
+    assert s["turn"] == "player-0"
+
+
+def test_an_away_opener_hands_the_lead_and_an_away_player_under_that_value_or_nothing_stays_in():
+    g = state_with({"player-0": ["5C"], "player-1": ["7H", "KC"], "player-2": ["8D"]}, turn="player-1")
+    away(g, "player-1")
+    assert g["president"]["turn"] == "player-2" and g["president"]["pile"] is None
+    g = family_table()
+    play(g, "player-0", ["7C"]); play(g, "player-1", ["7H"])
+    away(g, "player-2")  # « 7 ou rien » : il ne le dit pas lui-même, la table continue
+    s = g["president"]
+    assert s["turn"] == "player-0" and not s["pile"]["locked"] and "player-2" not in s["passed"]
+
+
+def test_everyone_away_waits_and_the_lead_can_seat_someone_down_but_not_a_player():
+    g = state_with({"player-0": ["5C", "9C"], "player-1": ["7H", "KC"], "player-2": ["8D", "QD"]})
+    for gid in ("player-0", "player-1", "player-2"):
+        games.set_away(g, gid, gid, True)
+    games.settle_away(g)  # personne pour jouer : rien ne tourne en boucle
+    assert g["president"]["turn"] == "player-0"
+    games.set_away(g, "player-0", "player-1", False)  # l'animateur
+    with pytest.raises(games.GameError):
+        games.set_away(g, "player-2", "player-1", True)  # un joueur ne lève pas un autre
+
+
+def test_an_away_player_gives_his_lowest_cards_at_the_exchange():
+    g = new_table(4)
+    finish(g)
+    games.start(g, random.Random(3))
+    s = g["president"]
+    assert g["phase"] == "exchange"
+    high = next(gid for gid, job in s["exchange"].items() if not job["best"] and gid not in s["offered"])
+    lowest = s["hands"][high][:s["exchange"][high]["count"]]
+    away(g, high)
+    assert s["offered"].get(high) == lowest or g["phase"] == "play"

@@ -23,7 +23,7 @@ window.President = (() => {
     <h3>Les places et les échanges</h3><p>Le premier devient Président, le dernier Dernier. À partir de quatre joueurs, il y a aussi un Vice-président et un Vice-dernier.</p>
     <p>À la donne suivante, le Dernier donne ses <b>deux meilleures cartes</b> au Président, qui choisit, sans les voir, deux de ses cartes à lui donner. Le Vice-dernier donne sa meilleure carte, le Vice-président en choisit une. <b>Les jokers comptent comme des 3</b> pour choisir les meilleures cartes. Les choix restent secrets et tous les échanges se font ensemble.</p>
     <p>Le premier marque autant de points qu'il a d'adversaires, puis un point de moins par place, jusqu'à zéro pour le dernier. Les points s'ajoutent au tableau de la salle.</p>
-    <h3>Arrivées et départs</h3><p>Un retardataire attend la prochaine donne. Un joueur qui quitte la manche avant d'avoir fini est classé en dernier, sans points, et ses cartes sont écartées. Après un changement de joueurs, la prochaine donne commence sans échange. Une simple déconnexion conserve la main : ${rulesBack}.</p>`;
+    <h3>Arrivées et départs</h3><p>Besoin de t'absenter ? ☰ › « <b>Je me lève</b> » : tu gardes ta place et tes cartes, le jeu passe pour toi (et donne tes plus petites cartes à l'échange) jusqu'à « Je reviens » ; l'animateur peut aussi lever un joueur parti en laissant son téléphone. Un retardataire attend la prochaine donne. Un joueur qui quitte la manche avant d'avoir fini est classé en dernier, sans points, et ses cartes sont écartées. Après un changement de joueurs, la prochaine donne commence sans échange. Une simple déconnexion conserve la main : ${rulesBack}.</p>`;
 
   function card(c, interactive = false, effective = "") {
     const picked = selected.has(c.id), hinted = interactive && hint.has(c.id), tag = interactive ? "button" : "span", isNew = interactive && !!window.PresidentFx?.isFresh(c.id);
@@ -54,8 +54,8 @@ window.President = (() => {
   function seatHtml(p, spot) {
     const backs = Math.min(p.count, 5);
     const state = p.departed ? "Parti" : p.dunce ? "Fini sur un 2" : p.place ? `${p.place}${p.place === 1 ? "er" : "e"}${p.place === 1 ? " · Président" : ""}`
-      : p.passed ? "A passé" : p.turn ? "Joue" : (p.role || "");
-    return `<div class="pr-seat ${p.turn ? "pr-turn" : ""} ${p.me ? "pr-is-me" : ""} ${p.passed ? "pr-has-passed" : ""} ${p.place || p.dunce ? "pr-is-out" : ""}"
+      : p.away ? "Absent ☕" : p.passed ? "A passé" : p.turn ? "Joue" : (p.role || "");
+    return `<div class="pr-seat ${p.turn ? "pr-turn" : ""} ${p.me ? "pr-is-me" : ""} ${p.passed ? "pr-has-passed" : ""} ${p.place || p.dunce ? "pr-is-out" : ""} ${p.away ? "pr-has-passed" : ""}"
         data-key="seat-${esc(p.pid)}" style="left:${spot.left.toFixed(1)}%;top:${spot.top.toFixed(1)}%">
       <span class="pr-avatar" aria-hidden="true">${p.place === 1 ? "👑" : esc((p.name || "?").replace(/^[^\p{L}\p{N}]+/u, "").slice(0, 1).toUpperCase() || "?")}</span>
       <span class="pr-seat-name">${esc(p.name)}${p.me ? " · toi" : ""}</span>

@@ -91,7 +91,9 @@ def _next_seat(g: dict, rng=random):
     S = state(g)
     n = len(g["players"])
     order = [(S["seat"] + k) % n for k in range(1, n + 1)] if n else []
-    seat = next((i for i in order if S["passes"].get(g["players"][i]["id"], 0) < S["turns"]), None)
+    # Les absents (« Je me lève ») passent leur tour ; s'il ne reste qu'eux à passer, c'est le bilan.
+    seat = next((i for i in order if S["passes"].get(g["players"][i]["id"], 0) < S["turns"]
+                 and not g["players"][i].get("away")), None)
     if seat is None:
         g["phase"] = "end"
         return
@@ -114,6 +116,8 @@ def _voters(g: dict) -> list[dict]:
     out = [p for p in g["players"] if not m or p["id"] != m["id"]]
     if g["phase"] in ("vote", "result") and S.get("electors") is not None:
         out = [p for p in out if p["id"] in S["electors"]]
+    elif g["phase"] == "pick":
+        out = [p for p in out if not p.get("away")]  # l'estimation se fait sur les présents
     return out
 
 
@@ -170,8 +174,18 @@ def skip(g: dict, target: str):
 
 def _maybe_settle(g: dict):
     S = state(g)
-    if all(p["id"] in S["votes"] or p["id"] in S["skipped"] for p in _voters(g)):
+    if all(p["id"] in S["votes"] or p["id"] in S["skipped"] or p.get("away") for p in _voters(g)):
         settle(g)
+
+
+def settle_away(g: dict, away: set):
+    """Absents : le miroir levé passe son tour ; le vote se règle sans les votants levés (au moins un vote)."""
+    S = state(g)
+    m = mirror(g)
+    if g["phase"] == "pick" and m and m["id"] in away:
+        _next_seat(g)
+    elif g["phase"] == "vote" and S["votes"]:
+        _maybe_settle(g)
 
 
 def settle(g: dict):

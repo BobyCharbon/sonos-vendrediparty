@@ -128,3 +128,24 @@ def test_the_turn_announcement_shows_even_with_reduced_motion(table, browser):
     nxt = phones[alice.state()['president']['turn']]
     nxt.page.wait_for_function('window.__splashMs > 0', timeout=6000)
     assert nxt.page.evaluate('window.__splashMs') > 800  # lisible, pas effacée aussitôt
+
+
+def test_a_player_gets_up_and_comes_back_from_the_menu(table):
+    server, (alice, bob, chloe) = table
+    code = alice.create('president')
+    for p in (bob, chloe):
+        p.join(code)
+    wait_state(alice, lambda g: len(g['players']) == 3)
+    alice.tap('[data-gact="start"]')
+    wait_state(alice, lambda g: g['phase'] == 'play')
+    page = bob.page
+    page.locator('.g-burger').click()
+    page.get_by_role('button', name='☕ Je me lève').click()
+    expect(page.locator('.g-away-banner')).to_contain_text("Tu t'es levé de la table")
+    wait_state(alice, lambda g: any(p['away'] for p in g['players']))
+    expect(alice.page.locator('.pr-seat', has_text='Bob').locator('small')).to_have_text('Absent ☕')
+    assert alice.state()['president']['turn'] != bob.pid()  # la table ne l'attend jamais
+    bob.shot('president-absent')
+    page.locator('.g-away-banner [data-gact="back"]').click()
+    expect(page.locator('.g-away-banner')).to_have_count(0)
+    wait_state(alice, lambda g: not any(p['away'] for p in g['players']))

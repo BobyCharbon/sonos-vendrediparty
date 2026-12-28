@@ -1738,6 +1738,8 @@ def room_launch(room: dict, me: str, settings: dict):
                     games.add_guest(child, p["name"], p["id"])
             else:
                 games.join(child, p["id"], p["name"])
+                if p.get("away") and kind in games.AWAY_GAMES:
+                    games.player(child, p["id"])["away"] = True  # levé dans la salle : levé dans le jeu lancé
         except games.GameError:
             pass
     child["leads"] = list(room.get("leads", []))
@@ -3850,22 +3852,22 @@ PURITY_ONLY = {"puset", "puans", "pusub", "puunsub", "pureveal"}
 # « Qui est le plus… ? » : chacun vote sur son téléphone ; celui de l'animateur fait voter les participants sans
 # téléphone (lkvote, avec who = votant) et passe un absent (lkskip, avec target).
 LIKELY_ONLY = {"lkset", "lkvote", "lkskip", "lkswap"}
-LIKELY_ACTIONS = {"join", "leave", "start", "next", "restart", "remove", "ban", "handover", "end", "addguest", "up", "down", "pause", "resume"} | LIKELY_ONLY
+LIKELY_ACTIONS = {"join", "leave", "away", "back", "start", "next", "restart", "remove", "ban", "handover", "end", "addguest", "up", "down", "pause", "resume"} | LIKELY_ONLY
 # « Pour ou contre » : vote sur 5 crans (dbvote, amount = cran, who = votant sans téléphone), revote décidé par
 # l'animateur, dilemmes proposés par les joueurs (dbpropose, guess = texte) et validés par l'animateur (amount = numéro).
 DEBATE_ONLY = {"dbset", "dbvote", "dbskip", "dbswap", "dbrevote", "dbpropose", "dbaccept", "dbrefuse", "dbreport"}
-DEBATE_ACTIONS = {"join", "leave", "start", "next", "restart", "remove", "ban", "handover", "end", "addguest", "up", "down", "pause", "resume"} | DEBATE_ONLY
+DEBATE_ACTIONS = {"join", "leave", "away", "back", "start", "next", "restart", "remove", "ban", "handover", "end", "addguest", "up", "down", "pause", "resume"} | DEBATE_ONLY
 PSY_ONLY = {"psyans", "psysub", "psyreveal"}
-PSY_ACTIONS = {"join", "leave", "start", "next", "restart", "remove", "ban", "handover", "end", "pause", "resume"} | PSY_ONLY
-PURITY_ACTIONS = {"join", "leave", "start", "next", "restart", "remove", "ban", "handover", "end", "pause", "resume"} | PURITY_ONLY
+PSY_ACTIONS = {"join", "leave", "away", "back", "start", "next", "restart", "remove", "ban", "handover", "end", "pause", "resume"} | PSY_ONLY
+PURITY_ACTIONS = {"join", "leave", "away", "back", "start", "next", "restart", "remove", "ban", "handover", "end", "pause", "resume"} | PURITY_ONLY
 # « Le Masque » : chacun écrit (mswrite, guess = texte), puis relie les réponses aux prénoms et choisit de lever son
 # masque (msguess, settings = {picks: {réponse: pid}, unmask}) ; l'animateur règle, change, montre, retire, révèle.
 MASQUE_ONLY = {"msset", "mswrite", "msswap", "msshow", "msguess", "mshide", "msreveal", "msreport"}
-MASQUE_ACTIONS = {"join", "leave", "start", "next", "restart", "remove", "ban", "handover", "end", "pause", "resume"} | MASQUE_ONLY
+MASQUE_ACTIONS = {"join", "leave", "away", "back", "start", "next", "restart", "remove", "ban", "handover", "end", "pause", "resume"} | MASQUE_ONLY
 # « Le Reflet » : qui est devant le miroir choisit et devine (rfpick, settings = {i, bet}) ; les autres votent (rfvote,
 # done = oui) ; l'animateur règle et n'attend plus un absent (rfskip).
 REFLET_ONLY = {"rfset", "rfpick", "rfswap", "rfvote", "rfskip"}
-REFLET_ACTIONS = {"join", "leave", "start", "next", "restart", "remove", "ban", "handover", "end", "pause", "resume"} | REFLET_ONLY
+REFLET_ACTIONS = {"join", "leave", "away", "back", "start", "next", "restart", "remove", "ban", "handover", "end", "pause", "resume"} | REFLET_ONLY
 
 # Actions propres à un jeu : refusées ailleurs (sinon elles lisent l'état d'un autre jeu et le serveur plante).
 GAME_ONLY_ACTIONS = {
@@ -3883,7 +3885,7 @@ GAME_ONLY_ACTIONS = {
 
 # Actions de l'animateur (créateur de la partie) ; les autres sont ouvertes à tous les joueurs.
 # Seuls coups possibles pendant une pause : reprendre, terminer, gérer les joueurs.
-PAUSE_ALLOWED = {"pause", "resume", "end", "remove", "ban", "handover", "addguest", "leave", "join", "up", "down"}
+PAUSE_ALLOWED = {"pause", "resume", "end", "remove", "ban", "handover", "addguest", "leave", "join", "up", "down", "away", "back"}
 HOST_ACTIONS = {"msset", "msswap", "msshow", "mshide", "msreveal", "rfset", "rfskip", "psyreveal", "pause", "resume", "bpset", "puset", "pureveal","ban", "start", "vote_start", "close_vote", "eliminate", "skip_guess", "next", "restart", "remove", "end", "up", "down", "names", "spin", "deal", "skip", "cspin", "tq", "finish", "tjudge", "addguest", "mvote",
                 "plook", "pflip", "pbu", "pliar", "ppeek_ok", "ppeek_no", "pmemory", "presults", "pboat", "pboatgo", "paccept", "prefuse", "bclose", "qset", "handover", "nset", "hset", "prskip",
                 "lkset", "lkskip", "lkswap", "dbset", "dbskip", "dbswap", "dbrevote", "dbaccept", "dbrefuse"}
@@ -3942,13 +3944,13 @@ def perform_game_action(code: str, body: GameAction, request: Request):
         scrub_store_names(g)
         save_games(g["code"], g.get("room") or "", g.get("current") or "")
         return full_view(g, me, request)
-    if g["type"] == "president" and a not in {"join", "leave", "start", "next", "restart", "remove", "ban", "up", "down", "handover", "end", "prplay", "prpass", "prexchange", "prskip", "pause", "resume"}:
+    if g["type"] == "president" and a not in {"join", "leave", "away", "back", "start", "next", "restart", "remove", "ban", "up", "down", "handover", "end", "prplay", "prpass", "prexchange", "prskip", "pause", "resume"}:
         raise HTTPException(400, "Action indisponible au Président")
-    if g["type"] == "heist" and a not in {"join", "leave", "start", "next", "restart", "remove", "ban", "handover", "end", "hset", "pause", "resume"}:
+    if g["type"] == "heist" and a not in {"join", "leave", "away", "back", "start", "next", "restart", "remove", "ban", "handover", "end", "hset", "pause", "resume"}:
         raise HTTPException(400, "Action indisponible au Braquage")
-    if g["type"] == "island" and a not in {"join", "leave", "start", "next", "restart", "remove", "ban", "handover", "end", "pause", "resume"}:
+    if g["type"] == "island" and a not in {"join", "leave", "away", "back", "start", "next", "restart", "remove", "ban", "handover", "end", "pause", "resume"}:
         raise HTTPException(400, "Action indisponible sur l’île")
-    if g["type"] == "neon" and a not in {"join", "leave", "start", "next", "restart", "remove", "ban", "handover", "end", "nset", "nteam", "pause", "resume"}:
+    if g["type"] == "neon" and a not in {"join", "leave", "away", "back", "start", "next", "restart", "remove", "ban", "handover", "end", "nset", "nteam", "pause", "resume"}:
         raise HTTPException(400, "Action indisponible dans Néon Knockout")
     if g["type"] == "purity" and a not in PURITY_ACTIONS:
         raise HTTPException(400, "Action indisponible au Purify Test")
@@ -4061,6 +4063,8 @@ def perform_game_action(code: str, body: GameAction, request: Request):
         "prpass": (president.pass_turn, me, body.guess),
         "prexchange": (president.exchange_cards, me, body.values, body.guess),
         "prskip": (president.skip_turn, body.guess),
+        # « Je me lève » / « Je reviens » : soi-même, ou un autre joueur pour l'animateur (vérifié dans set_away).
+        "away": (games.set_away, me, target or me, True), "back": (games.set_away, me, target or me, False),
         "qjoker": (quiz.joker, actor, body.guess, random), "qstop": (quiz.stop, actor),
         "qpause": (quiz.pause, actor, games.is_lead(g, me) or len(g["players"]) <= 1, random),
         "puset": (purity.configure, body.settings), "puans": (purity.answer, me, body.amount, body.done),
@@ -4086,9 +4090,15 @@ def perform_game_action(code: str, body: GameAction, request: Request):
         actions["next"] = (quiz.next_step, random, body.guess)
     if a not in actions:
         raise HTTPException(400, "Action inconnue")
+    # Un absent qui joue lui-même revient à la table (ici et dans la salle / le jeu lié).
+    if a not in ("away", "back", "leave", "nreport", "end") and games.is_away(g, me):
+        for x in filter(None, (g, room_child(g) if g["type"] == "room" else room_of(g))):
+            if games.player(x, me):
+                games.player(x, me)["away"] = False
     fn, *args = actions[a]
     try:
         action_result = fn(g, *args)
+        games.settle_away(g)  # un absent ne bloque jamais : son tour, son vote ou sa réponse passent aussitôt
     except (games.GameError, quiz.QuizError, purity.PurityError, president.PresidentError, neon.NeonError, island.IslandError,
             heist.HeistError, likely.LikelyError, debate.DebateError, masque.MasqueError, reflet.RefletError) as e:
         raise HTTPException(409, str(e))
@@ -4113,10 +4123,16 @@ def perform_game_action(code: str, body: GameAction, request: Request):
                     games.join(other, me, clean_name(body.name))
             elif a == "leave" and games.player(other, me):
                 games.leave(other, me)
+                games.settle_away(other)
             elif a == "remove" and target and games.player(other, target):
                 games.kick(other, target)
+                games.settle_away(other)
             elif a == "ban" and target:
                 games.ban(other, target)
+                games.settle_away(other)
+            elif a in ("away", "back") and games.player(other, target or me):
+                games.set_away(other, me, target or me, a == "away")
+                games.settle_away(other)
             elif a == "handover" and target:
                 # Le nouvel animateur l'est aussi de l'autre (salle ou jeu) ; l'ancien y reste joueur.
                 other["host"], other["host_name"] = target, g["host_name"]

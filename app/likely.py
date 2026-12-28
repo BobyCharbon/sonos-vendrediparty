@@ -96,7 +96,8 @@ def waiting(g: dict) -> list[str]:
     if g["phase"] != "ask":
         return []
     here = _present(g)
-    return [v for v in S["voters"] if v in here and v not in S["votes"] and v not in S["skipped"]]
+    away = {p["id"] for p in g["players"] if p.get("away")}  # levé de la table : on ne l'attend pas
+    return [v for v in S["voters"] if v in here and v not in away and v not in S["votes"] and v not in S["skipped"]]
 
 
 def voter(g: dict) -> str | None:

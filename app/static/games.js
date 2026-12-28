@@ -917,6 +917,7 @@ document.getElementById("gamesRoot").innerHTML = `
 
     <div id="gamePlay" class="hidden">
       <div id="gTop" class="g-top"></div>
+      <div id="gAway"></div>
       <div id="gameHud" class="g-hud hidden" aria-live="polite"></div>
       <div id="game" class="card game"></div>
       <!-- <store-cut> jeu caché dans l'app App Store -->
@@ -1417,6 +1418,13 @@ function renderGame(g) {
   if (g.me || g.is_owner || g.kicked) autoJoin = false;  // déjà dans la partie (ou banni) : plus de « rejoindre » automatique
   // Jeu lancé dans une salle : l'animateur passe au jeu suivant sans passer par le menu ☰ (même action que
   // « Terminer ce jeu et revenir à la salle »).
+  // Didacticiel de « Je me lève » : une seule fois par appareil, au premier jeu qui le prend.
+  if (g.away_ok && g.me && !g.me.away && g.phase !== "lobby" && g.type !== "room") {
+    try { if (!localStorage.getItem("vp-away-tip")) { localStorage.setItem("vp-away-tip", "1"); toast("☕ Besoin de t'absenter ? ☰ › « Je me lève » : ta place t'attend, le jeu passe pour toi."); } } catch {}
+  }
+  // « Je me lève » (29.12) : l'absent voit d'abord comment revenir ; le jeu passe pour lui en attendant.
+  patch.gAway = g.me?.away && !g.kicked ? `<div class="g-away-banner" role="status"><span>☕ Tu t'es levé de la table : le jeu passe pour toi.${g.is_owner ? " Tu restes l'animateur : passe la main (☰) si tu pars longtemps." : ""}</span>
+    <button type="button" class="g-go" data-gact="back">↩️ Je reviens</button></div>` : "";
   patch.gRoomSwitch = g.room && g.is_host && !g.kicked && !["island", "neon", "heist"].includes(g.type)
     ? `<button type="button" class="g-go g-room-switch" data-exit="end">🎮 Changer de jeu</button>` : "";
   if (g.kicked || (g.excluded && !autoJoin)) return renderKicked(g);
@@ -2543,9 +2551,10 @@ document.addEventListener("pointercancel", dvRelease);
 // 📵 Participants sans téléphone : l'animateur les ajoute à la main et agit pour eux.
 const MANUAL_GAMES = ["divan", "tmc", "never", "whoof", "blackjack", "casino", "pyramid", "biskit", "likely", "debate", "room", "beerpong"]; // <store-cut/>
 // <store> const MANUAL_GAMES = ["divan", "tmc", "likely", "debate", "room"];
-const playerTag = (g, p) => !MANUAL_GAMES.includes(g.type) ? "" : p.manual
+// « ☕ absent » (Je me lève) dans toutes les listes de joueurs, puis 📱 / ✍️ des jeux avec participants sans téléphone.
+const playerTag = (g, p) => (p.away ? ` <span class="g-away-tag">☕ absent</span>` : "") + (!MANUAL_GAMES.includes(g.type) ? "" : p.manual
   ? ` <span class="pill tag-manual" title="Ajouté·e à la main par l'animateur">✍️ sans téléphone</span>`
-  : ` <span class="tag-phone" title="Joue sur son téléphone">📱</span>`;
+  : ` <span class="tag-phone" title="Joue sur son téléphone">📱</span>`);
 const manualForm = (g) => !g.is_host || !MANUAL_GAMES.includes(g.type) || g.phase === "end" ? "" : `
   <form data-gform="addguest" class="row" style="margin-top:8px"><input class="grow" type="text" name="manualName" maxlength="30" aria-label="Prénom d'un participant sans téléphone" spellcheck="false" placeholder="Prénom (sans téléphone)" autocomplete="off"><button class="secondary">＋ Ajouter</button></form>
   <div class="artist" style="margin-top:4px">Pour quelqu'un qui joue sans téléphone : c'est toi qui agiras pour lui ou elle.</div>`;
@@ -3271,6 +3280,8 @@ function renderDrawer(g) {
   patch.gDrawerPlayers = `<h2>Participants (${g.players.length})</h2>
     <div class="list">${g.players.map((p, i) => `<div class="track ${p.online === false && p.pid !== g.me?.pid ? "g-away" : ""}">${p.account ? `<span ${profileAttrs(g, p)}>${avatar(p, "qs-av-sm")}</span>` : avatar(p, "qs-av-sm")}<div class="meta"><div class="title"><span class="g-pname">${p.account ? `<span ${profileAttrs(g, p)}>${esc(p.name)}</span>` : esc(p.name)}</span>${p.host ? " 🎲" : ""}${p.pid === g.me?.pid ? " (toi)" : ""}${presenceTag(p.pid === g.me?.pid ? { ...p, online: true } : p)}${playerTag(g, p)}${p.pending ? " ⏳" : ""}${tallyBadge(p)}</div></div>
       <div class="icon-btns">
+        ${g.away_ok && lead && p.pid !== g.me?.pid && !p.manual ? `<button class="secondary" data-gact="${p.away ? "back" : "away"}" data-target="${esc(p.pid)}" data-name="${esc(p.name)}"
+          title="${p.away ? "Revenir à la table" : "Lever de la table (absent)"}" aria-label="${p.away ? `Remettre ${esc(p.name)} à la table` : `Lever ${esc(p.name)} de la table`}">${p.away ? "↩️" : "☕"}</button>` : ""}
         ${movable && i > 0 ? `<button class="secondary" data-gact="up" data-target="${esc(p.pid)}" title="Monter" aria-label="Monter">⬆</button>` : ""}
         ${movable && i < g.players.length - 1 ? `<button class="secondary" data-gact="down" data-target="${esc(p.pid)}" title="Descendre" aria-label="Descendre">⬇</button>` : ""}
         ${(g.me || g.is_owner) && p.pid !== g.me?.pid && !p.name_reported ? `<button class="secondary g-name-report" data-gact="nreport" data-target="${esc(p.pid)}" data-name="${esc(p.name)}" title="Signaler ce prénom" aria-label="Signaler le prénom ${esc(p.name)}">🚩</button>` : ""}
@@ -3390,6 +3401,8 @@ document.addEventListener("click", (ev) => {
   if (a === "addplayers") return gameAction("names", { names: game.names.concat(game.players.map((p) => p.name)) });
   if (a === "eliminate" && !confirm("Éliminer ce joueur ?")) return;
   if (a === "remove") return openKickSheet(b.dataset.target);
+  if (a === "away" && b.dataset.target && !confirm(`Lever ${b.dataset.name} de la table ? Le jeu passe pour lui jusqu'à son retour ; il garde sa place.`)) return;
+  if (a === "away" || a === "back") closeDrawer();
   // « 🚩 Signaler ce prénom » (Apple 1.2) : « Joueur N » aussitôt pour la table, modération prévenue.
   if (a === "nreport") {
     if (!confirm(`🚩 Signaler ce prénom : « ${b.dataset.name} » ?\nIl s'affiche aussitôt « Joueur N » pour toute la table, et la modération est prévenue.\nTraité sous 24 h · support@vendrediparty.ch`)) return;
@@ -3450,7 +3463,7 @@ $("game").addEventListener("submit", (ev) => {
 // Menu ☰ : l'animateur passe la main à un joueur de son choix (il reste joueur) ; quitter est un bouton à part.
 let handoverOpen = false;
 function exitHtml(g) {
-  const cands = g.players.filter((p) => p.pid !== g.me?.pid && !p.manual && !p.pending && !p.host);
+  const cands = g.players.filter((p) => p.pid !== g.me?.pid && !p.manual && !p.pending && !p.host && !p.away);
   const out = [];
   if (g.is_owner && cands.length) {
     out.push(`<button type="button" class="secondary g-exit" data-exit="pick">👑 Passer la main</button>`);
@@ -3459,6 +3472,8 @@ function exitHtml(g) {
   }
   // « Arrêter de jouer » libère sa place mais on reste pour regarder ; « Quitter » fait vraiment partir (et libère
   // la place si on jouait encore). L'animateur, lui, part en passant la main ou en fermant la partie.
+  if (g.me && !g.kicked && g.away_ok) out.push(g.me.away ? `<button type="button" class="secondary g-exit" data-gact="back">↩️ Je reviens à la table</button>`
+    : `<button type="button" class="secondary g-exit" data-gact="away">☕ Je me lève <small>ta place t'attend, le jeu passe pour toi</small></button>`);
   if (g.me && !g.kicked) out.push(`<button type="button" class="secondary g-exit" data-exit="leave">🪑 Arrêter de jouer <small>tu restes pour regarder</small></button>`);
   if (!g.is_owner) out.push(`<button type="button" class="secondary g-exit" data-exit="away">🚪 Quitter la partie <small>retour à l'accueil des jeux</small></button>`);
   if (g.is_host) out.push(g.room ? `<button type="button" class="secondary g-exit" data-exit="end">🏠 Terminer ce jeu et revenir à la salle</button>`

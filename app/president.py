@@ -322,7 +322,11 @@ def skip_turn(g, token):
         raise PresidentError("Aucun tour à sauter")
     if token != _token(s):
         raise PresidentError("La table a changé : ce tour est déjà passé")
-    who = f"L'animateur saute le tour {_de(_name(g, gid))}"
+    _skip(g, s, gid, f"L'animateur saute le tour {_de(_name(g, gid))}")
+    _touch(s)
+
+
+def _skip(g, s, gid, who, waiting=""):
     pile = s["pile"]
     if not pile:
         s["turn"] = _next(s, gid)
@@ -330,8 +334,29 @@ def skip_turn(g, token):
     elif pile.get("locked"):
         _lack(g, s, gid, who)
     else:
-        _pass(g, s, gid, who, f"{who}, qui attend le prochain pli.")
-    _touch(s)
+        _pass(g, s, gid, who, waiting or f"{who}, qui attend le prochain pli.")
+
+
+@serialized
+def settle(g, away):
+    """Absents (« Je me lève ») : à leur tour, ils passent tout seuls (« Pas de … » sous un « … ou rien ») ; s'ils
+    devaient ouvrir, le suivant ouvre ; à l'échange, leurs cartes à donner partent d'office (les plus faibles).
+    Tout le monde absent : la table attend."""
+    s = g.get("president") or {}
+    if g["phase"] == "exchange":
+        for gid, job in list(s.get("exchange", {}).items()):
+            if gid in away and gid not in s["offered"] and not job["best"]:
+                exchange_cards(g, gid, s["hands"][gid][:job["count"]], s["deal"])  # main triée : les plus faibles
+                if g["phase"] != "exchange":
+                    break
+        if g["phase"] == "exchange":
+            return
+    for _ in range(4 * len(s.get("seats", []))):
+        turn = s.get("turn")
+        if g["phase"] != "play" or turn not in away or all(i in away for i in _active(s)):
+            return
+        _skip(g, s, turn, f"{_name(g, turn)} est absent", f"{_name(g, turn)} est absent : il passe pour ce pli.")
+        _touch(s)
 
 
 def _hint_out(s, gid):
@@ -477,7 +502,7 @@ def view(g, gid):
     for i in s.get("seats", []):
         place = order.index(i) + 1 if i in order else None
         seats.append({"pid": pid(i), "name": _name(g, i), "count": len(s.get("hands", {}).get(i, [])),
-                      "dunce": i in s.get("dunce", []),
+                      "dunce": i in s.get("dunce", []), "away": bool((live.get(i) or {}).get("away")),
                       "me": i == gid, "turn": s.get("turn") == i, "passed": i in s.get("passed", []),
                       "place": place, "departed": i in s.get("departed", []), "role": s.get("roles", {}).get(i),
                       "points": s.get("scores", {}).get(i, 0)})
