@@ -210,7 +210,7 @@ window.PresidentFx = (() => {
       sw.moves.forEach((m) => { for (let i = 0; i < m.count; i++) { flyBack(m.from, m.to, delay); delay += 200; } });
     }
     if (!sw.got.length) return;
-    toast(`Tu reçois ${sw.got.map(c => c.label).join(" et ")} de ${sw.from}`);
+    toast(`Reçu ${/^[AEIOUYÉÈÊÀÂÎ]/i.test(sw.from) ? "d'" : "de "}${sw.from} : ${sw.got.map(c => c.joker ? "Joker" : c.rank + c.suit).join(", ")}`);
     fresh = new Set(sw.got.map(c => c.id));
     clearTimeout(freshTimer);
     freshTimer = setTimeout(() => { fresh.clear(); if (game?.type === "president") renderGame(game); }, 6000);

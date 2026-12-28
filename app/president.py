@@ -64,6 +64,25 @@ def _name(g, gid):
     return next((p["name"] for p in g["players"] if p["id"] == gid), g.get("president", {}).get("names", {}).get(gid, "Joueur parti"))
 
 
+def _label(value, n=1):
+    """Valeur en toutes lettres : « Valet », « paire de Dames », « As »."""
+    word = FACES.get(RANKS[value], RANKS[value])
+    return word + "s" if n > 1 and word in ("Valet", "Dame", "Roi") else word
+
+
+def _de(word):
+    return ("d'" if word[:1] in "AEIOUYÉÈÊÀÂÎaeiouyéèêàâî" else "de ") + word
+
+
+COMBOS = {1: "un", 2: "une paire", 3: "un brelan", 4: "un carré"}
+
+
+def _combo(value, n):
+    if n == 1:
+        return ("une " if RANKS[value] == "Q" else "un ") + _label(value)
+    return f"{COMBOS[n]} {_de(_label(value, n))}"
+
+
 def _active(s):
     return [i for i in s["seats"] if s["hands"].get(i) and i not in s["departed"]]
 
@@ -216,11 +235,12 @@ def play(g, gid, cards, token):
     same = bool(pile) and len(cards) == len(pile["cards"]) and value == pile["rank"]
     family = pile.get("family", len(pile["cards"])) + len(cards) if same else len(cards)
     completes = same and family >= FAMILY
-    if gid != s["turn"] and not (completes and len(cards) == 2):
+    out = gid != s["turn"]
+    if out and not (completes and len(cards) == 2):
         raise PresidentError("Ce n'est pas ton tour (hors tour, on complète seulement une famille en double)")
     if pile and not same:
         if pile.get("locked"):
-            raise PresidentError(f"{RANKS[pile['rank']]} ou rien : pose la même valeur, ou passe")
+            raise PresidentError(f"{_label(pile['rank'])} ou rien : pose la même valeur, ou dis « Pas {_de(_label(pile['rank']))} »")
         if len(cards) != len(pile["cards"]) or value <= pile["rank"]:
             raise PresidentError("Pose le même nombre de cartes, d'une valeur égale ou supérieure, ou passe")
     if pile:
@@ -229,14 +249,15 @@ def play(g, gid, cards, token):
         hand.remove(c)
     s["pile"] = {"cards": list(cards), "rank": value, "by": gid, "family": family, "locked": same}
     s["trail"] = (s.get("trail", []) + [{"cards": list(cards), "rank": value, "by": gid}])[-TRAIL:]
-    label = RANKS[value]
-    s["notice"] = f"{_name(g, gid)} pose {len(cards)} carte(s) de valeur {label}" + (f" : {label} ou rien." if same else ".")
+    label = _label(value)
+    lock = f" {label} ou rien." if same else ""
+    s["notice"] = f"{_name(g, gid)} pose {_combo(value, len(cards))}." + lock
     if not hand and value == TWO:  # interdit de finir sur un 2 : Dernier
         s["dunce"] = s.get("dunce", []) + [gid]
         s["notice"] = f"{_name(g, gid)} finit sur un 2 : interdit, il sera Dernier !"
     elif not hand:
         s["finished"].append(gid)
-        s["notice"] = f"{_name(g, gid)} termine à la place {len(s['finished'])}."
+        s["notice"] = f"{_name(g, gid)} pose {_combo(value, len(cards))} et termine à la place {len(s['finished'])}." + lock
     if not _finish_if_needed(g):
         # On ne joue pas sur le Président : les dernières cartes du premier à terminer ferment le pli, le suivant
         # ouvre. Sur ceux qui terminent ensuite, on peut encore jouer pareil ou au-dessus.
@@ -251,8 +272,11 @@ def play(g, gid, cards, token):
             elif gid in s.get("dunce", []):
                 s["notice"] = f"{notice} {opener} ouvre le pli suivant."
             elif completes or value == TWO:
-                done = f"complète la famille de {label}" if completes else f"ferme le pli avec {len(cards)} × 2"
-                s["notice"] = f"{_name(g, gid)} {done} ! {opener} ouvre le pli suivant."
+                done = f"complète la famille {_de(_label(value, 2))}{' hors tour' if out else ''}" if completes else f"ferme le pli avec {_combo(value, len(cards))}"
+                place = f" et termine à la place {len(s['finished'])}" if not hand else ""
+                s["notice"] = f"{_name(g, gid)} {done}{place} ! {opener} ouvre le pli suivant."
+            else:  # tous les autres avaient passé : on garde ce qui vient d'être posé
+                s["notice"] = f"{notice} {s['notice']}"
         else:
             s["turn"] = _next_in_trick(s, gid)
     _touch(s)
@@ -264,20 +288,28 @@ def pass_turn(g, gid, token):
     if not s["pile"]:
         raise PresidentError("Tu ouvres le pli : choisis au moins une carte")
     if s["pile"].get("locked"):
-        _lack(g, s, gid)
-        _touch(s)
-        return
-    _pass(g, s, gid, f"{_name(g, gid)} passe et attend le prochain pli.")
+        _lack(g, s, gid, f"{_name(g, gid)} n'a pas {_de(_label(s['pile']['rank']))}")
+    else:
+        _pass(g, s, gid, f"{_name(g, gid)} passe")
     _touch(s)
 
 
-def _pass(g, s, gid, notice):
-    s["passed"].append(gid)
-    s["notice"] = notice
-    if _everyone_else_passed(s, s["pile"]["by"]):
+def _move_on(g, s, gid, said):
+    """Tour suivant après un passe, un « Pas de … », un saut ou un départ. Le tour ne revient jamais à l'auteur du
+    pli (il jouerait contre lui-même) : personne ne l'a battu, il le ramasse ; s'il a fini, le suivant ouvre."""
+    nxt = _next_in_trick(s, gid)
+    if nxt in (None, gid, s["pile"]["by"]):
         _clear(g)
-    else:
-        s["turn"] = _next_in_trick(s, gid)
+        s["notice"] = f"{said}. {s['notice']}"
+        return False
+    s["turn"] = nxt
+    return True
+
+
+def _pass(g, s, gid, said):
+    s["passed"].append(gid)
+    if _move_on(g, s, gid, said):
+        s["notice"] = f"{said} et attend le prochain pli."
 
 
 @serialized
@@ -290,24 +322,36 @@ def skip_turn(g, token):
         raise PresidentError("Aucun tour à sauter")
     if token != _token(s):
         raise PresidentError("La table a changé : ce tour est déjà passé")
-    who = f"L'animateur saute le tour de {_name(g, gid)}"
+    who = f"L'animateur saute le tour {_de(_name(g, gid))}"
     pile = s["pile"]
     if not pile:
         s["turn"] = _next(s, gid)
         s["notice"] = f"{who} : {_name(g, s['turn'])} ouvre le pli."
     elif pile.get("locked"):
-        _lack(g, s, gid)
-        s["notice"] = f"{who} : {_name(g, s['turn'])} pose {RANKS[pile['rank']]} ou plus."
+        _lack(g, s, gid, who)
     else:
-        _pass(g, s, gid, f"{who}, qui attend le prochain pli.")
-        if not s["pile"]:  # pli ramassé : la table doit encore lire que c'est l'animateur qui a passé
-            s["notice"] = f"{who}. {s['notice']}"
+        _pass(g, s, gid, who)
     _touch(s)
+
+
+def _hint_out(s, gid):
+    """Hors tour, en double seulement : la paire qui complète la famille (rien d'autre ne se joue hors tour)."""
+    pile = s["pile"]
+    if not pile or len(pile["cards"]) != 2 or pile.get("family", 2) + 2 < FAMILY or gid == pile["by"] \
+            or gid in s["passed"] or gid not in _active(s):
+        return None
+    hand = s["hands"][gid]
+    same = [c for c in hand if not c.startswith("JK") and rank(c) == pile["rank"]][:2]
+    play = same + [c for c in hand if c.startswith("JK")][:2 - len(same)]
+    rest = [c for c in hand if c not in play]
+    if len(play) < 2 or (not same and pile["rank"]) or (rest and all(not c.startswith("JK") and rank(c) == TWO for c in rest)):
+        return None
+    return {"cards": play, "out": True}
 
 
 def _hint(s, gid):
     """Coup conseillé, encadré chez le joueur dont c'est le tour : la famille complétée, sinon la plus petite valeur
-    qui passe (les 2 et les jokers en dernier) ; aucun coup possible : « Passer ». Rien quand il ouvre le pli."""
+    qui passe sans casser une paire ni laisser que des 2 (les 2 et les jokers en dernier) ; aucun coup possible : « Passer ». Rien quand il ouvre le pli."""
     hand, pile = s["hands"][gid], s["pile"]
     if not pile or gid in s["passed"]:
         return None
@@ -315,27 +359,38 @@ def _hint(s, gid):
     for c in hand:
         if not c.startswith("JK"):
             groups.setdefault(rank(c), []).append(c)
-    options = []
+    options, last_two, joker = [], False, False
     for value, cards in groups.items():
         if value < pile["rank"] or (pile.get("locked") and value != pile["rank"]):
             continue
         need = n - len(cards[:n])
         play = cards[:n] + jokers[:need]
-        if need > len(jokers) or (value == TWO and len(play) == len(hand)):  # finir sur un 2 : Dernier
+        if need > len(jokers):
+            continue
+        if value == TWO and len(play) == len(hand):  # finir sur un 2 : Dernier
+            last_two = True
             continue
         completes = value == pile["rank"] and pile.get("family", n) + n >= FAMILY
-        options.append((not completes, value == TWO, need, value, play))
-    return {"cards": min(options)[-1]} if options else {"pass": True}
+        rest = [c for c in hand if c not in play]
+        if not cards and not completes and rest:  # un joker seul gâché comme un 3
+            joker = True
+            continue
+        if rest and all(not c.startswith("JK") and rank(c) == TWO for c in rest):  # ne resteraient que des 2 : Dernier
+            last_two = True
+            continue
+        options.append((not completes, value == TWO, len(cards) > n, need, value, play))
+    if options:
+        return {"cards": min(options)[-1]}
+    return {"pass": True, **({"last_two": True} if last_two else {}), **({"joker": True} if joker else {})}
 
 
-def _lack(g, s, gid):
+def _lack(g, s, gid, said):
     """« … ou rien » ne vise que le joueur suivant. S'il n'a pas la valeur, il le dit (ce n'est pas un vrai passe,
     il reste dans le pli) et la contrainte tombe : le suivant pose ce qu'il veut, la même valeur ou au-dessus."""
     pile = s["pile"]
     pile["locked"] = False
-    s["turn"] = _next_in_trick(s, gid)
-    label = RANKS[pile["rank"]]
-    s["notice"] = f"{_name(g, gid)} n'a pas de {label} : {_name(g, s['turn'])} pose {label} ou plus."
+    if _move_on(g, s, gid, said):
+        s["notice"] = f"{said} : {_name(g, s['turn'])} pose {_combo(pile['rank'], len(pile['cards']))} ou plus fort."
 
 
 @serialized
@@ -382,12 +437,21 @@ def leave(g, gid):
     s["discard"].extend(s["hands"].pop(gid, []))
     if gid not in s["finished"] and gid not in s.get("dunce", []):
         s["departed"].append(gid)
-    s["notice"] = f"{_name(g, gid)} quitte la manche. Ses cartes sont écartées."
+    said = f"{_name(g, gid)} quitte la manche" + (" ; ses cartes sont écartées" if gid in s["departed"] else "")
+    s["notice"] = said + "."
     if not _finish_if_needed(g):
-        if s["pile"] and _everyone_else_passed(s, s["pile"]["by"]):
+        if s["pile"] and s["turn"] == gid:
+            s["pile"]["locked"] = False  # « … ou rien » ne visait que lui
+            if _move_on(g, s, gid, said):
+                s["notice"] = f"{said}. À {_name(g, s['turn'])} de jouer."
+        elif s["pile"] and _everyone_else_passed(s, s["pile"]["by"]):
             _clear(g)
+            s["notice"] = f"{said}. {s['notice']}"
         elif s["turn"] == gid:
-            s["turn"] = _next_in_trick(s, gid) or _next(s, gid)
+            s["turn"] = _next(s, gid)
+            s["notice"] = f"{said}. {_name(g, s['turn'])} ouvre le pli."
+        elif s["turn"]:
+            s["notice"] = f"{said}. À {_name(g, s['turn'])} de jouer."
     _touch(s)
 
 
@@ -422,6 +486,7 @@ def view(g, gid):
            "turn": pid(s.get("turn")), "my_turn": g["phase"] == "play" and s.get("turn") == gid,
            "pile": {"cards": [card_view(c) for c in pile["cards"]], "rank": RANKS[pile["rank"]], "value": pile["rank"],
                     "name": _name(g, pile["by"]), "family": pile.get("family", len(pile["cards"])),
+                    "label": _label(pile["rank"]), "combo": _combo(pile["rank"], len(pile["cards"])),
                     "locked": bool(pile.get("locked"))} if pile else None,
            "token": _token(s) if s.get("deal") else "", "trick": s.get("trick", 0),
            "trail": [{"name": _name(g, t["by"]), "pid": pid(t["by"]), "cards": [card_view(c) for c in t["cards"]],
@@ -430,14 +495,15 @@ def view(g, gid):
            "closed": {"key": c["key"], "reason": c["reason"], "pid": pid(c["by"]), "name": _name(g, c["by"]),
                       "cards": [card_view(x) for x in c["cards"]]} if (c := s.get("closed")) else None,
            "notice": s.get("notice", ""), "exchange": None,
-           "hint": _hint(s, gid) if g["phase"] == "play" and s.get("turn") == gid and gid in live else None,
+           "hint": (_hint(s, gid) if s.get("turn") == gid else _hint_out(s, gid)) if g["phase"] == "play" and gid in live else None,
            "ranking": [{"pid": pid(i), "name": _name(g, i), "me": i == gid, "place": pos + 1,
-                        "role": role(pos, len(order)), "points": s.get("scores", {}).get(i, 0),
+                        "role": role(pos, len(order)), "points": s.get("scores", {}).get(i, 0), "dunce": i in s.get("dunce", []),
+                        "gain": 0 if i in s.get("departed", []) else len(s.get("seats", [])) - pos - 1,
                         "departed": i in s.get("departed", [])} for pos, i in enumerate(order)] if g["phase"] == "end" else []}
     if g["phase"] == "exchange":
         job = s["exchange"].get(gid)
         out["exchange"] = {"count": job["count"] if job else 0, "to": _name(g, job["to"]) if job else "",
                            "automatic": bool(job and job["best"]), "sent": gid in s["offered"], "token": s["deal"],
                            "cards": [card_view(c) for c in s["offered"].get(gid, [])] if gid in live else [],
-                           "pending": [_name(g, i) for i in s["exchange"] if i not in s["offered"]]}
+                           "pending": ["toi" if i == gid else _name(g, i) for i in s["exchange"] if i not in s["offered"]]}
     return out

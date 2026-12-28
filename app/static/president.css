@@ -170,3 +170,17 @@ button.pr-card:hover { background: #fff2c9; }
 @keyframes pr-splash { 0% { opacity: 0; transform: scale(.8); } 18% { opacity: 1; transform: scale(1.04); } 70% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .pr-controls-turn .pr-turn-banner { animation: none; } .pr-splash { animation: pr-splash-fade 1.3s linear forwards; } }
 @keyframes pr-splash-fade { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
+
+/* Contrôle du 28.12 : conseil ★ distinct de la sélection, carte conseillée jamais sous la barre, annonce visible en
+   mouvement réduit (style.css coupe toutes les animations), barre qui couvre ce qui dépasse des cartes. */
+.pr-card.pr-hint::after { content: "★"; position: absolute; top: -9px; left: -7px; display: grid; place-items: center; width: 20px; height: 20px;
+  border-radius: 50%; background: #7fe3a6; color: #102f2b; font-size: .72rem; font-weight: 800; box-shadow: 0 2px 4px rgba(0, 0, 0, .3); }
+.g-pr .pr-card.pr-hint:focus-visible { outline: 3px solid #f3d88c; }
+.pr-hand .pr-card { scroll-margin-top: 80px; scroll-margin-bottom: 230px; }
+.pr-controls { margin-inline: -8px; padding-inline: 8px; }
+.pr-controls-turn:has([data-pr="clear"]) .pr-turn-banner { animation: none; }
+.pr-skip-row { display: flex; justify-content: center; margin: 0 0 8px; }
+.g-pr button.pr-skip { min-height: 44px; }
+.pr-felt-center .pr-family { font-size: .78rem; padding: 2px 8px; white-space: nowrap; }
+.pr-gain { color: #7fe3a6; font-weight: 700; }
+@media (prefers-reduced-motion: reduce) { .pr-splash { animation: pr-splash-fade 1.3s linear forwards !important; } }
