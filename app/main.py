@@ -3885,7 +3885,7 @@ GAME_ONLY_ACTIONS = {
 # Seuls coups possibles pendant une pause : reprendre, terminer, gérer les joueurs.
 PAUSE_ALLOWED = {"pause", "resume", "end", "remove", "ban", "handover", "addguest", "leave", "join", "up", "down"}
 HOST_ACTIONS = {"msset", "msswap", "msshow", "mshide", "msreveal", "rfset", "rfskip", "psyreveal", "pause", "resume", "bpset", "puset", "pureveal","ban", "start", "vote_start", "close_vote", "eliminate", "skip_guess", "next", "restart", "remove", "end", "up", "down", "names", "spin", "deal", "skip", "cspin", "tq", "finish", "tjudge", "addguest", "mvote",
-                "plook", "pflip", "pbu", "pliar", "ppeek_ok", "ppeek_no", "pmemory", "presults", "pboat", "pboatgo", "paccept", "prefuse", "bclose", "qset", "handover", "nset", "hset",
+                "plook", "pflip", "pbu", "pliar", "ppeek_ok", "ppeek_no", "pmemory", "presults", "pboat", "pboatgo", "paccept", "prefuse", "bclose", "qset", "handover", "nset", "hset", "prskip",
                 "lkset", "lkskip", "lkswap", "dbset", "dbskip", "dbswap", "dbrevote", "dbaccept", "dbrefuse"}
 
 
@@ -3942,7 +3942,7 @@ def perform_game_action(code: str, body: GameAction, request: Request):
         scrub_store_names(g)
         save_games(g["code"], g.get("room") or "", g.get("current") or "")
         return full_view(g, me, request)
-    if g["type"] == "president" and a not in {"join", "leave", "start", "next", "restart", "remove", "ban", "up", "down", "handover", "end", "prplay", "prpass", "prexchange", "pause", "resume"}:
+    if g["type"] == "president" and a not in {"join", "leave", "start", "next", "restart", "remove", "ban", "up", "down", "handover", "end", "prplay", "prpass", "prexchange", "prskip", "pause", "resume"}:
         raise HTTPException(400, "Action indisponible au Président")
     if g["type"] == "heist" and a not in {"join", "leave", "start", "next", "restart", "remove", "ban", "handover", "end", "hset", "pause", "resume"}:
         raise HTTPException(400, "Action indisponible au Braquage")
@@ -4060,6 +4060,7 @@ def perform_game_action(code: str, body: GameAction, request: Request):
         "prplay": (president.play, me, body.values, body.guess),
         "prpass": (president.pass_turn, me, body.guess),
         "prexchange": (president.exchange_cards, me, body.values, body.guess),
+        "prskip": (president.skip_turn, body.guess),
         "qjoker": (quiz.joker, actor, body.guess, random), "qstop": (quiz.stop, actor),
         "qpause": (quiz.pause, actor, games.is_lead(g, me) or len(g["players"]) <= 1, random),
         "puset": (purity.configure, body.settings), "puans": (purity.answer, me, body.amount, body.done),

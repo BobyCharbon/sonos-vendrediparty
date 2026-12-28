@@ -581,3 +581,109 @@ def test_a_trick_collected_because_everyone_passed_has_no_closing_cards():
     pass_turn(g, "player-2")
     closed = pr.view(g, "player-0")["closed"]
     assert closed["reason"] == "passed" and closed["cards"] == []
+
+
+# ── L'animateur saute le tour d'un joueur trop long (demande du 28.12) ──
+def skip(g):
+    pr.skip_turn(g, pr.view(g, "player-0")["token"])
+
+
+def test_skip_on_an_open_trick_passes_for_the_slow_player():
+    g = state_with({"player-0": ["5C", "9C"], "player-1": ["7H", "KC"], "player-2": ["8D", "QD"]})
+    play(g, "player-0", ["5C"])
+    skip(g)  # player-1 traîne
+    s = g["president"]
+    assert s["passed"] == ["player-1"] and s["turn"] == "player-2" and "L'animateur saute le tour de J1" in s["notice"]
+    skip(g)  # player-2 aussi : le pli revient à player-0, la table lit toujours qui a sauté
+    assert s["pile"] is None and s["turn"] == "player-0" and s["notice"].startswith("L'animateur saute le tour de J2. Pli remporté")
+
+
+def test_skip_on_that_value_or_nothing_keeps_the_player_in_the_trick():
+    g = family_table()
+    play(g, "player-0", ["7C"])
+    play(g, "player-1", ["7H"])  # « 7 ou rien » pour player-2
+    skip(g)
+    s = g["president"]
+    assert s["passed"] == [] and s["turn"] == "player-0" and not s["pile"]["locked"]
+
+
+def test_skip_of_the_opener_hands_the_lead_to_the_next_player():
+    g = state_with({"player-0": ["5C"], "player-1": ["7H", "KC"], "player-2": ["8D"]}, turn="player-1")
+    skip(g)
+    s = g["president"]
+    assert s["turn"] == "player-2" and s["pile"] is None and s["hands"]["player-1"] == ["7H", "KC"]
+
+
+def test_skip_needs_the_current_table_and_a_running_hand():
+    g = state_with({"player-0": ["5C", "9C"], "player-1": ["7H", "KC"], "player-2": ["8D", "QD"]})
+    old = pr.view(g, "player-0")["token"]
+    play(g, "player-0", ["5C"])
+    with pytest.raises(pr.PresidentError, match="déjà passé"):
+        pr.skip_turn(g, old)  # double appui : un seul tour sauté
+    g["phase"] = "end"
+    with pytest.raises(pr.PresidentError):
+        skip(g)
+
+
+def test_only_the_lead_can_skip_a_turn_through_the_api(monkeypatch, tmp_path):
+    from app.party import PartyStore
+    monkeypatch.setattr(main, "store", PartyStore(tmp_path / "session.json"))
+    monkeypatch.setattr(main, "_game_creations", {})
+    c = TestClient(main.app)
+    host = "president-host-01"
+    code = c.post("/api/games", json={"type": "room", "guest_id": host, "name": "Ludo"}).json()["code"]
+    for i in range(2):
+        c.post(f"/api/games/{code}", json={"action": "join", "guest_id": f"president-other-{i}", "name": f"J{i}"})
+    child = c.post(f"/api/games/{code}", json={"action": "launch", "guest_id": host,
+                                                "settings": {"type": "president"}}).json()["room_info"]["current"]["code"]
+    url = f"/api/games/{child}"
+    c.post(url, json={"action": "start", "guest_id": host})
+    g = main.store.session.games[child]
+    token, turn = pr.view(g, host)["token"], g["president"]["turn"]
+    assert c.post(url, json={"action": "prskip", "guest_id": "president-other-0", "guess": token}).status_code == 403
+    assert c.post(url, json={"action": "prskip", "guest_id": host, "guess": token}).status_code == 200
+    assert g["president"]["turn"] != turn
+
+
+# ── Coup conseillé, encadré chez le joueur dont c'est le tour ──
+def hint_after(hands, opener_cards, turn="player-1"):
+    g = state_with(hands)
+    play(g, "player-0", opener_cards)
+    assert g["president"]["turn"] == turn
+    return g, pr.view(g, turn)["hint"]
+
+
+def test_hint_frames_pass_when_nothing_can_be_played():
+    g = state_with({"player-0": ["JC", "3C"], "player-1": ["JH", "4C"], "player-2": ["9D", "KD"]})
+    play(g, "player-0", ["JC"])
+    play(g, "player-1", ["JH"])  # « Valet ou rien » pour player-2, qui n'en a pas
+    assert pr.view(g, "player-2")["hint"] == {"pass": True}
+
+
+def test_hint_is_the_lowest_card_that_beats_the_pile_twos_last():
+    _, hint = hint_after({"player-0": ["7C", "3C"], "player-1": ["5H", "9C", "KC", "2S"], "player-2": ["8D"]}, ["7C"])
+    assert hint == {"cards": ["9C"]}
+    _, hint = hint_after({"player-0": ["KD", "3C"], "player-1": ["5H", "2S"], "player-2": ["8D"]}, ["KD"])
+    assert hint == {"cards": ["2S"]}
+
+
+def test_hint_keeps_jokers_when_a_real_pair_beats_the_pile():
+    _, hint = hint_after({"player-0": ["5C", "5D", "3C"], "player-1": ["9C", "JK1", "KC", "KH"], "player-2": ["8D"]}, ["5C", "5D"])
+    assert hint == {"cards": ["KC", "KH"]}
+    _, hint = hint_after({"player-0": ["5C", "5D", "3C"], "player-1": ["9C", "JK1", "4H"], "player-2": ["8D"]}, ["5C", "5D"])
+    assert hint == {"cards": ["9C", "JK1"]}
+
+
+def test_hint_never_finishes_on_a_two_and_prefers_completing_the_family():
+    _, hint = hint_after({"player-0": ["KD", "3C"], "player-1": ["2S"], "player-2": ["8D"]}, ["KD"])
+    assert hint == {"pass": True}
+    g = state_with({"player-0": ["7C", "3C"], "player-1": ["7H", "4C"], "player-2": ["7D", "8D"], "player-3": ["7S", "AS", "9S"]})
+    play(g, "player-0", ["7C"]); play(g, "player-1", ["7H"]); play(g, "player-2", ["7D"])
+    assert pr.view(g, "player-3")["hint"] == {"cards": ["7S"]}
+
+
+def test_hint_only_for_the_player_whose_turn_it_is_and_never_to_open():
+    g, hint = hint_after({"player-0": ["7C", "3C"], "player-1": ["9C"], "player-2": ["8D"]}, ["7C"])
+    assert hint and pr.view(g, "player-0")["hint"] is None and pr.view(g, "player-2")["hint"] is None
+    g = state_with({"player-0": ["7C"], "player-1": ["9C"], "player-2": ["8D"]})
+    assert pr.view(g, "player-0")["hint"] is None
