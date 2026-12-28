@@ -91,9 +91,10 @@ def _next_seat(g: dict, rng=random):
     S = state(g)
     n = len(g["players"])
     order = [(S["seat"] + k) % n for k in range(1, n + 1)] if n else []
-    # Les absents (« Je me lève ») passent leur tour ; s'il ne reste qu'eux à passer, c'est le bilan.
-    seat = next((i for i in order if S["passes"].get(g["players"][i]["id"], 0) < S["turns"]
-                 and not g["players"][i].get("away")), None)
+    pending = [i for i in order if S["passes"].get(g["players"][i]["id"], 0) < S["turns"]]
+    # Les absents (« Je me lève ») sont sautés ; s'il ne reste qu'eux à passer, le premier attend devant le miroir
+    # (il joue à son retour) : la partie ne finit pas sans leurs passages.
+    seat = next((i for i in pending if not g["players"][i].get("away")), pending[0] if pending else None)
     if seat is None:
         g["phase"] = "end"
         return
@@ -182,7 +183,8 @@ def settle_away(g: dict, away: set):
     """Absents : le miroir levé passe son tour ; le vote se règle sans les votants levés (au moins un vote)."""
     S = state(g)
     m = mirror(g)
-    if g["phase"] == "pick" and m and m["id"] in away:
+    others = [p for p in g["players"] if p["id"] not in away and S["passes"].get(p["id"], 0) < S["turns"]]
+    if g["phase"] == "pick" and m and m["id"] in away and others:
         _next_seat(g)
     elif g["phase"] == "vote" and S["votes"]:
         _maybe_settle(g)

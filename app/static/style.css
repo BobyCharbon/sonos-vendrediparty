@@ -1989,8 +1989,9 @@ html.native-tabs body.has-mini[data-tab="events"] .events-panel, html.native-tab
 .fbx-tip ol { margin: 8px 0 10px; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; font-size: .9rem; color: #ddd6ee; }
 
 /* « Je me lève » (29.12) : bandeau de l'absent en haut du jeu, étiquette dans la liste des participants. */
-#gAway { position: sticky; top: calc(56px - max(10px, env(safe-area-inset-top))); z-index: 5; }
-.g-away-banner { box-shadow: 0 8px 20px rgba(0, 0, 0, .35); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; margin: 0 0 12px;
-  padding: 12px 14px; border-radius: 14px; background: #ffd27a; color: #2b1a00; font-weight: 700; }
-.g-away-banner .g-go { margin: 0; min-height: 44px; background: #2b1a00; color: #ffd27a; }
+#gAway { position: sticky; top: calc(56px - max(10px, env(safe-area-inset-top))); z-index: 20; }
+.g-away-banner { box-shadow: 0 8px 20px rgba(0, 0, 0, .35); display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 12px;
+  padding: 8px 8px 8px 14px; font-size: .88rem; line-height: 1.3; border-radius: 14px; background: #ffd27a; color: #2b1a00; font-weight: 700; }
+.g-away-banner .g-go { flex: none; width: auto; margin: 0; min-height: 44px; padding: 0 14px; background: #2b1a00; color: #ffd27a; white-space: nowrap; }
+.g-away-btn { width: 100%; margin: 0 0 14px; }
 .g-away-tag { display: inline-block; padding: 1px 7px; border-radius: 999px; background: rgba(255, 210, 122, .2); color: #ffd27a; font-size: .78rem; font-weight: 700; }

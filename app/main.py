@@ -4090,14 +4090,14 @@ def perform_game_action(code: str, body: GameAction, request: Request):
         actions["next"] = (quiz.next_step, random, body.guess)
     if a not in actions:
         raise HTTPException(400, "Action inconnue")
-    # Un absent qui joue lui-même revient à la table (ici et dans la salle / le jeu lié).
-    if a not in ("away", "back", "leave", "nreport", "end") and games.is_away(g, me):
-        for x in filter(None, (g, room_child(g) if g["type"] == "room" else room_of(g))):
-            if games.player(x, me):
-                games.player(x, me)["away"] = False
     fn, *args = actions[a]
     try:
         action_result = fn(g, *args)
+        # Un absent qui joue lui-même (coup accepté) revient à la table, ici et dans la salle / le jeu lié.
+        if a not in ("away", "back", "leave", "nreport", "end") and games.is_away(g, me):
+            for x in filter(None, (g, room_child(g) if g["type"] == "room" else room_of(g))):
+                if games.player(x, me):
+                    games.player(x, me)["away"] = False
         games.settle_away(g)  # un absent ne bloque jamais : son tour, son vote ou sa réponse passent aussitôt
     except (games.GameError, quiz.QuizError, purity.PurityError, president.PresidentError, neon.NeonError, island.IslandError,
             heist.HeistError, likely.LikelyError, debate.DebateError, masque.MasqueError, reflet.RefletError) as e:

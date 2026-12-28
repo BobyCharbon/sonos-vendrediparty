@@ -1423,7 +1423,7 @@ function renderGame(g) {
     try { if (!localStorage.getItem("vp-away-tip")) { localStorage.setItem("vp-away-tip", "1"); toast("☕ Besoin de t'absenter ? ☰ › « Je me lève » : ta place t'attend, le jeu passe pour toi."); } } catch {}
   }
   // « Je me lève » (29.12) : l'absent voit d'abord comment revenir ; le jeu passe pour lui en attendant.
-  patch.gAway = g.me?.away && !g.kicked ? `<div class="g-away-banner" role="status"><span>☕ Tu t'es levé de la table : le jeu passe pour toi.${g.is_owner ? " Tu restes l'animateur : passe la main (☰) si tu pars longtemps." : ""}</span>
+  patch.gAway = g.me?.away && !g.kicked ? `<div class="g-away-banner" role="status"><span>☕ ${g.me.away_by_lead ? "L'animateur t'a marqué·e absent·e" : "Tu es absent·e"}${g.type === "room" ? " pour le prochain jeu" : " : le jeu passe pour toi"}${g.is_owner ? ". Tu restes l'animateur (☰ › Passer la main)" : ""}.</span>
     <button type="button" class="g-go" data-gact="back">↩️ Je reviens</button></div>` : "";
   patch.gRoomSwitch = g.room && g.is_host && !g.kicked && !["island", "neon", "heist"].includes(g.type)
     ? `<button type="button" class="g-go g-room-switch" data-exit="end">🎮 Changer de jeu</button>` : "";
@@ -1495,7 +1495,7 @@ function renderGame(g) {
     } else if (g.phase === "vote") {
       const pool = g.players.filter((p) => p.alive && p.pid !== me.pid && (!g.candidates || g.candidates.includes(p.pid)));
       body = `${g.last?.tie ? `<div class="title">Égalité ! On revote entre ${g.candidates.map(nameOf).join(", ")}</div>` : `<div class="title">Qui est l'intrus ?</div>`}
-        <div class="artist">${me.vote ? "Tu peux encore changer ton vote." : "Vote pour éliminer quelqu'un :"} (${g.votes_count}/${g.players.filter((p) => p.alive).length} votes)</div>
+        <div class="artist">${me.vote ? "Tu peux encore changer ton vote." : "Vote pour éliminer quelqu'un :"} (${g.votes_count}/${g.players.filter((p) => p.alive && !p.away).length} votes)</div>
         <div class="chips" style="margin-top:8px">${pool.map((p) => `<button class="${me.vote === p.pid ? "" : "secondary"}" data-gact="vote" data-target="${esc(p.pid)}">${me.vote === p.pid ? "✓ " : ""}${esc(p.name)}</button>`).join("")}</div>
         <div style="margin-top:10px">${wordBox}</div>`;
     } else if (g.phase === "white_guess") {
@@ -1600,7 +1600,7 @@ function avatar(p, cls = "") {
 // <store-cut> jeux cachés dans l'app App Store (Qui de nous ?, Je n'ai jamais)
 // « Qui de nous ? » et « Je n'ai jamais » : la question, une consigne, les choix, et qui a déjà répondu.
 function questionHtml(g, me) {
-  const n = g.votes_count, total = g.players.length, mine = me?.vote;
+  const n = g.votes_count, total = g.players.filter((p) => !p.away).length, mine = me?.vote;
   const sips = g.options?.sips || 0;
   const help = !me ? "Tu regardes la partie : les réponses s'affichent à la fin."
     : g.type === "never"
@@ -1827,7 +1827,7 @@ function renderBJHost(g, btn) {
   const t = g.bj, bets = t.seats.filter((x) => x.hand).length, turnName = t.seats.find((x) => x.pid === t.turn)?.name;
   const controls = !g.is_host ? "" : {
     lobby: btn("start", "▶︎ Ouvrir la table", "grow", g.players.length ? "" : "disabled"),
-    bet: btn("deal", `🃏 Distribuer (${bets}/${g.players.length} mises)`, "grow", bets ? "" : "disabled"),
+    bet: btn("deal", `🃏 Distribuer (${bets}/${g.players.filter((p) => !p.away).length} mises)`, "grow", bets ? "" : "disabled"),
     play: turnName ? btn("skip", `⏭ Passer le tour de ${esc(turnName)}`, "secondary grow") : "",
     results: btn("next", "▶︎ Main suivante", "grow"),
   }[g.phase] || "";
@@ -1836,7 +1836,7 @@ function renderBJHost(g, btn) {
     <h2>À la table (${g.players.length})</h2>
     <div class="list">${t.seats.map((x) => {
       const h = x.hand;
-      const info = !h ? (g.phase === "bet" ? "mise en cours…" : "attend la prochaine main")
+      const info = !h ? (g.players.find((p) => p.pid === x.pid)?.away ? "☕ absent" : g.phase === "bet" ? "mise en cours…" : "attend la prochaine main")
         : g.phase === "bet" ? `a misé ${betLabel(g, h.bet)}`
         : `${h.total}${h.status === "bust" ? " · sauté" : h.status === "blackjack" ? " · blackjack" : ""} · mise ${betLabel(g, h.bet)}`;
       const manual = g.is_host && g.players.find((p) => p.pid === x.pid)?.manual, who = `data-who="${esc(x.pid)}"`;
@@ -2792,7 +2792,7 @@ function renderCasinoHost(g, btn) {
   const bettors = c.table.filter((t) => t.staked).length;
   const controls = !g.is_host ? "" : {
     lobby: btn("start", "▶︎ Ouvrir la table", "grow", g.players.length ? "" : "disabled"),
-    bet: btn("cspin", `🎲 Lancer sans attendre (${c.table.filter((t) => t.ready).length}/${g.players.length} prêts)`, "grow cs-spin", bettors ? "" : "disabled"),
+    bet: btn("cspin", `🎲 Lancer sans attendre (${c.table.filter((t) => t.ready).length}/${g.players.filter((p) => !p.away).length} prêts)`, "grow cs-spin", bettors ? "" : "disabled"),
     results: btn("next", rolling ? "La bille roule…" : "▶︎ Nouveau tour", "grow cs-spin", rolling ? "disabled" : ""),
   }[g.phase] || "";
   // Jetons : valeurs utiles selon le mode ; on garde le dernier choisi.
@@ -2970,14 +2970,14 @@ function renderGameHost(g) {
   const btn = (action, label, cls = "", extra = "") => `<button class="${cls}" data-gact="${action}" ${extra}>${label}</button>`;
   if (g.type !== "roulette") delete $("gameHost").dataset.kind; // <store-cut/>
   // <store> delete $("gameHost").dataset.kind;
-  const alive = g.players.filter((p) => p.alive);
+  const alive = g.players.filter((p) => p.alive && !p.away);
   const controls = !g.is_host ? "" : {
     lobby: btn("start", g.type === "undercover" ? "▶︎ Distribuer les mots" : "▶︎ Première question", "grow", g.players.length < (g.type === "undercover" ? 3 : 2) ? "disabled" : ""),
     words: btn("vote_start", "🗳 Passer au vote", "grow"),
     vote: btn("close_vote", `Clore le vote (${g.votes_count}/${alive.length})`, "grow"),
     white_guess: btn("skip_guess", "Passer la devinette", "secondary grow"),
     reveal: btn("next", "▶︎ Manche suivante", "grow"),
-    question: btn("close_vote", g.votes_count >= g.players.length ? "Voir les résultats" : `Voir les résultats (${g.votes_count}/${g.players.length})`, "grow") + btn("next", "Autre question", "secondary", `title="Passer cette question sans résultat"`),
+    question: btn("close_vote", g.votes_count >= g.players.filter((p) => !p.away).length ? "Voir les résultats" : `Voir les résultats (${g.votes_count}/${g.players.filter((p) => !p.away).length})`, "grow") + btn("next", "Autre question", "secondary", `title="Passer cette question sans résultat"`),
     results: btn("next", "▶︎ Question suivante", "grow"),
     end: btn("restart", "🔁 Rejouer avec les mêmes joueurs", "grow"),
   }[g.phase] || "";
@@ -3277,7 +3277,10 @@ function hostRow(g) {
 // Menu latéral : code, QR, participants (et outils de l'animateur ou de l'admin), réduire, quitter.
 function renderDrawer(g) {
   const lead = g.is_host, movable = lead && g.phase === "lobby";
-  patch.gDrawerPlayers = `<h2>Participants (${g.players.length})</h2>
+  // « Je me lève » en tête du menu (le conseil dit « ☰ › Je me lève » : il doit se voir sans défiler).
+  const seat = g.me && !g.kicked && g.away_ok ? (g.me.away ? `<button type="button" class="g-go g-away-btn" data-gact="back">↩️ Je reviens à la table</button>`
+    : `<button type="button" class="secondary g-exit g-away-btn" data-gact="away">☕ Je me lève <small>ta place t'attend, le jeu passe pour toi</small></button>`) : "";
+  patch.gDrawerPlayers = `${seat}<h2>Participants (${g.players.length})</h2>
     <div class="list">${g.players.map((p, i) => `<div class="track ${p.online === false && p.pid !== g.me?.pid ? "g-away" : ""}">${p.account ? `<span ${profileAttrs(g, p)}>${avatar(p, "qs-av-sm")}</span>` : avatar(p, "qs-av-sm")}<div class="meta"><div class="title"><span class="g-pname">${p.account ? `<span ${profileAttrs(g, p)}>${esc(p.name)}</span>` : esc(p.name)}</span>${p.host ? " 🎲" : ""}${p.pid === g.me?.pid ? " (toi)" : ""}${presenceTag(p.pid === g.me?.pid ? { ...p, online: true } : p)}${playerTag(g, p)}${p.pending ? " ⏳" : ""}${tallyBadge(p)}</div></div>
       <div class="icon-btns">
         ${g.away_ok && lead && p.pid !== g.me?.pid && !p.manual ? `<button class="secondary" data-gact="${p.away ? "back" : "away"}" data-target="${esc(p.pid)}" data-name="${esc(p.name)}"
@@ -3401,7 +3404,7 @@ document.addEventListener("click", (ev) => {
   if (a === "addplayers") return gameAction("names", { names: game.names.concat(game.players.map((p) => p.name)) });
   if (a === "eliminate" && !confirm("Éliminer ce joueur ?")) return;
   if (a === "remove") return openKickSheet(b.dataset.target);
-  if (a === "away" && b.dataset.target && !confirm(`Lever ${b.dataset.name} de la table ? Le jeu passe pour lui jusqu'à son retour ; il garde sa place.`)) return;
+  if (a === "away" && b.dataset.target && !confirm(`Marquer ${b.dataset.name} absent·e ? Le jeu passe pour cette personne jusqu'à son retour ; sa place est gardée.`)) return;
   if (a === "away" || a === "back") closeDrawer();
   // « 🚩 Signaler ce prénom » (Apple 1.2) : « Joueur N » aussitôt pour la table, modération prévenue.
   if (a === "nreport") {
@@ -3472,8 +3475,6 @@ function exitHtml(g) {
   }
   // « Arrêter de jouer » libère sa place mais on reste pour regarder ; « Quitter » fait vraiment partir (et libère
   // la place si on jouait encore). L'animateur, lui, part en passant la main ou en fermant la partie.
-  if (g.me && !g.kicked && g.away_ok) out.push(g.me.away ? `<button type="button" class="secondary g-exit" data-gact="back">↩️ Je reviens à la table</button>`
-    : `<button type="button" class="secondary g-exit" data-gact="away">☕ Je me lève <small>ta place t'attend, le jeu passe pour toi</small></button>`);
   if (g.me && !g.kicked) out.push(`<button type="button" class="secondary g-exit" data-exit="leave">🪑 Arrêter de jouer <small>tu restes pour regarder</small></button>`);
   if (!g.is_owner) out.push(`<button type="button" class="secondary g-exit" data-exit="away">🚪 Quitter la partie <small>retour à l'accueil des jeux</small></button>`);
   if (g.is_host) out.push(g.room ? `<button type="button" class="secondary g-exit" data-exit="end">🏠 Terminer ce jeu et revenir à la salle</button>`

@@ -341,7 +341,7 @@ def view(g: dict, gid: str, lead: bool = False) -> dict:
     left = waiting(g)
     manual = _manual(g)
     here = _present(g)
-    voters = [v for v in S["voters"] if v in here]
+    voters = [v for v in S["voters"] if v in here and not any(p["id"] == v and p.get("away") for p in g["players"])]
     q = S["q"]
     end = g["phase"] == "end"
     return {"themes": S["themes"], "count": S["count"], "counts": list(COUNTS), "public": S["public"],

@@ -441,6 +441,7 @@ def set_away(g: dict, actor: str, target: str, on: bool):
     if p.get("manual"):
         raise GameError("L'animateur joue déjà pour ce participant")
     p["away"] = bool(on)
+    p["away_by_lead"] = bool(on) and target != actor  # « L'animateur t'a mis·e en pause »
 
 
 def is_away(g: dict, gid: str) -> bool:
@@ -2749,7 +2750,7 @@ def view(g: dict, gid: str) -> dict:
     if ended or master:
         out["words"] = g["words"]
     if me:
-        out["me"] = {"pid": me["pid"], "alive": me["alive"], "away": bool(me.get("away")), "waiting": bool(me.get("waiting")) and not ended, "vote": g["votes"].get(gid) if g["type"] == "never" else _pid(g, g["votes"].get(gid)),
+        out["me"] = {"pid": me["pid"], "alive": me["alive"], "away": bool(me.get("away")), "away_by_lead": bool(me.get("away_by_lead")), "waiting": bool(me.get("waiting")) and not ended, "vote": g["votes"].get(gid) if g["type"] == "never" else _pid(g, g["votes"].get(gid)),
                      "role": ROLE_LABELS["white"] if me["role"] == "white" else ROLE_LABELS["undercover"] if me["role"] == "undercover" and g["options"].get("reveal") else None,
                      "word": me["word"],
                      # Indice (option) : ce que les mots ont en commun, pour Mr. White et les imposteurs qui se savent imposteurs.

@@ -255,7 +255,7 @@ def _over(g: dict) -> bool:
     Q = g["quiz"]
     s = Q["settings"]
     if s["mode"] == "survival":
-        alive = [p for p in g["players"] if not _sc(g, p["id"])["out"]]
+        alive = [p for p in g["players"] if not _sc(g, p["id"])["out"] and not p.get("away")]  # un absent ne « survit » pas
         return len(alive) == 0 or (len(g["players"]) > 1 and len(alive) <= 1)
     return Q["n"] >= s["count"]
 
@@ -292,7 +292,13 @@ def tick(g: dict, rng=random) -> bool:
     if g["phase"] == "q":
         c = Q["cur"]
         act = _active(g)
-        done = bool(act) and all(x in c["answers"] or x in c["locked"] for x in act)  # tous absents : le temps tranche
+        if not act and any(p.get("away") and not _sc(g, p["id"])["out"] for p in g["players"]):
+            # Tout le monde s'est levé : la question attend (son temps reprend au premier retour).
+            c.setdefault("left", max(0.0, c["end"] - now))
+            c["end"] = now + c["left"]
+            return changed
+        c.pop("left", None)
+        done = bool(act) and all(x in c["answers"] or x in c["locked"] for x in act)
         if now >= c["end"] or done or (Q["settings"]["mode"] == "speed" and c["winner"]):
             _reveal(g)
             changed = True

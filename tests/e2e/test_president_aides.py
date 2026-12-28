@@ -141,7 +141,7 @@ def test_a_player_gets_up_and_comes_back_from_the_menu(table):
     page = bob.page
     page.locator('.g-burger').click()
     page.get_by_role('button', name='☕ Je me lève').click()
-    expect(page.locator('.g-away-banner')).to_contain_text("Tu t'es levé de la table")
+    expect(page.locator('.g-away-banner')).to_contain_text("Tu es absent·e : le jeu passe pour toi")
     wait_state(alice, lambda g: any(p['away'] for p in g['players']))
     expect(alice.page.locator('.pr-seat', has_text='Bob').locator('small')).to_have_text('Absent ☕')
     assert alice.state()['president']['turn'] != bob.pid()  # la table ne l'attend jamais

@@ -273,3 +273,38 @@ def test_random_away_and_back_never_breaks_a_game(client, kind):
         r = client.post(url, json={"action": action, "guest_id": host if action == "next" else who})
         assert r.status_code < 500, (kind, action, r.text)
         assert client.get(url, params={"guest_id": who}).status_code < 500
+
+
+
+def test_reflet_waits_for_absents_instead_of_ending_without_their_turns():
+    g = table("reflet", n=4)
+    games.start(g, random.Random(1))
+    for gid in ("p0", "p1", "p2", "p3"):
+        games.set_away(g, gid, gid, True)
+        games.settle_away(g)
+    assert g["phase"] == "pick"  # tout le monde levé : on attend
+    m = reflet.mirror(g)["id"]
+    away(g, m, False)
+    assert reflet.mirror(g)["id"] == m and g["phase"] == "pick"  # il joue son passage à son retour
+
+
+def test_quiz_with_everyone_away_waits_and_an_absent_never_survives_alone():
+    import time as _t
+    g = table("quiz")
+    games.start(g, random.Random(2))
+    for gid in ("p0", "p1", "p2"):
+        games.set_away(g, gid, gid, True)
+    g["quiz"]["cur"]["end"] = _t.time() - 1  # le temps est écoulé…
+    quiz.tick(g)
+    assert g["phase"] == "q"  # …mais personne n'est là : la question attend
+
+
+def test_a_refused_move_does_not_bring_an_absent_back(client):
+    host, room, child = room_with(client, "president")
+    url = f"/api/games/{child}"
+    client.post(url, json={"action": "start", "guest_id": host})
+    g = main.store.session.games[child]
+    gid = next(p["id"] for p in g["players"] if p["id"] != g["president"]["turn"] and p["id"] != host)
+    client.post(url, json={"action": "away", "guest_id": gid})
+    r = client.post(url, json={"action": "prpass", "guest_id": gid, "guess": "faux"})
+    assert r.status_code == 409 and games.is_away(g, gid)
