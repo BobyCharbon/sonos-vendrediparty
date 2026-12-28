@@ -234,7 +234,7 @@ def play(g, gid, cards, token):
     pile = s["pile"]
     same = bool(pile) and len(cards) == len(pile["cards"]) and value == pile["rank"]
     family = pile.get("family", len(pile["cards"])) + len(cards) if same else len(cards)
-    completes = same and family >= FAMILY
+    completes = family >= FAMILY  # famille complétée, ou carré posé d'un coup (décision du 28.12 : personne ne joue dessus)
     out = gid != s["turn"]
     if out and not (completes and len(cards) == 2):
         raise PresidentError("Ce n'est pas ton tour (hors tour, on complète seulement une famille en double)")
@@ -264,7 +264,7 @@ def play(g, gid, cards, token):
         president_out = not hand and s["finished"] == [gid]
         if completes or value == TWO or president_out or _everyone_else_passed(s, gid):
             notice = s["notice"]
-            reason = "family" if completes else "two" if value == TWO else "president" if president_out else "passed"
+            reason = ("family" if same else "square") if completes else "two" if value == TWO else "president" if president_out else "passed"
             _clear(g, reason, cards if reason != "passed" else ())
             opener = _name(g, s["turn"])
             if president_out:
@@ -272,7 +272,7 @@ def play(g, gid, cards, token):
             elif gid in s.get("dunce", []):
                 s["notice"] = f"{notice} {opener} ouvre le pli suivant."
             elif completes or value == TWO:
-                done = f"complète la famille {_de(_label(value, 2))}{' hors tour' if out else ''}" if completes else f"ferme le pli avec {_combo(value, len(cards))}"
+                done = (f"complète la famille {_de(_label(value, 2))}{' hors tour' if out else ''}" if same else f"ferme le pli avec {_combo(value, 4)}") if completes else f"ferme le pli avec {_combo(value, len(cards))}"
                 place = f" et termine à la place {len(s['finished'])}" if not hand else ""
                 s["notice"] = f"{_name(g, gid)} {done}{place} ! {opener} ouvre le pli suivant."
             else:  # tous les autres avaient passé : on garde ce qui vient d'être posé

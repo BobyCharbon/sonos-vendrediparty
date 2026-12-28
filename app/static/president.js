@@ -11,7 +11,7 @@ window.President = (() => {
   // <store> const rulesBack = "reviens dans l’app, sur le même téléphone";
   const rules = `<h3>Le premier sans cartes devient Président</h3>
     <p>De <b>3 à 6 joueurs</b>, chacun sur son téléphone. Les 54 cartes sont distribuées, avec deux jokers. Tes cartes restent privées, même pour l'animateur.</p>
-    <h3>Jouer plus fort</h3><p>Pose une carte, une paire, un brelan ou un carré. Le suivant doit poser <b>le même nombre de cartes, d'une valeur égale ou supérieure</b>, ou passer.</p>
+    <h3>Jouer plus fort</h3><p>Pose une carte, une paire, un brelan ou un carré. Le suivant doit poser <b>le même nombre de cartes, d'une valeur égale ou supérieure</b>, ou passer. Un <b>carré</b> posé d'un coup ferme le pli aussitôt : personne ne joue dessus, et celui qui l'a posé rouvre (le suivant, s'il vient de finir).</p>
     <h3>On ne joue pas sur le Président</h3><p>Quand le premier joueur pose ses dernières cartes (il devient Président), le pli est ramassé aussitôt : personne ne joue dessus, et le joueur suivant commence par ce qu'il veut. Sur ceux qui terminent ensuite, on peut encore jouer pareil ou au-dessus.</p>
     <h3>Le 2 ferme le pli</h3><p>Un <b>2</b>, seul, en paire, en brelan ou en carré (jokers compris), ferme le pli aussitôt : celui qui l'a posé rouvre. S'il vient de poser ses dernières cartes, c'est le joueur suivant qui ouvre.</p>
     <h3>Compléter la famille</h3><p>Tu peux poser <b>la même valeur</b> (un valet sur un valet, deux valets sur deux valets). Le joueur suivant doit alors poser un valet : c'est « <b>valet ou rien</b> ». S'il n'en a pas (ou ne veut pas en poser), il dit « Pas de valet » : ce n'est pas un vrai passe, il reste dans le pli, et la contrainte tombe : le joueur d'après pose ce qu'il veut, un valet ou plus fort. Même un 2 ne coupe pas un « … ou rien ». Si plus personne ne peut jouer derrière, celui qui a posé le dernier valet ramasse le pli (on ne joue jamais sur son propre coup). Quand les <b>quatre cartes</b> de la valeur sont sur le pli (jokers joués comme elle compris), la famille est complète : le pli est ramassé et celui qui l'a complétée rouvre (le suivant, s'il vient de finir). En double (paire sur paire), celui qui a la paire qui manque peut compléter la famille <b>même si ce n'est pas son tour</b> (elle est encadrée chez lui) ; en simple, il faut attendre son tour.</p>
@@ -87,10 +87,11 @@ window.President = (() => {
     const values = [...new Set(cards.filter(c => !c.joker).map(c => c.value))], value = values[0] ?? 0;
     if (values.length > 1) return {ok: false, text: "Choisis une seule valeur ; les jokers peuvent la compléter."};
     if (v.pile && cards.length !== v.pile.cards.length) return {ok: false, text: `Il faut exactement ${v.pile.cards.length} carte${v.pile.cards.length > 1 ? "s" : ""}.`};
-    const same = !!v.pile && value === v.pile.value, completes = same && v.pile.family + cards.length >= 4;
+    const same = !!v.pile && value === v.pile.value, completes = (same ? v.pile.family : 0) + cards.length >= 4;
     if (v.pile?.locked && !same) return {ok: false, text: `${v.pile.label} ou rien : pose ${combo(v.pile.value, cards.length)}, ou dis « Pas ${de(v.pile.label)} ».`};
     if (v.pile && !same && value < v.pile.value) return {ok: false, text: `Pose au moins ${v.pile.combo}, ou passe.`};
     if (!v.my_turn && !(completes && cards.length === 2)) return {ok: false, text: same && cards.length === 2 ? `Hors tour, tu ne peux poser que la paire qui complète la famille.` : `Attends ton tour : au tour ${de(turnName)}.`};
+    if (completes && !same) return {ok: true, text: `${cap(combo(value, 4))} : tu fermes le pli et tu rouvres.`};
     if (completes) return {ok: true, out: !v.my_turn, text: `Tu complètes la famille${v.my_turn ? "" : " hors tour"} : le pli est pour toi !`};
     if (value === 12 && cards.length === v.hand.length) return {ok: true, text: "Attention : finir sur un 2 est interdit, tu seras classé en bas."};
     if (value === 12) return {ok: true, text: `${cap(combo(12, cards.length))} : tu fermes le pli et tu rouvres.`};

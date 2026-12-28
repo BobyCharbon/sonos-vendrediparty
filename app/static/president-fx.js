@@ -8,7 +8,7 @@ window.PresidentFx = (() => {
   const mid = (r) => [r.left + r.width / 2, r.top + r.height / 2];
   const seatOf = (pid) => document.querySelector(`#game .pr-seat[data-key="seat-${CSS.escape(pid || "")}"]`);
   const gone = (anim, el) => anim.finished.then(() => el.remove(), () => el.remove());
-  const BURST = {two: "2 ! Pli fermé", family: "Famille complète !", president: "👑 Président !"};
+  const BURST = {two: "2 ! Pli fermé", family: "Famille complète !", square: "Carré ! Pli fermé", president: "👑 Président !"};
 
   // Avant chaque rendu : les cartes encore sur la table, pour les balayer si le pli est ramassé.
   function snapshot() {

@@ -792,3 +792,26 @@ def test_out_of_turn_the_missing_pair_is_framed_and_the_end_screen_explains_the_
     rows = {r["name"]: r for r in pr.view(g, "player-1")["ranking"]}
     assert rows["J0"]["dunce"] and rows["J0"]["place"] == 3 and rows["J0"]["gain"] == 0
     assert rows["J1"]["gain"] == 2 and rows["J2"]["gain"] == 1 and not rows["J1"]["dunce"]
+
+
+# ── Décision du 28.12 : un carré posé d'un coup ferme le pli, personne ne joue dessus ──
+def test_a_square_played_at_once_closes_the_trick_and_its_author_reopens():
+    g = state_with({"player-0": ["7C", "7D", "7H", "7S", "4C"], "player-1": ["QC", "QD", "QH", "QS", "5C"], "player-2": ["9D", "KD"]})
+    play(g, "player-0", ["7C", "7D", "7H", "7S"])
+    s = g["president"]
+    assert s["pile"] is None and s["turn"] == "player-0" and s["closed"]["reason"] == "square"
+    assert s["notice"] == "J0 ferme le pli avec un carré de 7 ! J0 ouvre le pli suivant."
+
+
+def test_a_square_with_jokers_also_closes_and_on_the_last_cards_the_next_player_opens():
+    g = state_with({"player-0": ["KC", "KD", "JK1", "JK2"], "player-1": ["QC", "5C"], "player-2": ["9D", "AD"]})
+    play(g, "player-0", ["KC", "KD", "JK1", "JK2"])  # carré de Rois avec deux jokers, ses dernières cartes
+    s = g["president"]
+    assert s["pile"] is None and s["finished"] == ["player-0"] and s["turn"] == "player-1"
+
+
+def test_out_of_turn_stays_only_for_the_pair_that_completes_a_family():
+    g = state_with({"player-0": ["5C", "3C"], "player-1": ["8C", "4C"], "player-2": ["9C", "9D", "9H", "9S", "4D"]})
+    play(g, "player-0", ["5C"])
+    with pytest.raises(pr.PresidentError, match="pas ton tour"):
+        play(g, "player-2", ["9C", "9D", "9H", "9S"])
