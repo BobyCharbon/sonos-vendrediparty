@@ -1,5 +1,5 @@
-"""Président à la table (vrai navigateur) : le dernier coup est en surbrillance et les coups précédents du pli en
-cours restent visibles en dessous ; un nouveau pli repart de zéro."""
+"""Président à la table (vrai navigateur) : le dernier coup est en surbrillance et ce que chacun a posé dans le pli en
+cours reste visible sous sa place ; un nouveau pli repart de zéro."""
 import httpx
 import pytest
 pytest.importorskip('playwright.sync_api')
@@ -65,10 +65,10 @@ def test_last_play_is_highlighted_and_previous_plays_of_the_trick_stay_visible(t
     expect(page.locator('.pr-pile.pr-latest')).to_be_visible()
     expect(page.locator('.pr-last-tag')).to_have_text('Dernier coup')
     expect(page.locator('.pr-table-caption')).to_contain_text(played[-1][0])
-    items = page.locator('.pr-trail-item')
-    expect(items).to_have_count(2)
-    expect(items.nth(0)).to_contain_text(played[1][0])  # du plus récent au plus ancien
-    expect(items.nth(1)).to_contain_text(played[0][0])
+    # Maquette Cascade (30.12) : ce que chacun a fait est sous sa place (ou à côté de « Ta main » pour moi), le dernier
+    # coup en or ; jamais le contenu d'une main.
+    expect(page.locator('#game .pr-did-play')).to_have_count(3)
+    expect(page.locator('#game .pr-did-last')).to_have_count(1)
     alice.shot('president-trail')
 
 

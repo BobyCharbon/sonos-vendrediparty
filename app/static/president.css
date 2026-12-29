@@ -330,3 +330,62 @@ body:has(#game.g-pr) #gTop.g-turn { animation-name: pr-gtop-turn; }
 .pr-yt-text strong { white-space: nowrap; }
 .pr-yt-text small { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .pr-action-row button { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Peaufinage « Cascade » (30.12) : sous chaque adversaire, ce qu'il a fait dans le pli (jamais sa main) ; temps de
+   réflexion doux sur l'avatar de celui qui joue ; « Passer en avance » ; pastille ⏭, nombre de cartes et anneau
+   chacun à sa place. */
+.pr-did { display: inline-flex; align-items: center; justify-content: center; min-height: 18px; max-width: 100%; white-space: nowrap;
+  animation: pr-did-in .32s cubic-bezier(.2, 1.4, .4, 1) both; }
+.pr-did-play i { display: inline-flex; align-items: baseline; justify-content: center; min-width: 17px; height: 21px; padding: 0 2px; border-radius: 4px;
+  background: #fffaf0; color: #173d33; font: 800 .66rem/21px "Bricolage Grotesque", system-ui, sans-serif; font-style: normal; letter-spacing: -.03em;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .45); }
+.pr-did-play i + i { margin-left: 2px; }
+.pr-did-play i b { font-weight: 700; font-size: .6rem; }
+.pr-did-play i.pr-red { color: #ab263c; }
+.pr-did-tight i + i { margin-left: -6px; }
+.pr-did-last i { box-shadow: 0 0 0 2px #ffd27a, 0 0 10px rgba(255, 210, 122, .8); }
+.pr-did-pass, .pr-did-lack { padding: 1px 8px; border-radius: 999px; font-size: .64rem; font-weight: 800; letter-spacing: .01em; }
+.pr-did-pass { background: rgba(0, 0, 0, .42); color: #cfe2d8; border: 1px solid rgba(207, 226, 216, .3); }
+.pr-did-lack { background: rgba(255, 196, 77, .2); color: #ffd27a; border: 1px solid rgba(255, 210, 122, .45); }
+@keyframes pr-did-in { from { opacity: 0; transform: translateY(-6px) scale(.7); } to { opacity: 1; transform: none; } }
+.pr-seat .pr-thinking { white-space: nowrap; color: #ffe9a8; font-weight: 800; font-variant-numeric: tabular-nums; }
+/* Anneau de réflexion : après 15 s, se remplit en 30 s (posé par president.js, un cran par seconde). */
+.pr-avatar { position: relative; }
+.pr-avatar[data-think]::after { content: ""; position: absolute; inset: -7px; border-radius: 50%; pointer-events: none;
+  background: conic-gradient(#ffe9a8 calc(var(--think, 0) * 1%), rgba(255, 233, 168, .3) 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3.5px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3.5px)); }
+.pr-seat.pr-turn .pr-avatar[data-think] { animation: none; box-shadow: 0 0 0 3px #11482d, 0 0 14px 3px rgba(255, 210, 122, .55); }
+/* ⏭ en haut à gauche de l'avatar (le nombre de cartes reste en haut à droite). */
+.g-pr button.pr-skip { left: auto; right: calc(50% + 10px); top: -10px; }
+.pr-felt.pr-crowded button.pr-skip { right: calc(50% + 8px); }
+/* Mon coup, à côté de « Ta main » (ma place n'est pas sur le tapis). */
+.pr-hand-heading h3 em.pr-my-did { display: inline-flex; align-items: center; gap: 5px; }
+.pr-my-did .pr-did { animation: none; }
+/* Passer en avance : un vrai bouton à la place de la barre ; coché = doré, ✓, « Annuler ». */
+.pr-ahead-slot { margin: 4px 0 0; }
+.g-pr button.pr-ahead { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 6px 14px; border-radius: 16px;
+  background: rgba(255, 255, 255, .06); color: #f7f6ec; border: 1.5px dashed rgba(202, 225, 216, .45); box-shadow: none; text-align: left;
+  transition: background .2s, border-color .2s, transform .12s; }
+.g-pr button.pr-ahead:active { transform: scale(.98); }
+.pr-ahead-box { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; border: 2px solid #cae1d8;
+  font-weight: 900; font-size: .95rem; }
+.pr-ahead-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.pr-ahead-text b { font-size: .95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pr-ahead-text small { font-size: .72rem; color: #cae1d8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.g-pr button.pr-ahead.pr-ahead-on { background: linear-gradient(135deg, #ffe9a8, #ffd27a 60%, #f0b44f); color: #2b1a00; border: 1.5px solid #fff0c2;
+  box-shadow: 0 0 0 3px rgba(255, 210, 122, .28), 0 8px 20px rgba(240, 169, 60, .35); animation: pr-ahead-on .35s cubic-bezier(.2, 1.5, .4, 1); }
+.pr-ahead-on .pr-ahead-box { background: #173d33; border-color: #173d33; color: #ffe48a; }
+.pr-ahead-on .pr-ahead-text small { color: #5b3d07; font-weight: 700; }
+.pr-ahead-undo { flex: none; padding: 6px 10px; border-radius: 999px; background: rgba(43, 26, 0, .14); font-size: .8rem; font-weight: 800; }
+@keyframes pr-ahead-on { from { transform: scale(.95); } 60% { transform: scale(1.02); } to { transform: none; } }
+.pr-mystate { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; padding: 0 14px; border-radius: 16px;
+  background: rgba(0, 0, 0, .22); color: #cae1d8; font-size: .88rem; font-weight: 700; }
+.pr-mystate span { color: #7fe3a6; }
+.pr-ahead-pop { position: fixed; z-index: 85; pointer-events: none; padding: 10px 18px; border-radius: 999px; white-space: nowrap;
+  background: #173d33; color: #ffe48a; border: 2px solid #ffd27a; font: 800 1rem/1.1 "Bricolage Grotesque", system-ui, sans-serif;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, .5), 0 0 22px rgba(255, 210, 122, .45); }
+.pr-fly-deal { width: 26px; height: 38px; border-width: 1.5px; border-radius: 5px; }
+/* Table plus haute sur un grand écran à 5 ou 6 joueurs (mains de 11 cartes au plus) : de l'air pour ce que chacun a fait. */
+@media (min-height: 780px) { .pr-felt.pr-crowded { height: 262px; border-radius: 131px; } .pr-felt.pr-crowded .pr-felt-center { top: 60%; } }
+@media (prefers-reduced-motion: reduce) { .pr-did, .g-pr button.pr-ahead.pr-ahead-on { animation: none; } }

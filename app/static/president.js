@@ -1,6 +1,6 @@
 // Président : seul le serveur connaît les mains adverses et valide les coups.
 window.President = (() => {
-  let selected = new Set(), dealKey = "", hidden = false, busy = false, hint = new Set(), mineKey = "", wake = null, waking = false;
+  let selected = new Set(), dealKey = "", hidden = false, busy = false, hint = new Set(), mineKey = "", wake = null, waking = false, aheadWant = null;
   const NAMES = ["3", "4", "5", "6", "7", "8", "9", "10", "Valet", "Dame", "Roi", "As", "2"];
   const de = (w) => (/^[AEIOUYÉÈÊÀÂÎ]/i.test(w) ? "d'" : "de ") + w, cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
   // « un Valet », « une Dame », « une paire de Rois », « un brelan d'As » (même texte que president.py › _combo).
@@ -39,12 +39,6 @@ window.President = (() => {
     </${tag}>`;
   }
 
-  // Coups précédents du pli en cours (4 au plus, du plus récent au plus ancien), sous le dernier coup affiché
-  // en grand et en surbrillance. Un nouveau pli repart de zéro.
-  function mini(c) {
-    return `<span class="pr-mini ${c.red ? "pr-red" : ""}">${c.joker ? "Jkr" : esc(face(c.rank)) + c.suit}</span>`;
-  }
-
   // Table façon poker : moi toujours en bas, les autres répartis autour de l'ovale dans l'ordre du jeu (3 à 6 places).
   function seatSpot(list, p) {
     const meAt = list.findIndex(s => s.me), n = list.length;
@@ -55,23 +49,50 @@ window.President = (() => {
     return {left: 50 + 40 * Math.cos(a), top: 54 + 40 * Math.sin(a)};
   }
 
-  function seatHtml(p, spot, skip = "") {
-    const backs = Math.min(p.count, 5);
-    const state = p.departed ? "Parti" : p.dunce ? "Fini sur un 2" : p.place ? `${p.place}${p.place === 1 ? "er" : "e"}${p.place === 1 ? " · Président" : ""}`
-      : p.away ? "Absent ☕" : p.passed ? "A passé" : p.turn ? "Joue" : (p.role || "");
-    return `<div class="pr-seat ${p.turn ? "pr-turn" : ""} ${p.me ? "pr-is-me" : ""} ${p.passed ? "pr-has-passed" : ""} ${p.place || p.dunce ? "pr-is-out" : ""} ${p.away ? "pr-has-passed" : ""}"
-        data-key="seat-${esc(p.pid)}" style="left:${spot.left.toFixed(1)}%;top:${spot.top.toFixed(1)}%">
-      <span class="pr-avatar" aria-hidden="true">${p.place === 1 ? "👑" : esc((p.name || "?").replace(/^[^\p{L}\p{N}]+/u, "").slice(0, 1).toUpperCase() || "?")}</span>${skip}
-      <span class="pr-seat-name">${esc(p.name)}${p.me ? " · toi" : ""}</span>
-      ${p.count && !p.place && !p.dunce ? `<span class="pr-backs" aria-label="${p.count} cartes">${"<i></i>".repeat(backs)}<b>${p.count}</b></span>` : ""}
-      ${state ? `<small>${esc(state)}</small>` : ""}</div>`;
+  // Ce que chacun a fait dans le pli en cours (seats[].did) : ses cartes en miniature, « Passe » ou « Pas de … ».
+  // Jamais le contenu d'une main : seulement ce qui est déjà sur la table.
+  function didHtml(p, last) {
+    const d = p.did;
+    if (!d) return "";
+    if (d.kind === "pass") return `<span class="pr-did pr-did-pass" data-key="did-${esc(p.pid)}-pass">Passe</span>`;
+    if (d.kind === "lack") return `<span class="pr-did pr-did-lack" data-key="did-${esc(p.pid)}-lack">Pas ${esc(de(d.label))}</span>`;
+    const sig = d.cards.map(c => c.id).join("_");
+    return `<span class="pr-did pr-did-play ${last ? "pr-did-last" : ""} ${d.cards.length > 2 ? "pr-did-tight" : ""}" data-key="did-${esc(p.pid)}-${esc(sig)}"
+      role="img" aria-label="a posé ${esc(d.cards.map(c => c.label).join(", "))}">${d.cards.map(c => `<i class="${c.red ? "pr-red" : ""}">${c.joker ? "★" : esc(face(c.rank))}<b>${c.joker ? "" : c.suit}</b></i>`).join("")}</span>`;
   }
 
-  function trailHtml(v) {
-    const list = v.pile ? v.trail.slice(0, -1).reverse().slice(0, 3) : [];
-    if (!list.length) return "";
-    return `<ol class="pr-trail" aria-label="Coups précédents de ce pli">${list.map((t) => `<li class="pr-trail-item">
-        <b>${esc(t.name)}</b><span class="pr-minis">${t.cards.map(mini).join("")}</span></li>`).join("")}</ol>`;
+  // Temps de réflexion (demande du 30.12) : doux, jamais punitif. Rien les 15 premières secondes, puis un anneau doré
+  // qui se remplit en 30 s autour de l'avatar et « Réfléchit · 22 s » sous le prénom ; jamais de rouge.
+  const THINK_FROM = 15, THINK_FULL = 30;
+  // La page n'est redessinée qu'à un changement de la table : l'horloge part du turn_secs du serveur (recalée à chaque
+  // réponse, jamais en arrière pour le même joueur) et la page se redessine chaque seconde passé 14 s.
+  let thinkPid = "", thinkT0 = 0, thinkSeen = null;
+  function thinkSecs(g) {
+    const v = g.president;
+    if (g !== thinkSeen) {
+      thinkSeen = g;
+      const t0 = Date.now() - (v.turn_secs || 0) * 1000;
+      thinkT0 = v.turn === thinkPid ? Math.min(thinkT0, t0) : t0;
+      thinkPid = v.turn;
+    }
+    return g.phase === "play" && v.turn ? Math.max(0, Math.floor((Date.now() - thinkT0) / 1000)) : 0;
+  }
+  setInterval(() => {
+    if (game?.type === "president" && game.phase === "play" && !game.paused && shown() && !document.hidden && thinkSecs(game) >= THINK_FROM - 1) renderGame(game);
+  }, 1000);
+  function seatHtml(p, spot, skip = "", secs = 0, last = "") {
+    const backs = Math.min(p.count, 5), think = p.turn && !p.place && secs >= THINK_FROM;
+    const ring = think ? ` data-think style="--think:${Math.min(100, Math.round((secs - THINK_FROM) / THINK_FULL * 100))}"` : "";
+    const done = p.departed ? "Parti" : p.dunce ? "Fini sur un 2" : p.place ? `${p.place}${p.place === 1 ? "er" : "e"}${p.place === 1 ? " · Président" : ""}` : "";
+    const line = done ? `<small>${esc(done)}</small>` : p.away ? `<small>Absent ☕</small>`
+      : p.turn ? `<small class="pr-thinking">${think ? `Réfléchit · ${secs} s` : "Réfléchit…"}</small>`
+      : p.did ? didHtml(p, last === p.pid) : p.role ? `<small>${esc(p.role)}</small>` : "";
+    return `<div class="pr-seat ${p.turn ? "pr-turn" : ""} ${p.me ? "pr-is-me" : ""} ${p.passed ? "pr-has-passed" : ""} ${p.place || p.dunce ? "pr-is-out" : ""} ${p.away ? "pr-has-passed" : ""}"
+        data-key="seat-${esc(p.pid)}" style="left:${spot.left.toFixed(1)}%;top:${spot.top.toFixed(1)}%">
+      <span class="pr-avatar" aria-hidden="true"${ring}>${p.place === 1 ? "👑" : esc((p.name || "?").replace(/^[^\p{L}\p{N}]+/u, "").slice(0, 1).toUpperCase() || "?")}</span>${skip}
+      <span class="pr-seat-name">${esc(p.name)}${p.me ? " · toi" : ""}</span>
+      ${p.count && !p.place && !p.dunce ? `<span class="pr-backs" aria-label="${p.count} cartes">${"<i></i>".repeat(backs)}<b>${p.count}</b></span>` : ""}
+      ${line}</div>`;
   }
 
   function decision(g) {
@@ -146,7 +167,8 @@ window.President = (() => {
       data-how="${v.pile?.locked ? `Il dit « Pas ${esc(de(v.pile.label))} » à sa place et reste dans le pli.` : v.pile ? "Il passe pour ce pli." : "Le joueur suivant ouvre le pli à sa place."}" ${busy ? "disabled" : ""} aria-label="Sauter le tour ${esc(de(turn.name))}" title="Sauter le tour ${esc(de(turn.name))}"><span aria-hidden="true">⏭\u{FE0E}</span></button>` : "";
     const waiting = !!g.me?.waiting;
     const status = waiting ? "Tu prendras place à la prochaine donne." : mine?.dunce ? "Tu as fini sur un 2 : tu seras classé en bas." : mine?.place ? `Tu as terminé à la place ${mine.place}.` : !g.me ? "Tu regardes la partie. Les mains restent privées." : "";
-    const seats = v.seats.map(p => seatHtml(p, seatSpot(v.seats, p), p.pid === v.turn ? skip : "")).join("");
+    const lastPid = v.pile ? v.trail.at(-1)?.pid || "" : "";
+    const seats = v.seats.map(p => seatHtml(p, seatSpot(v.seats, p), p.pid === v.turn ? skip : "", thinkSecs(g), lastPid)).join("");
     const pending = x?.pending.map(n => n === "toi" ? "de toi" : de(esc(n))).join(", ");
     const table = x ? `<div class="pr-exchange">
       <p>${x.count ? x.sent ? `${x.count > 1 ? (x.automatic ? "Tes meilleures cartes partent" : "Tes cartes partent") : (x.automatic ? "Ta meilleure carte part" : "Ta carte part")} chez <b>${esc(x.to)}</b>.` : `Tu donnes <b>${x.count} carte${x.count > 1 ? "s" : ""}</b> à <b>${esc(x.to)}</b>, qui t'en donne autant.` : "Ta place ne demande aucun échange : tu gardes tes cartes."}</p>
@@ -159,7 +181,8 @@ window.President = (() => {
           ${v.pile && v.pile.family > 1 && v.pile.family < 4 ? `<p class="pr-family" role="status">${v.pile.locked ? `<b>${esc(v.pile.label)} ou rien</b> · ` : ""}encore ${4 - v.pile.family} et le pli est fermé</p>` : ""}</div>`;
     const rows = Math.ceil(v.hand.length / (innerWidth < 360 ? 6 : 7)), cols = Math.max(1, Math.ceil(v.hand.length / rows));
     const hand = v.hand.length && !waiting && !mine?.place ? `<section class="pr-hand-section">
-      <div class="pr-hand-heading"><h3>Ta main <span>${v.hand.length}</span>${mine?.away ? `<em>Absent ☕</em>` : mine?.passed ? `<em>Tu as passé</em>` : mine?.role ? `<em>${esc(mine.role)}</em>` : ""}</h3><button type="button" class="pr-privacy" data-pr="privacy" aria-pressed="${hidden}">${hidden ? "Voir mes cartes" : "Masquer"}</button></div>
+      <div class="pr-hand-heading"><h3>Ta main <span>${v.hand.length}</span>${mine?.away ? `<em>Absent ☕</em>` : mine?.passed ? `<em>Tu as passé</em>` : mine?.did?.kind === "lack" ? `<em>Tu as dit « Pas ${esc(de(mine.did.label))} »</em>`
+        : mine?.did?.kind === "play" ? `<em class="pr-my-did">Tu as posé ${didHtml(mine, lastPid === mine.pid)}</em>` : mine?.role ? `<em>${esc(mine.role)}</em>` : ""}</h3><button type="button" class="pr-privacy" data-pr="privacy" aria-pressed="${hidden}">${hidden ? "Voir mes cartes" : "Masquer"}</button></div>
       ${hidden ? `<div class="pr-hidden-hand"><span aria-hidden="true">${crown}</span><p>Tes cartes sont masquées.</p><button type="button" class="secondary" data-pr="privacy">Voir mes cartes</button></div>` : `<div class="pr-hand" role="group" aria-label="Cartes de ta main" style="--cols:${cols}">${v.hand.map(c => card(c, !!canChoose, "", x && x.cards.some(o => o.id === c.id) ? x.to : "")).join("")}</div>`}
     </section>` : "";
     const act = x ? x.count && !x.sent : v.my_turn || !!v.hint?.out || selected.size > 0;
@@ -170,21 +193,38 @@ window.President = (() => {
       ${!x ? `<button type="button" class="secondary ${v.hint?.pass && !selected.size ? "pr-hint" : ""}" data-pr="pass" ${busy || !v.my_turn || !v.pile || selected.size ? "disabled" : ""}>${v.pile?.locked ? `Pas ${esc(de(v.pile.label))}` : "Passer"}</button>` : ""}
       ${selected.size ? `<button type="button" class="secondary pr-reset" data-pr="clear" aria-label="Annuler la sélection">Effacer</button>` : ""}</div>
     </div>` : "";
+    // « Passer en avance », comme au poker (demande du 30.12) : hors de mon tour, sur un pli entamé, je coche ; le serveur
+    // passe pour moi dès que la main m'arrive (« Pas de … » sous un « … ou rien »). Coché = doré, ✓, « Annuler ».
+    const canAhead = !x && !status && !!g.me && !!mine && !mine.passed && !mine.away && !v.my_turn && !!v.pile && v.hand.length > 0 && !act;
+    if (!canAhead || aheadWant === !!v.ahead) aheadWant = null;
+    const on = aheadWant ?? !!v.ahead;
+    const ahead = canAhead ? `<div class="pr-ahead-slot"><button type="button" class="pr-ahead ${on ? "pr-ahead-on" : ""}" data-pr="ahead" aria-pressed="${on}">
+        <span class="pr-ahead-box" aria-hidden="true">${on ? "✓" : ""}</span>
+        <span class="pr-ahead-text">${on ? `<b>Je passe dès que c'est à moi</b><small>Choisi d'avance · <u>Annuler</u></small>` : `<b>Passer en avance</b><small>Je ne peux pas jouer sur ce pli</small>`}</span>
+</button></div>`
+      : !x && !status && g.me && mine?.passed && !mine.away && v.hand.length ? `<p class="pr-ahead-slot pr-mystate" role="status"><span aria-hidden="true">✓</span> Tu as passé · tu rejoues au prochain pli</p>` : "";
     // Retour du 29.12 : « À toi de jouer » = bandeau doré qui brille en haut, collé sous la barre, chez ce joueur seulement.
     const yourTurn = !x && v.my_turn ? `<div class="pr-yourturn" role="status" aria-live="assertive">
         <span class="pr-yt-bell" aria-hidden="true">🔔</span><span class="pr-yt-text"><strong>À toi de jouer</strong>
         <small>${!v.pile ? (v.hint?.twos ? "Joue tes 2 d'abord ★" : "Tu ouvres le pli") : v.hint?.pass ? `Rien ne passe : « ${v.pile.locked ? `Pas ${esc(de(v.pile.label))}` : "Passer"} »` : v.hint?.cards ? "Conseil : la carte ★" : "Choisis tes cartes"}</small></span></div>` : "";
     return `<section class="pr-game">${yourTurn || `<h2 class="pr-turn-title" aria-live="polite">${esc(title)}</h2>`}
       <div class="pr-felt ${v.seats.length >= 5 ? "pr-crowded" : ""}" aria-label="Autour de la table">${seats}<div class="pr-felt-center">${x ? "" : table}</div></div>
-      ${x ? table : trailHtml(v)}${!x && v.notice ? `<p class="pr-notice" role="status">${esc(v.notice)}</p>` : ""}
-      ${status ? `<p class="pr-status" role="status">${esc(status)}</p>` : ""}${hand}${controls}
+      ${x ? table : ""}${!x && v.notice ? `<p class="pr-notice" role="status">${esc(v.notice)}</p>` : ""}
+      ${status ? `<p class="pr-status" role="status">${esc(status)}</p>` : ""}${hand}${controls}${ahead}
       ${join}</section>`;
   }
 
   document.addEventListener("click", async ev => {
     const b = ev.target.closest("[data-pr], [data-pr-card]");
     if (!b || game?.type !== "president" || busy) return;
+    if (b.dataset.pr === "ahead") {
+      const want = !(aheadWant ?? !!game.president.ahead);
+      aheadWant = want; haptic(15); renderGame(game);
+      gameAction("prahead", {guess: want ? "on" : "off"});
+      return;
+    }
     if (b.dataset.prCard) {
+      if (game.phase === "play" && (aheadWant ?? !!game.president.ahead)) { aheadWant = false; gameAction("prahead", {guess: "off"}); }  // choisir une carte décoche
       const id = b.dataset.prCard, limit = game.phase === "exchange" ? game.president.exchange.count : 4;
       if (selected.has(id)) selected.delete(id);
       else if (!selected.size && hint.has(id)) selected = new Set(hint); // la carte conseillée prend toute la combinaison
@@ -222,7 +262,7 @@ window.President = (() => {
         el.addEventListener("animationend", () => el.remove()); setTimeout(() => el.remove(), 2000);
         document.body.append(el);
       };
-      const wait = document.querySelector(".pr-celebrate") ? 3800 : document.querySelector(".pr-burst") ? 1400 : 0;
+      const wait = document.querySelector(".pr-celebrate") ? 2600 : document.querySelector(".pr-burst") ? 1300 : 0;
       wait ? setTimeout(show, wait) : show();
     }
     mineKey = k;
