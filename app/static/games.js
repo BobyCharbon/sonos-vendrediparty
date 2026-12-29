@@ -511,7 +511,7 @@ document.getElementById("gamesRoot").innerHTML = `
       <div class="gcard g-pr">
         <div class="g-head">
           <div class="g-icon">${GAME_ICONS.president}</div>
-          <div class="g-meta"><div class="g-title">Président</div><div class="g-tag">… ou Trou du cul. À toi de jouer.</div></div>
+          <div class="g-meta"><div class="g-title">Président</div><div class="g-tag">… ou Dernier. À toi de jouer.</div></div>
           ${helpBtn("president")}
         </div>
         <p class="g-desc">Vide ta main avant les autres. Gagne ta place, échange tes cartes et défends la présidence à la manche suivante.</p>

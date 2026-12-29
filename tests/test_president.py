@@ -9,9 +9,6 @@ from fastapi.testclient import TestClient
 
 from app import games, main, president as pr
 
-# Version 1.0 de l'app App Store (16.12) : ni Jeux ni Musique dans l'app ; leur code « en mode App Store » reste,
-# dormant : porte rouverte ici pour le vérifier (tests/conftest.py, store_doors_open).
-pytestmark = pytest.mark.usefixtures("store_doors_open")
 
 
 def new_table(n=4, seed=7):
