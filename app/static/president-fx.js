@@ -164,7 +164,7 @@ window.PresidentFx = (() => {
   }
 
   function turnFx(mePid) {
-    document.querySelector("#game .pr-turn-title")?.animate([{transform: "scale(.8)", opacity: .3}, {transform: "scale(1.12)", opacity: 1, offset: .6},
+    document.querySelector("#game .pr-yourturn, #game .pr-turn-title")?.animate([{transform: "scale(.8)", opacity: .3}, {transform: "scale(1.12)", opacity: 1, offset: .6},
       {transform: "none"}], {duration: 520, easing: "cubic-bezier(.2, 1.4, .4, 1)"});
     // Onde dorée autour de mon avatar : un anneau posé par-dessus qui grandit et s'efface (transform + opacité).
     const av = seatOf(mePid)?.querySelector(".pr-avatar");

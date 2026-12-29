@@ -45,7 +45,18 @@ def test_turn_hint_pass_guard_and_host_skip(table):
 
     nxt = phones[alice.state()['president']['turn']]
     page = nxt.page
-    expect(page.locator('.pr-controls-turn .pr-turn-banner')).to_have_text('🔔 À toi de jouer !')
+    # retour du 29.12 : bandeau doré en haut de la table, chez ce joueur seulement
+    expect(page.locator('.pr-game > .pr-yourturn')).to_contain_text('À toi de jouer')
+    for other in phones.values():
+        if other is not nxt:
+            expect(other.page.locator('.pr-yourturn')).to_have_count(0)
+    page.wait_for_timeout(1500)  # après l'annonce plein écran
+    nxt.shot('president-a-toi')
+    page.evaluate("document.querySelector('#gamePlay').scrollTop = 500")
+    nxt.shot('president-a-toi-defile')
+    top = page.evaluate("[document.querySelector('#gTop').getBoundingClientRect().bottom, document.querySelector('.pr-yourturn').getBoundingClientRect().top]")
+    assert top[1] >= top[0] - 14, top  # le bandeau reste visible sous la barre du jeu
+    page.evaluate("document.querySelector('#gamePlay').scrollTop = 0")
     page.wait_for_function('window.__splash > 0', timeout=5000)
     hint = nxt.state()['president']['hint']
     if hint.get('pass'):
@@ -68,7 +79,11 @@ def test_turn_hint_pass_guard_and_host_skip(table):
     others = [p for p in (bob, chloe) if p is not slow]
     expect(others[0].page.locator('[data-pr="skip"]')).to_have_count(0)  # seul l'animateur le voit
     skip = alice.page.locator('[data-pr="skip"]')
-    expect(skip).to_contain_text(f'Sauter le tour de {slow.name}')
+    expect(skip).to_have_attribute('aria-label', f'Sauter le tour de {slow.name}')
+    # retour du 29.12 : une pastille sur l'avatar du joueur qui a la main, plus de grand bouton sous la table
+    expect(alice.page.locator('.pr-seat.pr-turn [data-pr="skip"]')).to_have_count(1)
+    box = skip.bounding_box()
+    assert box['width'] <= 34 and box['height'] <= 34, box
     alice.shot('president-sauter')
     alice.page.once('dialog', lambda d: d.accept())
     skip.click()

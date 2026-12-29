@@ -51,13 +51,13 @@ window.President = (() => {
     return {left: 50 + 41 * Math.cos(angle), top: 50 + 37 * Math.sin(angle)};
   }
 
-  function seatHtml(p, spot) {
+  function seatHtml(p, spot, skip = "") {
     const backs = Math.min(p.count, 5);
     const state = p.departed ? "Parti" : p.dunce ? "Fini sur un 2" : p.place ? `${p.place}${p.place === 1 ? "er" : "e"}${p.place === 1 ? " · Président" : ""}`
       : p.away ? "Absent ☕" : p.passed ? "A passé" : p.turn ? "Joue" : (p.role || "");
     return `<div class="pr-seat ${p.turn ? "pr-turn" : ""} ${p.me ? "pr-is-me" : ""} ${p.passed ? "pr-has-passed" : ""} ${p.place || p.dunce ? "pr-is-out" : ""} ${p.away ? "pr-has-passed" : ""}"
         data-key="seat-${esc(p.pid)}" style="left:${spot.left.toFixed(1)}%;top:${spot.top.toFixed(1)}%">
-      <span class="pr-avatar" aria-hidden="true">${p.place === 1 ? "👑" : esc((p.name || "?").replace(/^[^\p{L}\p{N}]+/u, "").slice(0, 1).toUpperCase() || "?")}</span>
+      <span class="pr-avatar" aria-hidden="true">${p.place === 1 ? "👑" : esc((p.name || "?").replace(/^[^\p{L}\p{N}]+/u, "").slice(0, 1).toUpperCase() || "?")}</span>${skip}
       <span class="pr-seat-name">${esc(p.name)}${p.me ? " · toi" : ""}</span>
       ${p.count && !p.place && !p.dunce ? `<span class="pr-backs" aria-label="${p.count} cartes">${"<i></i>".repeat(backs)}<b>${p.count}</b></span>` : ""}
       ${state ? `<small>${esc(state)}</small>` : ""}</div>`;
@@ -124,10 +124,10 @@ window.President = (() => {
     const title = x ? "Les cartes changent de mains" : v.my_turn ? "À toi de jouer" : `Au tour ${de(turn?.name || "…")}`;
     const mine = v.seats.find(p => p.me), d = decision(g);
     const skip = g.is_host && g.phase === "play" && turn && !v.my_turn && !g.paused ? `<button type="button" class="pr-skip" data-pr="skip" data-name="${esc(turn.name)}"
-      data-how="${v.pile?.locked ? `Il dit « Pas ${esc(de(v.pile.label))} » à sa place et reste dans le pli.` : v.pile ? "Il passe pour ce pli." : "Le joueur suivant ouvre le pli à sa place."}" ${busy ? "disabled" : ""}><span aria-hidden="true">⏭</span> Sauter le tour ${esc(de(turn.name))}</button>` : "";
+      data-how="${v.pile?.locked ? `Il dit « Pas ${esc(de(v.pile.label))} » à sa place et reste dans le pli.` : v.pile ? "Il passe pour ce pli." : "Le joueur suivant ouvre le pli à sa place."}" ${busy ? "disabled" : ""} aria-label="Sauter le tour ${esc(de(turn.name))}" title="Sauter le tour ${esc(de(turn.name))}"><span aria-hidden="true">⏭\u{FE0E}</span></button>` : "";
     const waiting = !!g.me?.waiting;
     const status = waiting ? "Tu prendras place à la prochaine donne." : mine?.dunce ? "Tu as fini sur un 2 : tu seras classé en bas." : mine?.place ? `Tu as terminé à la place ${mine.place}.` : !g.me ? "Tu regardes la partie. Les mains restent privées." : "";
-    const seats = v.seats.map((p, i) => seatHtml(p, seatSpot(v.seats, p))).join("");
+    const seats = v.seats.map(p => seatHtml(p, seatSpot(v.seats, p), p.pid === v.turn ? skip : "")).join("");
     const table = x ? `<div class="pr-exchange">
       <p>${x.count ? x.sent ? `${x.automatic ? "Tes meilleures cartes sont réservées" : "Ton choix est enregistré"} pour <b>${esc(x.to)}</b>.` : `Tu donnes <b>${x.count} carte${x.count > 1 ? "s" : ""}</b> à <b>${esc(x.to)}</b>. Choisis avant de recevoir.` : "Ta place ne demande aucun échange."}</p>
       ${x.cards.length ? `<div class="pr-pile">${x.cards.map(c => card(c)).join("")}</div>` : ""}
@@ -142,16 +142,19 @@ window.President = (() => {
       ${hidden ? `<div class="pr-hidden-hand"><span aria-hidden="true">${crown}</span><p>Tes cartes sont masquées.</p><button type="button" class="secondary" data-pr="privacy">Voir mes cartes</button></div>` : `<div class="pr-hand" role="group" aria-label="Cartes de ta main">${v.hand.map(c => card(c, !!canChoose)).join("")}</div>`}
     </section>` : "";
     const controls = !status && g.me && canChoose ? `<div class="pr-controls ${v.my_turn ? "pr-controls-turn" : ""}">
-      ${x ? "" : v.my_turn ? `<p class="pr-turn-banner" aria-hidden="true">🔔 À toi de jouer !</p>` : skip ? `<div class="pr-skip-row">${skip}</div>` : ""}
       <p class="pr-selection-note" role="status">${hidden ? "Affiche tes cartes pour choisir." : esc(d.text)}</p>
       <div class="pr-action-row"><button type="button" class="pr-primary" data-pr="${x ? "exchange" : "play"}" ${busy || hidden || !d.ok || (!x && !v.my_turn && !d.out) ? "disabled" : ""}>${busy ? "Envoi…" : x ? `Donner ${x.count} carte${x.count > 1 ? "s" : ""}` : selected.size ? `Jouer ${selected.size} carte${selected.size > 1 ? "s" : ""}` : "Jouer"}</button>
       ${!x ? `<button type="button" class="secondary ${v.hint?.pass && !selected.size ? "pr-hint" : ""}" data-pr="pass" ${busy || !v.my_turn || !v.pile || selected.size ? "disabled" : ""}>${v.pile?.locked ? `Pas ${esc(de(v.pile.label))}` : "Passer"}</button>` : ""}
       ${selected.size ? `<button type="button" class="pr-reset" data-pr="clear" aria-label="Annuler la sélection">Effacer</button>` : ""}</div>
     </div>` : "";
-    return `<section class="pr-game"><h2 class="pr-turn-title ${v.my_turn ? "pr-your-turn" : ""}" aria-live="polite">${esc(title)}</h2>
+    // Retour du 29.12 : « À toi de jouer » = bandeau doré qui brille en haut, collé sous la barre, chez ce joueur seulement.
+    const yourTurn = !x && v.my_turn ? `<div class="pr-yourturn" role="status" aria-live="assertive">
+        <span class="pr-yt-bell" aria-hidden="true">🔔</span><span class="pr-yt-text"><strong>À toi de jouer</strong>
+        <small>${!v.pile ? "Tu ouvres le pli" : v.hint?.pass ? `Rien ne passe : « ${v.pile.locked ? `Pas ${esc(de(v.pile.label))}` : "Passer"} »` : v.hint?.cards ? "Conseil : la carte ★" : "Choisis tes cartes"}</small></span></div>` : "";
+    return `<section class="pr-game">${yourTurn || `<h2 class="pr-turn-title" aria-live="polite">${esc(title)}</h2>`}
       <div class="pr-felt" aria-label="Autour de la table">${seats}<div class="pr-felt-center">${table}</div></div>${x ? "" : trailHtml(v)}
       ${status ? `<p class="pr-status" role="status">${esc(status)}</p>` : ""}${hand}${controls}
-      ${controls ? "" : skip}${!x && v.notice ? `<p class="pr-notice">${esc(v.notice)}</p>` : ""}${join}</section>`;
+      ${!x && v.notice ? `<p class="pr-notice">${esc(v.notice)}</p>` : ""}${join}</section>`;
   }
 
   document.addEventListener("click", async ev => {
