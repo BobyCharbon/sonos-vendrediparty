@@ -37,7 +37,7 @@ function myTurnKey(g) {
     case "masque": return (g.phase === "write" && g.me && !g.masque?.mine) || (g.phase === "guess" && g.me && !g.masque?.sent) ? `ms${g.round}-${g.phase}` : "";
     case "reflet": return (g.phase === "pick" && g.reflet?.is_mirror) || (g.phase === "vote" && g.reflet?.can_vote) ? `rf${g.round}-${g.phase}` : "";
     case "quiz": return g.phase === "q" && !g.quiz?.q?.out ? `qz${g.quiz.n}` : "";
-    case "president": return g.president?.my_turn && (!navigator.userActivation || navigator.userActivation.hasBeenActive) ? `pr${g.round}-${g.president.token}` : "";
+    case "president": return g.president?.my_turn && (!navigator.userActivation || navigator.userActivation.hasBeenActive) ? `pr${g.round}` : ""; // une fois par tour reçu, pas à chaque coup de la table
     case "casino": return g.phase === "bet" ? `cs${g.round}` : "";
     default: return "";
   }

@@ -8,7 +8,7 @@ window.PresidentFx = (() => {
   const mid = (r) => [r.left + r.width / 2, r.top + r.height / 2];
   const seatOf = (pid) => document.querySelector(`#game .pr-seat[data-key="seat-${CSS.escape(pid || "")}"]`);
   const gone = (anim, el) => anim.finished.then(() => el.remove(), () => el.remove());
-  const BURST = {two: "2 ! Pli fermé", family: "Famille complète !", president: "👑 Président !"};
+  const BURST = {two: "2 ! Pli fermé", family: "Famille complète !", square: "Carré ! Pli fermé", president: "👑 Président !"};
 
   // Avant chaque rendu : les cartes encore sur la table, pour les balayer si le pli est ramassé.
   function snapshot() {
@@ -210,7 +210,7 @@ window.PresidentFx = (() => {
       sw.moves.forEach((m) => { for (let i = 0; i < m.count; i++) { flyBack(m.from, m.to, delay); delay += 200; } });
     }
     if (!sw.got.length) return;
-    toast(`Tu reçois ${sw.got.map(c => c.label).join(" et ")} de ${sw.from}`);
+    toast(`Reçu ${/^[AEIOUYÉÈÊÀÂÎ]/i.test(sw.from) ? "d'" : "de "}${sw.from} : ${sw.got.map(c => c.joker ? "Joker" : c.rank + c.suit).join(", ")}`);
     fresh = new Set(sw.got.map(c => c.id));
     clearTimeout(freshTimer);
     freshTimer = setTimeout(() => { fresh.clear(); if (game?.type === "president") renderGame(game); }, 6000);

@@ -1,22 +1,29 @@
 // Président : seul le serveur connaît les mains adverses et valide les coups.
 window.President = (() => {
-  let selected = new Set(), dealKey = "", hidden = false, busy = false, hint = new Set(), splashKey = "";
+  let selected = new Set(), dealKey = "", hidden = false, busy = false, hint = new Set(), mineKey = "", wake = null, waking = false;
+  const NAMES = ["3", "4", "5", "6", "7", "8", "9", "10", "Valet", "Dame", "Roi", "As", "2"];
+  const de = (w) => (/^[AEIOUYÉÈÊÀÂÎ]/i.test(w) ? "d'" : "de ") + w, cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+  // « un Valet », « une Dame », « une paire de Rois », « un brelan d'As » (même texte que president.py › _combo).
+  const combo = (value, n) => n === 1 ? (value === 9 ? "une " : "un ") + NAMES[value]
+    : `${["", "", "une paire", "un brelan", "un carré"][n]} ${de(NAMES[value] + (value >= 8 && value <= 10 ? "s" : ""))}`;
   const crown = `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 16 9 7 8-14 8 14 9-7-5 22H12z"/><path d="M14 43h20"/><circle cx="24" cy="6" r="2"/></svg>`;
+  const rulesBack = "reviens avec le même navigateur"; // <store-cut/>
+  // <store> const rulesBack = "reviens dans l’app, sur le même téléphone";
   const rules = `<h3>Le premier sans cartes devient Président</h3>
     <p>De <b>3 à 6 joueurs</b>, chacun sur son téléphone. Les 54 cartes sont distribuées, avec deux jokers. Tes cartes restent privées, même pour l'animateur.</p>
-    <h3>Jouer plus fort</h3><p>Pose une carte, une paire, un brelan ou un carré. Le suivant doit poser <b>le même nombre de cartes, d'une valeur égale ou supérieure</b>, ou passer.</p>
+    <h3>Jouer plus fort</h3><p>Pose une carte, une paire, un brelan ou un carré. Le suivant doit poser <b>le même nombre de cartes, d'une valeur égale ou supérieure</b>, ou passer. Un <b>carré</b> posé d'un coup ferme le pli aussitôt : personne ne joue dessus, et celui qui l'a posé rouvre (le suivant, s'il vient de finir).</p>
     <h3>On ne joue pas sur le Président</h3><p>Quand le premier joueur pose ses dernières cartes (il devient Président), le pli est ramassé aussitôt : personne ne joue dessus, et le joueur suivant commence par ce qu'il veut. Sur ceux qui terminent ensuite, on peut encore jouer pareil ou au-dessus.</p>
     <h3>Le 2 ferme le pli</h3><p>Un <b>2</b>, seul, en paire, en brelan ou en carré (jokers compris), ferme le pli aussitôt : celui qui l'a posé rouvre. S'il vient de poser ses dernières cartes, c'est le joueur suivant qui ouvre.</p>
-    <h3>Compléter la famille</h3><p>Tu peux poser <b>la même valeur</b> (un valet sur un valet, deux valets sur deux valets). Le joueur suivant doit alors poser un valet : c'est « <b>valet ou rien</b> ». S'il n'en a pas, il le dit (« Pas de valet » : ce n'est pas un vrai passe, il reste dans le pli) et la contrainte tombe : le joueur d'après pose ce qu'il veut, un valet ou plus fort. Quand les <b>quatre cartes</b> de la valeur sont sur le pli (jokers joués comme elle compris), la famille est complète : le pli est ramassé et celui qui l'a complétée rouvre. En double (paire sur paire), celui qui a la paire qui manque peut compléter la famille <b>même si ce n'est pas son tour</b> ; en simple, il faut attendre son tour.</p>
+    <h3>Compléter la famille</h3><p>Tu peux poser <b>la même valeur</b> (un valet sur un valet, deux valets sur deux valets). Le joueur suivant doit alors poser un valet : c'est « <b>valet ou rien</b> ». S'il n'en a pas (ou ne veut pas en poser), il dit « Pas de valet » : ce n'est pas un vrai passe, il reste dans le pli, et la contrainte tombe : le joueur d'après pose ce qu'il veut, un valet ou plus fort. Même un 2 ne coupe pas un « … ou rien ». Si plus personne ne peut jouer derrière, celui qui a posé le dernier valet ramasse le pli (on ne joue jamais sur son propre coup). Quand les <b>quatre cartes</b> de la valeur sont sur le pli (jokers joués comme elle compris), la famille est complète : le pli est ramassé et celui qui l'a complétée rouvre (le suivant, s'il vient de finir). En double (paire sur paire), celui qui a la paire qui manque peut compléter la famille <b>même si ce n'est pas son tour</b> (elle est encadrée chez lui) ; en simple, il faut attendre son tour.</p>
     <p>Du plus faible au plus fort : <b>3, 4, 5, 6, 7, 8, 9, 10, Valet, Dame, Roi, As, 2</b>. Les couleurs ne départagent pas les cartes.</p>
     <h3>Vos jokers</h3><p>Un joker seul vaut un <b>3</b>. Avec d'autres cartes de même valeur, il les duplique : deux Rois et un joker font un brelan de Rois. Deux jokers seuls font une paire de 3. Pas de combinaison de plus de quatre cartes.</p>
-    <h3>Conseil et tour sauté</h3><p>À ton tour, le coup conseillé est <b>encadré</b> : la famille complétée, sinon la plus petite valeur qui passe (les 2 et les jokers en dernier). Si rien ne passe, c'est « Passer » qui est encadré. L'animateur peut <b>sauter le tour</b> d'un joueur trop long : il passe pour lui, ou le suivant ouvre le pli à sa place.</p>
+    <h3>Conseil et tour sauté</h3><p>À ton tour, le coup conseillé est <b>encadré</b> (★) : la famille complétée, sinon la plus petite valeur qui passe sans casser une paire (les 2 et les jokers en dernier, jamais un coup qui ne te laisserait que des 2). Si rien ne passe, c'est « Passer » qui est encadré. Rien n'est encadré quand tu ouvres un pli : tout est permis. L'animateur peut <b>sauter le tour</b> d'un joueur trop long : il passe pour lui (ou dit « Pas de … » sous un « … ou rien », sans quitter le pli) ; s'il devait ouvrir, le suivant ouvre à sa place.</p>
     <h3>Passer</h3><p>Si tu passes, tu es <b>hors du pli</b> jusqu'à ce qu'il soit ramassé : ton tour est sauté et tu ne peux plus rien poser, même pour compléter une famille. Quand tous les autres ont passé, le pli est ramassé et tout le monde peut rejouer : la dernière personne à avoir joué ouvre le nouveau pli, ou le joueur suivant si elle a terminé. On ne peut pas passer pour ouvrir un pli.</p>
-    <p>La première manche commence chez la personne qui possède le 3 de trèfle. Après les échanges, le Trou du cul commence. <b>Interdit de finir sur un 2</b> : si ta dernière carte est un 2, tu sors aussitôt et tu seras Trou du cul. Si quelqu'un avait déjà fini sur un 2, il remonte d'un rang. Finir sur un joker est permis. Pas de révolution.</p>
-    <h3>Les places et les échanges</h3><p>Le premier devient Président, le dernier Trou du cul. À partir de quatre joueurs, il y a aussi un Vice-président et un Vice-trou du cul.</p>
-    <p>À la donne suivante, le Trou du cul donne ses <b>deux meilleures cartes</b> au Président, qui en choisit deux à lui rendre. Les vice échangent une carte. <b>Les jokers comptent comme des 3</b> pour choisir les meilleures cartes. Les choix restent secrets et tous les échanges se font ensemble.</p>
+    <p>La première manche commence chez la personne qui possède le 3 de trèfle. Après les échanges, le Dernier commence. <b>Interdit de finir sur un 2</b> : si ta dernière carte est un 2, tu sors aussitôt et tu seras classé en bas (Dernier, ou juste au-dessus des abandons). Si quelqu'un avait déjà fini sur un 2, il remonte d'un rang. Un joker posé avec des 2 compte comme un 2 ; finir sur un joker seul est permis. Pas de révolution.</p>
+    <h3>Les places et les échanges</h3><p>Le premier devient Président, le dernier Dernier. À partir de quatre joueurs, il y a aussi un Vice-président et un Vice-dernier.</p>
+    <p>À la donne suivante, le Dernier donne ses <b>deux meilleures cartes</b> au Président, qui choisit, sans les voir, deux de ses cartes à lui donner. Le Vice-dernier donne sa meilleure carte, le Vice-président en choisit une. <b>Les jokers comptent comme des 3</b> pour choisir les meilleures cartes. Les choix restent secrets et tous les échanges se font ensemble.</p>
     <p>Le premier marque autant de points qu'il a d'adversaires, puis un point de moins par place, jusqu'à zéro pour le dernier. Les points s'ajoutent au tableau de la salle.</p>
-    <h3>Arrivées et départs</h3><p>Un retardataire attend la prochaine donne. Un joueur qui quitte la manche est classé en dernier et ses cartes sont écartées. Après un changement de joueurs, la prochaine donne commence sans échange. Une simple déconnexion conserve la main : reviens avec le même navigateur.</p>`;
+    <h3>Arrivées et départs</h3><p>Un retardataire attend la prochaine donne. Un joueur qui quitte la manche avant d'avoir fini est classé en dernier, sans points, et ses cartes sont écartées. Après un changement de joueurs, la prochaine donne commence sans échange. Une simple déconnexion conserve la main : ${rulesBack}.</p>`;
 
   function card(c, interactive = false, effective = "") {
     const picked = selected.has(c.id), hinted = interactive && hint.has(c.id), tag = interactive ? "button" : "span", isNew = interactive && !!window.PresidentFx?.isFresh(c.id);
@@ -46,7 +53,7 @@ window.President = (() => {
 
   function seatHtml(p, spot) {
     const backs = Math.min(p.count, 5);
-    const state = p.departed ? "Parti" : p.dunce ? "Trou du cul · fini sur un 2" : p.place ? `${p.place}${p.place === 1 ? "er" : "e"}${p.place === 1 ? " · Président" : ""}`
+    const state = p.departed ? "Parti" : p.dunce ? "Fini sur un 2" : p.place ? `${p.place}${p.place === 1 ? "er" : "e"}${p.place === 1 ? " · Président" : ""}`
       : p.passed ? "A passé" : p.turn ? "Joue" : (p.role || "");
     return `<div class="pr-seat ${p.turn ? "pr-turn" : ""} ${p.me ? "pr-is-me" : ""} ${p.passed ? "pr-has-passed" : ""} ${p.place || p.dunce ? "pr-is-out" : ""}"
         data-key="seat-${esc(p.pid)}" style="left:${spot.left.toFixed(1)}%;top:${spot.top.toFixed(1)}%">
@@ -70,20 +77,25 @@ window.President = (() => {
       return {ok: cards.length === x.count, text: `Choisis ${x.count} carte${x.count > 1 ? "s" : ""} à donner à ${x.to}.`};
     }
     if (v.seats.some(p => p.me && p.passed)) return {ok: false, text: "Tu as passé : tu rejoueras au prochain pli."};
-    if (!cards.length && v.hint?.pass) return {ok: false, text: `Aucune carte ne passe : ${v.pile.locked ? `dis « Pas de ${v.pile.rank} »` : "passe ton tour"}.`};
-    if (!cards.length && v.hint?.cards) return {ok: false, text: `Conseil : les cartes encadrées. À battre : ${v.pile.cards.length} carte${v.pile.cards.length > 1 ? "s" : ""} de valeur ${v.pile.rank}.`};
-    if (!cards.length) return {ok: false, text: v.pile ? `À battre : ${v.pile.cards.length} carte${v.pile.cards.length > 1 ? "s" : ""} de valeur ${v.pile.rank}.` : "Choisis une carte ou plusieurs cartes de même valeur."};
+    const turnName = v.seats.find(p => p.pid === v.turn)?.name || "…";
+    if (!cards.length && v.hint?.out) return {ok: false, text: `Tu as la paire qui complète la famille : pose-la maintenant, même hors tour !`};
+    if (!cards.length && !v.my_turn) return {ok: false, text: `Au tour ${de(turnName)}.` + (v.pile ? ` À battre : ${v.pile.combo}.` : "")};
+    const lack = v.pile?.locked ? `dis « Pas ${de(v.pile.label)} »` : "passe ton tour";
+    if (!cards.length && v.hint?.pass) return {ok: false, text: v.hint.last_two ? `Jouer te laisserait finir sur un 2 (Dernier) : ${lack}.` : v.hint.joker ? `Garde ton joker pour plus tard : ${lack}.` : `Aucune carte ne passe : ${lack}.`};
+    if (!cards.length && v.hint?.cards) return {ok: false, text: `Conseil : les cartes encadrées ★. À battre : ${v.pile.combo}.`};
+    if (!cards.length) return {ok: false, text: v.pile ? `À battre : ${v.pile.combo}.` : "Ouvre le pli : une carte ou plusieurs de même valeur."};
     const values = [...new Set(cards.filter(c => !c.joker).map(c => c.value))], value = values[0] ?? 0;
     if (values.length > 1) return {ok: false, text: "Choisis une seule valeur ; les jokers peuvent la compléter."};
     if (v.pile && cards.length !== v.pile.cards.length) return {ok: false, text: `Il faut exactement ${v.pile.cards.length} carte${v.pile.cards.length > 1 ? "s" : ""}.`};
-    const same = !!v.pile && value === v.pile.value, completes = same && v.pile.family + cards.length >= 4;
-    if (v.pile?.locked && !same) return {ok: false, text: `${v.pile.rank} ou rien : pose la même valeur, ou passe.`};
-    if (v.pile && !same && value < v.pile.value) return {ok: false, text: `Choisis une valeur égale ou supérieure à ${v.pile.rank}, ou passe.`};
-    if (!v.my_turn && !(completes && cards.length === 2)) return {ok: false, text: same && cards.length === 2 ? `Hors tour, tu ne peux poser que si ça complète la famille de ${v.pile.rank}.` : "Attends ton tour."};
-    if (completes) return {ok: true, out: !v.my_turn, text: `Tu complètes la famille de ${v.pile.rank} : le pli est pour toi !`};
-    if (value === 12 && cards.length === v.hand.length) return {ok: true, text: "Attention : finir sur un 2 est interdit, tu seras Trou du cul."};
-    if (value === 12) return {ok: true, text: `${cards.length > 1 ? `${cards.length} × 2` : "Un 2"} : tu fermes le pli et tu rouvres.`};
-    return {ok: true, text: `${["", "Une carte", "Une paire", "Un brelan", "Un carré"][cards.length]} de ${["3", "4", "5", "6", "7", "8", "9", "10", "Valets", "Dames", "Rois", "As", "2"][value]}.`};
+    const same = !!v.pile && value === v.pile.value, completes = (same ? v.pile.family : 0) + cards.length >= 4;
+    if (v.pile?.locked && !same) return {ok: false, text: `${v.pile.label} ou rien : pose ${combo(v.pile.value, cards.length)}, ou dis « Pas ${de(v.pile.label)} ».`};
+    if (v.pile && !same && value < v.pile.value) return {ok: false, text: `Pose au moins ${v.pile.combo}, ou passe.`};
+    if (!v.my_turn && !(completes && cards.length === 2)) return {ok: false, text: same && cards.length === 2 ? `Hors tour, tu ne peux poser que la paire qui complète la famille.` : `Attends ton tour : au tour ${de(turnName)}.`};
+    if (completes && !same) return {ok: true, text: `${cap(combo(value, 4))} : tu fermes le pli et tu rouvres.`};
+    if (completes) return {ok: true, out: !v.my_turn, text: `Tu complètes la famille${v.my_turn ? "" : " hors tour"} : le pli est pour toi !`};
+    if (value === 12 && cards.length === v.hand.length) return {ok: true, text: "Attention : finir sur un 2 est interdit, tu seras classé en bas."};
+    if (value === 12) return {ok: true, text: `${cap(combo(12, cards.length))} : tu fermes le pli et tu rouvres.`};
+    return {ok: true, text: `${cap(combo(value, cards.length))}.`};
   }
 
   function html(g) {
@@ -103,36 +115,37 @@ window.President = (() => {
     if (g.phase === "end") return `<section class="pr-finish">
       <div class="pr-crown" aria-hidden="true">${crown}</div><h2>${esc(v.ranking[0]?.name || "Manche terminée")}</h2>
       <p class="pr-winner-label">Président de la manche ${g.round}</p>
-      <ol class="pr-ranking">${v.ranking.map(r => `<li class="${r.me ? "pr-is-me" : ""}"><span class="pr-place">${r.place}</span><span><b>${esc(r.name)}${r.me ? " (toi)" : ""}</b><small>${esc(r.role)}${r.departed ? " · abandon" : ""}</small></span><strong>${r.points}<small>pts</small></strong></li>`).join("")}</ol>
-      <p class="pr-note">Points cumulés. Les échanges commencent à la prochaine distribution si les joueurs restent les mêmes.</p>
+      <ol class="pr-ranking">${v.ranking.map(r => `<li class="${r.me ? "pr-is-me" : ""}"><span class="pr-place">${r.place}</span><span><b>${esc(r.name)}${r.me ? " (toi)" : ""}</b><small>${esc(r.role)}${r.dunce ? " · fini sur un 2" : ""}${r.departed ? " · abandon" : ""}</small></span><strong>${r.points}<small> pt${r.points === 1 ? "" : "s"}</small><small class="pr-gain">+${r.gain} cette manche</small></strong></li>`).join("")}</ol>
+      <p class="pr-note">${v.ranking.some(r => r.departed) ? "Points cumulés. Pas d'échange à la prochaine donne : un joueur a quitté la manche." : "Points cumulés. Les échanges commencent à la prochaine distribution si les joueurs restent les mêmes."}</p>
       ${g.is_host ? `<button type="button" class="pr-primary" data-gact="next" ${g.players.length < 3 ? "disabled" : ""}>${g.players.length < 3 ? "En attente de 3 joueurs" : "Distribuer la manche suivante"}</button>` : `<p class="pr-note">${esc(g.host_name)} peut lancer la prochaine manche.</p>`}${join}</section>`;
 
     const x = v.exchange, canChoose = g.phase === "play" || (x?.count && !x.sent);
     const turn = v.seats.find(p => p.pid === v.turn);
-    const title = x ? "Les cartes changent de mains" : v.my_turn ? "À toi de jouer" : `Au tour de ${turn?.name || "…"}`;
+    const title = x ? "Les cartes changent de mains" : v.my_turn ? "À toi de jouer" : `Au tour ${de(turn?.name || "…")}`;
     const mine = v.seats.find(p => p.me), d = decision(g);
-    const skip = g.is_host && g.phase === "play" && turn && !v.my_turn ? `<button type="button" class="pr-skip" data-pr="skip" data-name="${esc(turn.name)}" ${busy ? "disabled" : ""}>⏭ Sauter le tour de ${esc(turn.name)}</button>` : "";
+    const skip = g.is_host && g.phase === "play" && turn && !v.my_turn && !g.paused ? `<button type="button" class="pr-skip" data-pr="skip" data-name="${esc(turn.name)}"
+      data-how="${v.pile?.locked ? `Il dit « Pas ${esc(de(v.pile.label))} » à sa place et reste dans le pli.` : v.pile ? "Il passe pour ce pli." : "Le joueur suivant ouvre le pli à sa place."}" ${busy ? "disabled" : ""}><span aria-hidden="true">⏭</span> Sauter le tour ${esc(de(turn.name))}</button>` : "";
     const waiting = !!g.me?.waiting;
-    const status = waiting ? "Tu prendras place à la prochaine donne." : mine?.dunce ? "Tu as fini sur un 2 : tu seras Trou du cul." : mine?.place ? `Tu as terminé à la place ${mine.place}.` : !g.me ? "Tu regardes la partie. Les mains restent privées." : "";
+    const status = waiting ? "Tu prendras place à la prochaine donne." : mine?.dunce ? "Tu as fini sur un 2 : tu seras classé en bas." : mine?.place ? `Tu as terminé à la place ${mine.place}.` : !g.me ? "Tu regardes la partie. Les mains restent privées." : "";
     const seats = v.seats.map((p, i) => seatHtml(p, seatSpot(v.seats, p))).join("");
     const table = x ? `<div class="pr-exchange">
       <p>${x.count ? x.sent ? `${x.automatic ? "Tes meilleures cartes sont réservées" : "Ton choix est enregistré"} pour <b>${esc(x.to)}</b>.` : `Tu donnes <b>${x.count} carte${x.count > 1 ? "s" : ""}</b> à <b>${esc(x.to)}</b>. Choisis avant de recevoir.` : "Ta place ne demande aucun échange."}</p>
       ${x.cards.length ? `<div class="pr-pile">${x.cards.map(c => card(c)).join("")}</div>` : ""}
       <p class="pr-note" role="status">En attente de ${x.pending.map(esc).join(", ")}.</p></div>`
       : `<div class="pr-table" data-key="pile-${g.round}-${v.trick}">
-          <p class="pr-table-caption">${v.pile ? `<span class="pr-last-tag">Dernier coup</span> ${esc(v.pile.name)} a posé` : `Pli ${v.trick} · table libre`}</p>
+          <p class="pr-table-caption">${v.pile ? `<span class="pr-last-tag">Dernier coup</span> ${esc(v.pile.name)} a posé` : ""}</p>
           <div class="pr-pile ${v.pile ? "pr-latest" : ""}">${v.pile ? v.pile.cards.map(c => card(c, false, v.pile.rank)).join("") : `<span class="pr-empty-pile" aria-hidden="true">♣</span>`}</div>
-          <p class="pr-note">${v.pile ? `${v.pile.cards.length} carte${v.pile.cards.length > 1 ? "s" : ""} de valeur ${esc(v.pile.rank)}` : "Une nouvelle combinaison peut ouvrir le pli."}</p>
-          ${v.pile?.locked ? `<p class="pr-family" role="status"><b>${esc(v.pile.rank)} ou rien</b> · famille ${v.pile.family}/4</p>` : ""}</div>`;
+          <p class="pr-note">${v.pile ? esc(cap(v.pile.combo)) : `Pli ${v.trick} · table libre`}</p>
+          ${v.pile && v.pile.family > 1 && v.pile.family < 4 ? `<p class="pr-family" role="status">${v.pile.locked ? `<b>${esc(v.pile.label)} ou rien</b> · ` : ""}famille ${v.pile.family}/4</p>` : ""}</div>`;
     const hand = v.hand.length && !waiting && !mine?.place ? `<section class="pr-hand-section">
       <div class="pr-hand-heading"><h3>Ta main <span>${v.hand.length}</span></h3><button type="button" class="pr-privacy" data-pr="privacy" aria-pressed="${hidden}">${hidden ? "Voir mes cartes" : "Masquer"}</button></div>
       ${hidden ? `<div class="pr-hidden-hand"><span aria-hidden="true">${crown}</span><p>Tes cartes sont masquées.</p><button type="button" class="secondary" data-pr="privacy">Voir mes cartes</button></div>` : `<div class="pr-hand" role="group" aria-label="Cartes de ta main">${v.hand.map(c => card(c, !!canChoose)).join("")}</div>`}
     </section>` : "";
     const controls = !status && g.me && canChoose ? `<div class="pr-controls ${v.my_turn ? "pr-controls-turn" : ""}">
-      ${x ? "" : `<div class="pr-turn-banner"><span aria-hidden="true">${v.my_turn ? "🔔 À toi de jouer !" : `Au tour de ${esc(turn?.name || "…")}`}</span>${skip}</div>`}
+      ${x ? "" : v.my_turn ? `<p class="pr-turn-banner" aria-hidden="true">🔔 À toi de jouer !</p>` : skip ? `<div class="pr-skip-row">${skip}</div>` : ""}
       <p class="pr-selection-note" role="status">${hidden ? "Affiche tes cartes pour choisir." : esc(d.text)}</p>
       <div class="pr-action-row"><button type="button" class="pr-primary" data-pr="${x ? "exchange" : "play"}" ${busy || hidden || !d.ok || (!x && !v.my_turn && !d.out) ? "disabled" : ""}>${busy ? "Envoi…" : x ? `Donner ${x.count} carte${x.count > 1 ? "s" : ""}` : selected.size ? `Jouer ${selected.size} carte${selected.size > 1 ? "s" : ""}` : "Jouer"}</button>
-      ${!x ? `<button type="button" class="secondary ${v.hint?.pass && !selected.size ? "pr-hint" : ""}" data-pr="pass" ${busy || !v.my_turn || !v.pile || selected.size ? "disabled" : ""}>${v.pile?.locked ? `Pas de ${esc(v.pile.rank)}` : "Passer"}</button>` : ""}
+      ${!x ? `<button type="button" class="secondary ${v.hint?.pass && !selected.size ? "pr-hint" : ""}" data-pr="pass" ${busy || !v.my_turn || !v.pile || selected.size ? "disabled" : ""}>${v.pile?.locked ? `Pas ${esc(de(v.pile.label))}` : "Passer"}</button>` : ""}
       ${selected.size ? `<button type="button" class="pr-reset" data-pr="clear" aria-label="Annuler la sélection">Effacer</button>` : ""}</div>
     </div>` : "";
     return `<section class="pr-game"><h2 class="pr-turn-title ${v.my_turn ? "pr-your-turn" : ""}" aria-live="polite">${esc(title)}</h2>
@@ -147,6 +160,7 @@ window.President = (() => {
     if (b.dataset.prCard) {
       const id = b.dataset.prCard, limit = game.phase === "exchange" ? game.president.exchange.count : 4;
       if (selected.has(id)) selected.delete(id);
+      else if (!selected.size && hint.has(id)) selected = new Set(hint); // la carte conseillée prend toute la combinaison
       else if (selected.size < limit) selected.add(id);
       else { toast(`Choisis au maximum ${limit} cartes`, "err"); return; }
       haptic(20); renderGame(game); return;
@@ -155,7 +169,7 @@ window.President = (() => {
     if (action === "privacy") { hidden = !hidden; renderGame(game); return; }
     if (action === "clear") { selected.clear(); renderGame(game); return; }
     const code = myGame, v = game.president;
-    if (action === "skip" && !confirm(`Sauter le tour de ${b.dataset.name} ? Il passe pour ce pli (ou le suivant ouvre à sa place).`)) return;
+    if (action === "skip" && !confirm(`Sauter le tour ${de(b.dataset.name)} ? ${b.dataset.how}`)) return;
     if (action === "pass") selected.clear();
     if (action === "play") window.PresidentFx?.launch([...selected]);
     busy = true; renderGame(game);
@@ -168,16 +182,30 @@ window.President = (() => {
     }
   });
   // Animations : app/static/president-fx.js (chargé après ce fichier).
-  // « À toi ! » en plein écran, une fois par tour (le rendu se refait chaque seconde).
+  // « À toi ! » en plein écran quand le tour passe d'un autre à moi (jamais à chaque rendu, qui se refait chaque
+  // seconde), et la carte conseillée ramenée au-dessus de la barre du bas (petits écrans).
   function splash(g) {
-    const v = g.president, k = v?.my_turn ? `${g.id}:${v.token}` : "";
-    if (k && k !== splashKey && !document.querySelector(".pr-splash")) {
+    const v = g.president, k = v?.my_turn ? `${g.id}:${g.round}` : "";
+    if (k && k !== mineKey && shown() && !document.querySelector(".pr-splash")) {
       const el = document.createElement("div");
       el.className = "pr-splash"; el.setAttribute("role", "status"); el.textContent = "À toi de jouer !";
       el.addEventListener("animationend", () => el.remove()); setTimeout(() => el.remove(), 2000);
       document.body.append(el);
+      document.querySelector(".pr-hand .pr-hint, .pr-action-row .pr-hint")?.scrollIntoView({block: "nearest"});
     }
-    splashKey = k;
+    mineKey = k;
   }
-  return {html, rules, crown, cardHtml: (c) => card(c), after: (g) => { splash(g); window.PresidentFx?.after(g); }};
+  // La partie se redessine aussi quand un autre onglet est affiché : rien en plein écran ni écran allumé alors.
+  const shown = () => !!document.querySelector(".pr-game")?.offsetParent;
+  // Écran allumé pendant la manche : un téléphone posé sur la table se met en veille et ne voit plus son tour.
+  async function keepAwake(on) {
+    if (on && !wake && !waking && navigator.wakeLock && document.visibilityState === "visible") {
+      waking = true;
+      try { wake = await navigator.wakeLock.request("screen"); wake.addEventListener("release", () => { wake = null; }); } catch {}
+      waking = false;
+    } else if (!on && wake) { wake.release().catch(() => {}); wake = null; }
+  }
+  setInterval(() => { if (wake && (game?.type !== "president" || !shown())) keepAwake(false); }, 5000);
+  return {html, rules, crown, cardHtml: (c) => card(c),
+    after: (g) => { splash(g); keepAwake(["play", "exchange"].includes(g.phase) && !!g.me && shown()); window.PresidentFx?.after(g); }};
 })();

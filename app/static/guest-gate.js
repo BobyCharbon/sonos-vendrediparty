@@ -72,7 +72,8 @@
     /** Chaque rendu d'une partie : message doux à la fin d'une partie, écran « compte requis » sur une nouvelle. */
     gameSeen(g) {
       const gate = g?.gate;
-      const ended = prev && g && prev.id === g.id && prev.me && prev.phase !== "end" && g.phase === "end";
+      // Président : « end » est la fin d'une manche, pas de la partie (le message couvrait le classement et « Distribuer »).
+      const ended = prev && g && prev.id === g.id && prev.me && prev.phase !== "end" && g.phase === "end" && g.type !== "president";
       prev = g ? { id: g.id, me: !!g.me, phase: g.phase } : null;
       if (!gate || signedIn()) return;
       if (gate.blocked && !g.me && !g.is_owner && g.type !== "room" && !asked.has(g.code)) {

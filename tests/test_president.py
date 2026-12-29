@@ -9,6 +9,10 @@ from fastapi.testclient import TestClient
 
 from app import games, main, president as pr
 
+# Version 1.0 de l'app App Store (16.12) : ni Jeux ni Musique dans l'app ; leur code « en mode App Store » reste,
+# dormant : porte rouverte ici pour le vérifier (tests/conftest.py, store_doors_open).
+pytestmark = pytest.mark.usefixtures("store_doors_open")
+
 
 def new_table(n=4, seed=7):
     g = games.new_game("president", "player-0", "J0", code="8765")
@@ -125,7 +129,7 @@ def test_finished_leader_hands_new_trick_to_next_active_player():
     play(g, "player-1", ["8C"])
     assert g["phase"] == "end"
     assert g["president"]["finished"] == ["player-0", "player-1", "player-2"]
-    assert [r["role"] for r in pr.view(g, "player-0")["ranking"]] == ["Président", "Neutre", "Trou du cul"]
+    assert [r["role"] for r in pr.view(g, "player-0")["ranking"]] == ["Président", "Neutre", "Dernier"]
     assert g["president"]["scores"] == {"player-0": 2, "player-1": 1, "player-2": 0}
 
 
@@ -360,7 +364,7 @@ def test_opening_with_a_two_also_closes_the_trick():
 def test_finishing_on_a_two_hands_the_new_trick_to_the_next_player():
     g = state_with({"player-0": ["5C"], "player-1": ["2C"], "player-2": ["KC", "4C"], "player-3": ["QC", "6C"]})
     play(g, "player-0", ["5C"])  # player-0 termine
-    play(g, "player-1", ["2C"])  # player-1 finit sur un 2 : le pli est fermé, et il sera Trou du cul
+    play(g, "player-1", ["2C"])  # player-1 finit sur un 2 : le pli est fermé, et il sera Dernier
     s = g["president"]
     assert g["phase"] == "play" and s["finished"] == ["player-0"] and s["dunce"] == ["player-1"]
     assert s["pile"] is None and s["turn"] == "player-2"
@@ -451,14 +455,14 @@ def test_finishing_on_a_two_makes_you_the_dunce():
     g = state_with({"player-0": ["5C", "9C"], "player-1": ["2C"], "player-2": ["KC", "4C"], "player-3": ["QC", "6C"]})
     play(g, "player-0", ["5C"])
     play(g, "player-1", ["2C"])  # sa dernière carte est un 2
-    assert "Trou du cul" in g["president"]["notice"]
+    assert "Dernier" in g["president"]["notice"]
     play(g, "player-2", ["4C"])
     play(g, "player-3", ["6C"])
     play(g, "player-0", ["9C"])  # player-0 termine premier : le pli est ramassé, player-2 ouvre
     play(g, "player-2", ["KC"])  # player-2 termine
     assert g["phase"] == "end"
     assert [r["name"] for r in pr.view(g, "player-0")["ranking"]] == ["J0", "J2", "J3", "J1"]
-    assert roles(g)["J1"] == "Trou du cul"
+    assert roles(g)["J1"] == "Dernier"
 
 
 def test_a_second_two_finisher_pushes_the_first_one_up():
@@ -467,11 +471,11 @@ def test_a_second_two_finisher_pushes_the_first_one_up():
     play(g, "player-1", ["5C"])
     play(g, "player-2", ["KC"])
     pass_turn(g, "player-3")
-    play(g, "player-1", ["2D"])  # deuxième à finir sur un 2 : c'est lui le Trou du cul, l'ancien remonte
+    play(g, "player-1", ["2D"])  # deuxième à finir sur un 2 : c'est lui le Dernier, l'ancien remonte
     play(g, "player-2", ["4C"])  # player-2 termine ; seul player-3 reste
     assert g["phase"] == "end"
     assert [r["name"] for r in pr.view(g, "player-0")["ranking"]] == ["J2", "J3", "J0", "J1"]
-    assert roles(g) == {"J2": "Président", "J3": "Vice-président", "J0": "Vice-trou du cul", "J1": "Trou du cul"}
+    assert roles(g) == {"J2": "Président", "J3": "Vice-président", "J0": "Vice-dernier", "J1": "Dernier"}
 
 
 def test_a_joker_alone_is_not_a_two():
@@ -589,7 +593,7 @@ def test_skip_on_an_open_trick_passes_for_the_slow_player():
     play(g, "player-0", ["5C"])
     skip(g)  # player-1 traîne
     s = g["president"]
-    assert s["passed"] == ["player-1"] and s["turn"] == "player-2" and "L'animateur saute le tour de J1" in s["notice"]
+    assert s["passed"] == ["player-1"] and s["turn"] == "player-2" and s["notice"] == "L'animateur saute le tour de J1, qui attend le prochain pli."
     skip(g)  # player-2 aussi : le pli revient à player-0, la table lit toujours qui a sauté
     assert s["pile"] is None and s["turn"] == "player-0" and s["notice"].startswith("L'animateur saute le tour de J2. Pli remporté")
 
@@ -672,7 +676,7 @@ def test_hint_keeps_jokers_when_a_real_pair_beats_the_pile():
 
 def test_hint_never_finishes_on_a_two_and_prefers_completing_the_family():
     _, hint = hint_after({"player-0": ["KD", "3C"], "player-1": ["2S"], "player-2": ["8D"]}, ["KD"])
-    assert hint == {"pass": True}
+    assert hint == {"pass": True, "last_two": True}
     g = state_with({"player-0": ["7C", "3C"], "player-1": ["7H", "4C"], "player-2": ["7D", "8D"], "player-3": ["7S", "AS", "9S"]})
     play(g, "player-0", ["7C"]); play(g, "player-1", ["7H"]); play(g, "player-2", ["7D"])
     assert pr.view(g, "player-3")["hint"] == {"cards": ["7S"]}
@@ -683,3 +687,131 @@ def test_hint_only_for_the_player_whose_turn_it_is_and_never_to_open():
     assert hint and pr.view(g, "player-0")["hint"] is None and pr.view(g, "player-2")["hint"] is None
     g = state_with({"player-0": ["7C"], "player-1": ["9C"], "player-2": ["8D"]})
     assert pr.view(g, "player-0")["hint"] is None
+
+
+# ── Contrôle du 28.12 : ce qui était illogique à la table ──
+def test_after_no_value_the_turn_never_comes_back_to_the_author_of_the_pile():
+    """Alice 7, Bruno passe, Chloé 7 (« 7 ou rien »), Alice « Pas de 7 » : personne n'a battu Chloé, elle ramasse."""
+    g = state_with({"player-0": ["7C", "9C", "QC"], "player-1": ["4C", "KC", "AC"], "player-2": ["7D", "8D", "JD"]})
+    play(g, "player-0", ["7C"]); pass_turn(g, "player-1"); play(g, "player-2", ["7D"]); pass_turn(g, "player-0")
+    s = g["president"]
+    assert s["pile"] is None and s["turn"] == "player-2" and "n'a pas de 7" in s["notice"] and "Pli remporté par J2" in s["notice"]
+
+
+def test_no_value_when_only_a_finished_author_remains_clears_the_trick():
+    g = state_with({"player-0": ["5C", "9C"], "player-1": ["KC", "AC"], "player-2": ["5D"], "player-3": []})
+    g["president"]["finished"] = ["player-3"]
+    play(g, "player-0", ["5C"]); pass_turn(g, "player-1"); play(g, "player-2", ["5D"])  # Chloé finit 2e
+    pass_turn(g, "player-0")
+    s = g["president"]
+    assert s["pile"] is None and s["turn"] == "player-0" and "J0 pose" not in s["notice"]
+
+
+def test_a_skip_under_that_value_or_nothing_always_moves_the_turn():
+    g = state_with({"player-0": ["7C", "9C", "QC"], "player-1": ["4C", "KC", "AC"], "player-2": ["7D", "8D", "JD"]})
+    play(g, "player-0", ["7C"]); pass_turn(g, "player-1"); play(g, "player-2", ["7D"])
+    skip(g)  # Alice traîne sur « 7 ou rien » : Chloé, l'auteur, ramasse
+    s = g["president"]
+    assert s["pile"] is None and s["turn"] == "player-2" and s["notice"].startswith("L'animateur saute le tour de J0")
+
+
+def test_leaving_under_that_value_or_nothing_does_not_pass_the_lock_on():
+    g = state_with({"player-0": ["JC", "3C"], "player-1": ["JH", "4C"], "player-2": ["5D", "6D"], "player-3": ["QD", "KD"]})
+    play(g, "player-0", ["JC"]); play(g, "player-1", ["JH"])  # « Valet ou rien » pour player-2
+    pr.leave(g, "player-2")
+    s = g["president"]
+    assert s["turn"] == "player-3" and not s["pile"]["locked"] and s["notice"].startswith("J2 quitte la manche")
+    play(g, "player-3", ["QD"])  # plus fort : permis, la contrainte ne visait que player-2
+
+
+def test_leaving_on_the_last_open_seat_gives_the_trick_to_its_author_and_says_so():
+    g = state_with({"player-0": ["5C", "9C"], "player-1": ["KC", "AC"], "player-2": ["5D", "6D"]})
+    play(g, "player-0", ["9C"]); pass_turn(g, "player-1")
+    pr.leave(g, "player-2")
+    s = g["president"]
+    assert s["pile"] is None and s["turn"] == "player-0" and s["notice"].startswith("J2 quitte la manche") and "Pli remporté" in s["notice"]
+
+
+def test_a_finishing_place_stays_in_the_notice_when_the_trick_closes():
+    g = state_with({"player-0": ["9C", "9D", "3C"], "player-1": ["9H", "9S"], "player-2": ["4C", "KC", "AC"], "player-3": []})
+    g["president"]["finished"] = ["player-3"]
+    play(g, "player-0", ["9C", "9D"]); play(g, "player-1", ["9H", "9S"])  # famille complétée avec ses dernières cartes
+    assert "termine à la place 2" in g["president"]["notice"]
+
+
+def test_notices_name_faces_in_french():
+    g = state_with({"player-0": ["AC", "3C"], "player-1": ["AH", "4C"], "player-2": ["5D", "6D"]})
+    play(g, "player-0", ["AC"])
+    assert "As" in g["president"]["notice"] and "carte(s)" not in g["president"]["notice"]
+    play(g, "player-1", ["AH"])
+    assert "As ou rien" in g["president"]["notice"]
+    pass_turn(g, "player-2")
+    assert "n'a pas d'As" in g["president"]["notice"]
+    assert pr.view(g, "player-0")["pile"] is None or pr.view(g, "player-0")["pile"]["label"]
+
+
+def test_hint_never_leaves_a_hand_of_only_twos():
+    _, hint = hint_after({"player-0": ["4S", "3C"], "player-1": ["JC", "2D"], "player-2": ["6D", "8D", "9D"]}, ["4S"])
+    assert hint == {"cards": ["2D"]}  # le 2 ferme le pli, puis le Valet sort proprement
+    _, hint = hint_after({"player-0": ["KD", "KS", "3C"], "player-1": ["AC", "JK1", "2S", "2H"], "player-2": ["8D"]}, ["KD", "KS"])
+    assert hint == {"cards": ["2S", "2H"]}
+    # « As ou rien » : compléter avec l'As obligerait à rouvrir avec son dernier 2 (Dernier) : mieux vaut « Pas d'As ».
+    g = state_with({"player-0": ["AC", "AD", "3C"], "player-1": ["AH", "4C"], "player-2": ["AS", "2H"]})
+    play(g, "player-0", ["AC"]); play(g, "player-1", ["AH"])
+    g["president"]["pile"]["family"] = 3
+    assert pr.view(g, "player-2")["hint"] == {"pass": True, "last_two": True}  # « Pas d'As », le 2 servira plus tard
+
+
+def test_hint_keeps_pairs_and_triples_when_a_single_card_passes():
+    _, hint = hint_after({"player-0": ["3S", "3C"], "player-1": ["4C", "4D", "4H", "6S", "8S"], "player-2": ["6D", "8D", "9D"]}, ["3S"])
+    assert hint == {"cards": ["6S"]}
+    _, hint = hint_after({"player-0": ["6S", "6C", "3C"], "player-1": ["7C", "7D", "7H", "QC", "QH"], "player-2": ["8D"]}, ["6S", "6C"])
+    assert hint == {"cards": ["QC", "QH"]}
+
+
+def test_hint_does_not_waste_a_lone_joker_and_says_why_it_passes_on_a_last_two():
+    g = state_with({"player-0": ["3C", "9C"], "player-1": ["3H", "4C"], "player-2": ["JK1", "8D", "9D"]})
+    play(g, "player-0", ["3C"]); play(g, "player-1", ["3H"])  # « 3 ou rien », player-2 n'a qu'un joker
+    assert pr.view(g, "player-2")["hint"] == {"pass": True, "joker": True}
+    _, hint = hint_after({"player-0": ["KD", "3C"], "player-1": ["2S"], "player-2": ["8D"]}, ["KD"])
+    assert hint == {"pass": True, "last_two": True}
+
+
+def test_out_of_turn_the_missing_pair_is_framed_and_the_end_screen_explains_the_places():
+    g = family_table()
+    play(g, "player-0", ["JC", "JH"])  # au tour de player-1 ; player-2 a la paire qui manque
+    assert pr.view(g, "player-2")["hint"] == {"cards": ["JD", "JS"], "out": True}
+    assert pr.view(g, "player-0")["hint"] is None  # l'auteur ne complète pas sa propre paire
+    play(g, "player-2", ["JD", "JS"])
+    assert "hors tour" in g["president"]["notice"]
+    g = state_with({"player-0": ["2C", "5D"], "player-1": ["4C"], "player-2": ["9D", "KD"]})
+    play(g, "player-0", ["5D"]); pass_turn(g, "player-1"); pass_turn(g, "player-2")  # J0 rouvre avec son dernier 2
+    play(g, "player-0", ["2C"])  # finit sur un 2 : en bas
+    play(g, "player-1", ["4C"])  # Président
+    assert g["phase"] == "end"
+    rows = {r["name"]: r for r in pr.view(g, "player-1")["ranking"]}
+    assert rows["J0"]["dunce"] and rows["J0"]["place"] == 3 and rows["J0"]["gain"] == 0
+    assert rows["J1"]["gain"] == 2 and rows["J2"]["gain"] == 1 and not rows["J1"]["dunce"]
+
+
+# ── Décision du 28.12 : un carré posé d'un coup ferme le pli, personne ne joue dessus ──
+def test_a_square_played_at_once_closes_the_trick_and_its_author_reopens():
+    g = state_with({"player-0": ["7C", "7D", "7H", "7S", "4C"], "player-1": ["QC", "QD", "QH", "QS", "5C"], "player-2": ["9D", "KD"]})
+    play(g, "player-0", ["7C", "7D", "7H", "7S"])
+    s = g["president"]
+    assert s["pile"] is None and s["turn"] == "player-0" and s["closed"]["reason"] == "square"
+    assert s["notice"] == "J0 ferme le pli avec un carré de 7 ! J0 ouvre le pli suivant."
+
+
+def test_a_square_with_jokers_also_closes_and_on_the_last_cards_the_next_player_opens():
+    g = state_with({"player-0": ["KC", "KD", "JK1", "JK2"], "player-1": ["QC", "5C"], "player-2": ["9D", "AD"]})
+    play(g, "player-0", ["KC", "KD", "JK1", "JK2"])  # carré de Rois avec deux jokers, ses dernières cartes
+    s = g["president"]
+    assert s["pile"] is None and s["finished"] == ["player-0"] and s["turn"] == "player-1"
+
+
+def test_out_of_turn_stays_only_for_the_pair_that_completes_a_family():
+    g = state_with({"player-0": ["5C", "3C"], "player-1": ["8C", "4C"], "player-2": ["9C", "9D", "9H", "9S", "4D"]})
+    play(g, "player-0", ["5C"])
+    with pytest.raises(pr.PresidentError, match="pas ton tour"):
+        play(g, "player-2", ["9C", "9D", "9H", "9S"])

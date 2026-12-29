@@ -74,3 +74,57 @@ def test_turn_hint_pass_guard_and_host_skip(table):
     skip.click()
     wait_state(alice, lambda g: phones.get(g['president']['turn']) is not slow)
     expect(alice.page.locator('.pr-notice')).to_contain_text(f"L'animateur saute le tour de {slow.name}")
+
+
+def test_a_full_hand_ends_on_a_ranking_with_round_points(table):
+    server, (alice, bob, chloe) = table
+    code = alice.create('president')
+    for p in (bob, chloe):
+        p.join(code)
+    wait_state(alice, lambda g: len(g['players']) == 3)
+    alice.tap('[data-gact="start"]')
+    wait_state(alice, lambda g: g['phase'] == 'play')
+    phones = {p.pid(): p for p in (alice, bob, chloe)}
+    for _ in range(300):  # chacun suit le conseil ; à l'ouverture, sa plus petite carte (le 2 en dernier)
+        g = alice.state()
+        if g['phase'] == 'end':
+            break
+        who = phones[g['president']['turn']]
+        pres = who.state()['president']
+        hint = pres['hint'] or {}
+        if hint.get('cards'):
+            move(server, who, 'prplay', hint['cards'])
+        elif pres['pile']:
+            move(server, who, 'prpass')
+        else:
+            hand = sorted(pres['hand'], key=lambda c: (c['value'] == 12, c['joker'], c['value']))
+            move(server, who, 'prplay', [hand[0]['id']])
+    wait_state(alice, lambda g: g['phase'] == 'end')
+    page = alice.page
+    rows = page.locator('.pr-ranking li')
+    expect(rows).to_have_count(3)
+    expect(rows.first.locator('.pr-gain')).to_have_text('+2 cette manche')
+    expect(page.locator('.pr-finish .pr-note').first).to_contain_text('Points cumulés')
+    page.wait_for_timeout(4500)  # la couronne du Président s'efface
+    alice.shot('president-classement')
+
+
+def test_the_turn_announcement_shows_even_with_reduced_motion(table, browser):
+    server, (alice, bob, chloe) = table
+    code = alice.create('president')
+    for p in (bob, chloe):
+        p.join(code)
+    wait_state(alice, lambda g: len(g['players']) == 3)
+    for p in (alice, bob, chloe):
+        p.page.emulate_media(reduced_motion='reduce')
+        p.page.evaluate("""() => { window.__splashMs = 0; new MutationObserver(m => m.forEach(r => r.addedNodes.forEach(n => {
+            if (n.classList?.contains('pr-splash')) { const t0 = performance.now();
+              new MutationObserver((_, o) => { if (!n.isConnected) { window.__splashMs = performance.now() - t0; o.disconnect(); } })
+                .observe(document.body, {childList: true}); } }))).observe(document.body, {childList: true}); }""")
+    alice.tap('[data-gact="start"]')
+    wait_state(alice, lambda g: g['phase'] == 'play')
+    phones = {p.pid(): p for p in (alice, bob, chloe)}
+    move(server, phones[alice.state()['president']['turn']], 'prplay', ['3C'])
+    nxt = phones[alice.state()['president']['turn']]
+    nxt.page.wait_for_function('window.__splashMs > 0', timeout=6000)
+    assert nxt.page.evaluate('window.__splashMs') > 800  # lisible, pas effacée aussitôt
