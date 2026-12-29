@@ -3944,7 +3944,7 @@ def perform_game_action(code: str, body: GameAction, request: Request):
         scrub_store_names(g)
         save_games(g["code"], g.get("room") or "", g.get("current") or "")
         return full_view(g, me, request)
-    if g["type"] == "president" and a not in {"join", "leave", "away", "back", "start", "next", "restart", "remove", "ban", "up", "down", "handover", "end", "prplay", "prpass", "prexchange", "prskip", "pause", "resume"}:
+    if g["type"] == "president" and a not in {"join", "leave", "away", "back", "start", "next", "restart", "remove", "ban", "up", "down", "handover", "end", "prplay", "prpass", "prexchange", "prskip", "prahead", "pause", "resume"}:
         raise HTTPException(400, "Action indisponible au Président")
     if g["type"] == "heist" and a not in {"join", "leave", "away", "back", "start", "next", "restart", "remove", "ban", "handover", "end", "hset", "pause", "resume"}:
         raise HTTPException(400, "Action indisponible au Braquage")
@@ -4063,6 +4063,7 @@ def perform_game_action(code: str, body: GameAction, request: Request):
         "prpass": (president.pass_turn, me, body.guess),
         "prexchange": (president.exchange_cards, me, body.values, body.guess),
         "prskip": (president.skip_turn, body.guess),
+        "prahead": (president.pass_ahead, me, body.guess != "off"),  # « Passer » coché d'avance (guess = on / off)
         # « Je me lève » / « Je reviens » : soi-même, ou un autre joueur pour l'animateur (vérifié dans set_away).
         "away": (games.set_away, me, target or me, True), "back": (games.set_away, me, target or me, False),
         "qjoker": (quiz.joker, actor, body.guess, random), "qstop": (quiz.stop, actor),

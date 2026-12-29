@@ -883,3 +883,73 @@ def test_an_away_player_gives_his_lowest_cards_at_the_exchange():
     lowest = s["hands"][high][:s["exchange"][high]["count"]]
     away(g, high)
     assert s["offered"].get(high) == lowest or g["phase"] == "play"
+
+
+# ── Demande du 29.12 : passer en avance, comme au poker ; ce que chacun a fait ; temps de réflexion ──
+
+def test_pass_ahead_fires_once_at_my_turn_and_stays_private():
+    g = state_with({"player-0": ["7C", "3C"], "player-1": ["5C", "9H"], "player-2": ["4D", "8D"]})
+    play(g, "player-0", ["7C"])
+    pr.pass_ahead(g, "player-2", True)  # pas son tour : coché d'avance
+    assert pr.view(g, "player-2")["ahead"] is True and pr.view(g, "player-1")["ahead"] is False
+    assert pr.view(g, "player-1")["seats"][2].get("ahead") is None  # rien de visible chez les autres
+    play(g, "player-1", ["9H"])  # le tour arrive à player-2 : il passe tout seul, une seule fois
+    s = g["president"]
+    assert "player-2" in s["passed"] and s["ahead"] == [] and "choisi d'avance" in s["notice"]
+    assert s["turn"] == "player-0"
+    did = {p["name"]: p["did"] for p in pr.view(g, "player-0")["seats"]}
+    assert did["J2"]["kind"] == "pass" and did["J1"]["kind"] == "play" and did["J1"]["cards"][0]["id"] == "9H"
+
+
+def test_pass_ahead_says_pas_de_under_ou_rien_and_dies_with_the_trick():
+    g = state_with({"player-0": ["7C", "3C"], "player-1": ["7H", "9H"], "player-2": ["4D", "8D"]})
+    play(g, "player-0", ["7C"])
+    pr.pass_ahead(g, "player-2", True)
+    play(g, "player-1", ["7H"])  # « 7 ou rien » : à player-2, son passe d'avance devient « Pas de 7 », il reste dans le pli
+    s = g["president"]
+    assert "player-2" not in s["passed"] and s["acts"]["player-2"]["kind"] == "lack" and s["turn"] == "player-0"
+    g = state_with({"player-0": ["2C", "3C"], "player-1": ["5C", "9H"], "player-2": ["4D", "8D"]})
+    play(g, "player-0", ["3C"])
+    pr.pass_ahead(g, "player-2", True)
+    play(g, "player-1", ["9H"])
+    pass_turn(g, "player-2") if g["president"]["turn"] == "player-2" else None
+    assert g["president"]["ahead"] == []
+
+
+def test_pass_ahead_is_refused_on_my_turn_or_on_an_empty_table_and_can_be_undone():
+    g = state_with({"player-0": ["7C", "3C"], "player-1": ["5C", "9H"], "player-2": ["4D", "8D"]})
+    with pytest.raises(pr.PresidentError):
+        pr.pass_ahead(g, "player-1", True)  # table vide : on ne passe pas pour ouvrir
+    play(g, "player-0", ["3C"])
+    with pytest.raises(pr.PresidentError):
+        pr.pass_ahead(g, "player-1", True)  # c'est son tour
+    pr.pass_ahead(g, "player-2", True)
+    pr.pass_ahead(g, "player-2", False)
+    play(g, "player-1", ["5C"])
+    assert "player-2" not in g["president"]["passed"] and g["president"]["turn"] == "player-2"
+    assert pr.view(g, "player-0")["turn_secs"] >= 0
+
+
+def test_pass_ahead_through_the_api(monkeypatch, tmp_path):
+    from app.party import PartyStore
+    monkeypatch.setattr(main, "store", PartyStore(tmp_path / "session.json"))
+    monkeypatch.setattr(main, "_game_creations", {})
+    c = TestClient(main.app)
+    host = "ahead-host-01"
+    code = c.post("/api/games", json={"type": "room", "guest_id": host, "name": "Ludo"}).json()["code"]
+    for i in range(2):
+        c.post(f"/api/games/{code}", json={"action": "join", "guest_id": f"ahead-other-{i}", "name": f"J{i}"}).raise_for_status()
+    child = c.post(f"/api/games/{code}", json={"action": "launch", "guest_id": host, "settings": {"type": "president"}}).json()["room_info"]["current"]["code"]
+    url = f"/api/games/{child}"
+    assert c.post(url, json={"action": "start", "guest_id": host}).status_code == 200
+    g = main.store.session.games[child]
+    s = g["president"]
+    turn, others = s["turn"], [i for i in s["seats"] if i != s["turn"]]
+    assert c.post(url, json={"action": "prahead", "guest_id": others[0], "guess": "on"}).status_code == 409  # table vide : refusé
+    view = c.get(url, params={"guest_id": turn}).json()["president"]
+    c.post(url, json={"action": "prplay", "guest_id": turn, "values": view["hint"]["cards"], "guess": view["token"]})
+    waiting = next(i for i in s["seats"] if i not in (turn, s["turn"]))
+    assert c.post(url, json={"action": "prahead", "guest_id": waiting, "guess": "on"}).status_code == 200
+    assert c.get(url, params={"guest_id": waiting}).json()["president"]["ahead"] is True
+    assert c.post(url, json={"action": "prahead", "guest_id": waiting, "guess": "off"}).status_code == 200
+    assert c.get(url, params={"guest_id": waiting}).json()["president"]["ahead"] is False
