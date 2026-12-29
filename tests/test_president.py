@@ -682,11 +682,27 @@ def test_hint_never_finishes_on_a_two_and_prefers_completing_the_family():
     assert pr.view(g, "player-3")["hint"] == {"cards": ["7S"]}
 
 
-def test_hint_only_for_the_player_whose_turn_it_is_and_never_to_open():
+def test_hint_only_for_the_player_whose_turn_it_is():
     g, hint = hint_after({"player-0": ["7C", "3C"], "player-1": ["9C"], "player-2": ["8D"]}, ["7C"])
     assert hint and pr.view(g, "player-0")["hint"] is None and pr.view(g, "player-2")["hint"] is None
-    g = state_with({"player-0": ["7C"], "player-1": ["9C"], "player-2": ["8D"]})
-    assert pr.view(g, "player-0")["hint"] is None
+
+
+def test_opening_hint_plays_the_smallest_value_or_the_twos_first():
+    """Retour du débutant (29.12) : ouvrir avec sa dernière carte ordinaire laissait une main de 2, puis dix tours à
+    passer et la place de Dernier sans comprendre. À l'ouverture, le conseil joue les 2 d'abord dans ce cas."""
+    g = state_with({"player-0": ["9C", "5C", "5D"], "player-1": ["9H"], "player-2": ["8D"]})
+    assert pr.view(g, "player-0")["hint"] == {"cards": ["5C", "5D"], "open": True}
+    g = state_with({"player-0": ["AS", "2C", "2D"], "player-1": ["9H"], "player-2": ["8D"]})
+    assert pr.view(g, "player-0")["hint"] == {"cards": ["2C", "2D"], "open": True, "twos": True}
+    play(g, "player-0", ["2C", "2D"])  # le 2 ferme le pli : il rouvre et finit sur son As
+    assert g["president"]["turn"] == "player-0" and pr.view(g, "player-0")["hint"] == {"cards": ["AS"], "open": True}
+    play(g, "player-0", ["AS"])
+    assert "player-0" not in g["president"].get("dunce", [])
+
+
+def test_exchange_hint_gives_the_smallest_cards_never_a_joker_or_a_two():
+    assert pr.exchange_hint(["3C", "3D", "4H", "JK1", "2S", "AS"], 2) == ["3C", "3D"]
+    assert pr.exchange_hint(["JK1", "2S", "AS"], 2) == ["AS", "2S"]
 
 
 # ── Contrôle du 28.12 : ce qui était illogique à la table ──

@@ -79,7 +79,7 @@ button.pr-card:hover { background: #fff2c9; }
 .pr-hidden-hand { min-height: 160px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: #cae1d8; }
 .pr-hidden-hand > span { width: 38px; height: 38px; }
 .pr-hidden-hand p { margin: 0; }
-.pr-controls { position: sticky; bottom: -18px; z-index: 3; background: #102f2b; padding: 10px 0 18px; margin-top: 6px; }
+.pr-controls { position: relative; z-index: 3; padding: 6px 0 4px; margin-top: 6px; }
 .pr-selection-note { min-height: 2.6em; margin: 0 0 8px; font-size: .83rem; color: #cae1d8; }
 .pr-action-row { display: flex; gap: 8px; align-items: center; }
 .pr-action-row .pr-primary { flex: 1; }
@@ -162,7 +162,7 @@ button.pr-card:hover { background: #fff2c9; }
 .pr-turn-banner { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px 10px; margin: 0 0 8px; padding: 8px 12px; border-radius: 12px; text-align: center; font-weight: 800; color: #cae1d8; background: rgba(255, 255, 255, .06); }
 .pr-controls-turn .pr-turn-banner { color: #2b1a00; background: #ffd27a; font-size: 1.05rem; animation: pr-banner 1.4s ease-in-out infinite; }
 @keyframes pr-banner { 50% { box-shadow: 0 0 0 4px rgba(255, 210, 122, .35), 0 0 22px rgba(255, 210, 122, .6); } }
-.pr-splash { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; pointer-events: none; background: rgba(16, 47, 43, .55);
+.pr-splash { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; pointer-events: none; background: none;
   color: #ffd27a; font: 800 clamp(2rem, 11vw, 3.4rem)/1.05 "Bricolage Grotesque", system-ui, sans-serif; text-align: center; padding: 24px;
   text-shadow: 0 4px 24px rgba(0, 0, 0, .6); animation: pr-splash 1.3s ease-out forwards; }
 @keyframes pr-splash { 0% { opacity: 0; transform: scale(.8); } 18% { opacity: 1; transform: scale(1.04); } 70% { opacity: 1; transform: none; } 100% { opacity: 0; } }
@@ -191,7 +191,7 @@ button.pr-card:hover { background: #fff2c9; }
 .g-pr button.pr-skip:disabled { opacity: .5; }
 
 /* Retour du 29.12 : « À toi de jouer » en haut, doré et brillant, collé sous la barre du jeu quand on fait défiler. */
-.pr-yourturn { position: sticky; top: calc(58px + env(safe-area-inset-top)); z-index: 4; display: flex; align-items: center; gap: 10px;
+.pr-yourturn { position: relative; z-index: 4; display: flex; align-items: center; gap: 10px;
   margin: 0 0 8px; padding: 7px 14px; border-radius: 16px; overflow: hidden; color: #2b1a00;
   background: linear-gradient(135deg, #ffe9a8 0%, #ffd27a 45%, #f0a93c 100%);
   box-shadow: 0 0 0 2px rgba(255, 233, 168, .55), 0 10px 26px rgba(240, 169, 60, .45); animation: pr-yt-glow 1.6s ease-in-out infinite; }
@@ -206,3 +206,127 @@ button.pr-card:hover { background: #fff2c9; }
 @keyframes pr-yt-shine { 0%, 35% { transform: translateX(-120%); } 75%, 100% { transform: translateX(120%); } }
 @keyframes pr-yt-ring { 0%, 60%, 100% { transform: none; } 66% { transform: rotate(16deg); } 74% { transform: rotate(-12deg); } 82% { transform: rotate(7deg); } }
 @media (prefers-reduced-motion: reduce) { .pr-yourturn, .pr-yourturn::after, .pr-yt-bell { animation: none !important; } .pr-yourturn::after { display: none; } }
+
+/* Maquette « Cascade » (proposition du 29.12, recommandée par 3 juges sur 7 avis, en attente du choix de l'admin) : la table,
+   le pli, qui joue, toute la main et les boutons. Table « stade » basse et large, adversaires sur l'arc du haut, ma
+   place hors du tapis (ma main est juste dessous ; gardée invisible au bord bas pour les animations). Jamais de 100vh
+   ni d'overflow sur html / body (CLAUDE.md, barre d'onglets iOS) : seulement des tailles dans le jeu. */
+.pr-game > .pr-turn-title { font-size: 1.05rem; margin: 0 0 6px; min-height: 44px; display: grid; place-items: center; color: var(--g-soft); }
+.pr-yourturn { min-height: 44px; margin-bottom: 6px; padding: 6px 12px; }
+.pr-felt { height: 222px; margin: 30px 0 6px; border-radius: 111px; border-width: 9px;
+  background: radial-gradient(ellipse 70% 90% at 50% 55%, #2f9160 0%, #1b6942 58%, #0f432a 100%);
+  box-shadow: inset 0 0 0 2px rgba(255, 220, 160, .28), inset 0 8px 28px rgba(0, 0, 0, .45), 0 12px 26px rgba(0, 0, 0, .45); }
+.pr-felt::before { content: ""; position: absolute; inset: 14px 30px; border-radius: 90px; border: 1.5px solid rgba(255, 233, 168, .16); pointer-events: none; }
+.pr-seat.pr-is-me { opacity: 0; pointer-events: none; }
+.pr-seat { width: 80px; gap: 1px; }
+.pr-avatar { width: 38px; height: 38px; font-size: 1.05rem; }
+.pr-seat-name { font-size: .72rem; padding: 1px 6px; }
+.pr-seat small { font-size: .62rem; }
+.pr-backs { height: 17px; }
+.pr-backs i { width: 11px; height: 16px; }
+.pr-backs b { font-size: .7rem; padding: 0 4px; border-radius: 6px; background: rgba(0, 0, 0, .5); }
+.pr-felt-center { top: 58%; width: 52%; }
+.pr-felt-center .pr-table-caption { display: flex; justify-content: center; align-items: center; gap: 5px; margin: 0 0 4px; font-size: .72rem; white-space: nowrap; }
+.pr-felt-center .pr-last-tag { font-size: .6rem; padding: 1px 6px; }
+.pr-felt-center .pr-pile { min-height: 72px; gap: 5px; }
+.pr-felt-center .pr-pile > .pr-card, .pr-felt-center .pr-empty-pile { width: 50px; height: 72px; }
+.pr-felt-center .pr-pile .pr-card-center { font-size: 1.35rem; }
+.pr-felt-center .pr-note { margin: 4px 0 0; font-size: .78rem; color: #eaf5ef; }
+.pr-felt-center .pr-note b { color: #ffe9a8; }
+.pr-felt-center .pr-family { margin: 3px 0 0; padding: 2px 8px; font-size: .72rem; white-space: nowrap; }
+.pr-trail { flex-direction: row; overflow-x: auto; gap: 6px; margin: 0 0 4px; scrollbar-width: none; }
+.pr-trail::-webkit-scrollbar { display: none; }
+.pr-trail-item { flex: none; flex-wrap: nowrap; padding: 3px 8px; font-size: .76rem; }
+.pr-mini { min-width: 22px; font-size: .74rem; padding: 1px 4px; }
+.pr-game > .pr-notice { margin: 0 0 2px; font-size: .8rem; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pr-hand-section { margin-top: 6px; }
+.pr-hand-heading { margin-bottom: 0; }
+.pr-hand-heading h3 { font-size: .92rem; }
+.pr-hand-heading h3 em { margin-left: 8px; font-style: normal; font-weight: 700; font-size: .74rem; color: #ffd27a; }
+.pr-selection-note { min-height: 1.35em; margin: 0 0 6px; font-size: .8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.g-pr button.secondary.pr-reset { min-height: 48px; padding: 0 14px; font-size: .9rem; color: #f3d88c; }
+.pr-next { margin: 14px 0 0; padding: 10px 12px; border-radius: 12px; background: rgba(255, 210, 122, .12); color: #ffe9a8; font-size: .9rem; text-align: center; }
+@media (min-width: 520px) { .pr-felt { height: 256px; border-radius: 128px; } .pr-felt-center .pr-pile > .pr-card { width: 58px; height: 84px; } }
+
+/* Main en cascade : une carte = un bouton ; des rangées du haut ne dépasse que le coin (valeur + couleur sur une
+   ligne), la dernière rangée est entière. --cols posé par president.js (7 au plus par rangée, 6 sous 360 px : bande
+   touchable ≥ 44 px de large et 48 de haut). */
+.pr-hand { --w: 60px; --h: 86px; --step: 48px; display: grid; gap: 0 4px; margin-inline: -10px; padding: 14px 0 calc(var(--h) - var(--step) + 6px);
+  grid-template-columns: repeat(var(--cols, 7), minmax(44px, var(--w))); grid-auto-rows: var(--step); justify-content: center; }
+.pr-hand .pr-card { height: var(--h); padding: 0; border-radius: 9px; transform-origin: 50% 100%;
+  background: linear-gradient(180deg, #fffdf4 0%, #fff6df 100%);
+  box-shadow: 0 -1px 0 rgba(255, 255, 255, .9) inset, 0 -4px 10px rgba(0, 0, 0, .32), 0 2px 4px rgba(0, 0, 0, .25);
+  transition: transform .18s cubic-bezier(.2, 1.4, .4, 1), box-shadow .18s; }
+.pr-hand .pr-card-corner { top: 6px; left: 7px; flex-direction: row; align-items: baseline; gap: 1px; font: 800 1.2rem/1 "Bricolage Grotesque", system-ui, sans-serif; letter-spacing: -.04em; }
+.pr-hand .pr-card-corner small { font-size: 1rem; margin: 0; }
+.pr-hand .pr-card-center { right: 6px; bottom: 6px; font-size: 1.9rem; }
+.pr-hand .pr-joker .pr-card-corner { font-size: .85rem; letter-spacing: 0; }
+.pr-hand .pr-card-joker { bottom: 6px; }
+/* La carte choisie passe au premier plan, franchement soulevée : la rangée du dessous ne la cache plus. */
+.pr-hand .pr-card.pr-selected { z-index: 2; transform: translateY(-14px); outline: 0; background: linear-gradient(180deg, #fff1b8, #ffe48a);
+  box-shadow: 0 0 0 3px #f3d88c, 0 0 18px 2px rgba(255, 210, 122, .75), 0 10px 18px rgba(0, 0, 0, .45); }
+.pr-hand .pr-card-check { top: 5px; right: 5px; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%;
+  background: #173d33; color: #ffe48a; font-size: .7rem; }
+.pr-hand .pr-card.pr-hint { z-index: 1; outline: 0; transform: translateY(-5px); box-shadow: 0 0 0 3px #7fe3a6, 0 0 16px rgba(127, 227, 166, .6), 0 -3px 8px rgba(0, 0, 0, .28); }
+.pr-hand .pr-card.pr-hint.pr-selected { z-index: 2; transform: translateY(-14px); box-shadow: 0 0 0 3px #f3d88c, 0 0 18px 2px rgba(255, 210, 122, .75); }
+.pr-hand .pr-card.pr-hint::after { top: 4px; left: auto; right: 4px; width: 18px; height: 18px; font-size: .64rem; }
+.pr-hand .pr-card.pr-hint .pr-card-check { display: none; }
+.pr-hand .pr-card.pr-given { filter: grayscale(.6) brightness(.8); }
+.pr-card-given { position: absolute; right: 4px; top: 6px; padding: 1px 5px; border-radius: 999px; background: #173d33; color: #ffe48a; font-size: .62rem; font-weight: 800; white-space: nowrap; }
+.pr-hand .pr-card-new { top: 4px; bottom: auto; left: auto; right: 4px; transform: none; }
+@media (hover: hover) { .pr-hand button.pr-card:hover:not(.pr-selected) { transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .pr-hand .pr-card { transition: none; } }
+@media (min-width: 520px) { .pr-hand { --w: 74px; --h: 104px; --step: 54px; } .pr-hand .pr-card-corner { font-size: 1.4rem; } .pr-hand .pr-card-center { font-size: 2.3rem; } }
+/* Les messages (« Reçu de … ») en haut, jamais sur la main ; le flash de la barre en or, comme le tapis. */
+body:has(#game.g-pr) .toast { top: calc(72px + env(safe-area-inset-top)); bottom: auto; }
+/* Écran bas (petit iPhone, Safari avec ses barres) : on resserre la table et les marges, jamais la main ni les boutons. */
+@media (max-height: 720px) {
+  body.pyr-full:has(#game.g-pr) #gamePlay { gap: 6px; padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+  body.pyr-full #game.g-pr { padding: 8px 10px; }
+  .pr-game > .pr-turn-title, .pr-yourturn { min-height: 38px; margin-bottom: 4px; }
+  .pr-game > .pr-turn-title { font-size: .98rem; }
+  .pr-felt { height: 158px; margin-top: 22px; border-radius: 79px; }
+  .pr-felt::before { inset: 10px 24px; border-radius: 70px; }
+  .pr-felt-center .pr-table-caption { display: none; }
+  .pr-hand-section { margin-top: 2px; }
+  .g-pr .pr-privacy { min-height: 32px; padding-block: 4px; }
+  .pr-hand { --h: 74px; --step: 40px; padding-top: 10px; }
+  .pr-trail { margin-bottom: 2px; }
+  .pr-selection-note { margin-bottom: 4px; }
+  .pr-controls { padding-top: 4px; margin-top: 2px; }
+}
+/* 5 ou 6 joueurs : un adversaire est assis en haut, au-dessus du pli ; l'étiquette « Dernier coup » lui laisse la place
+   (le dernier coup reste en or) et le pli descend un peu. */
+.pr-felt.pr-crowded .pr-table-caption { display: none; }
+.pr-felt.pr-crowded .pr-felt-center { top: 64%; }
+.pr-felt.pr-crowded .pr-seat { width: 66px; }
+.pr-felt.pr-crowded .pr-avatar { width: 32px; height: 32px; font-size: .92rem; }
+.pr-felt.pr-crowded .pr-seat-name { font-size: .66rem; padding: 0 5px; max-width: 66px; }
+.pr-felt.pr-crowded .pr-backs { position: absolute; top: -6px; left: calc(50% + 10px); height: auto; }
+.pr-felt.pr-crowded .pr-backs i { display: none; }
+.pr-felt.pr-crowded .pr-backs b { margin: 0; font-size: .64rem; background: #0d2c22; border: 1px solid rgba(255, 233, 168, .5); }
+.pr-felt.pr-crowded .pr-felt-center .pr-pile > .pr-card { width: 42px; height: 60px; }
+.pr-felt.pr-crowded .pr-felt-center .pr-pile .pr-card-center { font-size: 1.1rem; }
+.pr-felt.pr-crowded .pr-felt-center .pr-pile { min-height: 60px; }
+/* Échange : le message sous la table (il débordait du tapis compact), cartes données marquées « → nom » sans déborder. */
+.pr-game > .pr-exchange { margin: 0 0 4px; padding: 8px 12px; border-radius: 14px; background: rgba(255, 255, 255, .06); }
+.pr-game > .pr-exchange > p { margin: 0 0 4px; }
+.pr-game > .pr-exchange .pr-pile { min-height: 0; }
+.pr-game > .pr-exchange .pr-pile > .pr-card { width: 44px; height: 62px; }
+.pr-game > .pr-exchange .pr-pile .pr-card-center { font-size: 1.1rem; }
+.pr-card-given { display: grid; place-items: center; width: 18px; height: 18px; padding: 0; font-size: .72rem; }
+.pr-ranking .pr-gain.pr-gain-zero { color: #cae1d8; }
+/* Flash de la barre du haut à mon tour : en or comme le tapis (rose ailleurs). */
+body:has(#game.g-pr) #gTop.g-turn { animation-name: pr-gtop-turn; }
+@keyframes pr-gtop-turn { 25% { box-shadow: 0 0 0 3px rgba(255, 210, 122, .7), 0 0 40px rgba(255, 210, 122, .5); } }
+/* Centre du tapis assez large pour « À battre : une paire de Valets » sur une ligne (les sièges sont sur les côtés hauts). */
+.pr-felt:not(.pr-crowded) .pr-felt-center { width: 64%; top: 55%; }
+.pr-felt-center .pr-note { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Le centre du tapis ne prend aucun toucher (rien à toucher dedans) : la pastille ⏭ d'un siège reste touchable. */
+.pr-felt-center { pointer-events: none; }
+.pr-seat { z-index: 4; }
+/* Une ligne, toujours : le bandeau et la rangée de boutons ne grandissent jamais (sinon la page défilerait). */
+.pr-yt-text { flex-wrap: nowrap; overflow: hidden; }
+.pr-yt-text strong { white-space: nowrap; }
+.pr-yt-text small { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pr-action-row button { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

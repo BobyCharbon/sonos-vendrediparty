@@ -1415,10 +1415,10 @@ function renderGame(g) {
   const nameOf = (pid) => esc(g.players.find((p) => p.pid === pid)?.name || "?");
   $("game").className = "card game " + (GAME_THEME[g.type] || "");
   if (g.me || g.is_owner || g.kicked) autoJoin = false;  // déjà dans la partie (ou banni) : plus de « rejoindre » automatique
-  // Jeu lancé dans une salle : l'animateur passe au jeu suivant sans passer par le menu ☰ (même action que
-  // « Terminer ce jeu et revenir à la salle »).
-  // Didacticiel de « Je me lève » : une seule fois par appareil, au premier jeu qui le prend.
-  if (g.away_ok && g.me && !g.me.away && g.phase !== "lobby" && g.type !== "room") {
+  // Didacticiel de « Je me lève » : une seule fois par appareil, au premier jeu qui le prend ; au Président, jamais
+  // sur la main à la distribution ni à son tour (retours du 29.12), seulement en attendant, après le premier pli.
+  const pr = g.type === "president" && g.president;
+  if (g.away_ok && g.me && !g.me.away && g.phase !== "lobby" && g.type !== "room" && (!pr || (!pr.my_turn && pr.trick > 1))) {
     try { if (!localStorage.getItem("vp-away-tip")) { localStorage.setItem("vp-away-tip", "1"); toast("☕ Besoin de t'absenter ? ☰ › « Je me lève » : ta place t'attend, le jeu passe pour toi."); } } catch {}
   }
   // « Je me lève » (29.12) : l'absent voit d'abord comment revenir ; le jeu passe pour lui en attendant.

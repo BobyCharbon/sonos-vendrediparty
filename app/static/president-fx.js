@@ -90,6 +90,9 @@ window.PresidentFx = (() => {
     el.className = "pr-burst";
     el.textContent = text;
     document.body.append(el);
+    // Mouvement réduit : la même annonce, en fondu sur place (avant : rien du tout).
+    if (calm()) return gone(el.animate([{transform: "translate(-50%, -50%)", opacity: 0}, {transform: "translate(-50%, -50%)", opacity: 1, offset: .15},
+      {transform: "translate(-50%, -50%)", opacity: 1, offset: .8}, {transform: "translate(-50%, -50%)", opacity: 0}], {duration: 1500, fill: "forwards"}), el);
     gone(el.animate([
       {transform: "translate(-50%, -50%) scale(.4)", opacity: 0},
       {transform: "translate(-50%, -50%) scale(1.12)", opacity: 1, offset: .2},
@@ -166,17 +169,9 @@ window.PresidentFx = (() => {
   function turnFx(mePid) {
     document.querySelector("#game .pr-yourturn, #game .pr-turn-title")?.animate([{transform: "scale(.8)", opacity: .3}, {transform: "scale(1.12)", opacity: 1, offset: .6},
       {transform: "none"}], {duration: 520, easing: "cubic-bezier(.2, 1.4, .4, 1)"});
-    // Onde dorée autour de mon avatar : un anneau posé par-dessus qui grandit et s'efface (transform + opacité).
-    const av = seatOf(mePid)?.querySelector(".pr-avatar");
-    if (av) {
-      const r = av.getBoundingClientRect(), ring = document.createElement("div");
-      ring.className = "pr-ripple";
-      Object.assign(ring.style, {left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px`});
-      document.body.append(ring);
-      gone(ring.animate([{transform: "scale(1)", opacity: .9}, {transform: "scale(1.7)", opacity: 0}],
-        {duration: 700, iterations: 2, easing: "ease-out"}), ring);
-    }
-    if (typeof haptic === "function") haptic(40);
+    // Ma place n'est plus sur le tapis (29.12) : la main s'allume ; la vibration vient de turnSignal (une seule).
+    document.querySelector("#game .pr-hand")?.animate([{filter: "brightness(1)"}, {filter: "brightness(1.18)"}, {filter: "brightness(1)"}],
+      {duration: 700, easing: "ease-out"});
   }
 
   function dealFx() {
@@ -210,7 +205,7 @@ window.PresidentFx = (() => {
       sw.moves.forEach((m) => { for (let i = 0; i < m.count; i++) { flyBack(m.from, m.to, delay); delay += 200; } });
     }
     if (!sw.got.length) return;
-    toast(`Reçu ${/^[AEIOUYÉÈÊÀÂÎ]/i.test(sw.from) ? "d'" : "de "}${sw.from} : ${sw.got.map(c => c.joker ? "Joker" : c.rank + c.suit).join(", ")}`);
+    toast(`Reçu ${/^[AEIOUYÉÈÊÀÂÎ]/i.test(sw.from) ? "d'" : "de "}${sw.from} : ${sw.got.map(c => c.joker ? "Joker" : ({J: "V", Q: "D", K: "R"}[c.rank] || c.rank) + c.suit).join(", ")}`);
     fresh = new Set(sw.got.map(c => c.id));
     clearTimeout(freshTimer);
     freshTimer = setTimeout(() => { fresh.clear(); if (game?.type === "president") renderGame(game); }, 6000);
@@ -227,6 +222,11 @@ window.PresidentFx = (() => {
       seats: Object.fromEntries(v.seats.map(s => [s.pid, {passed: s.passed, out: !!(s.place || s.dunce)}]))};
     const was = prev;
     prev = now;
+    if (was && calm() && now.round === was.round) {  // annonces gardées, en fondu, sans envols
+      if (now.closed && now.closed !== was.closed && BURST[v.closed.reason]) burst(BURST[v.closed.reason]);
+      const top = v.seats.find(s => s.place === 1 && !was.seats[s.pid]?.out);
+      if (top) celebrate(top.name, top.me);
+    }
     if (was && !calm()) {
       if (now.round !== was.round) {
         if (v.hand.length) dealFx();

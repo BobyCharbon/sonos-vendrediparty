@@ -376,10 +376,13 @@ def _hint_out(s, gid):
 
 def _hint(s, gid):
     """Coup conseillé, encadré chez le joueur dont c'est le tour : la famille complétée, sinon la plus petite valeur
-    qui passe sans casser une paire ni laisser que des 2 (les 2 et les jokers en dernier) ; aucun coup possible : « Passer ». Rien quand il ouvre le pli."""
+    qui passe sans casser une paire ni laisser que des 2 (les 2 et les jokers en dernier) ; aucun coup possible : « Passer ».
+    À l'ouverture : la plus petite valeur entière, ou les 2 d'abord quand il ne resterait sinon que des 2 (piège du débutant)."""
     hand, pile = s["hands"][gid], s["pile"]
-    if not pile or gid in s["passed"]:
+    if gid in s["passed"]:
         return None
+    if not pile:
+        return _open_hint(hand)
     n, jokers, groups = len(pile["cards"]), [c for c in hand if c.startswith("JK")], {0: []}
     for c in hand:
         if not c.startswith("JK"):
@@ -407,6 +410,29 @@ def _hint(s, gid):
     if options:
         return {"cards": min(options)[-1]}
     return {"pass": True, **({"last_two": True} if last_two else {}), **({"joker": True} if joker else {})}
+
+
+def _open_hint(hand):
+    """Ouverture (retour du débutant, 29.12) : on peut poser ce qu'on veut, mais ouvrir avec sa dernière valeur ordinaire
+    laisse une main de 2, et on ne finit pas sur un 2. Les 2 d'abord dans ce cas : ils ferment le pli, on rouvre."""
+    groups = {}
+    for c in hand:
+        if not c.startswith("JK"):
+            groups.setdefault(rank(c), []).append(c)
+    twos, others = groups.pop(TWO, []), sorted(groups.items())
+    if twos and len(others) <= 1:
+        return {"cards": twos, "open": True, "twos": True}
+    if others:
+        return {"cards": others[0][1], "open": True}
+    return {"cards": [c for c in hand if c.startswith("JK")], "open": True} if hand else None
+
+
+def exchange_hint(hand, count):
+    """Échange au choix (Président, Vice-président) : les plus petites cartes, jamais un joker ni un 2 tant qu'il reste
+    autre chose (retour du débutant, 29.12 : un joker donné sans mise en garde)."""
+    pick = sorted((c for c in hand if not c.startswith("JK") and rank(c) != TWO), key=rank)[:count]
+    rest = [c for c in hand if c not in pick]
+    return pick + sorted(rest, key=lambda c: (c.startswith("JK"), rank(c)))[:count - len(pick)]
 
 
 def _lack(g, s, gid, said):
@@ -529,6 +555,7 @@ def view(g, gid):
         job = s["exchange"].get(gid)
         out["exchange"] = {"count": job["count"] if job else 0, "to": _name(g, job["to"]) if job else "",
                            "automatic": bool(job and job["best"]), "sent": gid in s["offered"], "token": s["deal"],
+                           "hint": exchange_hint(s["hands"].get(gid, []), job["count"]) if job and not job["best"] and gid not in s["offered"] else [],
                            "cards": [card_view(c) for c in s["offered"].get(gid, [])] if gid in live else [],
                            "pending": ["toi" if i == gid else _name(g, i) for i in s["exchange"] if i not in s["offered"]]}
     return out
