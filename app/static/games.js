@@ -242,7 +242,7 @@ const GAME_RULES = {
     <p>Une <b>salle de jeux</b> réunit tout le monde pour la soirée, avec <b>un seul code</b> (et un seul QR). On la rejoint une fois.</p>
     <h3>Pour l'animateur</h3>
     <p>Choisis un jeu dans la salle, règle ses options, puis <b>« Lancer pour toute la salle »</b> : chaque téléphone bascule tout seul dans le jeu, avec tous les joueurs déjà inscrits (y compris ceux sans téléphone).</p>
-    <p>Pour passer au jeu suivant, l'animateur touche <b>« 🎮 Changer de jeu »</b> (ou ☰ → « Terminer ce jeu et revenir à la salle ») : tout le monde revient à la salle, prêt pour le suivant.</p>
+    <p>Pour passer au jeu suivant, l'animateur ouvre le menu ☰ en haut à gauche et touche <b>« Terminer ce jeu et revenir à la salle »</b> : tout le monde revient à la salle, prêt pour le suivant.</p>
     <h3>Le tableau de la soirée</h3>
     <p>Les points du Quiz et les gorgées de tous les jeux s'additionnent d'un jeu à l'autre.</p> <!-- store-cut -->
     <h3>Arriver en retard</h3>
@@ -934,7 +934,6 @@ document.getElementById("gamesRoot").innerHTML = `
         <div id="rouletteResult" class="roulette-result" aria-live="polite"></div>
       </div>
       <!-- </store-cut> -->
-      <div id="gRoomSwitch"></div>
       <div id="gameHost"></div>
     </div>
 
@@ -1425,8 +1424,6 @@ function renderGame(g) {
   // « Je me lève » (29.12) : l'absent voit d'abord comment revenir ; le jeu passe pour lui en attendant.
   patch.gAway = g.me?.away && !g.kicked ? `<div class="g-away-banner" role="status"><span>☕ ${g.me.away_by_lead ? "L'animateur t'a marqué·e absent·e" : "Tu es absent·e"}${g.type === "room" ? " pour le prochain jeu" : " : le jeu passe pour toi"}${g.is_owner ? ". Tu restes l'animateur (☰ › Passer la main)" : ""}.</span>
     <button type="button" class="g-go" data-gact="back">↩️ Je reviens</button></div>` : "";
-  patch.gRoomSwitch = g.room && g.is_host && !g.kicked && !["island", "neon", "heist"].includes(g.type)
-    ? `<button type="button" class="g-go g-room-switch" data-exit="end">🎮 Changer de jeu</button>` : "";
   if (g.kicked || (g.excluded && !autoJoin)) return renderKicked(g);
   renderCasino(g);  // avant le texte : il dépend de l'état de la bille (en train de rouler ou arrêtée) // <store-cut/>
   const title = `<div class="g-head g-play-head"><div class="g-icon">${GAME_ICONS[g.type] || ""}</div>

@@ -80,7 +80,7 @@ def test_a_participant_reads_the_rules_of_a_game_before_voting(phones):
 
 def test_home_creates_or_joins_a_room_and_the_host_changes_game(phones):
     """Maquette approuvée le 15.11.2026 : l'accueil des Jeux propose « Créer une salle » ou son code, puis les jeux
-    solo ; dans un jeu de la salle, « 🎮 Changer de jeu » (animateur seulement) ramène tout le monde à la salle."""
+    solo ; dans un jeu de la salle, ☰ › « Terminer ce jeu et revenir à la salle » (animateur seulement) ramène tout le monde à la salle."""
     boby = phones('Boby')
     boby.open_games()
     expect(boby.page.locator('#gHome .g-cat-h:visible')).to_have_text(['🧠 Jeux solo'])
@@ -98,14 +98,16 @@ def test_home_creates_or_joins_a_room_and_the_host_changes_game(phones):
     boby.tap('.g-room-sheet [data-create="likely"]')
     wait_state(lea, lambda g: g.get('type') == 'likely', timeout=10)
     wait_state(boby, lambda g: g.get('type') == 'likely', timeout=10)
-    expect(boby.page.locator('#gRoomSwitch button')).to_have_text('🎮 Changer de jeu')
-    expect(lea.page.locator('#gRoomSwitch button')).to_have_count(0)
+    # retour du 29.12 : plus de bouton en bas du jeu, seulement le menu ☰ (animateur)
+    expect(boby.page.locator('.g-room-switch')).to_have_count(0)
+    lea.page.locator('[data-gdrawer="open"]').click()
+    expect(lea.page.locator('#gDrawerExit [data-exit="end"]')).to_have_count(0)
     boby.page.on('dialog', lambda d: d.accept())
-    boby.tap('#gRoomSwitch button')
+    boby.page.locator('[data-gdrawer="open"]').click()
+    boby.page.locator('#gDrawerExit [data-exit="end"]').click()
     for p in (boby, lea):
         wait_state(p, lambda g: g.get('type') == 'room', timeout=10)
     expect(boby.page.locator('#gamePlay [data-room-pick="likely"]')).to_be_visible()
-    expect(boby.page.locator('#gRoomSwitch button')).to_have_count(0)
 
 
 SCROLL = "document.getElementById('gamePlay').scrollTop"
@@ -130,10 +132,11 @@ def test_a_game_launched_from_the_room_opens_at_the_top_and_so_does_the_room_aft
         wait_state(p, lambda g: g.get('type') == 'quiz', timeout=10)
         expect(p.page.locator('#gTop')).to_contain_text('Quiz')
         assert p.page.evaluate(SCROLL) == 0, p.name
-    boby.page.locator('#gRoomSwitch button').scroll_into_view_if_needed()
+    boby.page.evaluate(f"{SCROLL} = 400")
     assert boby.page.evaluate(SCROLL) > 200
     boby.page.on('dialog', lambda d: d.accept())
-    boby.tap('#gRoomSwitch button')
+    boby.page.locator('[data-gdrawer="open"]').click()
+    boby.page.locator('#gDrawerExit [data-exit="end"]').click()
     expect(boby.page.locator('#gamePlay [data-room-pick="quiz"]')).to_be_attached(timeout=10000)
     assert boby.page.evaluate(SCROLL) == 0
 
