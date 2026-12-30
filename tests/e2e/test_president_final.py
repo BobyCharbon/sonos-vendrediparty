@@ -68,7 +68,9 @@ def test_passing_ahead_turns_green_can_be_cancelled_and_fires_by_itself(browser,
     page = host.page
     page.evaluate("localStorage.setItem('vp-away-tip', '1')")
     ready = lambda g: (g['phase'] == 'play' and g['president']['pile'] and not g['president']['my_turn']
-                       and not next(s for s in g['president']['seats'] if s['me'])['passed'])
+                       and not (g['president']['hint'] or {}).get('out')  # paire hors tour : la barre, pas la case
+                       and (lambda me: not me['passed'] and me['count'] > 0 and not me['place'] and not me['dunce'])(
+                           next(s for s in g['president']['seats'] if s['me'])))
     for attempt in range(6):
         drive(server, host, code, bots, ready)
         page.evaluate('refreshGame()')

@@ -483,3 +483,6 @@ body:has(#game.g-pr) #gTop.g-turn { animation-name: pr-gtop-turn; }
 .pr-action-row button.secondary { padding-inline: 14px; }
 /* Joker de la main : l'étoile au-dessus du mot « Joker », jamais dessus. */
 .pr-hand .pr-joker .pr-card-center { bottom: 20px; font-size: 1.5rem; }
+/* Relecture des captures : moitié-moitié partout (avec 2/3, le coin de la carte du dessus était rogné), coin un peu plus haut. */
+.pr-hand { --lift: calc((var(--h) - var(--step)) / 2); --push: calc((var(--h) - var(--step)) / 2); }
+.pr-hand .pr-card-corner { top: 5px; }

@@ -127,7 +127,10 @@ window.PresidentFx = (() => {
   // s'impose et confettis : 1,3 s chez les autres, 1,8 s chez le Président lui-même. Un toucher la ferme plus tôt ;
   // « réduire les animations » : fondu seul. Jamais par-dessus mon tour : alors une simple annonce.
   const CONFETTI = 46, CONFETTI_COLORS = ["#ffd27a", "#ff9f43", "#ffffff", "#3fcf8e", "#ff6b6b", "#7aa8ff"];
-  const celebrate = (name, mine) => { const ms = mine ? 1800 : 1300; inLine(ms, () => celebrateNow(name, mine, ms)); };
+  // Mise en file : si c'est devenu mon tour entre-temps, une simple annonce (jamais de voile par-dessus mon tour).
+  const myTurnNow = () => typeof game !== "undefined" && game?.type === "president" && !!game.president?.my_turn;
+  const celebrate = (name, mine) => { const ms = mine ? 1800 : 1300;
+    inLine(ms, () => !mine && myTurnNow() ? burstNow(`👑 ${name} Président !`) : celebrateNow(name, mine, ms)); };
   function celebrateNow(name, mine, CELEBRATE) {
     document.querySelector(".pr-celebrate")?.remove();
     const el = document.createElement("div");
