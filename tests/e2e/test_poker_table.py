@@ -214,6 +214,7 @@ def test_all_in_and_side_pots(phone, server):
             return "pkbet", me["max_to"]
         return Table.calm(bv)
     hand = t.view()["poker"]["hand_no"]
+    phone.page.evaluate("window.__pkSaid = []")  # la phrase de la main 1 ne compte pas
     pots_seen = 0
     for _ in range(4):
         v = t.bots_until(lambda v: my_turn(v) or v["poker"]["street"] in ("between",) or v["poker"]["hand_no"] != hand, shove)
@@ -238,7 +239,8 @@ def test_all_in_and_side_pots(phone, server):
     pots = [e for e in v["log"] if e["k"] == "award" and e.get("pot") is not None]
     assert len({e["pot"] for e in pots}) >= 2 or pots_seen >= 2, ("pas de pot secondaire", pots, pots_seen)
     assert t.chips() == 4 * CHIPS
-    winner_said(phone.page)
+    said = winner_said(phone.page)
+    assert not any(x in " ".join(said) for x in ("undefined", "null", "NaN")), said
     assert not phone.errors, phone.errors
     assert not server.errors()
 
@@ -280,7 +282,12 @@ def test_join_a_running_table_and_sit_in_two_d(browser_type, browser_type_launch
         expect(free).to_be_visible(timeout=8000)
         free.click()
         page.locator('.pk-sheet [data-go="sit"]').click()
-        v = httpx.get(f"{server.url}/api/games/{t.code}", params={"guest_id": late.gid}, timeout=10).json()["poker"]
+        end = time.monotonic() + 8
+        while True:
+            v = httpx.get(f"{server.url}/api/games/{t.code}", params={"guest_id": late.gid}, timeout=10).json()["poker"]
+            if v["me"]["seat"] is not None or time.monotonic() > end:
+                break
+            time.sleep(0.2)
         assert v["me"]["seat"] is not None
         assert not v["me"].get("hole"), "servi au milieu d'une main"
         assert not late.errors and not host.errors, late.errors + host.errors
