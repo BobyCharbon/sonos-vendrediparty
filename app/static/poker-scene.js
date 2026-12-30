@@ -111,7 +111,8 @@ export async function createScene(canvas, table, felt, opts = {}) {
     const s = id.slice(-1), r = id.slice(0, -1) === "T" ? "10" : id.slice(0, -1), red = s === "H" || s === "D";
     const t = canvasTex(256, 358, (g, w, h) => {
       g.fillStyle = "#fbf5e6"; g.fillRect(0, 0, w, h); g.fillStyle = red ? "#b3263a" : "#16241f";
-      g.font = '800 92px "Bricolage Grotesque", system-ui, sans-serif'; g.textAlign = "left"; g.fillText(r, 26, 96);
+      g.font = '800 92px "Bricolage Grotesque", system-ui, sans-serif'; g.textAlign = "center"; g.fillText(r, 70, 96);
+      g.font = "56px system-ui, sans-serif"; g.fillText(SUIT[s] || "", 70, 152);  // index rang + couleur
       g.font = "130px system-ui, sans-serif"; g.textAlign = "right"; g.fillText(SUIT[s] || "", w - 18, h - 26);
     });
     const m = keep(new THREE.MeshStandardMaterial({ map: t, roughness: 0.5 }));

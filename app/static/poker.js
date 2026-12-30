@@ -22,7 +22,7 @@ window.Poker = (() => {
   const cardHtml = (c, cls = "") => {
     if (!c) return `<span class="pk-card pk-back ${cls}" role="img" aria-label="carte cachée"></span>`;
     c = card(c);
-    return `<span class="pk-card ${c.red ? "pk-red" : ""} ${cls}" role="img" aria-label="${esc(c.label)}" data-card="${esc(c.id)}"><b>${esc(c.rank === "T" ? "10" : c.rank)}</b><i>${SUIT[c.suit] || ""}</i></span>`;
+    return `<span class="pk-card ${c.red ? "pk-red" : ""} ${cls}" role="img" aria-label="${esc(c.label)}" data-card="${esc(c.id)}"><b>${esc(c.rank === "T" ? "10" : c.rank)}<small>${SUIT[c.suit] || ""}</small></b><i>${SUIT[c.suit] || ""}</i></span>`;
   };
   const fmt = (n) => (n == null ? "" : Number(n).toLocaleString("fr-CH").replace(/[\u2019']/g, " "));
 
@@ -58,9 +58,10 @@ window.Poker = (() => {
             <div class="pk-center"><div class="pk-pot pk-num"></div><div class="pk-board"></div><div class="pk-line"></div></div></div>
           <div class="pk-chips2d" aria-hidden="true"></div><div class="pk-toast pk-num" aria-hidden="true"></div>
         </div>
-        <div class="pk-me"><div class="pk-who"><span class="pk-nm"></span><span class="pk-st pk-num"></span></div><div class="pk-hole"></div>
+        <div class="pk-me"><div class="pk-who"><span class="pk-whorow"><span class="pk-nm"></span><span class="pk-dealer" hidden>D</span></span><span class="pk-st pk-num"></span></div><div class="pk-hole"></div>
           <div class="pk-info"><button type="button" class="pk-made" data-pk="ranks"><span></span></button></div><div class="pk-advice"></div></div>
-        <div class="pk-actions" role="group" aria-label="Actions"><div class="pk-row pk-row1"></div><div class="pk-row pk-row2"></div></div>
+        <div class="pk-actions" role="group" aria-label="Actions"><div class="pk-row pk-row1"></div><div class="pk-row pk-row2"></div>
+          <input class="pk-range" type="range" hidden aria-label="Montant de la mise"></div>
         <p class="pk-note" hidden>Jetons fictifs, sans valeur. Aucun argent, aucun lot. · 18 ans et plus</p>
         <div class="pk-live" role="status" aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)"></div>
       </section><div class="pk-sheet" hidden></div>`;
@@ -121,7 +122,8 @@ window.Poker = (() => {
     if (lastSize !== n || lastBottom !== bottomSeat(p)) {
       lastSize = n; lastBottom = bottomSeat(p);
       seatsL.innerHTML = sl.map((s) => `<div class="pk-seat pk-${sideOf(s.x, s.y, crowd)[0]}" data-seat="${s.seat}" style="left:${s.x}%;top:${s.y}%"></div>`).join("");
-      betsL.innerHTML = sl.map((s) => `<div class="pk-bet pk-num s-${sideOf(s.x, s.y, crowd)}" data-bet="${s.seat}" style="left:${s.x}%;top:${s.y}%"></div>`).join("")
+      // Mise sur un anneau intérieur, dans l'axe du siège : devant son joueur, jamais sur la mise du voisin.
+      betsL.innerHTML = sl.map((s) => `<div class="pk-bet pk-num" data-bet="${s.seat}" style="left:${50 + (s.x - 50) * 0.62}%;top:${53 + (s.y - 53) * 0.55}%"></div>`).join("")
         + `<div class="pk-bet pk-num s-me" data-bet="${bottomSeat(p)}" style="left:50%;top:80%"></div>`;
       seatEls = [...seatsL.children]; betEls = [...betsL.children];
       layout();
@@ -130,7 +132,7 @@ window.Poker = (() => {
     seatEls.forEach((el) => {
       const i = +el.dataset.seat, s = v.seats[i] || { empty: true }, live = p.seats[i] || {};
       set(el, seatHtml(s, live, i, turnSeat), "html");
-      el.className = `pk-seat pk-${el.className.match(/pk-([lrt])\b/)[1]} ${s.empty ? "pk-empty" : ""} ${s.folded ? "pk-folded" : ""} ${live.away ? "pk-away" : ""} ${live.online === false && !live.away ? "pk-off" : ""} ${turnSeat === i ? "pk-turn" : ""} ${v.win?.includes(i) ? "pk-win" : ""}`;
+      el.className = `pk-seat pk-${el.className.match(/pk-([lrt])\b/)[1]} ${s.empty ? "pk-empty" : ""} ${s.folded ? "pk-folded" : ""} ${live.away ? "pk-away" : ""} ${live.online === false && !live.away ? "pk-off" : ""} ${turnSeat === i ? "pk-turn" : ""} ${v.win?.includes(i) ? "pk-win" : v.win?.length && s.shown?.length ? "pk-lose" : ""}`;
     });
     betEls.forEach((el) => {
       const i = +el.dataset.bet, s = v.seats[i] || {};
@@ -140,10 +142,11 @@ window.Poker = (() => {
       el.classList.toggle("k-allin", s.did?.k === "allin");
       el.style.opacity = s.bet ? 1 : 0;
     });
-    // Pot (ramassé + mises), pots annexes dans la même pastille.
-    const pots = v.pots || [];
-    set($r(".pk-pot"), v.pot_total ? `Pot ${fmt(v.pot_total)}${pots.length > 1 ? `<span class="pk-side">${pots.slice(1, 4).map((x) => "+ " + fmt(x.amount)).join(" ")}${pots.length > 4 ? ` + ${pots.length - 4} autres` : ""}</span>` : ""}` : "", "html");
+    // Pot (ramassé + mises) : le total, dont les pots annexes (pot_total les compte déjà).
+    const pots = v.pots || [], side = pots.slice(1);
+    set($r(".pk-pot"), v.pot_total ? `Pot ${fmt(v.pot_total)}${side.length ? `<span class="pk-side">· dont annexe${side.length > 1 ? "s" : ""} ${side.slice(0, 3).map((x) => fmt(x.amount)).join(" · ")}${side.length > 3 ? " · …" : ""}</span>` : ""}` : "", "html");
     const board = v.board || [];
+    $r(".pk-board").classList.toggle("pk-sd", !!v.win?.length && !!v.five?.length);
     set($r(".pk-board"), [0, 1, 2, 3, 4].map((k) => (board[k] ? cardHtml(board[k], `${v.five?.includes(card(board[k]).id) ? "pk-five" : ""} ${v.fresh?.includes(card(board[k]).id) ? "pk-in" : ""}`) : `<span class="pk-card pk-slot" aria-hidden="true"></span>`)).join(""), "html");
     set($r(".pk-line"), lineHtml(v), "html");
     drawMe(v);
@@ -157,11 +160,11 @@ window.Poker = (() => {
     const p = g.poker;
     if (s.empty) {
       const can = p.me?.can_sit || (p.me?.seat != null && (p.street === "between" || p.street === "idle"));
-      return `<button type="button" class="pk-av" data-pk="sit" data-seat="${i}" ${can ? "" : "disabled"} aria-label="Place libre${can ? " : s'asseoir" : ""}">＋</button><span class="pk-nm">${can ? "S'asseoir" : "Libre"}</span>`;
+      return `<button type="button" class="pk-av" data-pk="sit" data-seat="${i}" ${can ? "" : "disabled"} aria-label="Place libre${can ? " : s'asseoir" : ""}">＋${p.button === i ? `<span class="pk-dealer pk-dead">D</span>` : ""}</button><span class="pk-nm">${can ? "S'asseoir" : "Libre"}</span>`;
     }
     const name = s.name || "?", initial = esc([...name][0]?.toUpperCase() || "?");
     const turn = turnSeat === i && p.turn;
-    const think = turn ? `<span class="pk-ring"></span>${secsOf(p.turn) != null ? `<span class="pk-secs" data-secs>${secsOf(p.turn)} s</span>` : ""}` : "";
+    const think = turn ? `<span class="pk-ring"></span>` : "";
     const backs = !s.folded && s.cards ? `<span class="pk-backs">${"<span></span>".repeat(Math.min(4, s.cards))}</span>` : "";
     const dealer = p.button === i ? `<span class="pk-dealer ${p.dead_button ? "pk-dead" : ""}">D</span>` : "";
     const skip = turn && p.me?.can_skip && !s.me ? `<button type="button" class="pk-skip" data-pk="skip" data-seat="${i}" aria-label="Sauter le tour de ${esc(name)} : lancer la pendule">⏭</button>` : "";
@@ -172,10 +175,12 @@ window.Poker = (() => {
     else if (live.status === "busted") { did = "Éliminé"; k = "away"; }
     else if (live.status === "broke") { did = "Plus de jetons"; k = "away"; }
     else if (live.status === "wait_bb" || live.status === "wait_button") { did = "Attend sa place"; k = "away"; }
-    else if (!turn) did = DID[k] || "";
-    const shown = s.shown?.length ? `<span class="pk-shown">${(p.table.variant === "plo" && s.five ? s.shown.filter((c) => s.five.includes(card(c).id)) : s.shown).map((c) => cardHtml(c, s.flip ? "pk-in" : "")).join("")}</span>` : "";
-    return `<button type="button" class="pk-av" data-pk="who" data-seat="${i}" aria-label="${esc(name)}, ${fmt(s.stack)} jetons${did ? ", " + esc(did) : ""}">${initial}${think}${backs}${dealer}</button>${skip}
-      <span class="pk-nm">${esc(name)}</span><span class="pk-st pk-num">${fmt(s.stack)}</span><span class="pk-did k-${k}">${esc(did)}</span>${shown}`;
+    else if (turn) { did = thinkText(p.turn); k = "think"; }
+    else did = DID[k] || "";
+    // Mains montrées en éventail sur l'avatar (jamais sur le voisin ni sur le tableau) ; les 5 cartes du gagnant en or.
+    const shown = s.shown?.length ? `<span class="pk-shown">${(p.table.variant === "plo" && s.five ? s.shown.filter((c) => s.five.includes(card(c).id)) : s.shown).map((c) => cardHtml(c, `${s.flip ? "pk-in" : ""} ${v5(c) ? "pk-five" : ""}`)).join("")}</span>` : "";
+    return `<button type="button" class="pk-av" data-pk="who" data-seat="${i}" aria-label="${esc(name)}, ${fmt(s.stack)} jetons${did ? ", " + esc(k === "think" ? "réfléchit" : did) : ""}">${initial}${think}${backs}${dealer}${shown}</button>${skip}
+      <span class="pk-nm">${esc(name)}</span><span class="pk-st pk-num">${fmt(s.stack)}</span><span class="pk-did k-${k}" ${k === "think" ? "data-think" : ""}>${esc(did)}</span>`;
   }
   const secsOf = (t) => {
     if (!t) return null;
@@ -184,12 +189,16 @@ window.Poker = (() => {
     if (t.limit) return Math.max(0, Math.ceil(t.limit - el));
     return null;
   };
+  const elapsed = (t) => Math.max(0, Math.floor((t?.secs || 0) + (performance.now() - got) / 1000));
+  // Sans temps limite, l'anneau se vide doucement en 30 s : l'échéance du ⏭ de l'animateur.
   const thinkPct = (t) => {
     if (!t) return 100;
     if (t.clock) return Math.max(0, Math.min(100, (secsOf(t) / 30) * 100));
     if (t.limit) return Math.max(0, Math.min(100, (secsOf(t) / t.limit) * 100));
-    return 100;
+    return Math.max(0, 100 - (((t.secs || 0) + (performance.now() - got) / 1000) / 30) * 100);
   };
+  const thinkText = (t) => (t?.clock ? `⏱ ${secsOf(t)} s` : t?.limit ? `Réfléchit · ${secsOf(t)} s` : `Réfléchit · ${elapsed(t)} s`);
+  const v5 = (c) => !!view?.win?.length && !!view?.five?.includes(card(c).id);
   const nameAt = (i) => g.poker.seats[i]?.name || "?";
   function lineHtml(v) {
     const p = g.poker;
@@ -198,16 +207,32 @@ window.Poker = (() => {
     return { preflop: "Préflop", flop: "Flop", turn: "Turn", river: "River", discard: "Jette une carte", showdown: "Abattage" }[v.street || p.street] || "";
   }
   // Phrase de l'abattage (§ 15.5), composée depuis results ; prénoms des données structurées, échappés au dessin.
+  // « Paire d'As » → « une paire d'As » ; « Hauteur Roi » → « la carte la plus haute (Roi) ».
+  const handWords = (l) => {
+    l = String(l || ""); const w = l.split(/[\s']/)[0], low = l.charAt(0).toLowerCase() + l.slice(1);
+    if (w === "Hauteur") return `la carte la plus haute (${l.slice(8)})`;
+    return ["Paire", "Double", "Quinte", "Couleur"].includes(w) ? "une " + low : ["Brelan", "Full", "Carré"].includes(w) ? "un " + low : l;
+  };
   function phrase(r) {
-    const mine = g.poker.me?.seat, nm = (s) => (s === mine ? "Tu" : nameAt(s));
+    const mine = g.poker.me?.seat;
     if (r.uncontested) { const w = r.pots?.[0]?.winners?.[0]; return w ? `Tout le monde s'est couché : ${w.seat === mine ? "tu ramasses" : nameAt(w.seat) + " ramasse"} le pot.` : ""; }
+    let won = false;
     const parts = (r.pots || []).map((pot) => {
-      const ws = pot.winners || [], lab = (ws[0]?.label || "").toLowerCase();
+      const ws = pot.winners || [], lab = handWords(ws[0]?.label);
       const head = r.pots.length > 1 ? (pot.id === 0 ? "Pot principal : " : "Pot annexe : ") : "";
-      if (ws.length > 1) return `${head}Égalité : ${ws.map((w) => nm(w.seat)).join(" et ")} partagent (${lab}).`;
+      if (ws.some((w) => w.seat === mine)) won = true;
+      if (ws.length > 1) {
+        const meIn = ws.some((w) => w.seat === mine), names = ws.filter((w) => w.seat !== mine).map((w) => nameAt(w.seat));
+        if (meIn) names.push("toi");
+        const list = names.length > 1 ? names.slice(0, -1).join(", ") + " et " + names[names.length - 1] : names[0];
+        return `${head}Égalité : ${list} ${meIn ? "partagez" : "partagent"} (${lab}).`;
+      }
       const w = ws[0]; if (!w) return "";
       return w.seat === mine ? `${head}Tu ramasses ${fmt(w.amount)} jetons avec ${lab} !` : `${head}${nameAt(w.seat)} gagne avec ${lab}.`;
     });
+    // Perdu à l'abattage : ma main, pour comprendre pourquoi.
+    const my = !won && mine != null && (r.shown || []).find((x) => x.seat === mine);
+    if (my?.label) parts.push(`Toi : ${handWords(my.label)}.`);
     return parts.join(" ");
   }
   function drawMe(v) {
@@ -217,6 +242,7 @@ window.Poker = (() => {
     who.classList.toggle("pk-turn", !!me.my_turn);
     set(who.querySelector(".pk-nm"), mine ? `Toi · ${s.name || ""}` : s.empty ? "Spectateur" : s.name || "");
     set(who.querySelector(".pk-st"), s.empty ? "" : fmt(s.stack));
+    who.querySelector(".pk-dealer").hidden = !(mine && p.button === b);
     const hole = $r(".pk-hole");
     const cards = mine ? (v.hole || []) : [];
     set(hole, cards.map((c) => cardHtml(c, `${v.five?.includes(card(c).id) ? "pk-five" : ""} ${v.holeFresh ? "pk-in" : ""}`)).join("") || (!mine && s.cards && !s.folded ? cardHtml(null) + cardHtml(null) : ""), "html");
@@ -229,7 +255,20 @@ window.Poker = (() => {
     if (made && lastMade && made.label !== lastMade) { mb.classList.add("pk-new"); setTimeout(() => mb.classList.remove("pk-new"), 1000); live(`Ta main : ${made.label}`); }
     lastMade = made?.label || "";
     const adv = $r(".pk-advice");
-    set(adv, v.advice?.short || (me.my_turn && me.to_call ? `${fmt(me.to_call)} à suivre` : me.net != null && mine && p.street === "between" ? (me.net >= 0 ? `+${fmt(me.net)} depuis ton arrivée` : `${fmt(me.net)} depuis ton arrivée`) : ""));
+    set(adv, v.advice?.short || (me.my_turn && me.to_call ? `${fmt(me.to_call)} à suivre` : me.net != null && mine && p.street === "between" ? netText(me.net - ((p.seats[b]?.stack || 0) - (s.stack || 0))) : ""));
+  }
+
+  // Bilan d'après la pile DESSINÉE (le pot qui glisse encore n'est pas compté avant d'arriver).
+  const netText = (n) => `${n >= 0 ? "+" : ""}${fmt(n)} depuis ton arrivée`;
+  // Décompte recalculé à chaque tick ; seulement une fois le pot ramassé à l'écran, et seulement dans le bandeau.
+  const nextIn = (p) => (p.next_in != null && p.street === "between" && !window.PokerFx?.busy ? Math.max(0, Math.ceil(p.next_in - (performance.now() - got) / 1000)) : null);
+  function bannerHtml(p, me) {
+    if (me.my_turn) return `<span class="pk-bell" aria-hidden="true">🔔</span><span>À toi de jouer <small>· ${me.to_call ? `${fmt(me.to_call)} à suivre` : "rien à suivre"}</small></span>`;
+    if (g.phase === "lobby") return `<span>${g.is_host ? "Règle la table, puis lance-la" : "Salle d'attente · touche une place"}</span>`;
+    if (g.phase === "end") return `<span>Partie terminée</span>`;
+    if (p.to_act != null) return `<span>${esc(nameAt(p.to_act))} réfléchit…</span>`;
+    const n = nextIn(p);
+    return n != null ? `<span>Prochaine main dans ${n} s</span>` : `<span>Main ${p.hand_no || ""}</span>`;
   }
 
   // ── Commandes (suivent le serveur tout de suite) ─────────────────────────────────────────────────────────
@@ -238,22 +277,24 @@ window.Poker = (() => {
     const p = g.poker, me = p.me || {}, banner = $r(".pk-banner");
     const mineTurn = !!me.my_turn, lobby = g.phase === "lobby";
     banner.classList.toggle("pk-mine", mineTurn);
-    let txt;
-    if (mineTurn) txt = `<span class="pk-bell" aria-hidden="true">🔔</span><span>À toi de jouer <small>· ${me.to_call ? `${fmt(me.to_call)} à suivre` : "parole gratuite"}</small></span>`;
-    else if (lobby) txt = `<span>${g.is_host ? "Règle la table, puis lance-la" : "Salle d'attente · touche une place"}</span>`;
-    else if (g.phase === "end") txt = `<span>Partie terminée</span>`;
-    else if (p.to_act != null) txt = `<span>${esc(nameAt(p.to_act))} réfléchit…</span>`;
-    else if (p.next_in != null) txt = `<span>Prochaine main dans ${Math.max(0, Math.ceil(p.next_in))} s</span>`;
-    else txt = `<span>Main ${p.hand_no || ""}</span>`;
-    set(banner, txt, "html");
+    set(banner, bannerHtml(p, me), "html");
     banner.setAttribute("aria-hidden", "true");
     if (mineTurn && lastTurnSeen !== p.token) { live(`À toi de jouer${me.to_call ? `, ${me.to_call} à suivre` : ""}`); $r(".pk-hole")?.classList.remove("pk-lit"); void root.offsetWidth; $r(".pk-hole")?.classList.add("pk-lit"); }
     lastTurnSeen = mineTurn ? p.token : "";
     $r(".pk-note").hidden = !lobby;
     const [r1, r2, mode] = actionRows(p, me);
-    if (mode !== lastMode) { if (mode === "turn" || mode === "raise") armUntil = Math.max(armUntil, performance.now() + 350); lastMode = mode; }
+    // Réarmé seulement en ouvrant le réglage (le début du tour l'est dans accept) : un toucher juste après ✕ part.
+    if (mode !== lastMode) { if (mode === "raise") armUntil = Math.max(armUntil, performance.now() + 350); lastMode = mode; }
     if (r1 !== rows[0]) { $r(".pk-row1").innerHTML = r1; rows[0] = r1; }
     if (r2 !== rows[1]) { $r(".pk-row2").innerHTML = r2; rows[1] = r2; }
+    // Le curseur vit hors des lignes refaites : jamais recréé, le focus de VoiceOver reste dessus.
+    const rg = $r(".pk-range");
+    rg.hidden = mode !== "raise";
+    if (mode === "raise") {
+      Object.assign(rg, { min: me.min_to, max: me.max_to, step: p.table.unit || 5 });
+      if (+rg.value !== raise.to) rg.value = raise.to;
+      rg.setAttribute("aria-valuetext", `${raise.to} jetons`);
+    }
     tick();
   }
   const btn = (cls, pk, main, sub, extra = "") => `<button type="button" class="pk-b ${cls}" data-pk="${pk}" ${extra}>${main}${sub != null && sub !== "" ? `<small>${sub}</small>` : ""}</button>`;
@@ -262,7 +303,7 @@ window.Poker = (() => {
     const s = me.seat != null ? p.seats[me.seat] : null;
     if (g.phase === "lobby") {
       const host = g.is_host;
-      const r1 = (host ? btn("pk-pre", "settings", "⚙ Réglages de la table") : "") + state(me.seat != null ? `Tu es assis · place ${me.seat + 1}` : "Touche une place libre pour t'asseoir");
+      const r1 = (host ? btn("pk-pre", "settings", "⚙ Réglages") : "") + state(me.seat != null ? `Tu es assis · place ${me.seat + 1}` : "Touche une place libre pour t'asseoir");
       const r2 = host ? btn("pk-go", "start", "Lancer la table", p.lobby?.can_start ? `${p.seats.filter((x) => !x.empty).length} assis` : esc(p.lobby?.why || "Il faut 2 personnes assises"), p.lobby?.can_start ? "" : "disabled")
         : me.seat == null && me.can_sit ? btn("pk-call", "sitany", "S'asseoir", "touche une place libre") : state("En attente que la table soit lancée");
       return [r1, r2, "lobby"];
@@ -271,24 +312,29 @@ window.Poker = (() => {
     if (me.my_turn) {
       if (raise) return raiseRows(p, me);
       const call = me.call, conf = confirm?.until > performance.now() ? confirm.kind : "";
-      const r1 = me.raise_why === "incomplete" ? state("Relance impossible : la relance n'est pas complète")
-        : me.can_raise ? (me.presets || []).filter((x) => x.label !== "¾ pot" || root.clientWidth >= 430).slice(0, 4).map((x, k) => btn("pk-pre", "preset", esc(x.label), x.allin ? fmt(x.to) : "", `data-i="${k}"`)).join("") : state(me.to_call ? `${fmt(me.to_call)} à suivre` : "Parole gratuite");
-      const fold = conf === "fold" ? btn("pk-fold pk-confirm", "fold", "Se coucher ?", "parole gratuite") : btn("pk-fold", "fold", "Se coucher");
-      const mid = me.can_check ? btn("pk-call", "check", "Parole")
-        : call ? (call.allin ? (conf === "call" ? btn("pk-confirm", "call", "Confirmer le tapis", fmt(call.amount)) : btn("pk-call", "call", "Suivre · Tapis", fmt(call.amount))) : btn("pk-call", "call", "Suivre", fmt(call.amount))) : btn("pk-call", "check", "Parole", "", "disabled");
+      // Confirmation : libellé court sur le bouton, l'explication prend la ligne du haut le temps de la confirmer.
+      const r1 = conf === "fold" ? state("Rien à suivre : tu peux rester sans miser. Touche encore pour te coucher.", "pk-wrap")
+        : conf ? state(`Touche encore pour miser tout ton tapis (${fmt(conf === "call" ? call?.amount : me.max_to)})`, "pk-wrap")
+        : me.raise_why === "incomplete" ? state("Relance impossible : la relance n'est pas complète")
+        : me.can_raise ? presetsOf(me, false).map(([x, i]) => btn("pk-pre", "preset", esc(x.label), fmt(x.to), `data-i="${i}"`)).join("") : state(me.to_call ? `${fmt(me.to_call)} à suivre` : "Rien à suivre");
+      const fold = conf === "fold" ? btn("pk-fold pk-confirm", "fold", "Sûr ?", "se coucher") : btn("pk-fold", "fold", "Se coucher");
+      const mid = me.can_check ? btn("pk-call", "check", "Parole", "sans miser")
+        : call ? (call.allin ? (conf === "call" ? btn("pk-confirm", "call", "Tapis ?", fmt(call.amount)) : btn("pk-call", "call", "Suivre", `tapis ${fmt(call.amount)}`)) : btn("pk-call", "call", "Suivre", fmt(call.amount))) : btn("pk-call", "check", "Parole", "", "disabled");
       const allinRaise = me.can_raise && me.min_to >= me.max_to;
       const right = !me.can_raise ? btn("pk-raise", "raise", p.current_bet ? "Relancer" : "Miser", "", "disabled")
-        : allinRaise ? (conf === "allinraise" ? btn("pk-confirm", "allinraise", "Confirmer le tapis", fmt(me.max_to)) : btn("pk-raise", "allinraise", "Tapis", fmt(me.max_to)))
-        : btn("pk-raise", "raise", p.current_bet ? "Relancer" : "Miser", `à ${fmt(me.min_to)}`);
+        : allinRaise ? (conf === "allinraise" ? btn("pk-confirm", "allinraise", "Tapis ?", fmt(me.max_to)) : btn("pk-raise", "allinraise", "Tapis", fmt(me.max_to)))
+        : btn("pk-raise", "raise", p.current_bet ? "Relancer" : "Miser", `dès ${fmt(me.min_to)}`);
       return [r1, fold + mid + right, "turn"];
     }
     const status = s ? statusLine(p, me, s) : spectatorLine(p, me);
     const clock = me.can_clock ? btn("pk-clock", "clock", "⏱ Pendule") : "";
-    const r1 = state(status, flashing() ? "pk-flash" : "") + clock;
-    if (s && !s.folded && !s.allin && (me.ahead_options || []).length && p.to_act != null) {
+    const ahead = s && !s.folded && !s.allin && (me.ahead_options || []).length && p.to_act != null;
+    const r1 = state(ahead && !flashing() && !g.me?.away && !p.turn?.clock ? "Choisis d'avance · joué pour toi à ton tour" : status, flashing() ? "pk-flash" : "") + clock;
+    if (ahead) {
       const r2 = me.ahead_options.slice(0, 3).map((o) => {
         const on = me.ahead?.kind === o.kind;
-        const [a, b] = String(o.label).split(/ (?=\d)/);
+        // « Suivre tout » s'annule s'il faudrait aller à tapis : le libellé le dit.
+        const [a, b] = o.kind === "callany" ? ["Suivre toute mise", "sauf tapis"] : String(o.label).split(/ (?=\d)/);
         return `<button type="button" class="pk-b pk-ahead ${on ? "pk-on" : ""}" data-pk="ahead" data-kind="${esc(o.kind)}" data-amount="${o.amount ?? me.to_call ?? 0}" aria-pressed="${on}"><span class="pk-box" aria-hidden="true">${on ? "✓" : ""}</span><span>${esc(a)}${b ? `<small>${esc(b)}</small>` : ""}</span></button>`;
       }).join("");
       return [r1, r2, "ahead"];
@@ -296,7 +342,7 @@ window.Poker = (() => {
     const extra = [];
     if (g.me?.away) extra.push(`<button type="button" class="pk-b pk-go" data-gact="back">↩️ Je reviens</button>`);
     if (me.return_choice === "ask") extra.push(btn("pk-call", "return", "Jouer tout de suite", "en posant une grosse blinde", 'data-target="post"'), btn("", "return", "Attendre ma blinde", "", 'data-target="wait"'));
-    if (me.can_show) extra.push(btn("", "show", "Montrer mes cartes"));
+    if (me.can_show) extra.push(btn("", "show", "Montrer", "mes cartes"));
     if (me.rebuy_pending) extra.push(btn("pk-ahead pk-on", "rebuy", "Recharge à la prochaine main ✓", "", 'data-off="1"'));
     else if (me.can_rebuy) extra.push(btn("", "rebuy", "Recharger", `${me.rebuys_left} restante${me.rebuys_left > 1 ? "s" : ""}`));
     if (g.is_host && p.street === "between") extra.push(btn("", "next", "Donne suivante"));
@@ -309,27 +355,34 @@ window.Poker = (() => {
     }
     return [r1, extra.slice(0, 3).join("") || state(s?.folded ? "Tu regardes la fin de la main" : "Bonne partie"), "idle"];
   }
+  // Raccourcis de mise avec leur index d'ORIGINE dans me.presets (le toucher lit me.presets[i]).
+  // Téléphone : « ¾ pot » retiré ; dans le réglage, « Min » aussi (il part déjà du minimum) : ½ pot, Pot, Tapis restent.
+  function presetsOf(me, inRaise) {
+    const wide = root.clientWidth >= 430;
+    return (me.presets || []).map((x, i) => [x, i])
+      .filter(([x]) => wide || (x.label !== "¾ pot" && !(inRaise && x.label === "Min")))
+      .slice(-(inRaise && !wide ? 3 : 4));
+  }
   function raiseRows(p, me) {
-    const presets = (me.presets || []).filter((x) => !x.allin || true).slice(0, root.clientWidth >= 430 ? 4 : 3);
     const conf = confirm?.until > performance.now() && confirm.kind === "send";
     const allin = raise.to >= me.max_to;
-    const r1 = btn("pk-x", "raisex", "✕", "", 'aria-label="Annuler la relance"') + presets.map((x, k) => btn(`pk-pre ${raise.preset === k ? "pk-on" : ""}`, "preset", esc(x.label), raise.preset === k || x.allin ? fmt(x.to) : "", `data-i="${k}"`)).join("");
+    const r1 = conf ? state(`Touche encore pour miser tout ton tapis (${fmt(raise.to)})`, "pk-wrap")
+      : btn("pk-x", "raisex", "✕", "", 'aria-label="Annuler la relance"') + presetsOf(me, true).map(([x, i]) => btn(`pk-pre ${raise.preset === i ? "pk-on" : ""}`, "preset", esc(x.label), fmt(x.to), `data-i="${i}"`)).join("");
     const verb = p.current_bet ? "Relancer à" : "Miser";
     const r2 = btn("pk-step", "minus", "−", "", `aria-label="Moins" ${raise.to <= me.min_to ? "disabled" : ""}`)
-      + btn(conf ? "pk-confirm" : "pk-raise", "send", conf ? "Confirmer le tapis" : allin ? "Tapis ✓" : `${verb} ${fmt(raise.to)} ✓`, conf || allin ? fmt(raise.to) : "", `aria-label="${verb} ${raise.to} jetons"`)
-      + btn("pk-step", "plus", "+", "", `aria-label="Plus" ${raise.to >= me.max_to ? "disabled" : ""}`)
-      + `<input class="pk-range" type="range" min="${me.min_to}" max="${me.max_to}" step="${p.table.unit || 5}" value="${raise.to}" aria-label="Montant de la relance" aria-valuetext="${raise.to} jetons">`;
+      + btn(conf ? "pk-confirm" : "pk-raise", "send", conf ? "Tapis ?" : allin ? "Tapis ✓" : `${verb} ${fmt(raise.to)} ✓`, conf || allin ? fmt(raise.to) : "", `aria-label="${allin ? "Tapis" : verb} ${raise.to} jetons"`)
+      + btn("pk-step", "plus", "+", "", `aria-label="Plus" ${raise.to >= me.max_to ? "disabled" : ""}`);
     return [r1, r2, "raise"];
   }
   function statusLine(p, me, s) {
     if (g.me?.away) return "☕ Tu es levé·e : ta place t'attend";
     if (p.turn?.clock && p.to_act != null) return `${esc(nameAt(p.to_act))} : ${secsOf(p.turn)} s pour jouer`;
-    if (p.next_in != null && p.street === "between") return `Prochaine main dans ${Math.max(0, Math.ceil(p.next_in))} s`;
+    if (p.street === "between") return "Main terminée";
     if (s.status === "wait_bb") return "Tu joues quand la grosse blinde arrive sur toi";
     if (s.status === "wait_button") return "Tu joues après le passage du bouton";
     if (s.folded) return "Couché · tu regardes la fin de la main";
     if (s.allin) return "Tapis · la main va jusqu'au bout";
-    if (p.to_act != null) return `Au tour de ${esc(nameAt(p.to_act))}${me.to_call ? ` · ${fmt(me.to_call)} à suivre` : ""}`;
+    if (p.to_act != null) return me.to_call ? `${fmt(me.to_call)} à suivre pour l'instant` : "Rien à suivre pour l'instant";
     return "La main continue";
   }
   function spectatorLine(p, me) {
@@ -345,9 +398,10 @@ window.Poker = (() => {
   // Anneau et secondes : variable CSS et textContent, jamais un nouveau rendu.
   function tick() {
     if (!root || !g?.poker) return;
-    const t = g.poker.turn, ring = root.querySelector(".pk-turn .pk-ring"), secs = root.querySelector(".pk-turn [data-secs]");
+    const t = g.poker.turn, ring = root.querySelector(".pk-turn .pk-ring"), th = root.querySelector(".pk-turn [data-think]");
     if (ring) ring.style.setProperty("--think", thinkPct(t).toFixed(1));
-    if (secs) { const v = secsOf(t); if (v != null) secs.textContent = v + " s"; }
+    if (th && t) set(th, thinkText(t));
+    set($r(".pk-banner"), bannerHtml(g.poker, g.poker.me || {}), "html");
     if (confirm && confirm.until <= performance.now()) { confirm = null; controls(); }
   }
 
@@ -400,7 +454,7 @@ window.Poker = (() => {
       const ps = me.presets?.[+b.dataset.i]; if (!ps) return;
       raise = { to: ps.to, preset: +b.dataset.i }; confirm = null; return controls();
     }
-    if (a === "minus" || a === "plus") { step(a === "plus" ? 1 : -1); return; }
+    if (a === "minus" || a === "plus") { if (held) { held = false; return; } step(a === "plus" ? 1 : -1); return; }
     if (a === "send") {
       if (raise.to >= me.max_to && p.table.confirm_allin && confirm?.kind !== "send") { confirm = { kind: "send", until: performance.now() + 3000, mine: 1 }; return controls(); }
       return play("bet", raise.to);
@@ -438,11 +492,25 @@ window.Poker = (() => {
     if (a === "go") return sheetGo(b);
     if (a === "set") { const k = b.dataset.k, v = b.dataset.v; return act("pkset", { settings: { [k]: /^\d+$/.test(v) && k !== "blinds" ? +v : v === "true" ? true : v === "false" ? false : v } }); }
   }
-  function step(dir) {
-    const me = g.poker.me, u = g.poker.table.blinds?.bb || 10;
+  function step(dir, mult = 1) {
+    const me = g.poker.me, u = (g.poker.table.blinds?.bb || 10) * mult;
+    if (!raise) return;
     raise.to = Math.max(me.min_to, Math.min(me.max_to, raise.to + dir * u));
     raise.preset = -1; confirm = null; controls();
   }
+  // − / + tenus : répétés toutes les 80 ms après 400 ms, le pas grandit (1 GB, puis 5, puis 25) : 20 → 1 000 en ~2 s.
+  let held = false, holdT = 0;
+  const stopHold = () => { clearTimeout(holdT); holdT = 0; };
+  document.addEventListener("pointerdown", (e) => {
+    const b = e.target.closest?.('.pk-actions [data-pk="minus"], .pk-actions [data-pk="plus"]');
+    if (!b || b.disabled || !raise || performance.now() < armUntil) return;
+    const dir = b.dataset.pk === "plus" ? 1 : -1;
+    held = false; stopHold();
+    let n = 0;
+    const rep = () => { held = true; n++; step(dir, n < 10 ? 1 : n < 24 ? 5 : 25); if (raise && raise.to > g.poker.me.min_to && raise.to < g.poker.me.max_to) holdT = setTimeout(rep, 80); };
+    holdT = setTimeout(rep, 400);
+  });
+  ["pointerup", "pointercancel"].forEach((k) => document.addEventListener(k, stopHold));
 
   // ── Feuilles maison ──────────────────────────────────────────────────────────────────────────────────────
   function openSheet(kind, arg) {

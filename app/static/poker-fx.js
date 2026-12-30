@@ -5,7 +5,7 @@
 window.PokerFx = (() => {
   const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
   const RETAINED_SEAT = ["stack", "bet", "did", "shown", "cards", "folded", "allin", "blind"];
-  const DUR = { hand: 200, post: 420, deal: 1100, check: 220, fold: 320, call: 400, bet: 400, raise: 400, collect: 420, board: 700, show: 300, uncalled: 300, award: 720, muck: 200 };
+  const DUR = { hand: 200, post: 420, deal: 1100, check: 220, fold: 320, call: 400, bet: 400, raise: 400, collect: 420, board: 700, show: 300, uncalled: 300, award: 2000, muck: 200 };
   const EASE = { arrive: (t) => 1 - Math.pow(1 - t, 4), glide: (t) => (t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2),
     land: (t) => { const s = 1.4; t -= 1; return 1 + (s + 1) * t * t * t + s * t * t; } };  // un seul petit dépassement : le pot chez le gagnant
   const CHIP = [[1000, "gold"], [500, "black"], [100, "blue"], [25, "red"], [5, "ivory"]];
@@ -14,12 +14,19 @@ window.PokerFx = (() => {
   let queue = [], running = false, tweens = new Set(), frame = 0, flying = [], cards = [], hide = new Set(), pre = null, seen = new Set(), token = 0;
   let mountId = 0;
 
-  // Faire la monnaie au plus juste, plus gros jetons d'abord ; 12 jetons visibles au plus par pile.
+  // Faire la monnaie, plus gros jetons d'abord, puis casser le plus gros tant qu'il y a moins de 4 jetons : une mise a
+  // toujours de l'épaisseur et de la couleur (1 000 = 1 noir + 5 bleus, pas un seul jeton doré). 15 jetons au plus.
+  const VAL = Object.fromEntries(CHIP.map(([v, c]) => [c, v]));
   function chipsOf(amount) {
     const out = [];
     for (const [val, col] of CHIP) while (amount >= val && out.length < 40) { out.push(col); amount -= val; }
     if (amount > 0) out.push("ivory");
-    return out.length > 12 ? out.slice(0, 12) : out;
+    for (let guard = 0; out.length < 4 && guard < 6; guard++) {
+      const big = out.findIndex((c) => c !== "ivory"); if (big < 0) break;
+      const v = VAL[out[big]], [sv, sc] = CHIP[CHIP.findIndex(([x]) => x === v) + 1];
+      out.splice(big, 1, ...Array(v / sv).fill(sc));  // 1000 = 2 × 500, 500 = 5 × 100, 100 = 4 × 25, 25 = 5 × 5
+    }
+    return out.sort((x, y) => VAL[y] - VAL[x]).slice(0, 15);
   }
   const clone = (x) => (x == null ? x : JSON.parse(JSON.stringify(x)));
   function fromServer(p) {
@@ -28,11 +35,13 @@ window.PokerFx = (() => {
     const winners = new Set((r?.pots || []).flatMap((x) => (x.winners || []).map((w) => w.seat)));
     return {
       seats: p.seats.map((s) => ({ ...clone(s), hand: shownBy[s.seat]?.label || null, five: shownBy[s.seat]?.five || null })),
-      board: clone(p.board || []), pots: clone(p.pots || []), pot_total: p.pot_total || 0, results: clone(r), notice: p.notice || "",
+      board: clone(p.board || []), pots: livePots(p.pots), pot_total: p.pot_total || 0, results: clone(r), notice: p.notice || "",
       made: clone(p.me?.made), advice: clone(p.me?.advice), hole: clone(p.me?.hole || []), street: p.street,
       win: [...winners], five: r ? (r.shown || []).filter((s) => winners.has(s.seat)).flatMap((s) => s.five || []) : p.me?.made?.five || [],
     };
   }
+  // Un pot qu'un seul joueur peut gagner n'est que sa mise non suivie, qui lui revient : jamais dessiné comme un pot.
+  const livePots = (pots) => clone(pots || []).filter((x) => !(Array.isArray(x.seats) && x.seats.length === 1));
   // Immédiats (place, statut, absence…) : toujours lus du serveur, même pendant que la file joue.
   function mergeLive(p) {
     if (!v || v.seats.length !== p.seats.length) return (v = fromServer(p));
@@ -77,7 +86,13 @@ window.PokerFx = (() => {
   }
   function paint() {
     if (!root) return;
-    const piles = [...staticPiles(), ...flying, ...(pre?.pile ? [pre.pile] : [])].map((p) => ({ ...p, chips: chipsOf(p.amount) }));
+    // Au-delà de 5 jetons, la pile se range en colonnes côte à côte (pot, tapis poussé) : on voit les piles se former.
+    const piles = [...staticPiles(), ...flying, ...(pre?.pile ? [pre.pile] : [])].flatMap((p) => {
+      const chips = chipsOf(p.amount), cols = Math.min(3, Math.ceil(chips.length / 5));
+      if (cols < 2) return [{ ...p, chips }];
+      return [...Array(cols)].map((_, k) => ({ ...p, key: p.key + ":" + k, x: p.x + (k - (cols - 1) / 2) * 23, y: p.y + (k % 2) * 3,
+        chips: chips.filter((_, j) => j % cols === k) }));
+    });
     (stage || stage2d).draw(piles, cards, cardW());
   }
   function loop(now) {
@@ -139,7 +154,7 @@ window.PokerFx = (() => {
         v.pot_total += e.amount || 0; break;
       case "collect":
         v.seats.forEach((x) => { if (!x.empty) { x.bet = 0; x.blind = null; if (!["fold", "allin"].includes(x.did?.k)) x.did = null; } });
-        v.pots = clone(e.pots || []); v.pot_total = e.pot_total ?? v.pot_total; break;
+        v.pots = livePots(e.pots); v.pot_total = e.pot_total ?? v.pot_total; break;
       case "board": v.board = [...v.board, ...(e.cards || [])]; v.street = e.street; v.fresh = e.cards || []; break;
       case "show": if (s) Object.assign(s, { shown: e.cards, hand: e.label, flip: true }); break;
       case "muck": if (s) s.cards = 0; break;
@@ -158,7 +173,11 @@ window.PokerFx = (() => {
   async function run(e, speed) {
     const ms = (x) => x / speed, me = bottom(), mine = e.seat === me && game?.poker?.me?.seat != null;
     const matchPre = pre && e.seat === pre.seat && ["call", "bet", "raise"].includes(e.k);
-    if (reduced() || speed > 50) { apply(e); draw(); if (e.k === "award") halo(e); return wait(speed > 50 ? 0 : 150); }
+    if (reduced() || speed > 50) {
+      apply(e); draw();
+      if (e.k === "award") { halo(e); sayAward(e, me); return wait(speed > 50 ? 0 : 1600); }  // mouvement réduit : le moment reste, sans vol
+      return wait(speed > 50 ? 0 : 150);
+    }
     switch (e.k) {
       case "post": {
         sfx("chips");
@@ -226,21 +245,32 @@ window.PokerFx = (() => {
         hide.add("p" + e.pot);
         // Gros pot : la lampe se réchauffe un peu quand il part (c'est tout).
         if (e.amount >= 50 * (game?.poker?.table?.blinds?.bb || 10)) stage?.warm?.(600);
-        await Promise.all(ws.map((w) => flyPile(w.amount, anchor("pot", 0, Math.max(0, (v.pots || []).findIndex((x) => x.id === e.pot))), anchor("stack", w.seat), ms(520), { arc: 14, ease: EASE.land, fade: true })));
-        hide.clear(); apply(e); halo(e); draw();
-        if (ws.length === 1) say(ws[0].seat === me && game?.poker?.me?.seat != null ? `Tu ramasses ${window.Poker.fmt(ws[0].amount)}` : `${game.poker.seats[ws[0].seat]?.name || "?"} ramasse ${window.Poker.fmt(ws[0].amount)}`);
+        // Le pot glisse et se pose DEVANT le gagnant (la pile reste là, on la voit), puis fond dans son tapis.
+        const from = anchor("pot", 0, Math.max(0, (v.pots || []).findIndex((x) => x.id === e.pot)));
+        const landed = await Promise.all(ws.map((w) => flyPile(w.amount, from, anchor("bet", w.seat), ms(650), { arc: 16, ease: EASE.land, keep: true })));
+        v.pots = (v.pots || []).filter((x) => x.id !== e.pot); draw();
+        sayAward(e, me);
         if (ws.some((w) => w.seat === me && game?.poker?.me?.seat != null)) { try { haptic([30, 40, 30]); } catch {} }
-        return wait(ms(200));
+        await wait(ms(600));
+        await Promise.all(landed.map((p, k) => { const to = anchor("stack", ws[k].seat), a = { x: p.x, y: p.y };
+          return tween(ms(320), (t) => { p.x = a.x + (to.x - a.x) * t; p.y = a.y + (to.y - a.y) * t; p.alpha = 1 - t * t; }, EASE.glide); }));
+        flying = flying.filter((x) => !landed.includes(x));
+        hide.clear(); apply(e); halo(e); draw();
+        return wait(ms(450));
       }
       default: apply(e); draw(); return wait(0);
     }
   }
   function halo() { draw(); }
+  function sayAward(e, me) {
+    const ws = e.winners || [];
+    if (ws.length === 1) say(ws[0].seat === me && game?.poker?.me?.seat != null ? `Tu ramasses ${window.Poker.fmt(ws[0].amount)}` : `${game.poker.seats[ws[0].seat]?.name || "?"} ramasse ${window.Poker.fmt(ws[0].amount)}`);
+  }
   let sayTimer = 0;
   function say(t) {
     const el = root?.querySelector(".pk-toast"); if (!el) return;
     el.textContent = t; el.classList.add("pk-on"); clearTimeout(sayTimer);
-    sayTimer = setTimeout(() => el.classList.remove("pk-on"), 1400);
+    sayTimer = setTimeout(() => el.classList.remove("pk-on"), 1800);
     const live = root.querySelector(".pk-live"); if (live) live.textContent = t;
   }
 
@@ -260,10 +290,16 @@ window.PokerFx = (() => {
     const my = token;
     try {
       while (queue.length && my === token) {
-        const sp = speedNow();
-        if (sp >= 1e9) { queue = []; break; }  // saut
+        let sp = speedNow();
+        // Saut au dernier état, SAUF le ramassage du pot : on saute jusqu'à lui, il se joue, la main suivante attend.
+        if (sp >= 1e9) {
+          const i = queue.findIndex((x) => x.k === "award");
+          if (i < 0 || document.hidden) { queue = []; break; }
+          queue.splice(0, i).forEach((x) => apply(x)); draw();
+        }
         const e = queue.shift();
-        await run(e, sp);
+        if (e.k === "award") sp = game?.poker?.me?.my_turn ? 2 : 1;  // à mon tour : plus court, jamais escamoté
+        await run(e, Math.min(sp, 50));
         if (queue.length && ["call", "bet", "raise", "check", "fold"].includes(e.k) && ["call", "bet", "raise", "check", "fold"].includes(queue[0].k) && sp < 2) await wait(250 - (DUR[e.k] || 0));
       }
     } finally {
@@ -348,7 +384,7 @@ window.PokerFx = (() => {
   async function load3d(my) {
     if (!webglOk() || new URLSearchParams(location.search).has("pk2d")) return;
     try {
-      const { createScene } = await import("/static/poker-scene.js?v=1");
+      const { createScene } = await import("/static/poker-scene.js?v=2");
       if (my !== mountId || !root) return;
       const canvas = document.createElement("canvas");
       canvas.className = "pk-canvas"; canvas.setAttribute("aria-hidden", "true");
