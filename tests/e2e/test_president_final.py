@@ -110,7 +110,7 @@ def test_passing_ahead_turns_green_can_be_cancelled_and_fires_by_itself(browser,
         if (me['did'] or {}).get('kind') in ('pass', 'lack'):
             page.evaluate('refreshGame()')
             page.wait_for_selector('.pr-ahead-pop', state='attached', timeout=4000)
-            assert 'pour toi' in page.locator('.pr-ahead-pop').inner_text()
+            assert 'pour toi' in page.locator('.pr-ahead-pop').last.inner_text()  # « Pas de … » puis le vrai passe : deux bulles possibles
             host.shot('president-avance-parti')
             host.close()
             return
