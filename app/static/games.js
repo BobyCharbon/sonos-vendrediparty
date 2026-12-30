@@ -39,6 +39,7 @@ function myTurnKey(g) {
     case "quiz": return g.phase === "q" && !g.quiz?.q?.out ? `qz${g.quiz.n}` : "";
     case "president": return g.president?.my_turn && (!navigator.userActivation || navigator.userActivation.hasBeenActive) ? `pr${g.round}` : ""; // une fois par tour reçu, pas à chaque coup de la table
     case "casino": return g.phase === "bet" ? `cs${g.round}` : ""; // <store-cut/>
+    case "poker": return g.poker?.me?.my_turn ? `pk${g.poker.hand_no}:${g.poker.street}:${g.poker.current_bet}` : ""; // <store-cut/>
     default: return "";
   }
 }
@@ -90,6 +91,8 @@ GAME_ICONS.neon = Neon.icon;
 GAME_THEME.neon = "g-nk";
 GAME_ICONS.president = President.crown;
 GAME_THEME.president = "g-pr";
+GAME_ICONS.poker = Poker.icon; // <store-cut/>
+GAME_THEME.poker = "g-pk"; // <store-cut/>
 // Jeux récents : étiquette « Nouveau » sur leur carte et leur tuile dans la salle de jeux (retirer le type pour l'enlever).
 const NEW_GAMES = ["pet", "brain", "masque", "reflet", "psy", "debate", "beerpong"]; // <store-cut/>
 // <store> const NEW_GAMES = ["pet", "brain", "masque", "reflet", "psy", "debate"];
@@ -151,7 +154,7 @@ const GAME_CATEGORIES = [
   ["drinks", "🍻 Alcool", ["beerpong", "whoof", "never", "roulette", "biskit", "casino", "purity"]], // <store-cut/>
   ["three", "🎮 Jeux 3D", ["neon", "island", "heist"]],
   ["talk", "💞 Parler vrai", ["masque", "reflet", "psy", "divan", "debate", "tmc"]],
-  ["cards", "🃏 Jeux de cartes", ["pyramid", "blackjack", "president"]], // <store-cut/>
+  ["cards", "🃏 Jeux de cartes", ["pyramid", "blackjack", "president", "poker"]], // <store-cut/>
   // <store>   ["cards", "🃏 Jeux de cartes", ["president"]],
   ["mood", "🎉 Ambiance", ["quiz", "undercover", "likely"]]
 ];
@@ -237,6 +240,7 @@ const GAME_RULES = {
   island: Island.rules,
   heist: Heist.rules,
   president: President.rules,
+  poker: Poker.rules, // <store-cut/>
   room: `
     <h3>Le principe</h3>
     <p>Une <b>salle de jeux</b> réunit tout le monde pour la soirée, avec <b>un seul code</b> (et un seul QR). On la rejoint une fois.</p>
@@ -564,6 +568,18 @@ document.getElementById("gamesRoot").innerHTML = `
         <label class="g-opt"><span>Je joue aussi</span><input type="checkbox" class="switch" data-opt="plays" checked></label>
         <button class="g-go" data-create="president">Créer une table</button>
       </div>
+      <!-- <store-cut> -->
+      <div class="gcard g-pk">
+        <div class="g-head">
+          <div class="g-icon">${GAME_ICONS.poker}</div>
+          <div class="g-meta"><div class="g-title">Poker</div><div class="g-tag">Texas Hold'em, Omaha. Jetons fictifs.</div></div>
+          ${helpBtn("poker")}
+        </div>
+        <p class="g-desc">Une vraie table : on s'assoit, on se lève, on revient. Tables de 2 à 9 places, partie libre ou tournoi.</p>
+        <div class="g-chips"><span>2 à 9 joueurs</span><span>Jetons fictifs, sans valeur</span><span>18 ans et plus</span></div>
+        <button class="g-go" data-create="poker">Créer une table</button>
+      </div>
+      <!-- </store-cut> -->
 
       <div class="gcard g-qz">
         <div class="g-head">
@@ -1401,6 +1417,7 @@ function renderGame(g) {
   if (g?.type !== "neon" || !pyrFull || g.kicked || g.excluded) Neon.stop();
   if (g?.type !== "heist" || !pyrFull || g.kicked || g.excluded) Heist.stop();
   if (g?.type !== "island" || !pyrFull || g.kicked || g.excluded) Island.stop();
+  if (g?.type !== "poker" || !pyrFull || g.kicked || g.excluded || !gamesTabShown()) Poker.stop(); // <store-cut/>
   game = g;
   window.ZicouHome?.gameSeen?.(g);   // invité sans compte : « Adopte ton Zicou » une fois, après sa 1re partie // <store-cut/>
   window.GuestGate?.gameSeen(g);     // invité sans compte : « Garde tes scores », puis compte requis (guest-gate.js)
@@ -1418,7 +1435,7 @@ function renderGame(g) {
   // Jeu lancé dans une salle : l'animateur passe au jeu suivant sans passer par le menu ☰ (même action que
   // « Terminer ce jeu et revenir à la salle »).
   // Didacticiel de « Je me lève » : une seule fois par appareil, au premier jeu qui le prend.
-  if (g.away_ok && g.me && !g.me.away && g.phase !== "lobby" && g.type !== "room") {
+  if (g.away_ok && g.me && !g.me.away && g.phase !== "lobby" && g.type !== "room" && !(g.type === "poker" && (g.poker?.me?.my_turn || g.poker?.seats?.[g.poker?.me?.seat]?.cards))) {
     try { if (!localStorage.getItem("vp-away-tip")) { localStorage.setItem("vp-away-tip", "1"); toast("☕ Besoin de t'absenter ? ☰ › « Je me lève » : ta place t'attend, le jeu passe pour toi."); } } catch {}
   }
   // « Je me lève » (29.12) : l'absent voit d'abord comment revenir ; le jeu passe pour lui en attendant.
@@ -1518,6 +1535,8 @@ function renderGame(g) {
     Heist.mount(g);
   } else if (g.type === "island") {
     Island.mount(g);
+  } else if (g.type === "poker") { // <store-cut/>
+    if (gamesTabShown()) Poker.mount(g); // aucune scène ni minuterie quand l'onglet Jeux est caché // <store-cut/>
   } else if (g.type === "neon") {
     Neon.mount(g);
   } else if (g.type === "quiz") {
@@ -2985,7 +3004,7 @@ function renderGameHost(g) {
   if (g.type === "likely") return renderLikelyHost(g);
   if (g.type === "debate") return renderDebateHost(g);
   if (g.type === "beerpong") return renderBeerpongHost(g); // <store-cut/>
-  if (["pyramid", "biskit", "quiz", "purity", "psy", "masque", "reflet", "room", "president", "neon", "island", "heist"].includes(g.type)) { patch.gameHost = ""; return; } // <store-cut/>
+  if (["pyramid", "biskit", "quiz", "purity", "psy", "masque", "reflet", "room", "president", "neon", "island", "heist", "poker"].includes(g.type)) { patch.gameHost = ""; return; } // <store-cut/>
   // <store> if (["quiz", "psy", "masque", "reflet", "room", "president", "neon", "island", "heist"].includes(g.type)) { patch.gameHost = ""; return; }
   if (g.type === "tmc") return renderTmcHost(g, btn);
   const canEliminate = g.is_host && g.type === "undercover" && (g.phase === "words" || g.phase === "vote");
@@ -3251,7 +3270,7 @@ function gameTopBar(g) {
   // <store> const phase = phaseLabel(g);
   const round = g.round && g.phase !== "lobby" && !["pyramid", "quiz"].includes(g.type) // <store-cut/>
   // <store> const round = g.round && g.phase !== "lobby" && g.type !== "quiz"
-    ? ` · ${{ heist: "braquage", island: "manche", neon: "manche", president: "manche", undercover: "manche", roulette: "tirage", blackjack: "main", casino: "tour", divan: "carte", tmc: "duo", biskit: "carte", quiz: "question" }[g.type] || "question"} ${g.round}` : ""; // <store-cut/>
+    ? ` · ${{ heist: "braquage", island: "manche", neon: "manche", president: "manche", poker: "main", undercover: "manche", roulette: "tirage", blackjack: "main", casino: "tour", divan: "carte", tmc: "duo", biskit: "carte", quiz: "question" }[g.type] || "question"} ${g.round}` : ""; // <store-cut/>
     // <store> ? ` · ${{ heist: "braquage", island: "manche", neon: "manche", president: "manche", undercover: "manche", divan: "carte", tmc: "duo", quiz: "question" }[g.type] || "question"} ${g.round}` : "";
   const alerts = (g.pyr?.pending?.length || 0) + (g.is_host ? (g.pyr?.peeks || []).filter((r) => r.status === "pending").length : 0);
   return `<button type="button" class="py-icon g-burger" data-gdrawer="open" aria-label="Menu : joueurs, code, QR"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>${alerts ? `<i class="badge">${alerts}</i>` : ""}</button>
@@ -3277,7 +3296,7 @@ function renderDrawer(g) {
   // « Je me lève » en tête du menu (le conseil dit « ☰ › Je me lève » : il doit se voir sans défiler).
   const seat = g.me && !g.kicked && g.away_ok ? (g.me.away ? `<button type="button" class="g-go g-away-btn" data-gact="back">↩️ Je reviens à la table</button>`
     : `<button type="button" class="secondary g-exit g-away-btn" data-gact="away">☕ Je me lève <small>ta place t'attend, le jeu passe pour toi</small></button>`) : "";
-  patch.gDrawerPlayers = `${seat}<h2>Participants (${g.players.length})</h2>
+  patch.gDrawerPlayers = `${seat}${g.type === "poker" ? Poker.drawer(g) : ""}<h2>Participants (${g.players.length})</h2>
     <div class="list">${g.players.map((p, i) => `<div class="track ${p.online === false && p.pid !== g.me?.pid ? "g-away" : ""}">${p.account ? `<span ${profileAttrs(g, p)}>${avatar(p, "qs-av-sm")}</span>` : avatar(p, "qs-av-sm")}<div class="meta"><div class="title"><span class="g-pname">${p.account ? `<span ${profileAttrs(g, p)}>${esc(p.name)}</span>` : esc(p.name)}</span>${p.host ? " 🎲" : ""}${p.pid === g.me?.pid ? " (toi)" : ""}${presenceTag(p.pid === g.me?.pid ? { ...p, online: true } : p)}${playerTag(g, p)}${p.pending ? " ⏳" : ""}${tallyBadge(p)}</div></div>
       <div class="icon-btns">
         ${g.away_ok && lead && p.pid !== g.me?.pid && !p.manual ? `<button class="secondary" data-gact="${p.away ? "back" : "away"}" data-target="${esc(p.pid)}" data-name="${esc(p.name)}"
@@ -3376,6 +3395,7 @@ async function gameAction(action, extra = {}, opts = {}) {
     if (actionCode !== myGame) return false;
     if (e.status === 404 && e.detail?.ended) showGameEnded(e.detail.ended);
     else if (opts.quiet && e.status === 409) refreshGame();  // arrivé trop tard : on se recale sans message
+    else if (opts.stale && e.detail?.code === "stale") refreshGame();  // poker : jeton de mise périmé, silencieux ; tout autre refus est dit
     else if (!window.GuestGate?.refused(e, actionCode)) toast(e.message, "err");
     if (e.status === 404) { setGame(""); renderGame(null); }
     return false;
@@ -3499,6 +3519,7 @@ async function exitGame(a, b) {
     if (confirm(msg)) { closeDrawer(); gameAction("end"); }
     return;
   }
+  if (game?.type === "poker" && Poker.exit(a)) return; // <store-cut/>
   if (a === "leave") {
     if (confirm("Arrêter de jouer ? Ta place est libérée, mais tu restes dans la partie pour regarder.")) { closeDrawer(); gameAction("leave"); }
     return;
@@ -3607,7 +3628,7 @@ function rulesForAll(type, g) {
 // « ? » : règles détaillées du jeu.
 const GAME_NAMES = { masque: "Le Masque", reflet: "Le Reflet", psy: "Qui es-tu vraiment ?", beerpong: "Beer pong", undercover: "L'Intrus", whoof: "Qui de nous ?", likely: "Qui est le plus… ?", debate: "Pour ou contre", never: "Je n'ai jamais", roulette: "Roulette", // <store-cut/>
 // <store> const GAME_NAMES = { masque: "Le Masque", reflet: "Le Reflet", psy: "Qui es-tu vraiment ?", undercover: "L'Intrus", likely: "Qui est le plus… ?", debate: "Pour ou contre", 
-  blackjack: "Blackjack", casino: "Casino", divan: "Le Divan", tmc: "Tu me connais ?", pyramid: "Pyramide", biskit: "Biskit Royal", quiz: "Quiz", purity: "Purify Test", room: "Salle de jeux", president: "Président", neon: "Néon Knockout", island: "L’île qui s’effondre", heist: "Braquage en miniature" }; // <store-cut/>
+  blackjack: "Blackjack", casino: "Casino", divan: "Le Divan", tmc: "Tu me connais ?", pyramid: "Pyramide", biskit: "Biskit Royal", quiz: "Quiz", purity: "Purify Test", room: "Salle de jeux", president: "Président", poker: "Poker", neon: "Néon Knockout", island: "L’île qui s’effondre", heist: "Braquage en miniature" }; // <store-cut/>
   // <store> divan: "Le Divan", tmc: "Tu me connais ?", quiz: "Quiz", room: "Salle de jeux", president: "Président", neon: "Néon Knockout", island: "L’île qui s’effondre", heist: "Braquage en miniature" };
 document.addEventListener("click", (ev) => {
   const open = ev.target.closest("[data-rules]");

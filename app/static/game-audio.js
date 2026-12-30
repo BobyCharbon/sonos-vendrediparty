@@ -50,6 +50,7 @@ const GameAudio = (() => {
     previous = next;
     // Reconnexion / changement de table : ne pas rejouer une annonce ancienne.
     if (!old || old.id !== next.id || old.type !== next.type) { stop(); lastTick = ""; return; }
+    if (g.type === "poker") { if (old.phase !== next.phase && next.phase === "end") play("win"); else if (next.turn && old.turn !== next.turn) play("turn"); return; } // ses bruitages : sfx() // <store-cut/>
     if (old.phase !== next.phase && next.phase === "end") play("win");
     else if (old.phase === "lobby" && next.phase !== "lobby") play("start");
     else if (next.turn && old.turn !== next.turn) play("turn");
@@ -58,6 +59,32 @@ const GameAudio = (() => {
       // Les roues et résultats de quiz ont leurs annonces synchronisées propres.
       if (!["roulette", "casino", "quiz"].includes(g.type)) play("reveal"); // <store-cut/>
       // <store> if (!["quiz"].includes(g.type)) play("reveal");
+    }
+  }
+  // Bruitages courts du poker, synthétisés (bruit filtré, aucun fichier), sans couper les annonces : 4 voix au plus,
+  // un même bruitage au plus toutes les 60 ms, volume bas.
+  const sfxLast = {}, sfxVoices = new Set();
+  function sfx(kind) {
+    if (!enabled || !active || document.hidden || ctx?.state !== "running" || sfxVoices.size >= 4) return;
+    const now = performance.now(); if (now - (sfxLast[kind] || 0) < 60) return; sfxLast[kind] = now;
+    const spec = { chips: [3 + Math.floor(Math.random() * 3), 4000, "bandpass", 0.022], card: [1, 1500, "highpass", 0.04], flip: [2, 2500, "bandpass", 0.018], slide: [1, 600, "lowpass", 0.12], toc: [1, 0, "sine", 0.05] }[kind];
+    if (!spec) return;
+    const [n, freq, type, dur] = spec;
+    let t = ctx.currentTime;
+    for (let i = 0; i < n; i++) {
+      const gain = ctx.createGain(); gain.connect(ctx.destination);
+      let src;
+      if (type === "sine") { src = ctx.createOscillator(); src.frequency.value = 120; src.connect(gain); }
+      else {
+        const len = Math.ceil(ctx.sampleRate * dur), buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
+        for (let k = 0; k < len; k++) d[k] = (Math.random() * 2 - 1) * (1 - k / len);
+        src = ctx.createBufferSource(); src.buffer = buf;
+        const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq * (0.85 + Math.random() * 0.3); src.connect(f); f.connect(gain);
+      }
+      gain.gain.setValueAtTime(0.06, t); gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      sfxVoices.add(src); src.onended = () => { sfxVoices.delete(src); gain.disconnect(); };
+      src.start(t); src.stop(t + dur + 0.01);
+      t += kind === "chips" ? 0.018 + Math.random() * 0.022 : 0.03;
     }
   }
   function tick(id, seconds) {
@@ -86,5 +113,5 @@ const GameAudio = (() => {
     active = true;
     try { unlock(); play(kind); } finally { active = was; }
   }
-  return { play, observe, tick, button, cue };
+  return { play, observe, tick, button, cue, sfx };
 })();
