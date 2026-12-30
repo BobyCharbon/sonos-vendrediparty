@@ -132,6 +132,8 @@ def run(seed, hands_wanted, monkeypatch):
             poker.tick(g, online)
         s = g["poker"]
         invariants(g)
+        if g["phase"] == "play" and s["street"] == "idle":  # la table n'attend que s'il manque un 2e joueur servable
+            assert len(poker._candidates(g, s)) < 2 or not s["dealt"], (seed, "table à l'arrêt sans raison")
         if s["hand_no"] != before and s["street"] not in ("idle",) and s["dealt"]:
             hands += 1
             bbg = poker._gid_at(s, s["bb_seat"])

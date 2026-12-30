@@ -138,8 +138,8 @@ def test_newcomer_on_the_dead_button_waits_for_the_button(clock):
         i for i, x in enumerate(s["seats"]) if not x["gid"]), "post")
     clock(5)
     poker.tick(g)
-    if s["button"] == poker._seat_of(s, gid(9)):
-        assert gid(9) not in s["dealt"]
+    seat = poker._seat_of(s, gid(9))
+    assert seat not in (s["button"], s["sb_seat"]) or gid(9) not in s["dealt"]  # jamais servi au D ni à la PB
 
 
 # ───────── départs, absents ─────────
@@ -506,3 +506,47 @@ def test_view_matches_the_contract_keys(clock):
     assert set(poker.view(g, gid(5))["me"]) == SPECT and poker.view(g, "")["me"] is None
     tok = v["token"].split(":")
     assert len(tok[0]) == 8 and tok[1].isdigit()
+
+
+def test_a_mucked_hand_never_shows_in_the_why_of_the_results(clock):
+    g = make(3, size=3, start=False)
+    heads_up_dealer_first(g)
+    games.start(g)
+    s = g["poker"]
+    order = poker._order_from(s, s["button"], list(s["dealt"]))
+    hands = {order[0]: ["AS", "AD"], order[1]: ["2C", "7D"], order[2]: ["KS", "KD"]}
+    for x, h in hands.items():
+        s["hole"][x] = h
+    s["deck"] = [c for c in s["deck"] if c not in sum(hands.values(), [])][:20] + ["4C", "8H", "9S", "JD", "QC", "3H", "5D", "6C"]
+    while s["street"] not in ("between",):
+        if s["to_act"]:
+            play(g, s["to_act"], "call" if poker.to_call(s, s["to_act"]) else "check")
+        else:
+            clock(2)
+            poker.tick(g)
+    res = s["results"]
+    shown_seats = {x["seat"] for x in res["shown"]}
+    assert poker._seat_of(s, order[1]) in res["mucked"] or poker._seat_of(s, order[1]) in shown_seats
+    for pot in res["pots"]:
+        if pot["why"]:
+            assert pot["why"]["lose"] != "7"  # la carte haute du 2-7 jeté ne sort jamais
+
+
+def test_a_namesake_through_the_room_never_sees_a_poker_hand(client, monkeypatch):
+    room = client.post("/api/games", json={"type": "room", "guest_id": gid(0), "name": "P0"}).json()["code"]
+    for i in range(1, 3):
+        client.post(f"/api/games/{room}", json={"guest_id": gid(i), "action": "join", "name": f"P{i}"})
+    client.post(f"/api/games/{room}", json={"guest_id": gid(0), "action": "launch", "settings": {"type": "poker"}})
+    code = main.store.session.games[room]["current"]
+    client.post(f"/api/games/{code}", json={"guest_id": gid(0), "action": "start"})
+    monkeypatch.setattr(main, "is_online", lambda g, x: False)
+    twin = "guest-twin00000000002"
+    client.post(f"/api/games/{room}", json={"guest_id": twin, "action": "join", "name": "P1"})
+    child = main.store.session.games[code]
+    assert twin not in (child.get("aliases") or {})
+    for path in (f"/api/games/{room}?guest_id={twin}&name=P1", f"/api/games/{code}?guest_id={twin}&name=P1"):
+        v = client.get(path).json()
+        blob = str(v)
+        assert not any(c in blob for c in child["poker"]["hole"].get(gid(1), [])) or "hole" not in blob
+        if "poker" in v:
+            assert v["poker"]["me"]["seat"] is None

@@ -880,8 +880,8 @@ def _award(g, s, showdown, keys=None):
             else:
                 st["stack"] += amt
         why = None
-        if showdown:
-            losers = [keys[p] for p in elig if p not in winners]
+        if showdown:  # comparé aux seules mains MONTRÉES : une main jetée ne se devine jamais par « why »
+            losers = [keys[p] for p in elig if p not in winners and p in s["shown"]]
             why = H.why(keys[winners[0]], max(losers)) if losers else None
         _log(s, "award", pot=i, amount=pot["amount"],
              winners=[{"seat": _seat_of(s, w), "amount": shares[w], "stack": _stack(s, w)} for w in winners])
