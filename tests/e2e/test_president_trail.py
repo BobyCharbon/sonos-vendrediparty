@@ -64,11 +64,12 @@ def test_last_play_is_highlighted_and_previous_plays_of_the_trick_stay_visible(t
     page = alice.page
     expect(page.locator('.pr-pile.pr-latest')).to_be_visible()
     expect(page.locator('.pr-last-tag')).to_have_text('Dernier coup')
-    expect(page.locator('.pr-table-caption')).to_contain_text(played[-1][0])
+    expect(page.locator('.pr-table-caption')).to_contain_text('Tu as posé' if played[-1][0] == alice.name else played[-1][0])
     # Maquette Cascade (30.12) : ce que chacun a fait est sous sa place (ou à côté de « Ta main » pour moi), le dernier
     # coup en or ; jamais le contenu d'une main.
-    expect(page.locator('#game .pr-did-play')).to_have_count(3)
-    expect(page.locator('#game .pr-did-last')).to_have_count(1)
+    # (ma place, invisible sur le tapis, n'est pas comptée : mon coup est à côté de « Ta main » ; celui qui réfléchit garde le sien)
+    expect(page.locator('#game .pr-seat:not(.pr-is-me) .pr-did-play, #game .pr-my-did .pr-did-play')).to_have_count(3)
+    expect(page.locator('#game .pr-seat:not(.pr-is-me) .pr-did-last, #game .pr-my-did .pr-did-last')).to_have_count(1)
     alice.shot('president-trail')
 
 

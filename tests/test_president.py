@@ -930,6 +930,26 @@ def test_pass_ahead_is_refused_on_my_turn_or_on_an_empty_table_and_can_be_undone
     assert pr.view(g, "player-0")["turn_secs"] >= 0
 
 
+def test_the_notice_speaks_to_the_reader_and_the_clock_restarts_on_a_new_trick():
+    # relecture du 30.12 : « Tu poses un 3 » chez moi, « Léa pose un 3 » chez les autres ; un prénom proche n'est pas touché
+    assert pr._mine("Léa pose un 3. 3 ou rien.", "Léa") == "Tu poses un 3. 3 ou rien."
+    assert pr._mine("Alice n'a pas de 3 : Léa pose un 3 ou plus fort.", "Léa") == "Alice n'a pas de 3 : à toi, pose un 3 ou plus fort."
+    assert pr._mine("Pli remporté par Léa. Léa ouvre le suivant.", "Léa") == "Pli remporté par toi. Tu ouvres le suivant."
+    assert pr._mine("Léa passe (choisi d'avance) et attend le prochain pli.", "Léa") == "Tu passes (choisi d'avance) et attends le prochain pli."
+    assert pr._mine("Léane pose un 3.", "Léa") == "Léane pose un 3."
+    assert pr._mine("Léa ferme le pli avec un 2 ! Léa ouvre le pli suivant.", "Léa") == "Tu fermes le pli avec un 2 ! Tu ouvres le pli suivant."
+    g = state_with({"player-0": ["7C", "3C"], "player-1": ["5C", "9H"], "player-2": ["4D", "8D"]})
+    play(g, "player-0", ["3C"])
+    me = next(p["name"] for p in g["players"] if p["id"] == "player-0")
+    assert pr.view(g, "player-0")["notice"].startswith("Tu poses")
+    assert pr.view(g, "player-1")["notice"].startswith(me)
+    s = g["president"]
+    s["turn_at"] -= 30
+    s["trick"] += 1  # même joueur, nouveau pli (fermé par un 2) : le compteur repart de zéro
+    pr._touch(s)
+    assert pr.view(g, "player-0")["turn_secs"] < 2
+
+
 def test_pass_ahead_through_the_api(monkeypatch, tmp_path):
     from app.party import PartyStore
     monkeypatch.setattr(main, "store", PartyStore(tmp_path / "session.json"))

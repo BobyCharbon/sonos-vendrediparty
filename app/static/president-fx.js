@@ -58,7 +58,7 @@ window.PresidentFx = (() => {
   }
 
   // Pli ramassé : le coup qui l'a fermé arrive d'abord sur la table, puis tout le pli file vers son gagnant.
-  function closeFx(closed, mine) {
+  function closeFx(closed, mine, celebrating) {
     const table = document.querySelector("#game .pr-table .pr-pile");
     if (!table) return;
     const t = table.getBoundingClientRect(), seat = seatOf(closed.pid);
@@ -82,7 +82,7 @@ window.PresidentFx = (() => {
         {duration: 1250, delay: i * 50, easing: "ease-in-out", fill: "forwards"}), el);
     });
     launched = new Map();
-    if (BURST[closed.reason]) burst(BURST[closed.reason]);
+    if (BURST[closed.reason] && !celebrating) burst(BURST[closed.reason]);
   }
 
   function burst(text) {
@@ -113,9 +113,10 @@ window.PresidentFx = (() => {
       {transform: "translate(-50%, -190%) scale(1)", opacity: 0}], {duration: 1200, easing: "ease-out", fill: "forwards"}), el);
   }
 
-  // Le premier à finir devient Président : grande célébration (~3,8 s) — voile doré, rayons, couronne qui tombe,
-  // nom qui s'impose et pluie de confettis. Un toucher la ferme plus tôt ; « réduire les animations » : fondu seul.
-  const CELEBRATE = 2600, CONFETTI = 46, CONFETTI_COLORS = ["#ffd27a", "#ff9f43", "#ffffff", "#3fcf8e", "#ff6b6b", "#7aa8ff"];
+  // Le premier à finir devient Président : célébration de 1,3 s — voile doré, rayons, couronne qui tombe, nom qui
+  // s'impose et confettis. Un toucher la ferme plus tôt ; « réduire les animations » : fondu seul. Jamais par-dessus
+  // mon tour : alors une simple annonce.
+  const CELEBRATE = 1300, CONFETTI = 46, CONFETTI_COLORS = ["#ffd27a", "#ff9f43", "#ffffff", "#3fcf8e", "#ff6b6b", "#7aa8ff"];
   function celebrate(name, mine) {
     document.querySelector(".pr-celebrate")?.remove();
     const el = document.createElement("div");
@@ -139,14 +140,14 @@ window.PresidentFx = (() => {
     el.querySelector(".pr-rays").animate([{transform: "translate(-50%, -50%) rotate(0) scale(.6)"}, {transform: "translate(-50%, -50%) rotate(140deg) scale(1.15)"}],
       {duration: CELEBRATE, easing: "ease-out", fill: "forwards"});
     el.querySelector(".pr-cel-crown").animate([
-      {transform: "translateY(-70vh) rotate(-25deg) scale(.6)", opacity: 0},
+      {transform: "translateY(-50vh) rotate(-25deg) scale(.6)", opacity: 0},
       {transform: "translateY(0) rotate(6deg) scale(1.15)", opacity: 1, offset: .55},
-      {transform: "translateY(-18px) rotate(-3deg) scale(.96)", offset: .72},
-      {transform: "none", opacity: 1}], {duration: 900, delay: 100, easing: "cubic-bezier(.3, 1.3, .5, 1)", fill: "backwards"});
+      {transform: "translateY(-14px) rotate(-3deg) scale(.96)", offset: .75},
+      {transform: "none", opacity: 1}], {duration: 520, easing: "cubic-bezier(.3, 1.3, .5, 1)", fill: "backwards"});
     el.querySelector(".pr-cel-name").animate([{transform: "scale(.3)", opacity: 0}, {transform: "scale(1.12)", opacity: 1, offset: .6},
-      {transform: "none", opacity: 1}], {duration: 700, delay: 500, easing: "cubic-bezier(.2, 1.3, .4, 1)", fill: "backwards"});
+      {transform: "none", opacity: 1}], {duration: 420, delay: 220, easing: "cubic-bezier(.2, 1.3, .4, 1)", fill: "backwards"});
     el.querySelector(".pr-cel-sub").animate([{transform: "translateY(16px)", opacity: 0}, {transform: "none", opacity: 1}],
-      {duration: 450, delay: 850, easing: "ease-out", fill: "backwards"});
+      {duration: 300, delay: 420, easing: "ease-out", fill: "backwards"});
     for (let i = 0; i < CONFETTI; i++) {
       const bit = document.createElement("i");
       bit.className = "pr-confetti";
@@ -156,13 +157,20 @@ window.PresidentFx = (() => {
       const drift = (Math.random() - .5) * 160, spin = 360 + Math.random() * 720;
       bit.animate([{transform: "translate(0, -10vh) rotate(0)", opacity: 1},
         {transform: `translate(${drift}px, 105vh) rotate(${spin}deg)`, opacity: .9}],
-        {duration: 1500 + Math.random() * 600, delay: 400 + i * 12, easing: "cubic-bezier(.3, .2, .6, 1)", fill: "backwards"});
+        {duration: 650 + Math.random() * 250, delay: 150 + i * 6, easing: "cubic-bezier(.3, .2, .6, 1)", fill: "backwards"});
     }
     if (typeof haptic === "function") haptic([60, 40, 60, 40, 120]);
   }
 
+  // Le siège garde son translate(-50%, -50%) : c'est l'avatar qui hoche la tête (avant, le siège sautait au bord).
+  // Président : la célébration, sauf si c'est à moi de jouer (alors une annonce courte, la table reste visible).
+  function crown(s, v) {
+    if (v.my_turn && !s.me) burst(`👑 ${s.name} Président !`);
+    else celebrate(s.name, s.me);
+  }
+
   function shake(pid) {
-    seatOf(pid)?.animate([{transform: "none"}, {transform: "translateX(-6px) rotate(-2deg)"}, {transform: "translateX(6px) rotate(2deg)"},
+    seatOf(pid)?.querySelector(".pr-avatar")?.animate([{transform: "none"}, {transform: "translateX(-6px) rotate(-2deg)"}, {transform: "translateX(6px) rotate(2deg)"},
       {transform: "translateX(-3px)"}, {transform: "none"}], {duration: 420, easing: "ease-out"});
   }
 
@@ -255,8 +263,13 @@ window.PresidentFx = (() => {
   }
 
   // Après chaque rendu : compare avec l'état précédent et joue ce qui vient de se passer.
+  // Tout ce qui vole ou s'annonce s'arrête au classement et à l'échange (cartes en vol par-dessus le classement, 30.12).
+  const stopAll = () => all(".pr-ghost, .pr-fly:not(.pr-fly-deal), .pr-burst, .pr-pop, .pr-ahead-pop, .pr-ripple").forEach(el => {
+    el.getAnimations().forEach(a => a.cancel()); el.remove(); });
+
   function after(g) {
     const v = g.president;
+    if (g.phase !== "play") stopAll();
     if (!v || !v.seats) { prev = {round: "lobby", seats: {}}; return; }  // salle d'attente : la donne qui suit est animée
     const me = v.seats.find(s => s.me), last = v.trail?.at(-1);
     const now = {round: `${g.id}:${g.round}`, myTurn: !!v.my_turn, closed: v.closed?.key || "", ahead: !!v.ahead,
@@ -266,28 +279,31 @@ window.PresidentFx = (() => {
     prev = now;
     if (was && now.round === was.round && was.ahead && !now.ahead && now.closed === was.closed && ["pass", "lack"].includes(me?.did?.kind)) aheadFx(me.did);
     if (was && calm() && now.round === was.round) {  // annonces gardées, en fondu, sans envols
-      if (now.closed && now.closed !== was.closed && BURST[v.closed.reason]) burst(BURST[v.closed.reason]);
       const top = v.seats.find(s => s.place === 1 && !was.seats[s.pid]?.out);
-      if (top) celebrate(top.name, top.me);
+      if (now.closed && now.closed !== was.closed && BURST[v.closed.reason] && !top) burst(BURST[v.closed.reason]);
+      if (top) crown(top, v);
     }
     if (was && !calm()) {
       if (now.round !== was.round) {
         if (v.hand.length) dealFx();
       } else {
-        if (now.closed && now.closed !== was.closed) closeFx(v.closed, v.closed.pid === me?.pid);
+        const top = v.seats.find(s => s.place === 1 && !was.seats[s.pid]?.out);
+        if (now.closed && now.closed !== was.closed) closeFx(v.closed, v.closed.pid === me?.pid, !!top);
         if (now.play && now.play !== was.play) playFx(last, last.pid === me?.pid);
         v.seats.forEach((s) => {
           const o = was.seats[s.pid];
           if (!o) return;
           if (s.passed && !o.passed) shake(s.pid);
           if ((s.place || s.dunce) && !o.out) {
-            if (s.place === 1) celebrate(s.name, s.me);
+            if (s.place === 1) crown(s, v);
             else float(s.pid, s.dunce ? "🫠" : "🎉");
           }
         });
       }
       if (now.myTurn && !was.myTurn) turnFx(me?.pid);
     }
+    // La bulle « ☕ Besoin de t'absenter ? » ne couvre jamais la table à mon tour.
+    if (now.myTurn && document.getElementById("toast")?.textContent.includes("Je me lève") && typeof hideToast === "function") hideToast();
     if (g.phase === "play") swapFx(g);
   }
 

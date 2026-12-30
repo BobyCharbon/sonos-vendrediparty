@@ -107,14 +107,6 @@ button.pr-card:hover { background: #fff2c9; }
 .pr-pile.pr-latest .pr-card { box-shadow: 0 0 0 3px #ffd27a, 0 0 24px rgba(255, 210, 122, .65); animation: pr-land .35s cubic-bezier(.2, 1.3, .4, 1); }
 @keyframes pr-land { from { transform: translateY(-10px) scale(.92); opacity: .4; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .pr-pile.pr-latest .pr-card { animation: none; } }
-.pr-trail { list-style: none; margin: 10px 0 2px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.pr-trail-item { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; padding: 6px 10px; border-radius: 12px;
-  background: rgba(255, 255, 255, .07); font-size: .88rem; text-align: left; }
-.pr-trail-item b { font-weight: 700; }
-.pr-minis { display: inline-flex; gap: 4px; }
-.pr-mini { display: inline-block; min-width: 28px; padding: 2px 5px; border-radius: 6px; background: #fff; color: #1b1b1b;
-  font-weight: 800; font-size: .82rem; text-align: center; }
-.pr-mini.pr-red { color: #c62828; }
 
 /* Animations : dos de carte qui vole lors des échanges, cartes reçues marquées « Nouvelle ». */
 .pr-fly { position: fixed; z-index: 60; width: 40px; height: 58px; border-radius: 7px; pointer-events: none;
@@ -234,10 +226,6 @@ button.pr-card:hover { background: #fff2c9; }
 .pr-felt-center .pr-note { margin: 4px 0 0; font-size: .78rem; color: #eaf5ef; }
 .pr-felt-center .pr-note b { color: #ffe9a8; }
 .pr-felt-center .pr-family { margin: 3px 0 0; padding: 2px 8px; font-size: .72rem; white-space: nowrap; }
-.pr-trail { flex-direction: row; overflow-x: auto; gap: 6px; margin: 0 0 4px; scrollbar-width: none; }
-.pr-trail::-webkit-scrollbar { display: none; }
-.pr-trail-item { flex: none; flex-wrap: nowrap; padding: 3px 8px; font-size: .76rem; }
-.pr-mini { min-width: 22px; font-size: .74rem; padding: 1px 4px; }
 .pr-game > .pr-notice { margin: 0 0 2px; font-size: .8rem; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pr-hand-section { margin-top: 6px; }
 .pr-hand-heading { margin-bottom: 0; }
@@ -263,13 +251,13 @@ button.pr-card:hover { background: #fff2c9; }
 .pr-hand .pr-joker .pr-card-corner { font-size: .85rem; letter-spacing: 0; }
 .pr-hand .pr-card-joker { bottom: 6px; }
 /* La carte choisie passe au premier plan, franchement soulevée : la rangée du dessous ne la cache plus. */
-.pr-hand .pr-card.pr-selected { z-index: 2; transform: translateY(-14px); outline: 0; background: linear-gradient(180deg, #fff1b8, #ffe48a);
+.pr-hand .pr-card.pr-selected { transform: translateY(-14px); outline: 0; background: linear-gradient(180deg, #fff1b8, #ffe48a);
   box-shadow: 0 0 0 3px #f3d88c, 0 0 18px 2px rgba(255, 210, 122, .75), 0 10px 18px rgba(0, 0, 0, .45); }
 .pr-hand .pr-card-check { top: 5px; right: 5px; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%;
   background: #173d33; color: #ffe48a; font-size: .7rem; }
-.pr-hand .pr-card.pr-hint { z-index: 1; outline: 0; transform: translateY(-5px); box-shadow: 0 0 0 3px #7fe3a6, 0 0 16px rgba(127, 227, 166, .6), 0 -3px 8px rgba(0, 0, 0, .28); }
-.pr-hand .pr-card.pr-hint.pr-selected { z-index: 2; transform: translateY(-14px); box-shadow: 0 0 0 3px #f3d88c, 0 0 18px 2px rgba(255, 210, 122, .75); }
-.pr-hand .pr-card.pr-hint::after { top: 4px; left: auto; right: 4px; width: 18px; height: 18px; font-size: .64rem; }
+.pr-hand .pr-card.pr-hint { outline: 0; transform: translateY(-5px); box-shadow: 0 0 0 3px #7fe3a6, 0 0 16px rgba(127, 227, 166, .6), 0 -3px 8px rgba(0, 0, 0, .28); }
+.pr-hand .pr-card.pr-hint.pr-selected { transform: translateY(-14px); box-shadow: 0 0 0 3px #f3d88c, 0 0 18px 2px rgba(255, 210, 122, .75); }
+.pr-hand .pr-card.pr-hint::after { top: -8px; left: auto; right: -5px; width: 18px; height: 18px; font-size: .64rem; z-index: 1; }
 .pr-hand .pr-card.pr-hint .pr-card-check { display: none; }
 .pr-hand .pr-card.pr-given { filter: grayscale(.6) brightness(.8); }
 .pr-card-given { position: absolute; right: 4px; top: 6px; padding: 1px 5px; border-radius: 999px; background: #173d33; color: #ffe48a; font-size: .62rem; font-weight: 800; white-space: nowrap; }
@@ -290,8 +278,7 @@ body:has(#game.g-pr) .toast { top: calc(72px + env(safe-area-inset-top)); bottom
   .pr-felt-center .pr-table-caption { display: none; }
   .pr-hand-section { margin-top: 2px; }
   .g-pr .pr-privacy { min-height: 32px; padding-block: 4px; }
-  .pr-hand { --h: 74px; --step: 40px; padding-top: 10px; }
-  .pr-trail { margin-bottom: 2px; }
+  .pr-hand { --h: 74px; --step: 40px; padding-top: 14px; }
   .pr-selection-note { margin-bottom: 4px; }
   .pr-controls { padding-top: 4px; margin-top: 2px; }
 }
@@ -377,7 +364,6 @@ body:has(#game.g-pr) #gTop.g-turn { animation-name: pr-gtop-turn; }
   box-shadow: 0 0 0 3px rgba(255, 210, 122, .28), 0 8px 20px rgba(240, 169, 60, .35); animation: pr-ahead-on .35s cubic-bezier(.2, 1.5, .4, 1); }
 .pr-ahead-on .pr-ahead-box { background: #173d33; border-color: #173d33; color: #ffe48a; }
 .pr-ahead-on .pr-ahead-text small { color: #5b3d07; font-weight: 700; }
-.pr-ahead-undo { flex: none; padding: 6px 10px; border-radius: 999px; background: rgba(43, 26, 0, .14); font-size: .8rem; font-weight: 800; }
 @keyframes pr-ahead-on { from { transform: scale(.95); } 60% { transform: scale(1.02); } to { transform: none; } }
 .pr-mystate { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; padding: 0 14px; border-radius: 16px;
   background: rgba(0, 0, 0, .22); color: #cae1d8; font-size: .88rem; font-weight: 700; }
@@ -389,3 +375,32 @@ body:has(#game.g-pr) #gTop.g-turn { animation-name: pr-gtop-turn; }
 /* Table plus haute sur un grand écran à 5 ou 6 joueurs (mains de 11 cartes au plus) : de l'air pour ce que chacun a fait. */
 @media (min-height: 780px) { .pr-felt.pr-crowded { height: 262px; border-radius: 131px; } .pr-felt.pr-crowded .pr-felt-center { top: 60%; } }
 @media (prefers-reduced-motion: reduce) { .pr-did, .g-pr button.pr-ahead.pr-ahead-on { animation: none; } }
+
+/* Relecture du 30.12. Une carte ★ ou choisie d'une rangée du haut ne passe jamais devant la rangée du dessous (elle cachait
+   la valeur de mes autres cartes) : elle monte seulement, sa bande visible grandit ; la dernière rangée seule passe devant. */
+.pr-hand .pr-card.pr-last-row.pr-hint, .pr-hand .pr-card.pr-last-row.pr-selected { z-index: 1; }
+/* Anneau de réflexion : games.css (halo de mon tour) écrasait sa taille et le faisait clignoter. Démarre en bas, plein en 20 s. */
+.pr-seat.pr-turn .pr-avatar[data-think]::after { inset: -7px; opacity: 1; animation: none; box-shadow: none;
+  background: conic-gradient(from 180deg, #ffe9a8 calc(var(--think, 0) * 1%), rgba(255, 233, 168, .28) 0); }
+.pr-seat.pr-turn .pr-avatar[data-think] { box-shadow: 0 0 0 3px #ffd27a; }
+.pr-seat.pr-turn:has(.pr-think-secs) { gap: 6px; }
+.pr-think-secs { position: absolute; left: 50%; bottom: -7px; transform: translateX(-50%); z-index: 1; padding: 0 5px; border-radius: 999px;
+  background: #ffd27a; color: #2b1a00; font: 800 .58rem/13px system-ui, sans-serif; font-style: normal; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pr-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* L'annonce de la table sur deux lignes au plus, jamais coupée au milieu d'un mot. */
+.pr-game > .pr-notice { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.3; }
+.pr-felt-center .pr-note { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.25; }
+/* Carte choisie hors de mon tour : prête pour mon tour, à la place du bouton « Passer en avance » (jamais de barre grisée). */
+.pr-prepick { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 52px; padding: 0 4px 0 14px; border-radius: 16px;
+  background: rgba(255, 210, 122, .1); border: 1.5px solid rgba(255, 210, 122, .35); color: #ffe9a8; font-size: .86rem; }
+.pr-prepick > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.g-pr .pr-prepick button.pr-reset { min-height: 44px; }
+/* 6 joueurs sur un écran bas : ce qu'a fait le joueur du haut se pose à côté de son avatar, et les places des côtés
+   descendent (president.js › seatSpot) ; la table grandit un peu, la main garde sa place. */
+@media (max-height: 720px) {
+  .pr-felt.pr-crowded { height: 196px; border-radius: 98px; }
+  .pr-felt.pr-crowded .pr-felt-center { top: 71%; }
+}
+/* Brelan ou carré au centre : les cartes se chevauchent (le coin reste lisible) et ne touchent plus les places des côtés. */
+.pr-felt-center .pr-pile:has(> .pr-card:nth-child(3)) { gap: 0; }
+.pr-felt-center .pr-pile:has(> .pr-card:nth-child(3)) > .pr-card + .pr-card { margin-left: -20px; }

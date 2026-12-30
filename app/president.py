@@ -4,6 +4,7 @@ Les identifiants des cartes sont stables dans une donne. Seule view() sort vers
 le navigateur ; ni l'animateur ni un spectateur ne reçoit les mains adverses.
 """
 import random
+import re
 import time
 import secrets
 from functools import wraps
@@ -112,8 +113,9 @@ def _touch(s, g=None):
     verrou des jeux, même si le téléphone dort) ; l'heure du tour sert au compteur de réflexion de la table."""
     if g is not None:
         _fire_ahead(g, s)
-    if s.get("turn_of") != s.get("turn"):
-        s["turn_of"], s["turn_at"] = s.get("turn"), time.time()
+    # Le compteur repart aussi quand le même joueur rouvre un pli (il l'a fermé avec un 2 ou une famille).
+    if s.get("turn_of") != [s.get("turn"), s.get("trick")]:
+        s["turn_of"], s["turn_at"] = [s.get("turn"), s.get("trick")], time.time()
     s["revision"] += 1
 
 
@@ -578,6 +580,23 @@ def _swap_view(g, s, gid, pid):
             "from": next((_name(g, a) for a, b, _ in swap["moves"] if b == gid), "")}
 
 
+# L'annonce de la table racontée à celui qui lit (retour du 30.12) : « Tu poses un 3 », « Pli remporté par toi ».
+MINE = [(r"Pli remporté par {n}\b", "Pli remporté par toi"), (r"L'animateur saute le tour (?:de |d'){n}\b", "L'animateur saute ton tour"),
+        (r"À {n} de jouer", "À toi de jouer"), (r" : {n} pose ", " : à toi, pose "), (r"(^|\. ){n} finit sur un 2 : interdit, il sera", r"\1Tu finis sur un 2 : interdit, tu seras"),
+        (r"(^|[.!] |, ){n} (pose|passe|ferme|complète|ouvre)\b", r"\1Tu \2s"), (r"(^|[.!] ){n} n'a pas\b", r"\1Tu n'as pas"),
+        (r"(^|\. ){n} quitte\b", r"\1Tu quittes"), (r" : {n} ouvre\b", " : tu ouvres"),
+        (r"saute ton tour, qui attend", "saute ton tour : tu attends")]
+
+
+def _mine(text, name):
+    if not text or not name:
+        return text
+    n = r"(?<![\w-])" + re.escape(name) + r"(?![\w-])"
+    for pat, rep in MINE:
+        text = re.sub(pat.replace("{n}", n), rep, text)
+    return re.sub(r"\bTu (pose|passe|ferme|complète)s([^.!]*?) et (termine|attend)\b", r"Tu \1s\2 et \3s", text)
+
+
 @serialized
 def view(g, gid):
     s = g.get("president", {})
@@ -605,7 +624,7 @@ def view(g, gid):
            "swap": _swap_view(g, s, gid, pid),
            "closed": {"key": c["key"], "reason": c["reason"], "pid": pid(c["by"]), "name": _name(g, c["by"]),
                       "cards": [card_view(x) for x in c["cards"]]} if (c := s.get("closed")) else None,
-           "notice": s.get("notice", ""), "exchange": None, "ahead": gid in s.get("ahead", []),
+           "notice": _mine(s.get("notice", ""), _name(g, gid) if gid in s.get("seats", []) else ""), "exchange": None, "ahead": gid in s.get("ahead", []),
            "turn_secs": int(time.time() - s["turn_at"]) if g["phase"] == "play" and s.get("turn") and s.get("turn_at") else 0,
            "hint": (_hint(s, gid) if s.get("turn") == gid else _hint_out(s, gid)) if g["phase"] == "play" and gid in live else None,
            "ranking": [{"pid": pid(i), "name": _name(g, i), "me": i == gid, "place": pos + 1,

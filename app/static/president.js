@@ -1,12 +1,14 @@
 // Président : seul le serveur connaît les mains adverses et valide les coups.
 window.President = (() => {
-  let selected = new Set(), dealKey = "", hidden = false, busy = false, hint = new Set(), mineKey = "", wake = null, waking = false, aheadWant = null;
+  let selected = new Set(), dealKey = "", hidden = false, busy = false, hint = new Set(), wake = null, waking = false, aheadWant = null;
   const NAMES = ["3", "4", "5", "6", "7", "8", "9", "10", "Valet", "Dame", "Roi", "As", "2"];
   const de = (w) => (/^[AEIOUYÉÈÊÀÂÎ]/i.test(w) ? "d'" : "de ") + w, cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
   // « un Valet », « une Dame », « une paire de Rois », « un brelan d'As » (même texte que president.py › _combo).
   const combo = (value, n) => n === 1 ? (value === 9 ? "une " : "un ") + NAMES[value]
     : `${["", "", "une paire", "un brelan", "un carré"][n]} ${de(NAMES[value] + (value >= 8 && value <= 10 ? "s" : ""))}`;
   const FR = {J: "V", Q: "D", K: "R"}, face = (r) => FR[r] || r;
+  // Au centre du tapis, en court : « un Roi », « deux Rois », « trois 3 ».
+  const short = (value, n) => n === 1 ? combo(value, 1) : `${["", "", "deux", "trois", "quatre"][n]} ${NAMES[value]}${value >= 8 && value <= 10 ? "s" : ""}`;
   const crown = `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 16 9 7 8-14 8 14 9-7-5 22H12z"/><path d="M14 43h20"/><circle cx="24" cy="6" r="2"/></svg>`;
   const rulesBack = "reviens avec le même navigateur"; // <store-cut/>
   // <store> const rulesBack = "reviens dans l’app, sur le même téléphone";
@@ -26,11 +28,11 @@ window.President = (() => {
     <p>Le premier marque autant de points qu'il a d'adversaires, puis un point de moins par place, jusqu'à zéro pour le dernier. Les points s'ajoutent au tableau de la salle.</p>
     <h3>Arrivées et départs</h3><p>Besoin de t'absenter ? ☰ › « <b>Je me lève</b> » : tu gardes ta place et tes cartes, le jeu passe pour toi (et donne tes plus petites cartes à l'échange) jusqu'à « Je reviens » ; l'animateur peut aussi lever un joueur parti en laissant son téléphone. Un retardataire attend la prochaine donne. Un joueur qui quitte la manche avant d'avoir fini est classé en dernier, sans points, et ses cartes sont écartées. Après un changement de joueurs, la prochaine donne commence sans échange. Une simple déconnexion conserve la main : ${rulesBack}.</p>`;
 
-  function card(c, interactive = false, effective = "", given = "") {
+  function card(c, interactive = false, effective = "", given = "", lastRow = false) {
     const picked = selected.has(c.id), hinted = interactive && hint.has(c.id), tag = interactive ? "button" : "span", isNew = interactive && !!window.PresidentFx?.isFresh(c.id);
     const attr = interactive ? ` type="button" data-pr-card="${esc(c.id)}" aria-pressed="${picked}"` : ` role="img"`;
     const name = c.label + (effective && c.joker ? `, joué comme ${effective}` : "") + (hinted ? ", conseillée" : "");
-    return `<${tag}${attr} class="pr-card ${c.red ? "pr-red" : ""} ${c.joker ? "pr-joker" : ""} ${interactive && picked ? "pr-selected" : ""} ${hinted ? "pr-hint" : ""} ${isNew ? "pr-new" : ""} ${given ? "pr-given" : ""}" aria-label="${esc(name + (given ? `, donnée à ${given}` : ""))}">
+    return `<${tag}${attr} class="pr-card ${c.red ? "pr-red" : ""} ${c.joker ? "pr-joker" : ""} ${interactive && picked ? "pr-selected" : ""} ${hinted ? "pr-hint" : ""} ${isNew ? "pr-new" : ""} ${given ? "pr-given" : ""} ${lastRow ? "pr-last-row" : ""}" aria-label="${esc(name + (given ? `, donnée à ${given}` : ""))}">
       <span class="pr-card-corner" aria-hidden="true">${c.joker ? "Jkr" : esc(face(c.rank))}<small>${c.suit || "✦"}</small></span>
       <span class="pr-card-center" aria-hidden="true">${c.joker ? "✦" : c.suit}</span>
       ${interactive && picked ? `<span class="pr-card-check" aria-hidden="true">✓</span>` : ""}
@@ -46,7 +48,8 @@ window.President = (() => {
     const others = meAt < 0 ? n : n - 1, k = (list.indexOf(p) - Math.max(0, meAt) + n) % n - (meAt < 0 ? 0 : 1);
     const [from, span] = others >= 4 ? [180, 180] : [192, 156];  // table pleine : jusqu'aux bords, places plus espacées
     const a = (others === 1 ? 270 : from + span * k / (others - 1)) * Math.PI / 180;
-    return {left: 50 + 40 * Math.cos(a), top: 54 + 40 * Math.sin(a)};
+    // 6 joueurs : les places des deux côtés descendent, pour laisser de l'air sous leurs voisins du haut.
+    return {left: 50 + 40 * Math.cos(a), top: 54 + 40 * Math.sin(a) + (others >= 5 && Math.abs(Math.sin(a)) < .1 ? 18 : 0)};
   }
 
   // Ce que chacun a fait dans le pli en cours (seats[].did) : ses cartes en miniature, « Passe » ou « Pas de … ».
@@ -61,9 +64,9 @@ window.President = (() => {
       role="img" aria-label="a posé ${esc(d.cards.map(c => c.label).join(", "))}">${d.cards.map(c => `<i class="${c.red ? "pr-red" : ""}">${c.joker ? "★" : esc(face(c.rank))}<b>${c.joker ? "" : c.suit}</b></i>`).join("")}</span>`;
   }
 
-  // Temps de réflexion (demande du 30.12) : doux, jamais punitif. Rien les 15 premières secondes, puis un anneau doré
-  // qui se remplit en 30 s autour de l'avatar et « Réfléchit · 22 s » sous le prénom ; jamais de rouge.
-  const THINK_FROM = 15, THINK_FULL = 30;
+  // Temps de réflexion (demande du 30.12) : doux, jamais punitif. Rien les 10 premières secondes, puis un anneau doré
+  // qui se remplit en 10 s autour de l'avatar et les secondes sur l'avatar ; jamais de rouge. Ce qu'il a déjà posé reste.
+  const THINK_FROM = 10, THINK_FULL = 10;
   // La page n'est redessinée qu'à un changement de la table : l'horloge part du turn_secs du serveur (recalée à chaque
   // réponse, jamais en arrière pour le même joueur) et la page se redessine chaque seconde passé 14 s.
   let thinkPid = "", thinkT0 = 0, thinkSeen = null;
@@ -72,8 +75,9 @@ window.President = (() => {
     if (g !== thinkSeen) {
       thinkSeen = g;
       const t0 = Date.now() - (v.turn_secs || 0) * 1000;
-      thinkT0 = v.turn === thinkPid ? Math.min(thinkT0, t0) : t0;
-      thinkPid = v.turn;
+      const k = `${v.turn}:${v.trick}`;  // le même joueur qui rouvre un pli repart de zéro
+      thinkT0 = k === thinkPid ? Math.min(thinkT0, t0) : t0;
+      thinkPid = k;
     }
     return g.phase === "play" && v.turn ? Math.max(0, Math.floor((Date.now() - thinkT0) / 1000)) : 0;
   }
@@ -85,11 +89,11 @@ window.President = (() => {
     const ring = think ? ` data-think style="--think:${Math.min(100, Math.round((secs - THINK_FROM) / THINK_FULL * 100))}"` : "";
     const done = p.departed ? "Parti" : p.dunce ? "Fini sur un 2" : p.place ? `${p.place}${p.place === 1 ? "er" : "e"}${p.place === 1 ? " · Président" : ""}` : "";
     const line = done ? `<small>${esc(done)}</small>` : p.away ? `<small>Absent ☕</small>`
-      : p.turn ? `<small class="pr-thinking">${think ? `Réfléchit · ${secs} s` : "Réfléchit…"}</small>`
-      : p.did ? didHtml(p, last === p.pid) : p.role ? `<small>${esc(p.role)}</small>` : "";
+      : p.did ? didHtml(p, last === p.pid) : p.turn ? `<small class="pr-thinking">Réfléchit…</small>` : p.role ? `<small>${esc(p.role)}</small>` : "";
     return `<div class="pr-seat ${p.turn ? "pr-turn" : ""} ${p.me ? "pr-is-me" : ""} ${p.passed ? "pr-has-passed" : ""} ${p.place || p.dunce ? "pr-is-out" : ""} ${p.away ? "pr-has-passed" : ""}"
         data-key="seat-${esc(p.pid)}" style="left:${spot.left.toFixed(1)}%;top:${spot.top.toFixed(1)}%">
-      <span class="pr-avatar" aria-hidden="true"${ring}>${p.place === 1 ? "👑" : esc((p.name || "?").replace(/^[^\p{L}\p{N}]+/u, "").slice(0, 1).toUpperCase() || "?")}</span>${skip}
+      <span class="pr-avatar" aria-hidden="true"${ring}>${p.place === 1 ? "👑" : esc((p.name || "?").replace(/^[^\p{L}\p{N}]+/u, "").slice(0, 1).toUpperCase() || "?")}${think ? `<i class="pr-think-secs">${secs} s</i>` : ""}</span>${skip}
+      ${think ? `<span class="pr-sr">Réfléchit depuis ${secs} secondes</span>` : ""}
       <span class="pr-seat-name">${esc(p.name)}${p.me ? " · toi" : ""}</span>
       ${p.count && !p.place && !p.dunce ? `<span class="pr-backs" aria-label="${p.count} cartes">${"<i></i>".repeat(backs)}<b>${p.count}</b></span>` : ""}
       ${line}</div>`;
@@ -109,7 +113,7 @@ window.President = (() => {
     const lack = v.pile?.locked ? `dis « Pas ${de(v.pile.label)} »` : "passe ton tour";
     if (!cards.length && v.hint?.pass) return {ok: false, text: v.hint.last_two ? `Jouer te laisserait finir sur un 2 (Dernier) : ${lack}.` : v.hint.joker ? `Garde ton joker pour plus tard : ${lack}.` : `Aucune carte ne passe : ${lack}.`};
     if (!cards.length && v.hint?.open) return {ok: false, text: v.hint.twos ? "Conseil ★ : joue tes 2 d'abord. Ils ferment le pli, tu rouvres, et tu ne finis pas sur un 2." : "Tu ouvres le pli. Conseil ★ : tes plus petites cartes."};
-    if (!cards.length && v.hint?.cards) return {ok: false, text: `Conseil : les cartes encadrées ★. À battre : ${v.pile.combo}.`};
+    if (!cards.length && v.hint?.cards) return {ok: false, text: ""};  // le bandeau dit déjà « Conseil : la carte ★ »
     if (!cards.length) return {ok: false, text: v.pile ? `À battre : ${v.pile.combo}.` : "Ouvre le pli : une carte ou plusieurs de même valeur."};
     const values = [...new Set(cards.filter(c => !c.joker).map(c => c.value))], value = values[0] ?? 0;
     if (values.length > 1) return {ok: false, text: "Choisis une seule valeur ; les jokers peuvent la compléter."};
@@ -133,9 +137,9 @@ window.President = (() => {
     if (i < 0 || ranking.some(r => r.departed) || n < 3) return "";
     const count = i === 0 || i === n - 1 ? 2 : n >= 4 && (i === 1 || i === n - 2) ? 1 : 0, other = ranking[n - 1 - i];
     if (!count) return `<p class="pr-next">À la prochaine donne, tu gardes tes cartes.</p>`;
-    const best = count === 2 ? "2 meilleures cartes" : "meilleure carte";
-    return `<p class="pr-next">À la prochaine donne, ${i < n / 2 ? `${esc(other.name)} te donne ses ${best} et tu lui en rends ${count} de ton choix.`
-      : `tu donnes tes ${best} à ${esc(other.name)}, qui t'en rend ${count}.`}</p>`;
+    const [his, mine, back] = count === 2 ? ["ses 2 meilleures cartes", "tes 2 meilleures cartes", "deux"] : ["sa meilleure carte", "ta meilleure carte", "une"];
+    return `<p class="pr-next">À la prochaine donne, ${i < n / 2 ? `${esc(other.name)} te donne ${his} et tu lui en rends ${back} de ton choix.`
+      : `tu donnes ${mine} à ${esc(other.name)}, qui t'en rend ${back}.`}</p>`;
   }
 
   function html(g) {
@@ -175,38 +179,42 @@ window.President = (() => {
       ${x.cards.length ? `<div class="pr-pile">${x.cards.map(c => card(c)).join("")}</div>` : ""}
       ${pending ? `<p class="pr-note" role="status">En attente ${pending}.</p>` : ""}</div>`
       : `<div class="pr-table" data-key="pile-${g.round}-${v.trick}">
-          <p class="pr-table-caption">${v.pile ? `<span class="pr-last-tag">Dernier coup</span> ${esc(v.pile.name)} a posé` : ""}</p>
+          <p class="pr-table-caption">${v.pile ? `<span class="pr-last-tag">Dernier coup</span> ${v.trail.at(-1)?.pid === mine?.pid ? "Tu as posé" : `${esc(v.pile.name)} a posé`}` : ""}</p>
           <div class="pr-pile ${v.pile ? "pr-latest" : ""}">${v.pile ? v.pile.cards.map(c => card(c, false, v.pile.rank)).join("") : `<span class="pr-empty-pile" aria-hidden="true">♣</span>`}</div>
-          <p class="pr-note">${v.pile ? `À battre : <b>${esc(v.pile.combo)}</b>` : v.closed && v.trick > 1 ? `Pli pour <b>${esc(v.closed.name)}</b> · table libre` : "Table libre"}</p>
+          <p class="pr-note">${v.pile ? `À battre : <b>${esc(short(v.pile.value, v.pile.cards.length))}</b>` : v.closed && v.trick > 1 ? `Pli pour <b>${v.closed.pid === mine?.pid ? "toi" : esc(v.closed.name)}</b>` : "Table libre"}</p>
           ${v.pile && v.pile.family > 1 && v.pile.family < 4 ? `<p class="pr-family" role="status">${v.pile.locked ? `<b>${esc(v.pile.label)} ou rien</b> · ` : ""}encore ${4 - v.pile.family} et le pli est fermé</p>` : ""}</div>`;
     const rows = Math.ceil(v.hand.length / (innerWidth < 360 ? 6 : 7)), cols = Math.max(1, Math.ceil(v.hand.length / rows));
     const hand = v.hand.length && !waiting && !mine?.place ? `<section class="pr-hand-section">
-      <div class="pr-hand-heading"><h3>Ta main <span>${v.hand.length}</span>${mine?.away ? `<em>Absent ☕</em>` : mine?.passed ? `<em>Tu as passé</em>` : mine?.did?.kind === "lack" ? `<em>Tu as dit « Pas ${esc(de(mine.did.label))} »</em>`
+      <div class="pr-hand-heading"><h3>Ta main <span>${v.hand.length}</span>${mine?.away ? `<em>Absent ☕</em>` : mine?.passed ? "" : mine?.did?.kind === "lack" ? `<em>Tu as dit « Pas ${esc(de(mine.did.label))} »</em>`
         : mine?.did?.kind === "play" ? `<em class="pr-my-did">Tu as posé ${didHtml(mine, lastPid === mine.pid)}</em>` : mine?.role ? `<em>${esc(mine.role)}</em>` : ""}</h3><button type="button" class="pr-privacy" data-pr="privacy" aria-pressed="${hidden}">${hidden ? "Voir mes cartes" : "Masquer"}</button></div>
-      ${hidden ? `<div class="pr-hidden-hand"><span aria-hidden="true">${crown}</span><p>Tes cartes sont masquées.</p><button type="button" class="secondary" data-pr="privacy">Voir mes cartes</button></div>` : `<div class="pr-hand" role="group" aria-label="Cartes de ta main" style="--cols:${cols}">${v.hand.map(c => card(c, !!canChoose, "", x && x.cards.some(o => o.id === c.id) ? x.to : "")).join("")}</div>`}
+      ${hidden ? `<div class="pr-hidden-hand"><span aria-hidden="true">${crown}</span><p>Tes cartes sont masquées.</p><button type="button" class="secondary" data-pr="privacy">Voir mes cartes</button></div>` : `<div class="pr-hand" role="group" aria-label="Cartes de ta main" style="--cols:${cols}">${v.hand.map((c, i) => card(c, !!canChoose, "", x && x.cards.some(o => o.id === c.id) ? x.to : "", i >= (rows - 1) * cols)).join("")}</div>`}
     </section>` : "";
-    const act = x ? x.count && !x.sent : v.my_turn || !!v.hint?.out || selected.size > 0;
+    // Hors de mon tour, une carte touchée ne fait jamais revenir la barre (sauf la paire qui complète la famille).
+    const act = x ? x.count && !x.sent : v.my_turn || !!v.hint?.out || (selected.size > 0 && !!d.out);
     const picks = v.hand.filter(c => selected.has(c.id)), pv = picks.find(c => !c.joker)?.value ?? 0;
     const controls = !status && g.me && canChoose && act ? `<div class="pr-controls ${v.my_turn ? "pr-controls-turn" : ""}">
       <p class="pr-selection-note" role="status">${hidden ? "Affiche tes cartes pour choisir." : esc(d.text)}</p>
-      <div class="pr-action-row"><button type="button" class="pr-primary" data-pr="${x ? "exchange" : "play"}" ${busy || hidden || !d.ok || (!x && !v.my_turn && !d.out) ? "disabled" : ""}>${busy ? "Envoi…" : x ? `Donner ${x.count} carte${x.count > 1 ? "s" : ""}` : selected.size && d.ok ? `Poser ${picks.every(c => c.joker) ? (picks.length > 1 ? `${picks.length} jokers` : "un joker") : picks.length === 1 ? combo(pv, 1) : `${picks.length} ${NAMES[pv]}${pv >= 8 && pv <= 10 ? "s" : ""}`}` : "Jouer"}</button>
+      <div class="pr-action-row"><button type="button" class="pr-primary" data-pr="${x ? "exchange" : "play"}" ${busy || hidden || !d.ok || (!x && !v.my_turn && !d.out) ? "disabled" : ""}>${busy ? "Envoi…" : x ? `Donner ${x.count} carte${x.count > 1 ? "s" : ""}` : selected.size && d.ok ? `Poser ${picks.every(c => c.joker) ? (picks.length > 1 ? `${picks.length} jokers` : "un joker") : combo(pv, picks.length)}` : "Jouer"}</button>
       ${!x ? `<button type="button" class="secondary ${v.hint?.pass && !selected.size ? "pr-hint" : ""}" data-pr="pass" ${busy || !v.my_turn || !v.pile || selected.size ? "disabled" : ""}>${v.pile?.locked ? `Pas ${esc(de(v.pile.label))}` : "Passer"}</button>` : ""}
       ${selected.size ? `<button type="button" class="secondary pr-reset" data-pr="clear" aria-label="Annuler la sélection">Effacer</button>` : ""}</div>
     </div>` : "";
     // « Passer en avance », comme au poker (demande du 30.12) : hors de mon tour, sur un pli entamé, je coche ; le serveur
     // passe pour moi dès que la main m'arrive (« Pas de … » sous un « … ou rien »). Coché = doré, ✓, « Annuler ».
-    const canAhead = !x && !status && !!g.me && !!mine && !mine.passed && !mine.away && !v.my_turn && !!v.pile && v.hand.length > 0 && !act;
+    const canAhead = !x && !status && !!g.me && !!mine && !mine.passed && !mine.away && !v.my_turn && !!v.pile && v.hand.length > 0 && !act && !selected.size;
+    const prepick = !x && !status && g.me && !v.my_turn && !act && selected.size && !hidden;
     if (!canAhead || aheadWant === !!v.ahead) aheadWant = null;
     const on = aheadWant ?? !!v.ahead;
     const ahead = canAhead ? `<div class="pr-ahead-slot"><button type="button" class="pr-ahead ${on ? "pr-ahead-on" : ""}" data-pr="ahead" aria-pressed="${on}">
         <span class="pr-ahead-box" aria-hidden="true">${on ? "✓" : ""}</span>
-        <span class="pr-ahead-text">${on ? `<b>Je passe dès que c'est à moi</b><small>Choisi d'avance · <u>Annuler</u></small>` : `<b>Passer en avance</b><small>Je ne peux pas jouer sur ce pli</small>`}</span>
+        <span class="pr-ahead-text">${on ? `<b>Je passe dès que c'est à moi</b><small>Choisi d'avance · <u>Annuler</u></small>` : `<b>${v.pile.locked ? `Pas ${esc(de(v.pile.label))} d'avance` : "Passer en avance"}</b><small>Je passerai ce pli dès que ce sera à moi</small>`}</span>
 </button></div>`
+      : prepick ? `<div class="pr-ahead-slot pr-prepick" role="status"><span>Prêt pour ton tour : <b>${picks.map(c => c.joker ? "Joker" : esc(face(c.rank)) + c.suit).join(" ")}</b></span>
+        <button type="button" class="secondary pr-reset" data-pr="clear" aria-label="Effacer les cartes choisies">Effacer</button></div>`
       : !x && !status && g.me && mine?.passed && !mine.away && v.hand.length ? `<p class="pr-ahead-slot pr-mystate" role="status"><span aria-hidden="true">✓</span> Tu as passé · tu rejoues au prochain pli</p>` : "";
     // Retour du 29.12 : « À toi de jouer » = bandeau doré qui brille en haut, collé sous la barre, chez ce joueur seulement.
     const yourTurn = !x && v.my_turn ? `<div class="pr-yourturn" role="status" aria-live="assertive">
         <span class="pr-yt-bell" aria-hidden="true">🔔</span><span class="pr-yt-text"><strong>À toi de jouer</strong>
-        <small>${!v.pile ? (v.hint?.twos ? "Joue tes 2 d'abord ★" : "Tu ouvres le pli") : v.hint?.pass ? `Rien ne passe : « ${v.pile.locked ? `Pas ${esc(de(v.pile.label))}` : "Passer"} »` : v.hint?.cards ? "Conseil : la carte ★" : "Choisis tes cartes"}</small></span></div>` : "";
+        <small>${!v.pile ? (v.hint?.twos ? "Joue tes 2 d'abord ★" : "Tu ouvres le pli") : v.hint?.pass ? (v.pile.locked ? `« Pas ${esc(de(v.pile.label))} » ★` : "Conseil : Passer ★") : v.hint?.cards ? "Conseil : la carte ★" : "Choisis tes cartes"}</small></span></div>` : "";
     return `<section class="pr-game">${yourTurn || `<h2 class="pr-turn-title" aria-live="polite">${esc(title)}</h2>`}
       <div class="pr-felt ${v.seats.length >= 5 ? "pr-crowded" : ""}" aria-label="Autour de la table">${seats}<div class="pr-felt-center">${x ? "" : table}</div></div>
       ${x ? table : ""}${!x && v.notice ? `<p class="pr-notice" role="status">${esc(v.notice)}</p>` : ""}
@@ -220,7 +228,8 @@ window.President = (() => {
     if (b.dataset.pr === "ahead") {
       const want = !(aheadWant ?? !!game.president.ahead);
       aheadWant = want; haptic(15); renderGame(game);
-      gameAction("prahead", {guess: want ? "on" : "off"});
+      // Refusé par le serveur : le bouton revient à ce que le serveur sait (jamais « coché » sans y être).
+      if (await gameAction("prahead", {guess: want ? "on" : "off"}) === false && aheadWant === want) { aheadWant = null; renderGame(game); }
       return;
     }
     if (b.dataset.prCard) {
@@ -248,25 +257,8 @@ window.President = (() => {
       if (myGame === code && game?.type === "president") renderGame(game);
     }
   });
-  // Animations : app/static/president-fx.js (chargé après ce fichier).
-  // « À toi ! » en plein écran quand le tour passe d'un autre à moi (jamais à chaque rendu, qui se refait chaque
-  // seconde) ; toute la main tient à l'écran, plus de défilement vers la carte conseillée.
-  function splash(g) {
-    const v = g.president, k = v?.my_turn ? `${g.id}:${g.round}` : "";
-    if (k && k !== mineKey && shown() && !document.querySelector(".pr-splash")) {
-      // Une annonce à la fois (sensations, 29.12) : après « 2 ! Pli fermé » ou la couronne du Président, pas par-dessus.
-      const show = () => {
-        if (!game?.president?.my_turn || !shown() || document.querySelector(".pr-splash")) return;
-        const el = document.createElement("div");
-        el.className = "pr-splash"; el.setAttribute("role", "status"); el.textContent = "À toi de jouer !";
-        el.addEventListener("animationend", () => el.remove()); setTimeout(() => el.remove(), 2000);
-        document.body.append(el);
-      };
-      const wait = document.querySelector(".pr-celebrate") ? 2600 : document.querySelector(".pr-burst") ? 1300 : 0;
-      wait ? setTimeout(show, wait) : show();
-    }
-    mineKey = k;
-  }
+  // Animations : app/static/president-fx.js (chargé après ce fichier). Plus de grand « À toi de jouer ! » par-dessus la
+  // table (relecture du 30.12) : le bandeau doré, la cloche et une vibration suffisent.
   // La partie se redessine aussi quand un autre onglet est affiché : rien en plein écran ni écran allumé alors.
   const shown = () => !!document.querySelector(".pr-game")?.offsetParent;
   // Écran allumé pendant la manche : un téléphone posé sur la table se met en veille et ne voit plus son tour.
@@ -279,5 +271,5 @@ window.President = (() => {
   }
   setInterval(() => { if (wake && (game?.type !== "president" || !shown())) keepAwake(false); }, 5000);
   return {html, rules, crown, cardHtml: (c) => card(c),
-    after: (g) => { splash(g); keepAwake(["play", "exchange"].includes(g.phase) && !!g.me && shown()); window.PresidentFx?.after(g); }};
+    after: (g) => { keepAwake(["play", "exchange"].includes(g.phase) && !!g.me && shown()); window.PresidentFx?.after(g); }};
 })();
