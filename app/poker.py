@@ -204,6 +204,11 @@ def _after(size, seat, ok):
     return None
 
 
+def _first(*seats):
+    """Première place trouvée (la place 0 compte : jamais `a or b` sur des places)."""
+    return next((t for t in seats if t is not None), None)
+
+
 def _arc(size, d, bb):
     """Places du D compris à la GB exclue."""
     out, t = [], d
@@ -251,7 +256,7 @@ def _positions(g, s, rng):
             d = rng.choice(dealt)
             bb = _after(size, d if len(dealt) == 2 else _after(size, d, inn), inn)
         else:
-            bb = _after(size, s["bb_seat"], lambda t: inn(t) and gid(t) not in paid) or _after(size, s["bb_seat"], inn)
+            bb = _first(_after(size, s["bb_seat"], lambda t: inn(t) and gid(t) not in paid), _after(size, s["bb_seat"], inn))
         sb = before(bb)
         d = sb if len(dealt) == 2 else before(sb)
         s.update(button=d, sb_seat=sb, bb_seat=bb, dead_sb=False, dead_button=False)
@@ -344,11 +349,13 @@ def _free_seat(g, s, gid):
     _offer_next(g, s)
 
 
-def _stand_up(g, s, gid):
-    """Le moteur lève lui-même un joueur (fin de temps, recharge oubliée, « après cette main »)."""
+def _stand_up(g, s, gid, by="self"):
+    """Le moteur lève lui-même un joueur (fin de temps, recharge oubliée, « après cette main »). `by` : "lead" (⏭ ou
+    pendule de l'animateur, levé demandé en pleine main), "time" (deux fins de temps), "offline", "chips", "self".
+    Seul "lead" vaut « L'animateur t'a marqué·e absent·e »."""
     p = _player(g, gid)
     if p and not p.get("away"):
-        p["away"], p["away_by_lead"] = True, True
+        p["away"], p["away_by_lead"], p["away_by"] = True, by == "lead", by
         s["stood"].append(gid)
         if (i := _seat_of(s, gid)) is not None:
             _log(s, "away", seat=i)
@@ -371,6 +378,8 @@ def _late_open(s) -> bool:
 
 def _new_hand(g, rng=None):
     s = g["poker"]
+    if s["street"] not in ("between", "idle"):  # jamais deux donnes : les mises de la main en cours seraient perdues
+        raise PokerError("Une main est en cours")
     rng = rng or RNG
     now = _now()
     # remises de fin de main
@@ -393,7 +402,7 @@ def _new_hand(g, rng=None):
             if _tourney(s) and (not _late_open(s) or st["reentry"] is not None and s["hand_no"] >= st["reentry"] + 1):
                 _bust(s, [gid])
             elif not _tourney(s) and st["broke_hands"] >= 3:
-                _stand_up(g, s, gid)
+                _stand_up(g, s, gid, "chips")
         if not _tourney(s):  # partie libre : un levé n'est plus servi ; revenu, il repasse par l'arrivée
             if _away(g, gid):
                 st["sat_out"] = st["sat_out"] or st["status"] == "in"
@@ -709,10 +718,15 @@ def _uncalled(s):
 
 
 def _end_round(g, s):
+    if len(_active(s)) <= 1 or len(s["board"]) == 5:
+        _uncalled(s)  # mise non suivie rendue AVANT le ramassage : jamais un faux pot annexe dans la vue
     pots = _collect_pots(s)
     s["pots"] = pots
     _log(s, "collect", pots=[{"id": i, "amount": p["amount"]} for i, p in enumerate(pots)], pot_total=_pot_total(s))
-    s["street_commit"], s["acted"], s["ahead"] = {}, {}, {}
+    s["street_commit"], s["acted"] = {}, {}
+    # nouvelle rue : seule « Parole » d'avance reste cochée (SPEC § 7 : elle ne tombe que si une mise arrive) ; les
+    # autres tombent avec la rue
+    s["ahead"] = {k: v for k, v in s["ahead"].items() if v["kind"] == "check" and k in _active(s)}
     s["acts"] = {k: v for k, v in s["acts"].items() if v["k"] in ("fold", "allin")}
     s["current_bet"], s["last_full_raise"], s["last_aggressor_prev"] = 0, s["bb"], s["last_aggressor"]
     _set_turn(s, None)
@@ -737,8 +751,9 @@ def _continue(g, s):
     if len(_active(s)) <= 1:  # plus d'enchères possibles : toutes les mains montrées, puis le tableau à l'heure
         _uncalled(s)
         s["runout"] = True
-        for gid in _order_from(s, s["button"], _live(s)):
-            _show(s, gid)
+        if not (s["variant"] == "pine" and not s["discard_done"]):  # Pineapple : montrées après la défausse
+            for gid in _order_from(s, s["button"], _live(s)):
+                _show(s, gid)
         s["due"] = {"kind": "runout", "at": _now() + RUNOUT_GAP, "key": f"{s['hand_no']}:{len(s['board'])}:runout"}
     else:
         s["due"] = {"kind": "street", "at": _now() + STREET_GAP, "key": f"{s['hand_no']}:{len(s['board'])}:street"}
@@ -779,6 +794,9 @@ def _deal_next(g, s):
     if s["runout"]:
         if len(s["board"]) == 5:
             _showdown(g, s)
+        elif len(s["board"]) == 3 and s["variant"] == "pine" and not s["discard_done"]:
+            s["street"] = "discard"
+            s["due"] = {"kind": "discard", "at": _now() + DISCARD_SECS, "key": f"{s['hand_no']}:discard"}
         else:
             gap = RUNOUT_GAP + (RIVER_PAUSE if len(s["board"]) == 4 else 0)
             s["due"] = {"kind": "runout", "at": _now() + gap, "key": f"{s['hand_no']}:{len(s['board'])}:runout"}
@@ -916,6 +934,22 @@ def _alive_count(s):
                and (st["stack"] > 0 or st["status"] == "broke"))
 
 
+def _tourney_settle(g, s):
+    """Tournoi qui ne peut plus donner (moins de 2 joueurs servables) : re-entrées échues éliminées ; un seul joueur
+    en vie -> fin. Sinon la salle restait à « En attente d'un 2e joueur » pour toujours."""
+    if not _tourney(s) or g["phase"] != "play":
+        return False
+    if len(_candidates(g, s)) < 2:
+        due = [x for x, st in s["people"].items() if st["status"] == "broke" and st["stack"] == 0
+               and _now() >= st.get("reentry_until", 0)]
+        if due:
+            _bust(s, due)
+    if _alive_count(s) <= 1:
+        _finish(g, s)
+        return True
+    return False
+
+
 def _hand_end(g, s, showdown, npots):
     now = _now()
     s["street"] = "between"
@@ -923,23 +957,32 @@ def _hand_end(g, s, showdown, npots):
     s["hand_end_at"] = now
     _set_turn(s, None)
     s["act"] += 1
-    s["next_at"] = now + max(3.0, 1.5 + 0.3 * len(s["shown"]) + 0.8 * npots + (1.0 if showdown else 0))
+    # le temps de VOIR le pot glisser vers le gagnant et de lire la phrase : l'écran rejoue les coups avec 1,5 à 2 s
+    # de retard ; avec les aides, un débutant lit aussi pourquoi il a perdu (relectures beauté et ergonomie, 30.12)
+    pause = max(5.0, 1.5 + 0.3 * len(s["shown"]) + 0.8 * npots) + (2.0 if showdown else 1.5)
+    if s["help"] == "all":
+        pause = max(pause, 9.0 if showdown else 7.0)
+    s["next_at"] = now + pause
     zero = [x for x in s["dealt"] if s["people"][x]["stack"] == 0 and not s["people"][x]["quit"]]
     for x in zero:
         st = s["people"][x]
         if _tourney(s):
             if _late_open(s) and st["rebuys"] < s["rebuy_max"]:
-                st.update(status="broke", reentry=s["hand_no"])
+                st.update(status="broke", reentry=s["hand_no"], reentry_until=now + NEXT_AFTER + OFFER_SECS)
             else:
                 st["status"] = "broke"  # passe en busted juste après, avec les autres de la main
         else:
             st["status"] = "broke" if st["rebuys"] < s["rebuy_max"] else "busted"
     if _tourney(s):
         _bust(s, [x for x in zero if s["people"][x]["reentry"] is None])
+    elif s["waitlist"]:  # partie libre : la place d'un joueur sans recharge va à la liste d'attente
+        for x in zero:
+            if s["people"][x]["status"] == "busted":
+                _free_seat(g, s, x)
     for x in s["dealt"]:
         if s["people"][x]["stand_after"]:
             s["people"][x]["stand_after"] = False
-            _stand_up(g, s, x)
+            _stand_up(g, s, x, "lead" if s["people"][x].pop("stand_by_lead", False) else "self")
     if s["last_round"] is not None and not s["last_round"]:
         _finish(g, s)
     elif _tourney(s) and _alive_count(s) <= 1 and g["phase"] == "play":
@@ -964,10 +1007,12 @@ def act(g, gid, kind, token, amount=0):
     _check_token(s, token)
     _my_turn(s, gid)
     st = s["people"][gid]
-    if s["think"] and s["turn_at"]:
-        st["bank_left"] = max(0, st["bank_left"] - max(0, int(_now() - s["turn_at"] - s["think"])))
+    if kind not in ("fold", "check", "call", "bet", "raise"):
+        raise PokerError("Coup inconnu")
+    used = max(0, int(_now() - s["turn_at"] - s["think"])) if s["think"] and s["turn_at"] else 0
+    _do(g, s, gid, kind, amount)  # un coup refusé ne change rien (ni réserve ni fins de temps)
+    st["bank_left"] = max(0, st["bank_left"] - used)
     st["timeouts"] = 0
-    _do(g, s, gid, kind, amount)
     _advance(g, s)
 
 
@@ -1079,7 +1124,7 @@ def _leave_seat(g, s, gid, by):
     if _tourney(s) and g["phase"] == "play" and st["status"] != "busted":
         st["quit"] = True
         _bust(s, [gid])
-    in_hand = gid in _live(s) and s["street"] not in ("between", "idle")
+    in_hand = gid in s["dealt"] and s["street"] not in ("between", "idle")  # place (et mise) gardée jusqu'à la fin
     if in_hand:
         st["leaving"] = True
         _log(s, "stand", seat=i, by=by)
@@ -1092,6 +1137,10 @@ def _leave_seat(g, s, gid, by):
         st["stack"] = 0
     _log(s, "stand", seat=i, by=by)
     _free_seat(g, s, gid)
+    if g["phase"] == "lobby":
+        s["people"].pop(gid, None)  # assis puis levé en salle d'attente : il n'a jamais joué
+    elif _tourney(s) and g["phase"] == "play" and _alive_count(s) <= 1:
+        _finish(g, s)  # le dernier adversaire abandonne entre deux mains : le tournoi est fini
 
 
 @serialized
@@ -1117,7 +1166,35 @@ def stand_after(g, gid, on):
     s = _s(g)
     if gid not in s["dealt"] or s["street"] in ("between", "idle"):
         raise PokerError("Pas de main en cours pour toi")
-    s["people"][gid]["stand_after"] = on == "on"
+    s["people"][gid].update(stand_after=on == "on", stand_by_lead=False)
+
+
+@serialized
+def defer_exit(g, gid, kind):
+    """L'animateur lève (« away »), exclut (« remove ») ou bannit (« ban ») un joueur encore dans la main en cours :
+    l'effet attend la fin de la main (SPEC § 3.6 ; § 6.8 : l'animateur ne couche jamais une main, il a ⏭). Levé :
+    « Je me lève après cette main » (levé par l'animateur) ; exclu / banni : `exits`, appliqué par main.poker_exits
+    entre deux mains. True si l'effet est différé ; False : à appliquer tout de suite (rien en jeu)."""
+    s = g.get("poker")
+    if g.get("type") != "poker" or not s or g["phase"] != "play" or s["street"] in ("between", "idle") \
+            or gid not in _live(s) or kind not in ("away", "remove", "ban"):
+        return False
+    if kind == "away":
+        s["people"][gid].update(stand_after=True, stand_by_lead=True)
+    elif s.setdefault("exits", {}).get(gid) != "ban":
+        s["exits"][gid] = kind
+    name = _name(g, s, gid)
+    _log(s, "notice", text=f"{name} se lèvera à la fin de la main." if kind == "away"
+         else f"{name} quittera la table à la fin de la main.")
+    return True
+
+
+@serialized
+def cancel_lead_away(g, gid):
+    """« Je reviens » (ou l'animateur qui se ravise) : le levé demandé par l'animateur pour la fin de la main tombe."""
+    st = (g.get("poker") or {}).get("people", {}).get(gid) if g.get("type") == "poker" else None
+    if st and st.get("stand_by_lead"):
+        st.update(stand_after=False, stand_by_lead=False)
 
 
 @serialized
@@ -1131,9 +1208,16 @@ def move(g, gid, seat):
     _empty_seat(s, seat, gid)
     st = s["people"][gid]
     if g["phase"] == "play" and s["bb_seat"] is not None:
-        nb = _after(s["size"], s["bb_seat"], lambda t: _kind(g, s, t) in ("in", "new") or t == seat)
+        # prochaine GB comme _positions : jamais quelqu'un qui vient de la payer (sinon changer de place juste après
+        # sa GB évitait la PB à chaque orbite)
+        paid = set(s["prev_payers"])
+        cand = lambda t: t == seat or (t != i and _kind(g, s, t) in ("in", "new"))
+        who = lambda t: gid if t == seat else _gid_at(s, t)
+        nb = _first(_after(s["size"], s["bb_seat"], lambda t: cand(t) and who(t) not in paid),
+                    _after(s["size"], s["bb_seat"], cand))
         dist = lambda t: (t - nb) % s["size"]
-        if not (st["status"] == "in" and dist(seat) < dist(i)):
+        # gardé seulement en se rapprochant de la GB, jamais pour atterrir entre le prochain D et la GB (servi gratis)
+        if not (st["status"] == "in" and dist(seat) < dist(i) and seat not in _arc(s["size"], s["sb_seat"], nb)):
             st.update(status="new", choice="wait", free=False)
     s["seats"][i]["gid"], s["seats"][seat]["gid"] = None, gid
     _log(s, "stand", seat=i, by="move")
@@ -1226,7 +1310,7 @@ def skip(g, gid, target, token, online=None):
     if off:
         _auto(g, s, p, "offline")
         if target == "away":
-            _stand_up(g, s, p)
+            _stand_up(g, s, p, "lead")
         _advance(g, s)
         return
     if s["clock"]:
@@ -1256,8 +1340,9 @@ def last_round(g):
 
 
 @serialized
-def attach(g, who, target):
-    """L'animateur rattache une personne (pid gardé) à un nouvel appareil (spectateur), entre deux mains."""
+def attach(g, who, target, online=None):
+    """L'animateur rattache une personne (pid gardé) à un nouvel appareil (spectateur), entre deux mains : seulement
+    une personne partie, ou assise hors ligne (SPEC § 10.3). Jamais quelqu'un de présent (l'animateur lirait sa main)."""
     from . import seat_rename
     s = _s(g)
     if s["street"] not in ("between", "idle") and g["phase"] == "play":
@@ -1268,7 +1353,10 @@ def attach(g, who, target):
         raise PokerError("Choisis la personne et le nouvel appareil")
     if _seat_of(s, new) is not None or new in s["people"]:
         raise PokerError("Cet appareil joue déjà")
+    if _player(g, old) and (online is None or online(old)):
+        raise PokerError("Cette personne est encore là : elle garde sa place")
     name = s["names"].get(old, "")
+    devices = [a for a, o in (g.get("aliases") or {}).items() if o == old]  # ses anciens appareils
     np = _player(g, new)
     g["players"].remove(np)
     if _player(g, old) and seat_rename.can_rename(g, old, new):
@@ -1277,6 +1365,10 @@ def attach(g, who, target):
         _rename(s, old, new)
         np.update(pid=s["pids"].get(new, np["pid"]))
         g["players"].append(np)
+    for a in devices + [old]:  # l'ancien appareil ne joue plus cette place (ni ne lit ses cartes)
+        (g.get("aliases") or {}).pop(a, None)
+    if new not in s["shown"]:
+        s["hole"].pop(new, None)  # main de la donne finie, jamais montrée : le nouvel appareil ne la lit pas
     _log(s, "notice", text=f"La place de {name} a été rattachée à un nouvel appareil.")
 
 
@@ -1332,7 +1424,9 @@ def _finish(g, s):
     for x in s["people"]:
         s["names"].setdefault(x, _name(g, s, x))
     g["phase"] = "end"
-    g["winner"] = _name(g, s, rows[0][0]) if rows else None
+    # un seul premier, et qui a vraiment gagné quelque chose (tournoi, ou jetons en plus) : sinon pas de 🏆
+    top = [r for r in rows if r[1] == 1]
+    g["winner"] = _name(g, s, top[0][0]) if len(top) == 1 and (_tourney(s) or top[0][2] > 0) else None
 
 
 @serialized
@@ -1349,8 +1443,6 @@ def configure(g, settings: dict):
     s = _s(g)
     if not isinstance(settings, dict) or not settings:
         raise PokerError("Rien à régler")
-    if "sips" in settings:
-        raise PokerError("Pas de gorgées au poker")
     unknown = set(settings) - LOBBY_KEYS
     if unknown:
         raise PokerError("Réglage inconnu")
@@ -1460,7 +1552,15 @@ def _resize(s, size):
         return
     keep = [i for i, x in enumerate(old) if x["gid"]]
     drop = len(old) - size
-    removable = [i for i in range(len(old) - 1, -1, -1) if not old[i]["gid"]][:drop]
+    # d'abord les places vides sans D, PB ni GB ; sinon la donne repart à neuf (jamais deux blindes sur une place)
+    pos = {s["button"], s["sb_seat"], s["bb_seat"]}
+    empty = [i for i in range(len(old) - 1, -1, -1) if not old[i]["gid"]]
+    removable = ([i for i in empty if i not in pos] + [i for i in empty if i in pos])[:drop]
+    if pos & set(removable):
+        s["button"] = s["sb_seat"] = s["bb_seat"] = None
+        s["prev_payers"] = []
+    if s["offer"] and s["offer"]["seat"] in removable:
+        s["offer"] = None
     kept = [i for i in range(len(old)) if i not in removable]
     remap = {o: n for n, o in enumerate(kept)}
 
@@ -1504,13 +1604,13 @@ def seat_room(g, rng=None):
         s["people"][p["id"]]["status"] = "in"
         s["names"][p["id"]], s["pids"][p["id"]] = p["name"], p["pid"]
         s["seats"][free[0]]["gid"] = p["id"]
-    if any(p.get("manual") for p in g["players"]):
-        s["notice"] = "Les joueurs sans téléphone ne jouent pas au poker"
 
 
 @serialized
 def start(g, rng=None):
     s = _s(g)
+    if g["phase"] != "lobby":  # un 2e « start » (double toucher, ou en pleine main) détruirait les mises en jeu
+        raise PokerError("La partie a déjà commencé")
     seated = [x["gid"] for x in s["seats"] if x["gid"] and _player(g, x["gid"])]
     if len(seated) < 2:
         raise PokerError("Il faut au moins 2 joueurs assis")
@@ -1526,6 +1626,8 @@ def start(g, rng=None):
 def reset(g):
     """« Rejouer » : nouvelle partie, mêmes places, tapis remis au départ ; le journal continue (seq)."""
     s = _s(g)
+    if g["phase"] == "play":  # jamais en pleine partie : « Terminer » d'abord (classement, jetons rendus)
+        raise PokerError("Termine d'abord la partie en cours")
     seq, log = s["seq"], s["log"]
     keep = {k: s[k] for k in (LOBBY_KEYS - {"blinds"}) | {"sb", "bb"}}
     seats = [x["gid"] if x["gid"] and _player(g, x["gid"]) else None for x in s["seats"]]
@@ -1580,7 +1682,7 @@ def tick(g, online=None) -> bool:
             away = s["clock"]["away"]
             _auto(g, s, p, "clock")
             if away:
-                _stand_up(g, s, p)
+                _stand_up(g, s, p, "lead")
             _advance(g, s)
         elif p and s["think"] and now >= s["turn_at"] + s["think"] + s["people"][p]["bank_left"]:
             st = s["people"][p]
@@ -1588,14 +1690,17 @@ def tick(g, online=None) -> bool:
             st["timeouts"] += 1
             _auto(g, s, p, "timeout")
             if st["timeouts"] >= 2:
-                _stand_up(g, s, p)
+                _stand_up(g, s, p, "time")
             _advance(g, s)
         elif p and online is not None and not online(p) and now >= s["turn_at"] + OFFLINE_SECS:
             _auto(g, s, p, "offline")
-            _stand_up(g, s, p)
+            _stand_up(g, s, p, "offline")
             _advance(g, s)
         elif s["street"] == "between" and s["next_at"] and now >= s["next_at"]:
-            _new_hand(g)
+            if not _new_hand(g):
+                _tourney_settle(g, s)
+        elif s["street"] == "idle" and _tourney_settle(g, s):
+            changed = True
         elif s["street"] == "idle" and len(_candidates(g, s)) >= 2:
             if not _new_hand(g):
                 break
@@ -1631,7 +1736,7 @@ def _joins(g, s, seat):
         return {"post": "next", "wait": 0}
     paid = set(s["prev_payers"])
     ok = lambda t: t == seat or _kind(g, s, t) in ("in", "new")
-    nb = _after(size, s["bb_seat"], lambda t: ok(t) and _gid_at(s, t) not in paid) or _after(size, s["bb_seat"], ok)
+    nb = _first(_after(size, s["bb_seat"], lambda t: ok(t) and _gid_at(s, t) not in paid), _after(size, s["bb_seat"], ok))
     if seat == nb:
         return {"post": "next", "wait": 0}
     if seat in _arc(size, s["sb_seat"], nb):
@@ -1686,7 +1791,14 @@ def _advice(s, gid, tc):
     pot = _pot_total(s)
     need = f"Suivre {tc} pour un pot de {pot} : il suffit que ça marche 1 fois sur {(pot + tc) // tc}." if tc else ""
     if not o:
-        return {"short": f"Pot : 1 fois sur {(pot + tc) // tc} suffit", "full": need} if tc else None
+        if not tc:
+            return None
+        made = s["made"].get(gid) or {}
+        if made.get("cat") == H.HIGH:  # rien en main : jamais un conseil qui pousse à suivre
+            return {"short": f"Rien pour l'instant · il faudrait gagner 1 fois sur {(pot + tc) // tc}",
+                    "full": f"Ta main : rien (la meilleure carte est au milieu). Suivre {tc} pour un pot de {pot} ne "
+                            f"vaut le coup que si tu gagnes au moins 1 fois sur {(pot + tc) // tc}."}
+        return {"short": f"Pot : 1 fois sur {(pot + tc) // tc} suffit", "full": need}
     n, unseen = o["n"], 52 - len(hole) - len(s["board"])
     nxt = n / unseen
     end = nxt if len(s["board"]) == 4 else 1 - (unseen - n) * (unseen - n - 1) / (unseen * (unseen - 1))
@@ -1818,7 +1930,10 @@ def view(g, gid):
     p_to_act = s["to_act"]
     me.update({
         "hole": [card(c) for c in s["hole"].get(gid, [])] if mine else [],
-        "made": s["made"].get(gid) if dealt and gid not in s["folded"] and s["help"] != "serious" else None,
+        # gardé entre deux mains après un abattage : on voit encore ce qu'on avait (pourquoi on a perdu)
+        "made": s["made"].get(gid) if (dealt or s["street"] == "between" and gid in s["dealt"] and s["results"]
+                                       and not s["results"]["uncontested"]) and gid not in s["folded"]
+        and s["help"] != "serious" else None,
         "advice": _advice(s, gid, tc) if dealt and gid not in s["folded"] else None,
         "my_turn": my_turn, "to_call": tc, "can_check": my_turn and not tc,
         "call": {"amount": min(tc, st["stack"]), "allin": tc >= st["stack"]} if my_turn and tc else None,

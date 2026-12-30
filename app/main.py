@@ -1752,6 +1752,8 @@ def room_launch(room: dict, me: str, settings: dict):
                         and (kind not in NO_NAME_RECLAIM_GAMES or a not in (room.get("name_aliases") or {}))}
     if kind == "poker":
         poker.seat_room(child)  # assis d'office, taille juste au-dessus du nombre de personnes avec téléphone
+        if any(p.get("manual") for p in room["players"]):  # ils ne sont pas inscrits dans le poker : on le dit
+            child["poker"]["notice"] = "Les joueurs sans téléphone ne jouent pas au poker"
     # Prénoms signalés dans la salle : « Joueur N » aussi dans chaque jeu lancé ensuite (même numéro).
     child["name_reports"] = {k: list(v) for k, v in (room.get("name_reports") or {}).items()}  # même ceux qui entrent après
     child["store_alias"] = {**(room.get("store_alias") or {}), **(child.get("store_alias") or {})}
@@ -3859,10 +3861,30 @@ def poker_tick(g: dict):
     room = room_of(g)
     for gid in g["poker"].pop("stood", []):
         if room and (p := games.player(room, gid)):
-            p["away"], p["away_by_lead"] = True, True
+            p["away"], p["away_by_lead"] = True, (games.player(g, gid) or {}).get("away_by_lead", False)
     g["poker"]["stood"] = []
+    poker_exits(g)
     g["updated_at"] = time.time()
     save_games(g["code"], g.get("room") or "")
+
+
+def poker_exits(g: dict):
+    """Exclu ou banni par l'animateur pendant une main (poker.defer_exit, SPEC § 3.6) : appliqué dès la fin de la main,
+    dans le poker et dans la salle."""
+    s = g.get("poker") if g.get("type") == "poker" else None
+    if not s or not s.get("exits") or s["street"] not in ("between", "idle"):
+        return
+    room = room_of(g)
+    for gid, kind in s.pop("exits").items():
+        for x in filter(None, (g, room)):
+            try:
+                if kind == "ban":
+                    games.ban(x, gid)
+                elif games.player(x, gid):
+                    games.kick(x, gid)
+                games.settle_away(x)
+            except (games.GameError, poker.PokerError):
+                pass
 
 
 class GameAction(BaseModel):
@@ -3983,6 +4005,7 @@ def perform_game_action(code: str, body: GameAction, request: Request):
         if msg := name_refusal(clean_name(body.name), store_app.is_store(request) or store_game(g)):
             raise HTTPException(400, msg)
         reclaim_seat(g, body.guest_id, clean_name(body.name), client_ip(request))
+    raw_id = body.guest_id  # identifiant reçu : un poker lancé par la salle le résout avec SES alias (jamais un prénom)
     body.guest_id = canonical_gid(g, body.guest_id)
     sync_player_name(g, body.guest_id, body.name, request)
     admin_lead(g, request, body.guest_id)
@@ -4128,7 +4151,7 @@ def perform_game_action(code: str, body: GameAction, request: Request):
             "pkrebuy": (poker.rebuy, me, body.target), "pkset": (poker.configure, body.settings),
             "pkskip": (poker.skip, me, body.target, body.guess, lambda gid: is_online(g, gid)),
             "pknext": (poker.next_hand,), "pklast": (poker.last_round,),
-            "pkattach": (poker.attach, body.who, body.target), "pkfinish": (poker.finish,)}
+            "pkattach": (poker.attach, body.who, body.target, lambda gid: is_online(g, gid)), "pkfinish": (poker.finish,)}
            if g["type"] == "poker" else {}),
         # « Je me lève » / « Je reviens » : soi-même, ou un autre joueur pour l'animateur (vérifié dans set_away).
         "away": (games.set_away, me, target or me, True), "back": (games.set_away, me, target or me, False),
@@ -4158,14 +4181,23 @@ def perform_game_action(code: str, body: GameAction, request: Request):
     if a not in actions:
         raise HTTPException(400, "Action inconnue")
     fn, *args = actions[a]
+
+    def gid_in(x: dict) -> str:
+        """Mon identifiant dans la partie x : au poker, résolu par ses propres alias (un homonyme repris par prénom
+        dans la salle n'y est personne : il ne lève, ne sort ni ne fait revenir la place d'un autre)."""
+        return canonical_gid(x, raw_id) if x["type"] == "poker" and x is not g else me
+    # Poker : l'animateur ne lève, n'exclut ni ne bannit jamais un joueur en pleine main (§ 3.6) : à la fin de la main.
+    deferred = a in ("away", "remove", "ban") and bool(target) and target != me and games.is_lead(g, me) \
+        and poker.defer_exit(g, target, a)
+    was_away = games.is_away(g, me)  # avant le coup : un coup qui finit la main et me lève (« après cette main ») reste
     try:
-        action_result = fn(g, *args)
+        action_result = None if deferred else fn(g, *args)
         # Un absent qui joue lui-même (coup accepté) revient à la table, ici et dans la salle / le jeu lié.
         if a not in ("away", "back", "leave", "nreport", "end") and (g["type"] != "poker" or a in POKER_PLAY) \
-                and games.is_away(g, me):
+                and was_away and games.is_away(g, me):
             for x in filter(None, (g, room_child(g) if g["type"] == "room" else room_of(g))):
-                if games.player(x, me):
-                    games.player(x, me)["away"] = False
+                if games.player(x, gid_in(x)):
+                    games.player(x, gid_in(x))["away"] = False
         games.settle_away(g)  # un absent ne bloque jamais : son tour, son vote ou sa réponse passent aussitôt
     except poker.Stale:
         raise HTTPException(409, {"message": "La table a changé", "code": "stale"})  # écran : relit, en silence
@@ -4181,18 +4213,23 @@ def perform_game_action(code: str, body: GameAction, request: Request):
     other = room_child(g) if g["type"] == "room" else room_of(g)
     if other:
         other["updated_at"] = time.time()
+        ome = gid_in(other)
         try:
             # App App Store : jamais inscrite dans un jeu qu'elle ne voit pas (jeu caché, gorgées, mode Hot lancé du
             # web) ; elle reste dans la salle seulement (contrôle Apple, tour 6).
-            if a == "join" and me not in other.get("kicked", []) \
+            if deferred:
+                pass  # poker : levé / exclu / banni à la fin de la main, ici et dans la salle (poker_exits)
+            elif a in ("away", "remove", "ban") and target and target != me and poker.defer_exit(other, target, a):
+                pass  # salle -> poker en pleine main : même délai (la salle, elle, l'a déjà fait)
+            elif a == "join" and ome not in other.get("kicked", []) \
                     and not (store_app.is_store(request) and store_app.refused(other)):
                 # Purify Test en cours dans la salle : seuls les comptes connectés y entrent. Jeu en cours de la
                 # salle : un invité au bout de ses parties en invité reste dans la salle, sans y être inscrit.
                 if (other["type"] not in ACCOUNT_GAMES or seat_linked(g, me)) \
                         and (g["type"] != "room" or seat_linked(g, me) or gate_enter(other, me, request)):
-                    games.join(other, me, clean_name(body.name))
-            elif a == "leave" and games.player(other, me):
-                games.leave(other, me)
+                    games.join(other, ome, clean_name(body.name))
+            elif a == "leave" and games.player(other, ome):
+                games.leave(other, ome)
                 games.settle_away(other)
             elif a == "remove" and target and games.player(other, target):
                 games.kick(other, target)
@@ -4200,8 +4237,8 @@ def perform_game_action(code: str, body: GameAction, request: Request):
             elif a == "ban" and target:
                 games.ban(other, target)
                 games.settle_away(other)
-            elif a in ("away", "back") and games.player(other, target or me):
-                games.set_away(other, me, target or me, a == "away")
+            elif a in ("away", "back") and games.player(other, target or ome):
+                games.set_away(other, me if target else ome, target or ome, a == "away")
                 games.settle_away(other)
             elif a == "handover" and target:
                 # Le nouvel animateur l'est aussi de l'autre (salle ou jeu) ; l'ancien y reste joueur.
@@ -4213,11 +4250,15 @@ def perform_game_action(code: str, body: GameAction, request: Request):
             if g["type"] == "poker":  # levé par le moteur (« Je me lève après cette main »…) : levé dans la salle aussi
                 for gid in g["poker"].get("stood", []):
                     if (p := games.player(other, gid)):
-                        p["away"], p["away_by_lead"] = True, True
+                        p["away"], p["away_by_lead"] = True, (games.player(g, gid) or {}).get("away_by_lead", False)
         except (games.GameError, poker.PokerError):
             pass
     if g["type"] == "poker":
         g["poker"]["stood"] = []
+    for x in filter(None, (g, other)):
+        if a == "back":
+            poker.cancel_lead_away(x, target or gid_in(x))
+        poker_exits(x)
     if a == "join" and body.terms:  # place toute neuve (partie et salle) : la case cochée y est notée
         game_terms_ok(request, [p for x in filter(None, (g, other)) for p in x["players"] if p["id"] == me], True)
     if not g["players"] and not g["host"]:

@@ -107,7 +107,7 @@ def test_heads_up_dealer_is_small_blind_and_blinds_alternate(clock):
         assert d == sb != bb
         seen.append(bb)
         play(g, s["to_act"], "fold")
-        clock(5)
+        clock(10)  # pause de fin de main : 7 s au moins avec les aides
         poker.tick(g)
     assert all(a != b for a, b in zip(seen, seen[1:]))
 
@@ -119,7 +119,7 @@ def test_dead_small_blind_when_the_big_blind_leaves(clock):
     while s["street"] != "between":
         play(g, s["to_act"], "fold")
     games.leave(g, bb)
-    clock(5)
+    clock(10)
     poker.tick(g)
     assert s["dead_sb"] and s["sb_seat"] is not None and poker._gid_at(s, s["sb_seat"]) is None
     invariants(g)
@@ -278,7 +278,7 @@ def test_rebuy_during_a_hand_waits_for_the_next_deal(clock):
     assert s["people"][p]["rebuy_pending"]
     while s["street"] != "between":
         play(g, s["to_act"], "fold")
-    clock(5)
+    clock(10)
     poker.tick(g)
     assert s["people"][p]["rebuys"] == 1 and s["people"][p]["stack"] + poker._sc(s, p) == s["start_stack"]
     invariants(g)
