@@ -486,3 +486,11 @@ body:has(#game.g-pr) #gTop.g-turn { animation-name: pr-gtop-turn; }
 /* Relecture des captures : moitié-moitié partout (avec 2/3, le coin de la carte du dessus était rogné), coin un peu plus haut. */
 .pr-hand { --lift: calc((var(--h) - var(--step)) / 2); --push: calc((var(--h) - var(--step)) / 2); }
 .pr-hand .pr-card-corner { top: 5px; }
+/* 390x844 à 5 ou 6 joueurs, main sur 2 rangées, carte choisie : le tapis cède 10 px (rien ne défile). Écran bas : le coin
+   tient dans la bande visible (moitié du décalage de chaque côté). */
+@media (min-height: 780px) and (max-width: 519px) { .pr-felt.pr-crowded { height: 236px; border-radius: 118px; } }
+@media (max-height: 720px) { .pr-hand .pr-card-corner { font-size: 1.05rem; } .pr-hand .pr-card-corner small { font-size: .9rem; } }
+/* 4 joueurs : un adversaire est assis en haut, au-dessus du pli (relecture : sa main touchait « Dernier coup ») ;
+   l'étiquette lui laisse la place, le pli descend un peu. */
+.pr-felt.pr-four .pr-table-caption { display: none; }
+.pr-felt.pr-four .pr-felt-center { top: 68%; }

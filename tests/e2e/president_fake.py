@@ -85,5 +85,6 @@ def start(browser, server, players, size=None):
     wait_state(host, lambda g: len(g['players']) == players)
     host.tap('[data-gact="start"]')
     wait_state(host, lambda g: g['phase'] == 'play')
+    host.page.evaluate("localStorage.setItem('vp-away-tip', '1')")  # bulle « Je me lève » déjà vue
     host.page.wait_for_timeout(1600)  # distribution animée passée
     return host, code, others

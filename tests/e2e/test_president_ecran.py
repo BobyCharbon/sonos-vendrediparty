@@ -30,6 +30,12 @@ ON_TOP = """([id, fx, fy]) => { const el = document.querySelector(`#game [data-p
   return !!hit && (hit === el || el.contains(hit)); }"""
 
 
+# Le coin (valeur + couleur) de la carte du dessus reste entier au-dessus de la carte levée.
+CORNER_CLEAR = """([picked, above]) => { const p = document.querySelector(`#game [data-pr-card="${picked}"]`).getBoundingClientRect();
+  const c = document.querySelector(`#game [data-pr-card="${above}"] .pr-card-corner`).getBoundingClientRect();
+  return c.bottom <= p.top + 1; }"""
+
+
 @pytest.fixture
 def server():
     s = Server()
@@ -75,6 +81,8 @@ def test_my_whole_hand_and_the_table_fit_without_scrolling(browser, server, size
         for fx, fy in ((.2, .1), (.8, .1), (.5, .5), (.2, .9), (.8, .9)):
             assert page.evaluate(ON_TOP, ['9H', fx, fy]), f'{size} : la carte choisie est cachée en ({fx}, {fy})'
         assert page.evaluate(ON_TOP, [below, .25, .2]), f'{size} : le coin de {below} est caché par la carte choisie'
+        above = HAND18[HAND18.index('9H') - int(cols)]
+        assert page.evaluate(CORNER_CLEAR, ['9H', above]), f'{size} : le coin de {above} (au-dessus) est rogné par la carte choisie'
         assert page.locator('#game [data-pr="play"]').inner_text() == 'Poser un 9'
         assert page.locator('#game [data-pr="pass"]').is_disabled()
         assert page.locator('#game .pr-controls [data-pr="clear"]').is_visible()
@@ -96,7 +104,24 @@ def test_my_whole_hand_and_the_table_fit_without_scrolling(browser, server, size
         host.close()
 
 
-@pytest.mark.parametrize('size', ['se', 'deplie'])
+@pytest.mark.parametrize('size', list(SIZES))
+def test_five_players_eleven_cards_on_two_rows_with_a_card_chosen(browser, server, size):
+    """Le cas le plus serré en 390x844 : 5 joueurs (tapis haut), 11 cartes sur 2 rangées (cartes agrandies), carte choisie."""
+    host, code, _ = start(browser, server, 5, SIZES[size])
+    try:
+        fixed = Fixed(host, code, offline=True)
+        hand = HAND18[:11]
+        fixed.show(table(hand, others(5, 11), turn='me', pile=['8H'], by='p1', hint={'cards': ['9H']}, notice='Rababababat pose un 8, et c\'est au tour d\'Alice.'))
+        check(host.page, f'{size} 5 joueurs')
+        host.page.locator('#game [data-pr-card="4C"]').click(position={'x': 12, 'y': 10})  # rangée du haut, touchée sur sa bande visible : levée au premier plan
+        check(host.page, f'{size} 5 joueurs carte choisie')
+        assert host.page.evaluate(ON_TOP, ['4C', .5, .85]), f'{size} : la carte choisie est cachée'
+        host.shot(f'president-ecran-{size}-5joueurs-choisie')
+    finally:
+        host.close()
+
+
+@pytest.mark.parametrize('size', list(SIZES))
 def test_six_players_on_the_arc_and_nine_cards_fit(browser, server, size):
     host, code, _ = start(browser, server, 6, SIZES[size])
     try:

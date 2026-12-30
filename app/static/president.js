@@ -248,7 +248,7 @@ window.President = (() => {
         <span class="pr-yt-bell" aria-hidden="true">🔔</span><span class="pr-yt-text"><strong>À toi de jouer</strong>
         <small>${!v.pile ? (v.hint?.twos ? "Joue tes 2 d'abord ★" : "Tu ouvres le pli") : v.hint?.pass ? (v.pile.locked ? `« Pas ${esc(de(v.pile.label))} » ★` : "Conseil : Passer ★") : v.hint?.cards ? "Conseil : la carte ★" : "Choisis tes cartes"}</small></span></div>` : "";
     return `<section class="pr-game">${yourTurn || `<h2 class="pr-turn-title ${slow ? "pr-slow" : ""}" aria-live="${slow ? "off" : "polite"}">${esc(title)}</h2>`}
-      <div class="pr-felt ${v.seats.length >= 5 ? "pr-crowded" : v.seats.length <= 3 ? "pr-few" : ""}" aria-label="Autour de la table">${seats}<div class="pr-felt-center">${x ? "" : table}</div></div>
+      <div class="pr-felt ${v.seats.length >= 5 ? "pr-crowded" : v.seats.length <= 3 ? "pr-few" : "pr-four"}" aria-label="Autour de la table">${seats}<div class="pr-felt-center">${x ? "" : table}</div></div>
       ${x ? table : ""}${!x ? `<p class="pr-notice" role="status">${esc(v.notice || "")}</p>` : ""}
       ${status ? `<p class="pr-status" role="status">${esc(status)}</p>` : ""}${done ? standings(v, mine) : hand}${controls}${ahead}
       ${join}</section>`;

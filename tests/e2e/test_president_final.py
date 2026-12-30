@@ -2,12 +2,10 @@
 « Passer en avance » (vert, annulable, part tout seul), cartes préparées avant son tour, paire hors tour, temps de
 réflexion, classement en direct quand on a fini, libellé du coup en toutes lettres, règles à jour.
 Les écrans sont vérifiés sur des tables FIXES (president_fake) ; « Passer en avance » aussi avec le vrai serveur."""
-import time
-
 import httpx
 import pytest
 pytest.importorskip('playwright.sync_api')
-from tests.e2e.helpers import Server
+from tests.e2e.helpers import Server, wait_state
 from tests.e2e.president_fake import Fixed, start, table
 
 
@@ -82,21 +80,21 @@ def test_passing_ahead_turns_green_can_be_cancelled_and_fires_by_itself(browser,
         assert box.get_attribute('aria-pressed') == 'true'
         assert "Je passe dès que c'est à moi" in box.inner_text() and 'Annuler' in box.inner_text()
         assert green(page, '#game .pr-ahead-on'), 'coché doit être vert'
-        assert view(server, code, host.gid)['president']['ahead'] is True
+        wait_state(host, lambda g: g['president']['ahead'] is True)
         host.shot('president-avance-coche')
         box.click()  # « Annuler »
         page.wait_for_function("!document.querySelector('#game .pr-ahead-on')")
-        assert view(server, code, host.gid)['president']['ahead'] is False
+        wait_state(host, lambda g: g['president']['ahead'] is False)
         # Toucher une carte décoche (on prépare un coup : on ne passe plus d'avance).
         box.click()
         page.wait_for_function("document.querySelector('#game .pr-ahead-on')")
         page.locator('#game .pr-hand .pr-card').first.click()
         page.wait_for_function("document.querySelector('#game .pr-prepick')")
-        time.sleep(.6)
-        assert view(server, code, host.gid)['president']['ahead'] is False
+        wait_state(host, lambda g: g['president']['ahead'] is False)
         page.locator('#game .pr-prepick [data-pr="clear"]').click()
         box.click()
         page.wait_for_function("document.querySelector('#game .pr-ahead-on')")
+        wait_state(host, lambda g: g['president']['ahead'] is True)
         # Les autres jouent jusqu'à moi : le serveur passe pour moi, une seule fois.
         g = view(server, code, host.gid)
         for _ in range(6):
