@@ -12,7 +12,7 @@ window.PokerFx = (() => {
 
   let root = null, table = null, stage = null, stage2d = null, game = null, v = null, shown = { gid: "", seq: -1 };
   let queue = [], running = false, tweens = new Set(), frame = 0, flying = [], cards = [], hide = new Set(), pre = null, seen = new Set(), token = 0;
-  let mountId = 0;
+  let mountId = 0, lastResults = null;
 
   // Faire la monnaie, plus gros jetons d'abord, puis casser le plus gros tant qu'il y a moins de 4 jetons : une mise a
   // toujours de l'épaisseur et de la couleur (1 000 = 1 noir + 5 bleus, pas un seul jeton doré). 15 jetons au plus.
@@ -41,7 +41,8 @@ window.PokerFx = (() => {
     };
   }
   // Un pot qu'un seul joueur peut gagner n'est que sa mise non suivie, qui lui revient : jamais dessiné comme un pot.
-  const livePots = (pots) => clone(pots || []).filter((x) => !(Array.isArray(x.seats) && x.seats.length === 1));
+  // (Le pot principal reste toujours : tout le monde couché, il n'a plus qu'un seul joueur et va être ramassé.)
+  const livePots = (pots) => clone(pots || []).filter((x, k) => k === 0 || !(Array.isArray(x.seats) && x.seats.length === 1));
   // Immédiats (place, statut, absence…) : toujours lus du serveur, même pendant que la file joue.
   function mergeLive(p) {
     if (!v || v.seats.length !== p.seats.length) return (v = fromServer(p));
@@ -167,9 +168,14 @@ window.PokerFx = (() => {
       case "award":
         (e.winners || []).forEach((w) => { if (v.seats[w.seat]) v.seats[w.seat].stack = w.stack; v.win = [...new Set([...(v.win || []), w.seat])]; });
         v.pots = (v.pots || []).filter((x) => x.id !== e.pot); v.pot_total = Math.max(0, v.pot_total - (e.amount || 0));
-        // Les 5 cartes qui comptent sont désormais celles des gagnants (avant : les miennes).
-        v.five = (game?.poker?.results?.shown || []).filter((x) => v.win.includes(x.seat)).flatMap((x) => x.five || []); break;
+        // Résultat de CETTE main (gardé même si le serveur a déjà donné la suivante) : phrase et 5 cartes des gagnants.
+        if (lastResults && (lastResults.pots || []).some((p) => (p.winners || []).some((w) => (e.winners || []).some((x) => x.seat === w.seat && x.amount === w.amount)))) {
+          v.results = lastResults;
+          v.five = (lastResults.shown || []).filter((x) => v.win.includes(x.seat)).flatMap((x) => x.five || []);
+        }
+        break;
       case "notice": v.notice = e.text || ""; break;
+      case "deal": (e.order || []).forEach((x) => { if (v.seats[x]) v.seats[x].cards = e.per || 2; }); v.hole = clone(game?.poker?.me?.hole || []); break;  // sans vol (mouvement réduit, saut)
       case "sit": case "rebuy": case "stand": case "back": case "away": if (s && e.stack != null) s.stack = e.stack; break;
     }
   }
@@ -320,6 +326,7 @@ window.PokerFx = (() => {
     game = g;
     const p = g.poker;
     if (!p || !root) return;
+    if (p.results) lastResults = clone(p.results);
     const log = p.log || [];
     const first = shown.gid !== g.id || shown.seq < 0;
     const fresh = log.filter((e) => e.n > shown.seq);

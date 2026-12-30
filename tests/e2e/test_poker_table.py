@@ -339,7 +339,18 @@ def test_presets_bet_what_they_show_and_confirmations_fit(phone, server):
     for b in page.locator('.pk-actions [data-pk="preset"]').all():
         i = int(b.get_attribute("data-i"))
         assert b.locator("small").inner_text().replace("\u202f", " ").replace(" ", "") == str(me["presets"][i]["to"]), (i, me["presets"])
-    tap(phone, '.pk-actions [data-pk="preset"] >> nth=-1', lambda: page.locator('.pk-actions [data-pk="send"]').count() > 0)
+    # − / + tenus : la mise monte vite, puis s'arrête net au lâcher (le bouton n'est jamais recréé sous le doigt).
+    tap(phone, '.pk-actions [data-pk="raise"]', lambda: page.locator('.pk-actions [data-pk="send"]').count() > 0)
+    page.wait_for_timeout(400)
+    send = page.locator('.pk-actions [data-pk="send"]')
+    before = send.get_attribute("aria-label")
+    box = page.locator('.pk-actions [data-pk="plus"]').bounding_box()
+    page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+    page.mouse.down(); page.wait_for_timeout(1300); page.mouse.up()
+    held = send.get_attribute("aria-label")
+    page.wait_for_timeout(700)
+    assert held != before and send.get_attribute("aria-label") == held, (before, held, send.get_attribute("aria-label"))
+    tap(phone, '.pk-actions [data-pk="preset"] >> nth=-1', lambda: page.locator('.pk-actions [data-pk="preset"].pk-on').count() > 0)
     assert me["presets"][-1].get("allin")
     expect(page.locator('.pk-actions [data-pk="send"]')).to_contain_text("Tapis")
     tap(phone, '.pk-actions [data-pk="send"]', lambda: page.locator(".pk-actions .pk-confirm").count() > 0)
@@ -355,34 +366,44 @@ def test_presets_bet_what_they_show_and_confirmations_fit(phone, server):
     assert not server.errors()
 
 
-def test_the_pot_is_seen_going_to_the_winner(phone, server):
-    """Le ramassage se voit : la phrase « … ramasse » reste au moins 1,2 s avant que la main suivante n'efface la table."""
+@pytest.mark.parametrize("how", ["showdown", "folds"])
+def test_the_pot_is_seen_going_to_the_winner(phone, server, how):
+    """Le ramassage se voit, à l'abattage comme quand tout le monde se couche : la phrase reste au moins 1,2 s."""
+    fold = (lambda bv: ("pkfold", 0) if bv["me"].get("to_call") else ("pkcheck", 0)) if how == "folds" else None
     t = Table(server, phone, 3, size=5)
     t.start()
     page = phone.page
     page.evaluate("""() => { window.__pkT = {}; const t0 = performance.now();
       new MutationObserver(() => {
         const toast = document.querySelector('.pk-toast.pk-on'), w = window.__pkT;
-        if (toast && /ramasse/.test(toast.textContent) && !w.said) w.said = performance.now();
-        const cards = document.querySelectorAll('.pk-board .pk-card:not(.pk-slot)').length;
-        if (w.said && !w.cleared && cards === 0) w.cleared = performance.now();
+        const hole = [...document.querySelectorAll('.pk-hole .pk-card')].map((c) => c.dataset.card).join();
+        if (toast && /ramasse/.test(toast.textContent) && !w.said) { w.said = performance.now(); w.hole = hole; }
+        if (w.said && !w.cleared && hole !== w.hole) w.cleared = performance.now();  // la main suivante a effacé la mienne
+        const line = document.querySelector('.pk-line')?.textContent || '', L = window.__pkLine || (window.__pkLine = {});
+        if (/ramass|gagne avec|partag/.test(line) && !L.at) L.at = performance.now();
+        if (L.at && !L.gone && !/ramass|gagne avec|partag/.test(line)) L.gone = performance.now();
       }).observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true }); }""")
     hand = t.view()["poker"]["hand_no"]
     for _ in range(8):
-        v = t.bots_until(lambda v: my_turn(v) or v["poker"]["hand_no"] != hand or v["poker"]["street"] == "between")
+        v = t.bots_until(lambda v: my_turn(v) or v["poker"]["hand_no"] != hand or v["poker"]["street"] == "between", fold)
         if not my_turn(v):
             break
         n0 = v["poker"]["token"]
+        if how == "folds" and v["poker"]["me"].get("can_raise"):  # je relance au minimum, les robots se couchent
+            tap(phone, '.pk-actions [data-pk="raise"]', lambda: page.locator('.pk-actions [data-pk="send"]').count() > 0)
+            tap(phone, '.pk-actions [data-pk="send"]', lambda: t.view()["poker"]["token"] != n0 or page.locator(".pk-actions .pk-confirm").count() > 0)
+            continue
         sel = '.pk-actions [data-pk="check"]' if v["poker"]["me"].get("can_check") else '.pk-actions [data-pk="call"]'
         tap(phone, sel, lambda: t.view()["poker"]["token"] != n0)
-    t.bots_until(lambda v: v["poker"]["hand_no"] != hand, timeout=30)
+    t.bots_until(lambda v: v["poker"]["hand_no"] != hand, fold, timeout=30)
     end = time.monotonic() + 15
     while time.monotonic() < end:
-        w = page.evaluate("window.__pkT")
-        if w.get("said") and w.get("cleared"):
+        w, line = page.evaluate("window.__pkT"), page.evaluate("window.__pkLine || {}")
+        if w.get("said") and w.get("cleared") and line.get("gone"):
             break
         time.sleep(0.2)
     assert w.get("said"), w
     assert w["cleared"] - w["said"] >= 1200, w
+    assert line.get("at") and line["gone"] - line["at"] >= 1200, line  # la phrase sous le tableau reste lisible, elle aussi
     assert not phone.errors, phone.errors
     assert not server.errors()

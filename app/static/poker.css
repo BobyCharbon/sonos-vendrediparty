@@ -10,7 +10,7 @@ body.pk-full #gTop.g-turn { animation: none; }  /* le bandeau doré dit déjà �
 /* Téléphone : le code de la partie reste entier (le bandeau dit déjà « Main 3 ») ; les messages passent sous le bandeau,
    jamais sur ma main ni mes boutons. */
 @media (max-width: 480px) { body.pk-full #gTop .g-mode, body.pk-full #gTop .g-phase { display: none; } }
-body.pk-full .toast { bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 104px); }
+body.pk-full .toast, body.pk-full.has-mini .toast { bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 104px); }
 body.pk-full #gamePlay > #game { flex: 1 1 auto; min-height: 0; max-width: none; width: 100%; margin: 0; padding: 0; border: 0;
   border-radius: 0; background: transparent; box-shadow: none; }
 
@@ -104,6 +104,7 @@ body.pk-full #gamePlay > #game { flex: 1 1 auto; min-height: 0; max-width: none;
 .pk-did.k-hand { color: var(--gold); background: rgba(6, 20, 15, .75); }
 .pk-did.k-away { color: #cfd8d4; background: rgba(0, 0, 0, .4); }
 .pk-did.k-think { color: #2b1a00; background: #ffd27a; }
+.pk-seat > .pk-did.k-think, .pk-seat.pk-l > .pk-did.k-think, .pk-seat.pk-r > .pk-did.k-think { width: max-content; max-width: none; overflow: visible; }
 /* Nom de la main entier, sur une ligne qui déborde vers le tapis plutôt que coupée ou empilée sur le siège du dessous. */
 .pk-seat .pk-did.k-hand, .pk-seat.pk-l > .pk-did.k-hand, .pk-seat.pk-r > .pk-did.k-hand { width: max-content; max-width: 8.5rem; overflow: visible; z-index: 4; position: relative;
   white-space: normal; text-wrap: balance; line-height: 1.12; border-radius: 7px; }
