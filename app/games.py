@@ -2276,7 +2276,7 @@ def start(g: dict, rng: random.Random = random):
         neon.start(g, rng)
         return
     if g["type"] == "president":
-        president.start(g, rng)
+        president.start(g, rng if isinstance(rng, random.Random) else None)  # le module random par défaut : vrai hasard du système
         return
     if g["type"] == "room":
         raise GameError("Choisis d'abord un jeu à lancer")
@@ -2546,7 +2546,7 @@ def next_step(g: dict, rng: random.Random = random):
         neon.start(g, rng)
         return
     if g["type"] == "president":
-        president.start(g, rng)
+        president.start(g, rng if isinstance(rng, random.Random) else None)  # le module random par défaut : vrai hasard du système
         return
     if g["type"] == "tmc":
         tmc_next(g, rng)
@@ -2614,7 +2614,7 @@ def restart(g: dict, rng: random.Random = random) -> dict:
     elif g["type"] == "neon":
         neon.start(g, rng)
     elif g["type"] == "president":
-        president.start(g, rng)
+        president.start(g, rng if isinstance(rng, random.Random) else None)  # le module random par défaut : vrai hasard du système
     elif g["type"] in ("quiz", "purity", "likely", "debate", "psy", "masque", "reflet"):
         start(g, rng)
     elif g["type"] == "beerpong":

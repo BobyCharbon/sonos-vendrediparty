@@ -3719,7 +3719,7 @@ def same_name(a: str, b: str) -> bool:
     return bool(key(a)) and key(a) == key(b)
 
 
-SECRET_SEAT_GAMES = ("masque", "reflet")
+SECRET_SEAT_GAMES = ("masque", "reflet", "president")  # Président (30.12) : un homonyme du même Wi-Fi lisait la main d'un joueur en ligne
 
 
 def reclaim_seat(g: dict, guest_id: str, name: str, ip: str) -> str:
