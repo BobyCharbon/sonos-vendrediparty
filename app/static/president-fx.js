@@ -85,7 +85,17 @@ window.PresidentFx = (() => {
     if (BURST[closed.reason] && !celebrating) burst(BURST[closed.reason]);
   }
 
-  function burst(text) {
+  // Annonces l'une après l'autre (jamais deux au centre en même temps) : chacune attend la fin de la précédente.
+  let lineUntil = 0, lineGen = 0;
+  function inLine(ms, fn) {
+    const now = performance.now(), wait = Math.max(0, lineUntil - now), gen = lineGen;
+    lineUntil = now + wait + ms;
+    if (wait < 16) return fn();
+    setTimeout(() => { if (gen === lineGen) fn(); }, wait);
+  }
+
+  const burst = (text) => inLine(1300, () => burstNow(text));
+  function burstNow(text) {
     const el = document.createElement("div");
     el.className = "pr-burst";
     el.textContent = text;
@@ -113,11 +123,12 @@ window.PresidentFx = (() => {
       {transform: "translate(-50%, -190%) scale(1)", opacity: 0}], {duration: 1200, easing: "ease-out", fill: "forwards"}), el);
   }
 
-  // Le premier à finir devient Président : célébration de 1,3 s — voile doré, rayons, couronne qui tombe, nom qui
-  // s'impose et confettis. Un toucher la ferme plus tôt ; « réduire les animations » : fondu seul. Jamais par-dessus
-  // mon tour : alors une simple annonce.
-  const CELEBRATE = 1300, CONFETTI = 46, CONFETTI_COLORS = ["#ffd27a", "#ff9f43", "#ffffff", "#3fcf8e", "#ff6b6b", "#7aa8ff"];
-  function celebrate(name, mine) {
+  // Le premier à finir devient Président : célébration courte — voile doré, rayons, couronne qui tombe, nom qui
+  // s'impose et confettis : 1,3 s chez les autres, 1,8 s chez le Président lui-même. Un toucher la ferme plus tôt ;
+  // « réduire les animations » : fondu seul. Jamais par-dessus mon tour : alors une simple annonce.
+  const CONFETTI = 46, CONFETTI_COLORS = ["#ffd27a", "#ff9f43", "#ffffff", "#3fcf8e", "#ff6b6b", "#7aa8ff"];
+  const celebrate = (name, mine) => { const ms = mine ? 1800 : 1300; inLine(ms, () => celebrateNow(name, mine, ms)); };
+  function celebrateNow(name, mine, CELEBRATE) {
     document.querySelector(".pr-celebrate")?.remove();
     const el = document.createElement("div");
     el.className = "pr-celebrate";
@@ -264,8 +275,11 @@ window.PresidentFx = (() => {
 
   // Après chaque rendu : compare avec l'état précédent et joue ce qui vient de se passer.
   // Tout ce qui vole ou s'annonce s'arrête au classement et à l'échange (cartes en vol par-dessus le classement, 30.12).
-  const stopAll = () => all(".pr-ghost, .pr-fly:not(.pr-fly-deal), .pr-burst, .pr-pop, .pr-ahead-pop, .pr-ripple").forEach(el => {
-    el.getAnimations().forEach(a => a.cancel()); el.remove(); });
+  function stopAll() {
+    lineGen++; lineUntil = 0;
+    all(".pr-ghost, .pr-fly:not(.pr-fly-deal), .pr-burst, .pr-pop, .pr-ahead-pop, .pr-ripple").forEach(el => {
+      el.getAnimations().forEach(a => a.cancel()); el.remove(); });
+  }
 
   function after(g) {
     const v = g.president;
