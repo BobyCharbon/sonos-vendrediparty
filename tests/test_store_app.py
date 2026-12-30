@@ -39,7 +39,7 @@ def create(ua, kind, gid, **options):
 def test_store_app_cannot_open_the_hidden_games():
     # Décision de l'admin du 25.11 : tous les jeux à boire par leur origine ou leur mécanique sont BLOQUÉS en 1.0.0.
     assert set(main.STORE_HIDDEN_GAMES) == {"casino", "blackjack", "beerpong", "biskit", "purity", "pyramid", "never",
-                                            "whoof", "roulette", "tmc", "masque"}  # tmc, masque : texte écrit (28.11)
+                                            "whoof", "roulette", "tmc", "masque", "poker"}  # tmc, masque : texte écrit (28.11) ; poker (30.12)
     for kind in main.STORE_HIDDEN_GAMES:
         r = create(STORE_UA, kind, f"store-{kind}")
         assert r.status_code == 403 and r.json()["detail"] == MESSAGE  # jamais « ouvre-le sur le site »

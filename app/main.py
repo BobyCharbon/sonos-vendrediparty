@@ -30,7 +30,7 @@ from starlette.middleware.gzip import GZipMiddleware
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from . import store_app, store_static
-from . import beerpong, brain, brain_game, calendar_ics, debate, games, heist, island, likely, links, masque, neon, president, psy, purity, quiz, reflet
+from . import beerpong, brain, brain_game, calendar_ics, debate, games, heist, island, likely, links, masque, neon, poker, president, psy, purity, quiz, reflet
 from . import pet, pet_coll_store, pet_reactions, pet_store
 from . import tv_zicou
 from . import calendar_feed
@@ -1386,6 +1386,8 @@ _ended_games: dict[str, dict] = {}
 
 def end_game(code: str, by: str):
     g = store.session.games.pop(code, None)
+    if g and g["type"] == "poker" and g["phase"] != "end":
+        poker.finish(g)  # mises de la main rendues, classement et points d'honneur pour room_merge
     if g:
         room = store.session.games.get(g.get("room") or "")
         if room and room.get("current") == code:
@@ -1740,12 +1742,16 @@ def room_launch(room: dict, me: str, settings: dict):
                 games.join(child, p["id"], p["name"])
                 if p.get("away") and kind in games.AWAY_GAMES:
                     games.player(child, p["id"])["away"] = True  # levé dans la salle : levé dans le jeu lancé
-        except games.GameError:
+        except (games.GameError, poker.PokerError):
             pass
     child["leads"] = list(room.get("leads", []))
     # Les autres identités des joueurs (onglet resté sur l'identité d'invité, place reprise) les suivent dans le jeu :
-    # sinon ce téléphone y prendrait une deuxième place.
-    child["aliases"] = {a: o for a, o in (room.get("aliases") or {}).items() if games.player(child, o)}
+    # sinon ce téléphone y prendrait une deuxième place. Poker : jamais un alias obtenu par prénom (§ 16.2) ; seuls
+    # les comptes (acct-…) et les renommages de seat_rename (l'ancien identifiant n'existe plus) passent.
+    child["aliases"] = {a: o for a, o in (room.get("aliases") or {}).items() if games.player(child, o)
+                        and (kind not in NO_NAME_RECLAIM_GAMES or a not in (room.get("name_aliases") or {}))}
+    if kind == "poker":
+        poker.seat_room(child)  # assis d'office, taille juste au-dessus du nombre de personnes avec téléphone
     # Prénoms signalés dans la salle : « Joueur N » aussi dans chaque jeu lancé ensuite (même numéro).
     child["name_reports"] = {k: list(v) for k, v in (room.get("name_reports") or {}).items()}  # même ceux qui entrent après
     child["store_alias"] = {**(room.get("store_alias") or {}), **(child.get("store_alias") or {})}
@@ -1850,6 +1856,11 @@ def full_view_raw(g: dict, gid: str) -> dict:
         twins = [x for x in g["players"] if not x.get("manual") and same_name(x["name"], real["name"])]
         if len(twins) > 1:
             p["twin"] = twins.index(real) + 1
+    if "poker" in v:
+        online = {p["pid"]: p.get("online", True) for p in v.get("players", [])}
+        for seat in v["poker"]["seats"]:
+            if "pid" in seat:
+                seat["online"] = online.get(seat["pid"], False)
     return v
 
 
@@ -3720,6 +3731,8 @@ def same_name(a: str, b: str) -> bool:
 
 
 SECRET_SEAT_GAMES = ("masque", "reflet")
+# Poker : aucune reprise de place par prénom, sur aucun chemin ni dans aucune phase (un homonyme lirait une main).
+NO_NAME_RECLAIM_GAMES = ("poker",)
 
 
 def reclaim_seat(g: dict, guest_id: str, name: str, ip: str) -> str:
@@ -3734,6 +3747,8 @@ def reclaim_seat(g: dict, guest_id: str, name: str, ip: str) -> str:
     if games.player(g, guest_id) or guest_id in (g.get("aliases") or {}):
         return canonical_gid(g, guest_id)
     if guest_id in g.get("kicked", []):
+        return guest_id
+    if g["type"] in NO_NAME_RECLAIM_GAMES:
         return guest_id
     # Jeux à réponses secrètes en cours : une place ne se reprend jamais par prénom (même réseau de la soirée), sinon un
     # homonyme lirait la réponse secrète d'un joueur parti fermer son téléphone, ou lèverait le masque à sa place.
@@ -3755,8 +3770,12 @@ def reclaim_seat(g: dict, guest_id: str, name: str, ip: str) -> str:
         return guest_id  # personne, ou ambigu (deux places possibles) : nouvelle place
     old = seats[0]["id"]
     for game in filter(None, (g, room_child(g) if g["type"] == "room" else room_of(g))):
+        if game["type"] in NO_NAME_RECLAIM_GAMES:
+            continue  # la salle reprend la place par prénom, jamais la partie de poker qu'elle a lancée
         if games.player(game, old):
             game.setdefault("aliases", {})[guest_id] = old
+            if game["type"] == "room":
+                game.setdefault("name_aliases", {})[guest_id] = old  # jamais recopié dans un poker lancé
     return old
 
 
@@ -3795,10 +3814,13 @@ def sync_player_name(g: dict, guest_id: str, name: str, request: Request | None 
 
 
 @app.get("/api/games/{code}")
-def game_state(code: str, request: Request, guest_id: str = "", name: str = ""):
+def game_state(code: str, request: Request, guest_id: str = "", name: str = "", response: Response = None):
     # Tous les téléphones interrogent en même temps : une seule avancée automatique (fin d'une question…) à la fois.
     with GAMES_LOCK:
-        return read_game(code, request, guest_id, name)
+        out = read_game(code, request, guest_id, name)
+    if response is not None and isinstance(out, dict) and out.get("type") == "poker":
+        response.headers["Cache-Control"] = "no-store"  # vue privée (mes cartes)
+    return out
 
 
 def read_game(code: str, request: Request, guest_id: str, name: str):
@@ -3825,7 +3847,22 @@ def read_game(code: str, request: Request, guest_id: str, name: str):
         save_games(g["code"])
     if not g.get("paused") and neon.tick(g):
         save_games(g["code"])
+    poker_tick(g)
     return with_gate(full_view(g, guest_id, request), guest_id, request, g["code"])
+
+
+def poker_tick(g: dict):
+    """Poker : le temps avance à la lecture (cartes à l'heure, pendule, joueur hors ligne…). Un joueur levé par le
+    moteur (deux fins de temps, hors ligne) l'est aussi dans la salle, comme pour l'action « away »."""
+    if g["type"] != "poker" or g.get("paused") or not poker.tick(g, lambda gid: is_online(g, gid)):
+        return
+    room = room_of(g)
+    for gid in g["poker"].pop("stood", []):
+        if room and (p := games.player(room, gid)):
+            p["away"], p["away_by_lead"] = True, True
+    g["poker"]["stood"] = []
+    g["updated_at"] = time.time()
+    save_games(g["code"], g.get("room") or "")
 
 
 class GameAction(BaseModel):
@@ -3849,6 +3886,12 @@ class GameAction(BaseModel):
 
 
 PURITY_ONLY = {"puset", "puans", "pusub", "puunsub", "pureveal"}
+# Poker (SPEC § 10.4) : seuls les coups joués à son tour font revenir un absent.
+POKER_PLAY = {"pkfold", "pkcheck", "pkcall", "pkbet", "pkdiscard"}
+POKER_ONLY = POKER_PLAY | {"pkahead", "pkshow", "pkclock", "pksit", "pkstand", "pkstandafter", "pkmove", "pkwait",
+                           "pkreturn", "pkrebuy", "pkset", "pkskip", "pknext", "pklast", "pkattach", "pkfinish"}
+POKER_ACTIONS = {"join", "leave", "away", "back", "start", "restart", "remove", "ban", "handover", "end",
+                 "pause", "resume", "nreport"} | POKER_ONLY
 # « Qui est le plus… ? » : chacun vote sur son téléphone ; celui de l'animateur fait voter les participants sans
 # téléphone (lkvote, avec who = votant) et passe un absent (lkskip, avec target).
 LIKELY_ONLY = {"lkset", "lkvote", "lkskip", "lkswap"}
@@ -3885,10 +3928,12 @@ GAME_ONLY_ACTIONS = {
 
 # Actions de l'animateur (créateur de la partie) ; les autres sont ouvertes à tous les joueurs.
 # Seuls coups possibles pendant une pause : reprendre, terminer, gérer les joueurs.
-PAUSE_ALLOWED = {"pause", "resume", "end", "remove", "ban", "handover", "addguest", "leave", "join", "up", "down", "away", "back"}
+PAUSE_ALLOWED = {"pause", "resume", "end", "remove", "ban", "handover", "addguest", "leave", "join", "up", "down", "away", "back",
+                 "pkwait", "pkstand", "pkstandafter"}
 HOST_ACTIONS = {"msset", "msswap", "msshow", "mshide", "msreveal", "rfset", "rfskip", "psyreveal", "pause", "resume", "bpset", "puset", "pureveal","ban", "start", "vote_start", "close_vote", "eliminate", "skip_guess", "next", "restart", "remove", "end", "up", "down", "names", "spin", "deal", "skip", "cspin", "tq", "finish", "tjudge", "addguest", "mvote",
                 "plook", "pflip", "pbu", "pliar", "ppeek_ok", "ppeek_no", "pmemory", "presults", "pboat", "pboatgo", "paccept", "prefuse", "bclose", "qset", "handover", "nset", "hset", "prskip",
-                "lkset", "lkskip", "lkswap", "dbset", "dbskip", "dbswap", "dbrevote", "dbaccept", "dbrefuse"}
+                "lkset", "lkskip", "lkswap", "dbset", "dbskip", "dbswap", "dbrevote", "dbaccept", "dbrefuse",
+                "pkset", "pkskip", "pknext", "pklast", "pkattach", "pkfinish"}
 
 
 # « Signaler » une réponse du Masque ou un dilemme proposé (Apple 1.2) : retiré aussitôt pour la table, et noté dans le
@@ -3910,10 +3955,13 @@ def log_game_report(g: dict, reporter: str, reported: dict, request: Request):
 
 
 @app.post("/api/games/{code}")
-def game_action(code: str, body: GameAction, request: Request):
+def game_action(code: str, body: GameAction, request: Request, response: Response = None):
     # Chaque action est atomique entre téléphones, dans tous les jeux (dernière mise, dernier vote…).
     with GAMES_LOCK:
-        return perform_game_action(code, body, request)
+        out = perform_game_action(code, body, request)
+    if response is not None and isinstance(out, dict) and out.get("type") == "poker":
+        response.headers["Cache-Control"] = "no-store"
+    return out
 
 
 def perform_game_action(code: str, body: GameAction, request: Request):
@@ -3946,6 +3994,10 @@ def perform_game_action(code: str, body: GameAction, request: Request):
         return full_view(g, me, request)
     if g["type"] == "president" and a not in {"join", "leave", "away", "back", "start", "next", "restart", "remove", "ban", "up", "down", "handover", "end", "prplay", "prpass", "prexchange", "prskip", "pause", "resume"}:
         raise HTTPException(400, "Action indisponible au Président")
+    if g["type"] == "poker" and a not in POKER_ACTIONS:
+        raise HTTPException(400, "Action indisponible au poker")
+    if g["type"] != "poker" and a in POKER_ONLY:
+        raise HTTPException(400, "Action indisponible")
     if g["type"] == "heist" and a not in {"join", "leave", "away", "back", "start", "next", "restart", "remove", "ban", "handover", "end", "hset", "pause", "resume"}:
         raise HTTPException(400, "Action indisponible au Braquage")
     if g["type"] == "island" and a not in {"join", "leave", "away", "back", "start", "next", "restart", "remove", "ban", "handover", "end", "pause", "resume"}:
@@ -4063,6 +4115,21 @@ def perform_game_action(code: str, body: GameAction, request: Request):
         "prpass": (president.pass_turn, me, body.guess),
         "prexchange": (president.exchange_cards, me, body.values, body.guess),
         "prskip": (president.skip_turn, body.guess),
+        # Poker : toujours pour soi ; target et who bruts (target est résolu en joueur, ou vidé, plus haut).
+        **({"pkfold": (poker.act, me, "fold", body.guess), "pkcheck": (poker.act, me, "check", body.guess),
+            "pkcall": (poker.act, me, "call", body.guess), "pkbet": (poker.act, me, "bet", body.guess, body.amount),
+            "pkdiscard": (poker.discard, me, body.target, body.guess),
+            "pkahead": (poker.ahead, me, body.target, body.amount, body.guess),
+            "pkshow": (poker.show, me), "pkclock": (poker.clock, me),
+            "pksit": (poker.sit, me, body.amount if "amount" in body.model_fields_set else None, body.target),
+            "pkmove": (poker.move, me, body.amount if "amount" in body.model_fields_set else None),
+            "pkstand": (poker.stand, me), "pkstandafter": (poker.stand_after, me, body.target),
+            "pkwait": (poker.waitlist, me, body.target), "pkreturn": (poker.ret, me, body.target),
+            "pkrebuy": (poker.rebuy, me, body.target), "pkset": (poker.configure, body.settings),
+            "pkskip": (poker.skip, me, body.target, body.guess, lambda gid: is_online(g, gid)),
+            "pknext": (poker.next_hand,), "pklast": (poker.last_round,),
+            "pkattach": (poker.attach, body.who, body.target), "pkfinish": (poker.finish,)}
+           if g["type"] == "poker" else {}),
         # « Je me lève » / « Je reviens » : soi-même, ou un autre joueur pour l'animateur (vérifié dans set_away).
         "away": (games.set_away, me, target or me, True), "back": (games.set_away, me, target or me, False),
         "qjoker": (quiz.joker, actor, body.guess, random), "qstop": (quiz.stop, actor),
@@ -4094,12 +4161,15 @@ def perform_game_action(code: str, body: GameAction, request: Request):
     try:
         action_result = fn(g, *args)
         # Un absent qui joue lui-même (coup accepté) revient à la table, ici et dans la salle / le jeu lié.
-        if a not in ("away", "back", "leave", "nreport", "end") and games.is_away(g, me):
+        if a not in ("away", "back", "leave", "nreport", "end") and (g["type"] != "poker" or a in POKER_PLAY) \
+                and games.is_away(g, me):
             for x in filter(None, (g, room_child(g) if g["type"] == "room" else room_of(g))):
                 if games.player(x, me):
                     games.player(x, me)["away"] = False
         games.settle_away(g)  # un absent ne bloque jamais : son tour, son vote ou sa réponse passent aussitôt
-    except (games.GameError, quiz.QuizError, purity.PurityError, president.PresidentError, neon.NeonError, island.IslandError,
+    except poker.Stale:
+        raise HTTPException(409, {"message": "La table a changé", "code": "stale"})  # écran : relit, en silence
+    except (poker.PokerError, games.GameError, quiz.QuizError, purity.PurityError, president.PresidentError, neon.NeonError, island.IslandError,
             heist.HeistError, likely.LikelyError, debate.DebateError, masque.MasqueError, reflet.RefletError) as e:
         raise HTTPException(409, str(e))
     g["updated_at"] = time.time()
@@ -4140,8 +4210,14 @@ def perform_game_action(code: str, body: GameAction, request: Request):
                     other["leads"].remove(me)
             elif a == "addguest" and g["type"] == "room" and other["type"] in games.MANUAL_GAMES:
                 games.add_guest(other, body.guess, action_result["id"])
-        except games.GameError:
+            if g["type"] == "poker":  # levé par le moteur (« Je me lève après cette main »…) : levé dans la salle aussi
+                for gid in g["poker"].get("stood", []):
+                    if (p := games.player(other, gid)):
+                        p["away"], p["away_by_lead"] = True, True
+        except (games.GameError, poker.PokerError):
             pass
+    if g["type"] == "poker":
+        g["poker"]["stood"] = []
     if a == "join" and body.terms:  # place toute neuve (partie et salle) : la case cochée y est notée
         game_terms_ok(request, [p for x in filter(None, (g, other)) for p in x["players"] if p["id"] == me], True)
     if not g["players"] and not g["host"]:
@@ -5934,6 +6010,7 @@ def tv_game(code: str, request: Request):
         for engine in (heist, island, neon):
             if not g.get("paused") and engine.tick(g):
                 save_games(g["code"])
+        poker_tick(g)
         view = full_view(g, "")
         if g["type"] == "room" and (child := room_child(g)) is not None:
             view["current"] = full_view(child, "")  # Salle de jeux : le jeu lancé dans la salle
