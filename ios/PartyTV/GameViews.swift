@@ -80,7 +80,7 @@ struct GameView: View {
 /// Jeux à boire, jeux d'argent simulés (Casino, Blackjack) et jeux à texte écrit, lancés depuis le site, ne
 /// s'affichent pas sur la télé (ni plateau, ni nom, ni jetons, ni gorgées).
 enum StoreGames {
-    static let hidden: Set<String> = ["casino", "blackjack", "beerpong", "biskit", "purity", "pyramid", "never", "whoof", "roulette", "tmc", "masque"]  // = STORE_HIDDEN_GAMES (refus 1.4.3, 25.11 ; texte écrit, 28.11)
+    static let hidden: Set<String> = ["casino", "blackjack", "beerpong", "biskit", "purity", "pyramid", "never", "whoof", "roulette", "tmc", "masque", "poker"]  // = STORE_HIDDEN_GAMES (refus 1.4.3, 25.11 ; texte écrit, 28.11)
     /// VendrediParty ET Party BETA (….beta), comme AppConfig.isStoreApp sur l'iPhone : la BETA (TestFlight, lien
     /// public « Invités ») est la copie exacte de l'app envoyée à Apple (décision de l'admin du 27.11).
     static var isStoreApp: Bool { true }

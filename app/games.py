@@ -15,7 +15,7 @@ import secrets
 import time
 import unicodedata
 
-from . import beerpong, debate, heist, island, likely, masque, neon, president, psy, purity, quiz, reflet
+from . import beerpong, debate, heist, island, likely, masque, neon, poker, president, psy, purity, quiz, reflet
 from .divan_cards import DIVAN_CARDS
 from .moderation import ContentRefused, require_clean
 from .seat_rename import rename_player  # noqa: F401  (games.rename_player : place renommée à la connexion d'un compte)
@@ -39,6 +39,7 @@ GAMES = {
     "biskit": "Biskit Royal",
     "quiz": "Quiz",
     "president": "Président",
+    "poker": "Poker",
     "neon": "Néon Knockout",
     "island": "L’île qui s’effondre",
     "heist": "Braquage en miniature",
@@ -125,6 +126,8 @@ NEVER_ANSWERS = ("yes", "no")  # « je l'ai déjà fait » / « jamais »
 
 
 def mode_label(g: dict) -> str | None:
+    if g["type"] == "poker":
+        return poker.mode_label(g)  # « Texas Hold'em · Partie libre »
     if g["type"] not in QUESTION_GAMES:
         return None
     return QUESTION_GAMES[g["type"]][0][g["options"].get("mode", "soft")][0]
@@ -211,6 +214,8 @@ def new_game(kind: str, host: str = "", name: str = "", white: bool = True, code
         reflet.init(g)
     if kind == "beerpong":
         beerpong.init(g)
+    if kind == "poker":
+        poker.init(g)
     if kind == "room":
         # Salle de jeux : un seul code pour la soirée ; l'animateur y lance les jeux les uns après les autres.
         g.update(current=None, rhistory=[], rtally={}, rpts={}, rnames={})
@@ -348,6 +353,8 @@ def leave(g: dict, gid: str):
         neon.leave(g, gid, p["pid"])
     if g["type"] == "president":
         president.leave(g, gid)
+    if g["type"] == "poker":
+        poker.leave(g, gid)  # lit son propre état (nom, pid) ; ne lève jamais
     if g["type"] == "pyramid":
         pyr_leave(g, gid)
     if g["type"] == "biskit":
@@ -418,7 +425,7 @@ def kick(g: dict, gid: str):
 
 # Jeux qui prennent l'absence : le bouton « Je me lève » ne s'affiche que là (vue : away_ok). Un jeu s'y ajoute avec
 # son branchement dans settle_away et son test (tests/test_away.py).
-AWAY_GAMES = {"president", "room", "undercover", "never", "whoof", "casino", "blackjack", "likely", "debate", "masque", "quiz",
+AWAY_GAMES = {"president", "poker", "room", "undercover", "never", "whoof", "casino", "blackjack", "likely", "debate", "masque", "quiz",
               "divan", "tmc", "reflet", "biskit", "pyramid"}
 
 
@@ -458,7 +465,7 @@ def settle_away(g: dict):
     try:
         SETTLE_AWAY[g["type"]](g, away)
     except (GameError, quiz.QuizError, purity.PurityError, president.PresidentError, likely.LikelyError,
-            debate.DebateError, masque.MasqueError, reflet.RefletError):
+            debate.DebateError, masque.MasqueError, reflet.RefletError, poker.PokerError):
         pass
 
 
@@ -2164,6 +2171,14 @@ def _ms(fn, g: dict, *args):
         raise GameError(str(e))
 
 
+def _pk(fn, g: dict, *args):
+    """Poker : ses erreurs deviennent des erreurs de jeu (message affiché tel quel)."""
+    try:
+        return fn(g, *args)
+    except poker.PokerError as e:
+        raise GameError(str(e))
+
+
 def _rf(fn, g: dict, *args):
     """« Le Reflet » : les erreurs du module deviennent des erreurs de jeu (message affiché tel quel)."""
     try:
@@ -2277,6 +2292,9 @@ def start(g: dict, rng: random.Random = random):
         return
     if g["type"] == "president":
         president.start(g, rng)
+        return
+    if g["type"] == "poker":
+        _pk(poker.start, g)  # paquet mélangé par secrets.SystemRandom, jamais par le `random` reçu
         return
     if g["type"] == "room":
         raise GameError("Choisis d'abord un jeu à lancer")
@@ -2536,6 +2554,8 @@ def _check_end(g: dict) -> bool:
 
 
 def next_step(g: dict, rng: random.Random = random):
+    if g["type"] == "poker":
+        raise GameError("Au poker, la donne suivante part toute seule")
     if g["type"] == "heist":
         heist.start(g, rng)
         return
@@ -2615,6 +2635,8 @@ def restart(g: dict, rng: random.Random = random) -> dict:
         neon.start(g, rng)
     elif g["type"] == "president":
         president.start(g, rng)
+    elif g["type"] == "poker":
+        poker.reset(g)  # nouvelle partie en salle d'attente, mêmes places ; le journal continue
     elif g["type"] in ("quiz", "purity", "likely", "debate", "psy", "masque", "reflet"):
         start(g, rng)
     elif g["type"] == "beerpong":
@@ -2717,6 +2739,8 @@ def view(g: dict, gid: str) -> dict:
         out["neon"] = neon.view(g, gid)
     if g["type"] == "president":
         out["president"] = president.view(g, gid)
+    if g["type"] == "poker":
+        out["poker"] = poker.view(g, gid)
     if g["type"] == "tmc":
         out["tmc"] = tmc_view(g, gid)
     if g["type"] == "roulette":
@@ -2924,6 +2948,12 @@ def room_merge(room: dict, g: dict):
     if g["type"] == "president" and g.get("president", {}).get("finished"):
         s = g["president"]
         winner = room["rnames"].get(s["finished"][0])
+    if g["type"] == "poker":
+        s = g["poker"]  # points d'honneur n − place (jamais proportionnels aux jetons)
+        for gid, pts in s.get("scores", {}).items():
+            room["rpts"][gid] = room["rpts"].get(gid, 0) + pts
+            room["rnames"].setdefault(gid, s["names"].get(gid, ""))
+        winner = g.get("winner")
     if g["type"] == "neon":
         s = neon.state(g)
         for p in g["players"]:
@@ -3106,7 +3136,7 @@ def _settle_pyramid(g: dict, away: set):
 
 
 SETTLE_AWAY = {
-    "president": president.settle, "biskit": _settle_biskit, "pyramid": _settle_pyramid,
+    "president": president.settle, "poker": poker.settle, "biskit": _settle_biskit, "pyramid": _settle_pyramid,
     "divan": _settle_divan, "tmc": _settle_tmc, "reflet": reflet.settle_away,
     "undercover": _settle_votes, "never": _settle_votes, "whoof": _settle_votes,
     "casino": _settle_casino, "blackjack": _settle_blackjack,

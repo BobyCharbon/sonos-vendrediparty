@@ -28,7 +28,7 @@ PENDING_SECONDS = 600            # un bandeau non affiché dans les 10 min est o
 # joue toujours avec des gorgées). Les autres jeux qui ont une option gorgées (Blackjack, Quiz, Qui de nous ?…) ne
 # sont récompensés que joués SANS alcool (options.sips = 0 et options.alcohol faux).
 DRINKING_GAMES = frozenset({"beerpong", "whoof", "never", "roulette", "biskit", "casino", "purity", "pyramid"})
-NOT_A_GAME = frozenset({"room"})   # la salle de jeux n'est pas une partie
+NOT_A_GAME = frozenset({"room", "poker"})   # la salle de jeux n'est pas une partie ; le poker ne récompense jamais (jetons fictifs)
 
 SOURCES = ("music", "party", "brain")   # notées par le serveur Party. Présence et réponse à un événement : plus rien
 #                                         (décision du 04.11.2026) ; les pièces d'un événement : droit zicou.event_coins.

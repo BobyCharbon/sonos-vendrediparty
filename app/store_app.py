@@ -24,7 +24,8 @@ MARK = "PartyStore"
 # Décision de l'admin du 28.11 (aucun texte libre de joueur dans les jeux de l'app) : Tu me connais ? (réponse écrite) et
 # Le Masque (réponses écrites, anonymes) ne se jouent pas sans texte écrit : cachés de la même façon (TEXT_GAMES).
 TEXT_GAMES = ("tmc", "masque")
-HIDDEN_GAMES = ("casino", "blackjack", "beerpong", "biskit", "purity", "pyramid", "never", "whoof", "roulette") + TEXT_GAMES
+# Poker (30.12) : jetons fictifs, jeu d'argent simulé : jamais dans l'app (SPEC poker § 17.4).
+HIDDEN_GAMES = ("casino", "blackjack", "beerpong", "biskit", "purity", "pyramid", "never", "whoof", "roulette", "poker") + TEXT_GAMES
 # Modes de questions refusés (votes sexuels sur les personnes présentes, Apple 1.1.4 / 1.2).
 HIDDEN_MODES = ("hot", "mix")
 # Jeux dont le texte vient d'une banque (questions, mots, cartes) filtrée dans une partie `store` : une partie de l'un
@@ -103,7 +104,7 @@ MUSIC_ROUTES = ("/api/join", "/api/leave", "/api/state", "/api/search", "/api/he
 MUSIC_PAGES = ("/tv", "/api/tv", "/art", "/qr.svg")
 # Fichiers de /static/ (et /static-store/) des jeux et de la musique : jamais servis à l'app (début du chemin).
 GAME_FILES = ("games.", "games-admin.", "game-audio.", "president.", "president-fx.", "neon.", "island.", "island-scene.",
-              "heist.", "heist-scene.", "quiz.", "likely.", "debate.", "psy.", "reflet.", "guest-gate.",
+              "heist.", "heist-scene.", "poker.", "poker-", "quiz.", "likely.", "debate.", "psy.", "reflet.", "guest-gate.",
               "guest-gate-admin.", "profile-card.", "brain/",
               # Bibliothèque 3D et budget de rendu : seuls heist-scene.js et island-scene.js les chargent (tour 3, 23.12).
               "render-budget.", "vendor/three/")
