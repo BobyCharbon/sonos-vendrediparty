@@ -57,7 +57,7 @@ body.pk-full #gamePlay > #game { flex: 1 1 auto; min-height: 0; max-width: none;
 .pk-board.pk-sd .pk-card:not(.pk-five):not(.pk-slot) { filter: brightness(.55) saturate(.6); }
 .pk-board { display: flex; gap: 4px; }
 .pk-line { min-height: 2.4em; max-width: 100%; font-size: .72rem; line-height: 1.2; font-weight: 700; color: var(--soft); text-align: center;
-  text-wrap: balance; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  text-wrap: balance; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .pk-line b { color: var(--gold); }
 
 /* Cartes DOM : relief CSS (biseau, tranche ivoire, double ombre). */
