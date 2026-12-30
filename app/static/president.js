@@ -1,6 +1,6 @@
 // Président : seul le serveur connaît les mains adverses et valide les coups.
 window.President = (() => {
-  let selected = new Set(), dealKey = "", hidden = false, busy = false, hint = new Set(), wake = null, waking = false, aheadWant = null, outKey = "";
+  let selected = new Set(), dealKey = "", hidden = false, busy = false, hint = new Set(), wake = null, waking = false, aheadWant = null, outKey = "", autoPick = false;
   const NAMES = ["3", "4", "5", "6", "7", "8", "9", "10", "Valet", "Dame", "Roi", "As", "2"];
   const de = (w) => (/^[AEIOUYÉÈÊÀÂÎ]/i.test(w) ? "d'" : "de ") + w, cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
   // « un Valet », « une Dame », « une paire de Rois », « un brelan d'As » (même texte que president.py › _combo).
@@ -180,7 +180,9 @@ window.President = (() => {
     selected = new Set([...selected].filter(id => v.hand.some(c => c.id === id)));
     hint = new Set(v.hint?.cards || v.exchange?.hint || []);
     const ok = v.hint?.out && v.pile ? `${g.round}:${v.trick}:${v.pile.family}` : "";
-    if (ok && ok !== outKey && !selected.size) selected = new Set(hint);
+    // L'occasion passée (quelqu'un a joué dessus) : une paire choisie par la page, jamais touchée, est relâchée.
+    if (autoPick && ok !== outKey) { selected.clear(); autoPick = false; }
+    if (ok && ok !== outKey && !selected.size) { selected = new Set(hint); autoPick = true; }
     outKey = ok;
     const join = !g.me && g.players.length < 6 ? `<button type="button" class="secondary" data-gact="join">${g.phase === "lobby" || g.phase === "end" ? "Prendre place" : "Rejoindre à la prochaine donne"}</button>` : "";
     if (g.phase === "lobby") return `<section class="pr-lobby">
@@ -278,6 +280,7 @@ window.President = (() => {
       return;
     }
     if (b.dataset.prCard) {
+      autoPick = false;  // la main est à moi : ce que je choisis reste choisi
       if (game.phase === "play" && (aheadWant ?? !!game.president.ahead)) { aheadWant = false; gameAction("prahead", {guess: "off"}); }  // choisir une carte décoche
       const id = b.dataset.prCard, limit = game.phase === "exchange" ? game.president.exchange.count : 4;
       if (selected.has(id)) selected.delete(id);
@@ -288,7 +291,7 @@ window.President = (() => {
     }
     const action = b.dataset.pr;
     if (action === "privacy") { hidden = !hidden; renderGame(game); return; }
-    if (action === "clear") { selected.clear(); renderGame(game); return; }
+    if (action === "clear") { selected.clear(); autoPick = false; renderGame(game); return; }
     const code = myGame, v = game.president;
     if (action === "skip" && !confirm(`Sauter le tour ${de(b.dataset.name)} ? ${b.dataset.how}`)) return;
     if (action === "pass") selected.clear();

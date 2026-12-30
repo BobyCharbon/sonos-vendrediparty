@@ -73,10 +73,7 @@ def test_passing_ahead_turns_green_can_be_cancelled_and_fires_by_itself(browser,
         drive(server, host, code, bots, ready)
         page.evaluate('refreshGame()')
         box = page.locator('#game [data-pr="ahead"]')
-        try:
-            box.wait_for(timeout=5000)
-        except Exception:
-            raise AssertionError(page.evaluate("JSON.stringify({pile: game.president.pile, hint: game.president.hint, ahead: game.president.ahead, my: game.president.my_turn, me: game.me, html: document.querySelector('#game .pr-game')?.innerText})"))
+        box.wait_for(timeout=5000)
         assert box.get_attribute('aria-pressed') == 'false'
         box.click()
         page.wait_for_function("document.querySelector('#game .pr-ahead-on')")
@@ -180,6 +177,15 @@ def test_the_pair_that_completes_the_family_is_framed_and_playable_out_of_turn(b
         assert page.locator('#game [data-pr="pass"]').count() == 0  # hors de mon tour : pas de « Passer »
         assert page.evaluate("document.querySelector('#gamePlay').scrollHeight <= document.querySelector('#gamePlay').clientHeight + 1")
         host.shot('president-paire-hors-tour')
+        # Occasion passée sans l'avoir touchée : la paire choisie par la page est relâchée (« Passer en avance » revient).
+        out = table(['JK1', '4C', 'JH', 'JS', 'KS', 'AC'], [('Rababababat', 12), ('Sussomax', 11)], turn='p2', pile=['JC', 'JD'],
+                    by='p1', family=2, hint={'cards': ['JH', 'JS'], 'out': True}, trick=6)
+        page.locator('#game .pr-controls [data-pr="clear"]').click()
+        fixed.show(out)
+        assert page.locator('#game .pr-hand .pr-selected').count() == 2
+        fixed.show({**out, 'hint': None, 'pile': {**out['pile'], 'family': 3}})
+        assert page.locator('#game .pr-hand .pr-selected').count() == 0 and page.locator('#game .pr-prepick').count() == 0
+        assert page.locator('#game [data-pr="ahead"]').is_visible()
     finally:
         host.close()
 
