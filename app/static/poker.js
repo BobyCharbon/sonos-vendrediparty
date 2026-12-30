@@ -123,7 +123,7 @@ window.Poker = (() => {
       lastSize = n; lastBottom = bottomSeat(p);
       seatsL.innerHTML = sl.map((s) => `<div class="pk-seat pk-${sideOf(s.x, s.y, crowd)[0]}" data-seat="${s.seat}" style="left:${s.x}%;top:${s.y}%"></div>`).join("");
       // Mise sur un anneau intérieur, dans l'axe du siège : devant son joueur, jamais sur la mise du voisin.
-      betsL.innerHTML = sl.map((s) => `<div class="pk-bet pk-num" data-bet="${s.seat}" style="left:${50 + (s.x - 50) * 0.62}%;top:${53 + (s.y - 53) * 0.55}%"></div>`).join("")
+      betsL.innerHTML = sl.map((s) => `<div class="pk-bet pk-num" data-bet="${s.seat}" style="left:${50 + (s.x - 50) * (Math.abs(s.x - 50) > 35 ? 0.55 : 0.72)}%;top:${53 + (s.y - 53) * 0.55}%"></div>`).join("")
         + `<div class="pk-bet pk-num s-me" data-bet="${bottomSeat(p)}" style="left:50%;top:80%"></div>`;
       seatEls = [...seatsL.children]; betEls = [...betsL.children];
       layout();
@@ -162,14 +162,16 @@ window.Poker = (() => {
       const can = p.me?.can_sit || (p.me?.seat != null && (p.street === "between" || p.street === "idle"));
       return `<button type="button" class="pk-av" data-pk="sit" data-seat="${i}" ${can ? "" : "disabled"} aria-label="Place libre${can ? " : s'asseoir" : ""}">＋${p.button === i ? `<span class="pk-dealer pk-dead">D</span>` : ""}</button><span class="pk-nm">${can ? "S'asseoir" : "Libre"}</span>`;
     }
-    const name = s.name || "?", initial = esc([...name][0]?.toUpperCase() || "?");
+    const v = view, name = s.name || "?", initial = esc([...name][0]?.toUpperCase() || "?");
     const turn = turnSeat === i && p.turn;
     const think = turn ? `<span class="pk-ring"></span>` : "";
     const backs = !s.folded && s.cards ? `<span class="pk-backs">${"<span></span>".repeat(Math.min(4, s.cards))}</span>` : "";
     const dealer = p.button === i ? `<span class="pk-dealer ${p.dead_button ? "pk-dead" : ""}">D</span>` : "";
     const skip = turn && p.me?.can_skip && !s.me ? `<button type="button" class="pk-skip" data-pk="skip" data-seat="${i}" aria-label="Sauter le tour de ${esc(name)} : lancer la pendule">⏭</button>` : "";
     let did = "", k = s.did?.k || "";
-    if (s.hand) { did = s.hand; k = "hand"; }
+    // Un perdant ne garde que la famille de sa main (« Double paire ») ; à 7 places et plus, tout le monde jusqu'au
+    // ramassage : le nom entier n'est écrit que pour le gagnant, il se lit d'abord.
+    if (s.hand) { const won = v.win?.includes(i); did = (v.win?.length || p.table.size >= 7) && !won ? String(s.hand).split(/ (?::|aux|au|à|de|d')/)[0] : s.hand; k = "hand"; }
     else if (live.leaving) { did = "Parti"; k = "away"; }
     else if (live.away) { did = "Absent"; k = "away"; }
     else if (live.status === "busted") { did = "Éliminé"; k = "away"; }

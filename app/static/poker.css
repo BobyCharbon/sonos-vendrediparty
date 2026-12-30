@@ -7,7 +7,10 @@ body.pk-full #gamePlay { display: flex; flex-direction: column; overflow: hidden
 body.pk-full #gTop { flex: none; position: relative; top: 0; min-height: 48px; margin-bottom: 0; }
 body.pk-full #gAway, body.pk-full #gameHud, body.pk-full #gameHost { display: none !important; }
 body.pk-full #gTop.g-turn { animation: none; }  /* le bandeau doré dit déjà « À toi » : pas de flash rose */
-@media (max-width: 480px) { body.pk-full #gTop .g-mode { display: none; } }  /* téléphone : le code de la partie reste entier */
+/* Téléphone : le code de la partie reste entier (le bandeau dit déjà « Main 3 ») ; les messages passent sous le bandeau,
+   jamais sur ma main ni mes boutons. */
+@media (max-width: 480px) { body.pk-full #gTop .g-mode, body.pk-full #gTop .g-phase { display: none; } }
+body.pk-full .toast { bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 104px); }
 body.pk-full #gamePlay > #game { flex: 1 1 auto; min-height: 0; max-width: none; width: 100%; margin: 0; padding: 0; border: 0;
   border-radius: 0; background: transparent; box-shadow: none; }
 
@@ -101,9 +104,11 @@ body.pk-full #gamePlay > #game { flex: 1 1 auto; min-height: 0; max-width: none;
 .pk-did.k-hand { color: var(--gold); background: rgba(6, 20, 15, .75); }
 .pk-did.k-away { color: #cfd8d4; background: rgba(0, 0, 0, .4); }
 .pk-did.k-think { color: #2b1a00; background: #ffd27a; }
-/* Nom de la main sur deux lignes plutôt que coupé (« Quinte au 7 », « Double paire : valets et 4 »). */
-.pk-did.k-hand { white-space: normal; max-width: 10ch; padding: 1px 6px; border-radius: 7px; line-height: 1.1; text-align: center; text-wrap: balance; overflow: visible; }
-.pk-seat.pk-lose .pk-did.k-hand, .pk-seat.pk-lose .pk-shown { opacity: .6; }
+/* Nom de la main entier, sur une ligne qui déborde vers le tapis plutôt que coupée ou empilée sur le siège du dessous. */
+.pk-seat .pk-did.k-hand, .pk-seat.pk-l > .pk-did.k-hand, .pk-seat.pk-r > .pk-did.k-hand { width: max-content; max-width: 8.5rem; overflow: visible; z-index: 4; position: relative;
+  white-space: normal; text-wrap: balance; line-height: 1.12; border-radius: 7px; }
+.pk-seat.pk-t > .pk-did.k-hand { text-align: center; } .pk-seat.pk-r > .pk-did.k-hand { text-align: right; }
+.pk-seat.pk-lose .pk-did.k-hand { opacity: .6; } .pk-seat.pk-lose .pk-shown { filter: brightness(.62) saturate(.7); }
 .pk-seat.pk-win .pk-did.k-hand { color: #2b1a00; background: var(--gold); }
 .pk-seat.pk-folded .pk-av { opacity: .45; }
 .pk-seat.pk-away .pk-av { background: #6d7f78; color: #e6ece9; }
@@ -175,7 +180,7 @@ body.pk-full #gamePlay > #game { flex: 1 1 auto; min-height: 0; max-width: none;
 .pk-root button.pk-made { min-height: 44px; margin: 0; box-shadow: none; background: none; border-radius: 0; padding: 0 2px; }
 .pk-made { max-width: 100%; min-height: 44px; display: flex; align-items: flex-end; justify-content: flex-end; padding: 0; border: 0; background: none;
   color: #9ff0bf; font: 800 .82rem/1.15 system-ui, sans-serif; overflow: hidden; cursor: pointer; text-align: right; }
-.pk-made span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-wrap: balance; }
+.pk-made span { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; text-wrap: balance; }
 .pk-made em { font-style: normal; color: var(--mute); font-weight: 700; }
 .pk-made.pk-new { color: var(--gold); }
 .pk-advice { grid-column: 1 / -1; min-height: 18px; font-size: .74rem; font-weight: 700; color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

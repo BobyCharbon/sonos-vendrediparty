@@ -60,8 +60,12 @@ window.PokerFx = (() => {
   function anchor(name, i, j = 0) {
     const q = (s) => root.querySelector(s);
     if (name === "stack") return i === bottom() ? mid(rect(q(".pk-who .pk-st"))) : mid(rect(q(`.pk-seat[data-seat="${i}"] .pk-av`)));
-    if (name === "bet") { const r = rect(q(`.pk-bet[data-bet="${i}"]`)); return r ? { x: r.x - 13, y: r.y + r.h / 2 } : mid(rect(q(".pk-felt"))); }
-    if (name === "pot") { const r = rect(q(".pk-pot")), b = rect(q(".pk-board")); const w = r?.w > 24 ? r : { x: b.x + b.w / 2 - 30, y: b.y - 26, w: 60, h: 22 }; return { x: w.x - 14 - 26 * (j || 0), y: w.y + w.h / 2 }; }
+    // Jetons de la mise entre le montant et le centre du tapis (jamais sur le siège) : dessous dans la moitié haute,
+    // dessus dans la moitié basse (ma mise comprise).
+    if (name === "bet") { const r = rect(q(`.pk-bet[data-bet="${i}"]`)), f = mid(rect(q(".pk-felt"))); if (!r) return f;
+      const cx = r.x + r.w / 2, cy = r.y + r.h / 2, dx = f.x - cx, dy = f.y - cy;
+      void dx; return { x: cx, y: dy > 0 ? r.y + r.h + 13 : r.y - 13, dir: 0 }; }  // jamais en travers, vers le pot
+    if (name === "pot") { const r = rect(q(".pk-pot")), b = rect(q(".pk-board")); const w = r?.w > 24 ? r : { x: b.x + b.w / 2 - 30, y: b.y - 26, w: 60, h: 22 }; return { x: w.x - 14 - 50 * (j || 0), y: w.y + w.h / 2, dir: -1 }; }
     if (name === "hole") { if (i === bottom()) return mid(rect(q(".pk-hole")) || rect(q(".pk-who"))); const r = rect(q(`.pk-seat[data-seat="${i}"] .pk-av`)); return r ? { x: r.x + r.w * .85, y: r.y + r.h * .8 } : { x: 0, y: 0 }; }
     if (name === "mine") { const c = q(`.pk-hole .pk-card:nth-child(${i + 1})`); if (c) return mid(rect(c)); const h = mid(rect(q(".pk-hole"))); return { x: h.x - 16 + 32 * i, y: h.y }; }
     if (name === "board") return mid(rect(q(`.pk-board > :nth-child(${i + 1})`)));
@@ -90,7 +94,8 @@ window.PokerFx = (() => {
     const piles = [...staticPiles(), ...flying, ...(pre?.pile ? [pre.pile] : [])].flatMap((p) => {
       const chips = chipsOf(p.amount), cols = Math.min(3, Math.ceil(chips.length / 5));
       if (cols < 2) return [{ ...p, chips }];
-      return [...Array(cols)].map((_, k) => ({ ...p, key: p.key + ":" + k, x: p.x + (k - (cols - 1) / 2) * 23, y: p.y + (k % 2) * 3,
+      // Mise et pot : les colonnes s'alignent vers l'extérieur (dir), jamais sous la pastille du montant ; en vol, centrées.
+      return [...Array(cols)].map((_, k) => ({ ...p, key: p.key + ":" + k, x: p.x + (p.dir ? p.dir * k : k - (cols - 1) / 2) * 23, y: p.y + (k % 2) * 3,
         chips: chips.filter((_, j) => j % cols === k) }));
     });
     (stage || stage2d).draw(piles, cards, cardW());
@@ -161,7 +166,9 @@ window.PokerFx = (() => {
       case "uncalled": if (s) { s.stack = e.stack; s.bet = Math.max(0, (s.bet || 0) - e.amount); } v.pot_total -= e.amount || 0; break;
       case "award":
         (e.winners || []).forEach((w) => { if (v.seats[w.seat]) v.seats[w.seat].stack = w.stack; v.win = [...new Set([...(v.win || []), w.seat])]; });
-        v.pots = (v.pots || []).filter((x) => x.id !== e.pot); v.pot_total = Math.max(0, v.pot_total - (e.amount || 0)); break;
+        v.pots = (v.pots || []).filter((x) => x.id !== e.pot); v.pot_total = Math.max(0, v.pot_total - (e.amount || 0));
+        // Les 5 cartes qui comptent sont désormais celles des gagnants (avant : les miennes).
+        v.five = (game?.poker?.results?.shown || []).filter((x) => v.win.includes(x.seat)).flatMap((x) => x.five || []); break;
       case "notice": v.notice = e.text || ""; break;
       case "sit": case "rebuy": case "stand": case "back": case "away": if (s && e.stack != null) s.stack = e.stack; break;
     }
@@ -299,6 +306,8 @@ window.PokerFx = (() => {
         }
         const e = queue.shift();
         if (e.k === "award") sp = game?.poker?.me?.my_turn ? 2 : 1;  // à mon tour : plus court, jamais escamoté
+        // Mains jetées à l'abattage : toutes ensemble (7 jetées l'une après l'autre retardaient le pot de près de 3 s).
+        if (e.k === "muck") { const batch = [e]; while (queue[0]?.k === "muck") batch.push(queue.shift()); await Promise.all(batch.map((x) => run(x, Math.min(sp, 50)))); continue; }
         await run(e, Math.min(sp, 50));
         if (queue.length && ["call", "bet", "raise", "check", "fold"].includes(e.k) && ["call", "bet", "raise", "check", "fold"].includes(queue[0].k) && sp < 2) await wait(250 - (DUR[e.k] || 0));
       }

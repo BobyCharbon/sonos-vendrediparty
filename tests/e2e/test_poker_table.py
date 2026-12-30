@@ -324,3 +324,65 @@ def test_ahead_actions_play_for_me(phone, server):
     assert not me["folded"]
     assert not phone.errors, phone.errors
     assert not server.errors()
+
+
+def test_presets_bet_what_they_show_and_confirmations_fit(phone, server):
+    """Relecture du 30.12 : sur téléphone, « Tapis » misait 50 (index décalé) ; les libellés de confirmation étaient coupés."""
+    phone.page.set_viewport_size({"width": 390, "height": 844})
+    t = Table(server, phone, 3, size=5)
+    t.start()
+    page = phone.page
+    v = t.bots_until(lambda v: my_turn(v) and v["poker"]["me"].get("can_raise"))
+    me, n0 = v["poker"]["me"], v["poker"]["token"]
+    expect(page.locator('.pk-actions [data-pk="preset"]').first).to_be_visible(timeout=8000)
+    # Chaque raccourci affiche le montant qu'il misera (celui de me.presets à son index).
+    for b in page.locator('.pk-actions [data-pk="preset"]').all():
+        i = int(b.get_attribute("data-i"))
+        assert b.locator("small").inner_text().replace("\u202f", " ").replace(" ", "") == str(me["presets"][i]["to"]), (i, me["presets"])
+    tap(phone, '.pk-actions [data-pk="preset"] >> nth=-1', lambda: page.locator('.pk-actions [data-pk="send"]').count() > 0)
+    assert me["presets"][-1].get("allin")
+    expect(page.locator('.pk-actions [data-pk="send"]')).to_contain_text("Tapis")
+    tap(phone, '.pk-actions [data-pk="send"]', lambda: page.locator(".pk-actions .pk-confirm").count() > 0)
+    r = no_scroll(page)
+    assert not r["cut"] and not r["small"], ("confirmation du tapis", r)
+    page.locator(".pk-actions .pk-confirm").click()
+    end = time.monotonic() + 8
+    while t.view()["poker"]["token"] == n0 and time.monotonic() < end:
+        time.sleep(0.2)
+    mine = [e for e in t.view()["poker"]["log"] if e.get("seat") == 0 and e["k"] in ("bet", "raise")]
+    assert mine and mine[-1].get("allin"), mine
+    assert not phone.errors, phone.errors
+    assert not server.errors()
+
+
+def test_the_pot_is_seen_going_to_the_winner(phone, server):
+    """Le ramassage se voit : la phrase « … ramasse » reste au moins 1,2 s avant que la main suivante n'efface la table."""
+    t = Table(server, phone, 3, size=5)
+    t.start()
+    page = phone.page
+    page.evaluate("""() => { window.__pkT = {}; const t0 = performance.now();
+      new MutationObserver(() => {
+        const toast = document.querySelector('.pk-toast.pk-on'), w = window.__pkT;
+        if (toast && /ramasse/.test(toast.textContent) && !w.said) w.said = performance.now();
+        const cards = document.querySelectorAll('.pk-board .pk-card:not(.pk-slot)').length;
+        if (w.said && !w.cleared && cards === 0) w.cleared = performance.now();
+      }).observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true }); }""")
+    hand = t.view()["poker"]["hand_no"]
+    for _ in range(8):
+        v = t.bots_until(lambda v: my_turn(v) or v["poker"]["hand_no"] != hand or v["poker"]["street"] == "between")
+        if not my_turn(v):
+            break
+        n0 = v["poker"]["token"]
+        sel = '.pk-actions [data-pk="check"]' if v["poker"]["me"].get("can_check") else '.pk-actions [data-pk="call"]'
+        tap(phone, sel, lambda: t.view()["poker"]["token"] != n0)
+    t.bots_until(lambda v: v["poker"]["hand_no"] != hand, timeout=30)
+    end = time.monotonic() + 15
+    while time.monotonic() < end:
+        w = page.evaluate("window.__pkT")
+        if w.get("said") and w.get("cleared"):
+            break
+        time.sleep(0.2)
+    assert w.get("said"), w
+    assert w["cleared"] - w["said"] >= 1200, w
+    assert not phone.errors, phone.errors
+    assert not server.errors()
