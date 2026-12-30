@@ -14,6 +14,8 @@ export async function createScene(canvas, table, felt, opts = {}) {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
   renderer.setClearColor(0x000000, 0);
+  renderer.shadowMap.enabled = true;  // vraies ombres douces : rebord sur le tapis, piles, cartes (rendu à la demande)
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const budget = renderBudget(renderer, 1.5);
   const scene = new THREE.Scene();
   const disposables = [];
@@ -35,12 +37,15 @@ export async function createScene(canvas, table, felt, opts = {}) {
   }
   scene.environmentIntensity = 0.55;
   const lamp = new THREE.DirectionalLight(0xfff1d6, 2.3);
-  lamp.position.set(1.2, 9, 4.5);
-  scene.add(lamp, new THREE.HemisphereLight(0x9fd6bf, 0x2a160c, 0.35));
+  lamp.position.set(1.4, 9, 3.2);
+  lamp.castShadow = true;
+  lamp.shadow.mapSize.set(1024, 1024);
+  lamp.shadow.bias = -0.0004; lamp.shadow.normalBias = 0.015; lamp.shadow.radius = 5;
+  scene.add(lamp, lamp.target, new THREE.HemisphereLight(0x9fd6bf, 0x2a160c, 0.35));
 
   const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
-  camera.position.set(0, 12, 6.2);
-  camera.lookAt(0, 0, 0.2);
+  camera.position.set(0, 10.2, 7.8);
+  camera.lookAt(0, 0, 0.4);
 
   const canvasTex = (w, h, paint, srgb = true) => {
     const c = document.createElement("canvas"); c.width = w; c.height = h; paint(c.getContext("2d"), w, h);
@@ -59,8 +64,23 @@ export async function createScene(canvas, table, felt, opts = {}) {
     g.strokeStyle = "rgba(243,216,140,.38)"; g.lineWidth = 3; g.beginPath(); g.roundRect(64, 48, w - 128, h - 96, (h - 96) / 2); g.stroke();
   });
   const feltMat = keep(new THREE.MeshStandardMaterial({ map: feltTex, roughness: 1, metalness: 0 }));
-  const leather = keep(new THREE.MeshStandardMaterial({ color: 0x4a2a1c, roughness: 0.34, metalness: 0, envMapIntensity: 1.5 }));
-  const wood = keep(new THREE.MeshStandardMaterial({ color: 0x9a6634, roughness: 0.35, metalness: 0.05 }));
+  const repeat = (t, x, y) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(x, y); return t; };
+  const grain = repeat(canvasTex(256, 256, (g, w, h) => {
+    g.fillStyle = "#808080"; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 2600; i++) { const v = 100 + Math.random() * 60 | 0; g.fillStyle = `rgba(${v},${v},${v},.55)`; g.beginPath(); g.arc(Math.random() * w, Math.random() * h, 0.6 + Math.random() * 1.6, 0, 7); g.fill(); }
+  }, false), 3, 3);
+  const leatherTex = repeat(canvasTex(256, 256, (g, w, h) => {
+    g.fillStyle = "#3d2017"; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 900; i++) { g.fillStyle = Math.random() < 0.5 ? "rgba(0,0,0,.12)" : "rgba(120,60,40,.10)"; g.beginPath(); g.arc(Math.random() * w, Math.random() * h, 2 + Math.random() * 6, 0, 7); g.fill(); }
+  }), 3, 3);
+  const leather = keep(new THREE.MeshStandardMaterial({ map: leatherTex, bumpMap: grain, bumpScale: 0.6, roughness: 0.42, metalness: 0, envMapIntensity: 1.6 }));
+  const woodTex = repeat(canvasTex(512, 64, (g, w, h) => {
+    const lg = g.createLinearGradient(0, 0, 0, h); lg.addColorStop(0, "#4a2a12"); lg.addColorStop(0.5, "#7a4d26"); lg.addColorStop(1, "#43250f");
+    g.fillStyle = lg; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 40; i++) { const y = Math.random() * h; g.strokeStyle = `rgba(${40 + Math.random() * 30 | 0},20,8,${0.15 + Math.random() * 0.25})`; g.lineWidth = 0.6 + Math.random() * 1.6;
+      g.beginPath(); g.moveTo(0, y); for (let x = 0; x <= w; x += 32) g.lineTo(x, y + Math.sin(x / 60 + i) * 3); g.stroke(); }
+  }), 4, 4);
+  const wood = keep(new THREE.MeshPhysicalMaterial({ map: woodTex, roughness: 0.38, metalness: 0, clearcoat: 0.8, clearcoatRoughness: 0.18 }));
   const shadowTex = canvasTex(128, 128, (g, w) => {
     const r = g.createRadialGradient(w / 2, w / 2, 3, w / 2, w / 2, w / 2);
     r.addColorStop(0, "rgba(0,0,0,.6)"); r.addColorStop(0.55, "rgba(0,0,0,.26)"); r.addColorStop(1, "rgba(0,0,0,0)");
@@ -87,7 +107,7 @@ export async function createScene(canvas, table, felt, opts = {}) {
       g.strokeStyle = "rgba(255,255,255,.25)"; g.lineWidth = 3; g.beginPath(); g.arc(c, c, c * 0.4, 0, 7); g.stroke();
     });
     const mSide = keep(new THREE.MeshStandardMaterial({ map: sideT, roughness: 0.38 })), mTop = keep(new THREE.MeshStandardMaterial({ map: topT, roughness: 0.32 }));
-    const m = new THREE.InstancedMesh(chipGeo, [mSide, mTop, mTop], MAX); m.count = 0; m.frustumCulled = false; scene.add(m); chipMesh[k] = m;
+    const m = new THREE.InstancedMesh(chipGeo, [mSide, mTop, mTop], MAX); m.count = 0; m.frustumCulled = false; m.castShadow = true; scene.add(m); chipMesh[k] = m;
   }
   const shadows = new THREE.InstancedMesh(keep(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)), shadowMat, 64);
   shadows.count = 0; shadows.frustumCulled = false; scene.add(shadows);
@@ -124,6 +144,7 @@ export async function createScene(canvas, table, felt, opts = {}) {
       const holder = new THREE.Group(), tilt = new THREE.Group(), flip = new THREE.Group();
       const face = new THREE.Mesh(faceGeo, backMat); face.position.z = 0.011;
       const back = new THREE.Mesh(faceGeo, backMat); back.rotation.y = Math.PI; back.position.z = -0.011;
+      face.castShadow = back.castShadow = true;
       flip.add(face, back, new THREE.Mesh(edgeGeo, edgeMat)); tilt.rotation.x = -Math.PI / 2; tilt.add(flip); holder.add(tilt);
       const sh = new THREE.Mesh(shadows.geometry, shadowMat); sh.frustumCulled = false; scene.add(sh);
       holder.userData = { face, flip, sh }; scene.add(holder); cardPool.push(holder);
@@ -160,15 +181,24 @@ export async function createScene(canvas, table, felt, opts = {}) {
     wpp = c.distanceTo(c1);
     tableMeshes.forEach((m) => { scene.remove(m); m.geometry.dispose(); });
     const shape = (pts) => new THREE.Shape(pts);
-    const inner = pill(r, 11), outer = pill(r, -2), trimOut = pill(r, 12.5), trimIn = pill(r, 14);
+    const ring = (o, i) => { const sh = shape(pill(r, o)); sh.holes.push(new THREE.Path(pill(r, i))); return sh; };
+    const inner = pill(r, 21);
     const feltG = new THREE.ShapeGeometry(shape(inner)); feltG.rotateX(-Math.PI / 2); remapUVxz(feltG);
-    const ring = shape(outer); ring.holes.push(new THREE.Path(inner));
-    const b = 3.5 * wpp;
-    const railG = new THREE.ExtrudeGeometry(ring, { depth: 4 * wpp, bevelEnabled: true, bevelThickness: b, bevelSize: b * 0.8, bevelSegments: 3, curveSegments: 4 });
+    // liseré de bois verni, à peine en relief, entre le tapis et le coussin
+    const woodG = new THREE.ExtrudeGeometry(ring(12, 21.5), { depth: 1.6 * wpp, bevelEnabled: true, bevelThickness: 0.8 * wpp, bevelSize: 0.6 * wpp, bevelSegments: 2, curveSegments: 4 });
+    woodG.rotateX(-Math.PI / 2);
+    // coussin de cuir : haut, bombé (biseau arrondi), il déborde du plateau comme une vraie table
+    const b = 6 * wpp;
+    const railG = new THREE.ExtrudeGeometry(ring(-5, 5), { depth: 7 * wpp, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 6, curveSegments: 5 });
     railG.rotateX(-Math.PI / 2);
-    const trim = shape(trimOut); trim.holes.push(new THREE.Path(trimIn));
-    const trimG = new THREE.ShapeGeometry(trim); trimG.rotateX(-Math.PI / 2); trimG.translate(0, 0.002, 0);
-    tableMeshes = [new THREE.Mesh(feltG, feltMat), new THREE.Mesh(railG, leather), new THREE.Mesh(trimG, wood)];
+    const feltM = new THREE.Mesh(feltG, feltMat), woodM = new THREE.Mesh(woodG, wood), railM = new THREE.Mesh(railG, leather);
+    feltM.receiveShadow = woodM.receiveShadow = true; railM.castShadow = woodM.castShadow = true;
+    tableMeshes = [feltM, woodM, railM];
+    // ombres calées sur la table (boîte de la lampe)
+    const box = new THREE.Box3().setFromObject(railM), cx = (box.min.x + box.max.x) / 2, cz = (box.min.z + box.max.z) / 2;
+    const half = Math.max(box.max.x - box.min.x, box.max.z - box.min.z) * 0.62, sc2 = lamp.shadow.camera;
+    lamp.target.position.set(cx, 0, cz); lamp.position.set(cx + 1.4, 9, cz + 3.2);
+    Object.assign(sc2, { left: -half, right: half, top: half, bottom: -half, near: 1, far: 20 }); sc2.updateProjectionMatrix();
     tableMeshes.forEach((m) => scene.add(m));
     render();
   }
@@ -180,7 +210,7 @@ export async function createScene(canvas, table, felt, opts = {}) {
     piles = p; flying = cs; cw = cardPx || cw;
     for (const k in chipMesh) chipMesh[k].count = 0;
     shadows.count = 0;
-    const R = 11 * wpp, Hc = 3.1 * wpp;
+    const R = 13 * wpp, Hc = 3.5 * wpp;
     piles.forEach((pile, si) => {
       if (pile.alpha <= 0.02) return;
       const w = toWorld(pile.x, pile.y), lift = (pile.lift || 0) * wpp, n = pile.chips.length;

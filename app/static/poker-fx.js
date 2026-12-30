@@ -161,7 +161,7 @@ window.PokerFx = (() => {
       case "collect":
         v.seats.forEach((x) => { if (!x.empty) { x.bet = 0; x.blind = null; if (!["fold", "allin"].includes(x.did?.k)) x.did = null; } });
         v.pots = livePots(e.pots); v.pot_total = e.pot_total ?? v.pot_total; break;
-      case "board": v.board = [...v.board, ...(e.cards || [])]; v.street = e.street; v.fresh = e.cards || []; break;
+      case "board": v.board = [...v.board, ...(e.cards || [])]; v.street = e.street; v.fresh = e.cards || []; v.made = null; v.advice = null; break;  // jamais le nom d'une main d'avant ces cartes
       case "show": if (s) Object.assign(s, { shown: e.cards, hand: e.label, flip: true }); break;
       case "muck": if (s) s.cards = 0; break;
       case "uncalled": if (s) { s.stack = e.stack; s.bet = Math.max(0, (s.bet || 0) - e.amount); } v.pot_total -= e.amount || 0; break;
@@ -400,7 +400,7 @@ window.PokerFx = (() => {
   async function load3d(my) {
     if (!webglOk() || new URLSearchParams(location.search).has("pk2d")) return;
     try {
-      const { createScene } = await import("/static/poker-scene.js?v=2");
+      const { createScene } = await import("/static/poker-scene.js?v=3");
       if (my !== mountId || !root) return;
       const canvas = document.createElement("canvas");
       canvas.className = "pk-canvas"; canvas.setAttribute("aria-hidden", "true");

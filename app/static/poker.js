@@ -98,7 +98,7 @@ window.Poker = (() => {
     const t = root.querySelector(".pk-table"), felt = root.querySelector(".pk-felt");
     const W = t.clientWidth, H = t.clientHeight, side = W >= 600 ? 30 : 14, fw = W - 2 * side;
     // Écran haut : le tapis prend la hauteur libre (jusqu'à 1,3 × sa largeur) au lieu de laisser une bande vide au-dessus.
-    const top = 24, fh = Math.max(120, Math.min(H - top, Math.max(HEIGHT_K(g.poker.table.size), 1.3) * fw));
+    const top = 24, fh = Math.max(120, Math.min(H - top, Math.max(HEIGHT_K(g.poker.table.size), g.poker.table.size >= 7 ? 1.6 : 1.3) * fw));  // 7 à 9 places : sièges moins serrés
     felt.style.top = Math.max(top, H - fh) + "px"; felt.style.height = fh + "px";
     window.PokerFx?.layout();
   }
@@ -175,7 +175,7 @@ window.Poker = (() => {
     else if (live.leaving) { did = "Parti"; k = "away"; }
     else if (live.away) { did = "Absent"; k = "away"; }
     else if (live.status === "busted") { did = "Éliminé"; k = "away"; }
-    else if (live.status === "broke") { did = "Plus de jetons"; k = "away"; }
+    else if (live.status === "broke") { did = "À sec"; k = "away"; }
     else if (live.status === "wait_bb" || live.status === "wait_button") { did = "Attend sa place"; k = "away"; }
     else if (turn) { did = thinkText(p.turn); k = "think"; }
     else did = DID[k] || "";
@@ -220,6 +220,14 @@ window.Poker = (() => {
     const mine = g.poker.me?.seat;
     if (r.uncontested) { const w = r.pots?.[0]?.winners?.[0]; return w ? `Tout le monde s'est couché : ${w.seat === mine ? "tu ramasses" : nameAt(w.seat) + " ramasse"} le pot.` : ""; }
     let won = false;
+    // Plusieurs pots au même gagnant : une seule phrase courte (en 390, deux phrases débordaient sur les sièges).
+    const solo = (r.pots || []).map((pot) => (pot.winners || []).length === 1 ? pot.winners[0].seat : null);
+    if (r.pots?.length > 1 && solo[0] != null && solo.every((x) => x === solo[0])) {
+      const w0 = r.pots[0].winners[0], lab = handWords(w0.label), total = r.pots.reduce((a, pot) => a + (pot.winners[0].amount || 0), 0);
+      if (w0.seat === mine) return `Tu ramasses ${fmt(total)} jetons (tous les pots) avec ${lab} !`;
+      const my = mine != null && (r.shown || []).find((x) => x.seat === mine);
+      return `${nameAt(w0.seat)} gagne tous les pots avec ${lab}.${my?.label ? ` Toi : ${handWords(my.label)}.` : ""}`;
+    }
     const parts = (r.pots || []).map((pot) => {
       const ws = pot.winners || [], lab = handWords(ws[0]?.label);
       const head = r.pots.length > 1 ? (pot.id === 0 ? "Pot principal : " : "Pot annexe : ") : "";
@@ -265,7 +273,21 @@ window.Poker = (() => {
   const netText = (n) => `${n >= 0 ? "+" : ""}${fmt(n)} depuis ton arrivée`;
   // Décompte recalculé à chaque tick ; seulement une fois le pot ramassé à l'écran, et seulement dans le bandeau.
   const nextIn = (p) => (p.next_in != null && p.street === "between" && !window.PokerFx?.busy ? Math.max(0, Math.ceil(p.next_in - (performance.now() - got) / 1000)) : null);
+  // La scène rejoue les coups avec du retard : tant que les cartes du serveur ne sont pas retournées à l'écran (ou que
+  // le pot n'est pas donné), ni « À toi de jouer » ni « Main terminée » ; plafond 4 s, jamais de boutons cachés.
+  let lagKey = "", lagSince = 0;
+  function sceneLag(p) {
+    const fx = window.PokerFx, v = fx?.view;
+    if (!fx || !v || !fx.busy) return false;
+    const behind = (v.board?.length || 0) < (p.board?.length || 0) || (p.street === "between" && !!p.results && !v.results);
+    if (!behind) return false;
+    const key = `${p.hand_no}:${p.board?.length || 0}:${p.street}`;
+    if (key !== lagKey) { lagKey = key; lagSince = performance.now(); }
+    return performance.now() - lagSince < 4000;
+  }
+  const myTurn = (p, me) => !!me.my_turn && !sceneLag(p);
   function bannerHtml(p, me) {
+    if (me.my_turn && sceneLag(p)) return `<span>Les cartes arrivent…</span>`;
     if (me.my_turn) return `<span class="pk-bell" aria-hidden="true">🔔</span><span>À toi de jouer <small>· ${me.to_call ? `${fmt(me.to_call)} à suivre` : "rien à suivre"}</small></span>`;
     if (g.phase === "lobby") return `<span>${g.is_host ? "Règle la table, puis lance-la" : "Salle d'attente · touche une place"}</span>`;
     if (g.phase === "end") return `<span>Partie terminée</span>`;
@@ -278,7 +300,8 @@ window.Poker = (() => {
   function controls() {
     if (!root || !g?.poker) return;
     const p = g.poker, me = p.me || {}, banner = $r(".pk-banner");
-    const mineTurn = !!me.my_turn, lobby = g.phase === "lobby";
+    const mineTurn = myTurn(p, me), lobby = g.phase === "lobby";
+    lagShown = sceneLag(p);
     banner.classList.toggle("pk-mine", mineTurn);
     set(banner, bannerHtml(p, me), "html");
     banner.setAttribute("aria-hidden", "true");
@@ -325,6 +348,7 @@ window.Poker = (() => {
       return [r1, r2, "lobby"];
     }
     if (g.phase === "end") return [state("Partie terminée"), btn("pk-pre", "rank", "Voir le classement"), "end"];
+    if (me.my_turn && sceneLag(p)) return [state("Les cartes arrivent…"), state(""), "wait"];
     if (me.my_turn) {
       if (raise) return raiseRows(p, me);
       const call = me.call, conf = confirm?.until > performance.now() ? confirm.kind : "";
@@ -344,7 +368,7 @@ window.Poker = (() => {
     }
     const status = s ? statusLine(p, me, s) : spectatorLine(p, me);
     const clock = me.can_clock ? btn("pk-clock", "clock", "⏱ Pendule") : "";
-    const ahead = s && !s.folded && !s.allin && (me.ahead_options || []).length && p.to_act != null;
+    const ahead = s && !g.me?.away && !s.folded && !s.allin && (me.ahead_options || []).length && p.to_act != null;
     const r1 = state(ahead && !flashing() && !g.me?.away && !p.turn?.clock ? "Choisis d'avance · joué pour toi à ton tour" : status, flashing() ? "pk-flash" : "") + clock;
     if (ahead) {
       const r2 = me.ahead_options.slice(0, 3).map((o) => {
@@ -360,8 +384,8 @@ window.Poker = (() => {
     if (me.return_choice === "ask") extra.push(btn("pk-call", "return", "Jouer tout de suite", "en posant une grosse blinde", 'data-target="post"'), btn("", "return", "Attendre ma blinde", "", 'data-target="wait"'));
     if (me.can_show) extra.push(btn("", "show", "Montrer", "mes cartes"));
     if (me.rebuy_pending) extra.push(btn("pk-ahead pk-on", "rebuy", "Recharge à la prochaine main ✓", "", 'data-off="1"'));
-    else if (me.can_rebuy) extra.push(btn("", "rebuy", "Recharger", `${me.rebuys_left} restante${me.rebuys_left > 1 ? "s" : ""}`));
-    if (g.is_host && p.street === "between") extra.push(btn("", "next", "Donne suivante"));
+    else if (me.can_rebuy && !sceneLag(p)) extra.push(btn("", "rebuy", "Recharger", `${me.rebuys_left} restante${me.rebuys_left > 1 ? "s" : ""}`));
+    if (g.is_host && p.street === "between" && !sceneLag(p)) extra.push(btn("", "next", "Donne suivante"));
     if (!g.me && !g.master) extra.push(`<button type="button" class="pk-b pk-go" data-gact="join">Rejoindre la partie</button>`);
     else if (!s) {
       if (me.offer) extra.push(btn("pk-go", "sitoffer", "Une place est libre : m'asseoir", `${Math.ceil(me.offer.secs_left)} s`));
@@ -393,7 +417,7 @@ window.Poker = (() => {
   function statusLine(p, me, s) {
     if (g.me?.away) return "☕ Tu es levé·e : ta place t'attend";
     if (p.turn?.clock && p.to_act != null) return `${esc(nameAt(p.to_act))} : ${secsOf(p.turn)} s pour jouer`;
-    if (p.street === "between") return "Main terminée";
+    if (p.street === "between") return sceneLag(p) ? "La main se termine…" : "Main terminée";
     if (s.status === "wait_bb") return "Tu joues quand la grosse blinde arrive sur toi";
     if (s.status === "wait_button") return "Tu joues après le passage du bouton";
     if (s.folded) return "Couché · tu regardes la fin de la main";
@@ -408,12 +432,20 @@ window.Poker = (() => {
   let flashUntil = 0, flashText = "", wakeKey = "";
   const flashing = () => flashUntil > performance.now();
   function flash(t) { flashText = t; flashUntil = performance.now() + 2500; live(t); try { haptic(30); } catch {} toast(t); }
-  function pop(t) { const el = document.createElement("div"); el.className = "pk-pop"; el.textContent = t; root?.append(el); setTimeout(() => el.remove(), 1400); try { haptic(25); } catch {} }
+  function pop(t) {
+    const el = document.createElement("div"); el.className = "pk-pop"; el.textContent = t;
+    const b = $r(".pk-banner"); if (b) el.style.top = `${b.offsetTop + b.offsetHeight + 6}px`;  // sous le bandeau, jamais sur ma main
+    root?.append(el); setTimeout(() => el.remove(), 1400); try { haptic(25); } catch {} }
   function live(t) { const el = $r(".pk-live"); if (el && el.textContent !== t) el.textContent = t; }
 
   // Anneau et secondes : variable CSS et textContent, jamais un nouveau rendu.
+  let lagShown = false;
   function tick() {
     if (!root || !g?.poker) return;
+    if (sceneLag(g.poker) !== lagShown) {
+      if (lagShown && g.poker.me?.my_turn) armUntil = performance.now() + 350;
+      return controls();
+    }
     const t = g.poker.turn, ring = root.querySelector(".pk-turn .pk-ring"), th = root.querySelector(".pk-turn [data-think]");
     if (ring) ring.style.setProperty("--think", thinkPct(t).toFixed(1));
     if (th && t) set(th, thinkText(t));
@@ -461,16 +493,16 @@ window.Poker = (() => {
     if (turnActs.includes(a) && (!armed || !synced) && b.closest(".pk-actions")) return;
     ev.preventDefault();
     if (a === "fold") {
-      if (me.can_check && confirm?.kind !== "fold") { confirm = { kind: "fold", until: performance.now() + 3000, mine: 1 }; return controls(); }
+      if (me.can_check && confirm?.kind !== "fold") { confirm = { kind: "fold", until: performance.now() + 3000, mine: 1 }; armUntil = performance.now() + 350; return controls(); }
       return play("fold");
     }
     if (a === "check") return play("check");
     if (a === "call") {
-      if (me.call?.allin && p.table.confirm_allin && confirm?.kind !== "call") { confirm = { kind: "call", until: performance.now() + 3000, mine: 1 }; return controls(); }
+      if (me.call?.allin && p.table.confirm_allin && confirm?.kind !== "call") { confirm = { kind: "call", until: performance.now() + 3000, mine: 1 }; armUntil = performance.now() + 350; return controls(); }
       return play("call");
     }
     if (a === "allinraise") {
-      if (p.table.confirm_allin && confirm?.kind !== "allinraise") { confirm = { kind: "allinraise", until: performance.now() + 3000, mine: 1 }; return controls(); }
+      if (p.table.confirm_allin && confirm?.kind !== "allinraise") { confirm = { kind: "allinraise", until: performance.now() + 3000, mine: 1 }; armUntil = performance.now() + 350; return controls(); }
       return play("bet", me.max_to);
     }
     if (a === "raise") { raise = { to: me.min_to, preset: -1 }; armUntil = performance.now() + 200; return controls(); }
@@ -481,7 +513,7 @@ window.Poker = (() => {
     }
     if (a === "minus" || a === "plus") { if (held) { held = false; return; } step(a === "plus" ? 1 : -1); return; }
     if (a === "send") {
-      if (raise.to >= me.max_to && p.table.confirm_allin && confirm?.kind !== "send") { confirm = { kind: "send", until: performance.now() + 3000, mine: 1 }; return controls(); }
+      if (raise.to >= me.max_to && p.table.confirm_allin && confirm?.kind !== "send") { confirm = { kind: "send", until: performance.now() + 3000, mine: 1 }; armUntil = performance.now() + 350; return controls(); }
       return play("bet", raise.to);
     }
     if (a === "ahead") {

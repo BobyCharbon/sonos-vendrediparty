@@ -930,8 +930,11 @@ def _bust(s, gids):
 
 
 def _alive_count(s):
-    return sum(1 for st in s["people"].values() if st["status"] not in ("busted",) and not st["quit"]
-               and (st["stack"] > 0 or st["status"] == "broke"))
+    # un joueur à tapis en pleine main (tapis 0, toujours dans le coup) est encore en vie : sinon un éliminé qui quitte
+    # la table finissait le tournoi au milieu d'un tapis (relecture finale, 30.12)
+    live = s["street"] not in ("between", "idle")
+    return sum(1 for x, st in s["people"].items() if st["status"] not in ("busted",) and not st["quit"]
+               and (st["stack"] > 0 or st["status"] == "broke" or (live and x in s["dealt"] and x in s["allin"])))
 
 
 def _tourney_settle(g, s):
@@ -976,9 +979,7 @@ def _hand_end(g, s, showdown, npots):
     if _tourney(s):
         _bust(s, [x for x in zero if s["people"][x]["reentry"] is None])
     elif s["waitlist"]:  # partie libre : la place d'un joueur sans recharge va à la liste d'attente
-        for x in zero:
-            if s["people"][x]["status"] == "busted":
-                _free_seat(g, s, x)
+        _free_busted(g, s)
     for x in s["dealt"]:
         if s["people"][x]["stand_after"]:
             s["people"][x]["stand_after"] = False
@@ -1131,6 +1132,8 @@ def _leave_seat(g, s, gid, by):
         if s["to_act"] == gid:
             _do(g, s, gid, "fold", by=by)
             _advance(g, s)
+            if g.get("paused") and s["turn_at"]:  # en pause : le suivant repart avec tout son temps à la reprise
+                s["turn_at"] = g["paused"]["at"]
         return
     if st["quit"] and st["stack"]:
         s["removed"] += st["stack"]
@@ -1226,6 +1229,18 @@ def move(g, gid, seat):
 
 
 @serialized
+def _free_busted(g, s):
+    """Partie libre : un éliminé sans recharge garde sa place tant que personne n'attend (SPEC § 4.2)."""
+    if _tourney(s):
+        return
+    for i, seat in enumerate(s["seats"]):
+        x = seat["gid"]
+        if x and s["people"].get(x, {}).get("status") == "busted" and not (
+                x in s["dealt"] and s["street"] not in ("between", "idle")):
+            _log(s, "stand", seat=i, by="self")
+            _free_seat(g, s, x)
+
+
 def waitlist(g, gid, on):
     s = _s(g)
     if on == "on":
@@ -1233,6 +1248,8 @@ def waitlist(g, gid, on):
             raise PokerError("Tu es déjà assis")
         if gid not in s["waitlist"]:
             s["waitlist"].append(gid)
+        if g["phase"] == "play":
+            _free_busted(g, s)
         _offer_next(g, s)
     elif gid in s["waitlist"]:
         s["waitlist"].remove(gid)
@@ -1447,6 +1464,8 @@ def configure(g, settings: dict):
     unknown = set(settings) - LOBBY_KEYS
     if unknown:
         raise PokerError("Réglage inconnu")
+    if any(isinstance(v, (dict, list)) for v in settings.values()):
+        raise PokerError("Réglage non valable")
     if g["phase"] == "end":
         raise PokerError("La partie est finie")
     if g["phase"] == "play":
@@ -1521,7 +1540,6 @@ def configure(g, settings: dict):
                 raise PokerError("Niveau d'aide inconnu")
             if g["phase"] == "play":
                 new["help_next"] = v
-                _log(s, "notice", text="L'animateur a changé les aides (à partir de la prochaine main).")
             else:
                 new["help"] = v
         else:  # booléens
@@ -1538,8 +1556,15 @@ def configure(g, settings: dict):
         raise PokerError("Moins de places que de joueurs assis")
     if new["size"] != s["size"]:
         _resize(s, new["size"])
+    help_changed = g["phase"] == "play" and "help" in settings and new["help_next"] != s["help_next"]
+    bank_changed = new["bank"] != s["bank"]
     for k in (LOBBY_KEYS - {"blinds", "size"}) | {"sb", "bb", "help_next", "level"}:
         s[k] = new[k]
+    if help_changed:  # annoncé seulement une fois tout le réglage accepté
+        _log(s, "notice", text="L'animateur a changé les aides (à partir de la prochaine main).")
+    if bank_changed:  # nouvelle réserve de temps : chacun repart avec elle
+        for st in s["people"].values():
+            st["bank_left"] = s["bank"]
     if g["phase"] == "lobby":
         for gid in s["people"]:
             s["people"][gid].update(stack=s["start_stack"], given=s["start_stack"], bank_left=s["bank"])

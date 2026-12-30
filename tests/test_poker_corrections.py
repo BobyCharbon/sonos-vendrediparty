@@ -319,3 +319,94 @@ def test_attach_after_a_showdown_never_reveals_a_mucked_hand(clock):
     assert new not in s["hole"] and new not in s["made"] and new not in s["outs"]
     me = poker.view(g, new)["me"]
     assert not me["hole"] and me["made"] is None
+
+
+# ───────── relecture finale (chasseur de bugs, 30.12) ─────────
+def _hand(g, policy, clock):
+    s = g["poker"]
+    while s["street"] not in ("between", "idle") and g["phase"] == "play":
+        p = s["to_act"]
+        if not p:
+            clock(3)
+            poker.tick(g)
+            continue
+        policy(p)
+
+
+@pytest.mark.parametrize("fmt,how", [("eclair", "stand"), ("eclair", "leave"), ("tournoi", "stand")])
+def test_an_eliminated_player_leaving_never_ends_the_tournament_during_an_all_in(clock, fmt, how):
+    g = make(3, size=3, format=fmt, random_seats=False, start=False)
+    s = g["poker"]
+    A, B, C = gid(0), gid(1), gid(2)
+    s["people"][C].update(stack=40, given=40)
+    s["people"][A].update(stack=1480, given=1480)
+    s["rebuy_max"] = 0
+    poker.start(g)
+
+    def c_shoves(p):
+        me = poker.view(g, p)["me"]
+        if p == C and me["can_raise"]:
+            play(g, p, "bet", me["max_to"])
+        else:
+            play(g, p, "call" if poker.to_call(s, p) else "check")
+    _hand(g, c_shoves, clock)
+    assert s["people"][C]["status"] == "busted"
+    clock(10)
+    poker.tick(g)
+    p = s["to_act"]
+    play(g, p, "bet", poker.view(g, p)["me"]["max_to"])  # A ou B à tapis, l'autre réfléchit
+    poker.stand(g, C) if how == "stand" else games.leave(g, C)
+    assert g["phase"] == "play" and s["street"] not in ("between", "idle")
+
+
+def test_the_seat_of_a_busted_player_goes_to_a_waitlist_formed_later(clock):
+    g = make(3, size=3, rebuy_max=0, random_seats=False, start=False)
+    s = g["poker"]
+    C = gid(2)
+    s["people"][C].update(stack=20, given=20)
+    poker.start(g)
+    for _ in range(10):
+        _hand(g, lambda p: play(g, p, "bet", poker.view(g, p)["me"]["max_to"]) if p == C and poker.view(g, p)["me"]["can_raise"]
+              else play(g, p, "call" if poker.to_call(s, p) else "check"), clock)
+        if s["people"][C]["status"] == "busted":
+            break
+        clock(10)
+        poker.tick(g)
+    assert s["people"][C]["status"] == "busted" and poker._seat_of(s, C) is not None
+    games.join(g, gid(5), "E")
+    poker.waitlist(g, gid(5), "on")
+    assert poker._seat_of(s, C) is None and s["offer"] and s["offer"]["gid"] == gid(5)
+
+
+def test_a_new_time_bank_applies_to_everyone(clock):
+    g = make(3, size=3, think=30, bank=0)
+    s = g["poker"]
+    _hand(g, lambda p: play(g, p, "fold" if poker.to_call(s, p) else "check"), clock)
+    poker.configure(g, {"bank": 120})
+    assert all(st["bank_left"] == 120 for st in s["people"].values())
+    poker.configure(g, {"bank": 0})
+    assert all(st["bank_left"] == 0 for st in s["people"].values())
+
+
+def test_settings_with_a_list_or_an_object_are_refused_without_a_notice(clock):
+    g = make(3, size=3)
+    s = g["poker"]
+    _hand(g, lambda p: play(g, p, "fold" if poker.to_call(s, p) else "check"), clock)
+    for bad in ({"format": {}}, {"speed": ["x"]}, {"blinds": []}):
+        with pytest.raises(poker.PokerError):
+            poker.configure(g, bad)
+    n = s["seq"]
+    with pytest.raises(poker.PokerError):
+        poker.configure(g, {"help": "name", "think": 7})
+    assert s["help_next"] is None and s["seq"] == n
+
+
+def test_standing_up_during_a_pause_gives_the_next_player_all_his_time(clock):
+    g = make(3, size=3, think=30)
+    s = g["poker"]
+    games.pause_game(g, gid(0))
+    clock(115)
+    poker.stand(g, s["to_act"])
+    clock(5)
+    games.resume_game(g)
+    assert s["to_act"] and abs(s["turn_at"] - games.time.time()) < 1

@@ -354,8 +354,12 @@ def test_presets_bet_what_they_show_and_confirmations_fit(phone, server):
     assert me["presets"][-1].get("allin")
     expect(page.locator('.pk-actions [data-pk="send"]')).to_contain_text("Tapis")
     tap(phone, '.pk-actions [data-pk="send"]', lambda: page.locator(".pk-actions .pk-confirm").count() > 0)
+    # double appui : le 2e toucher, aussitôt après « Tapis ? », ne confirme jamais (350 ms d'armement)
+    page.evaluate("document.querySelector('.pk-actions .pk-confirm').click()")
     r = no_scroll(page)
     assert not r["cut"] and not r["small"], ("confirmation du tapis", r)
+    assert t.view()["poker"]["token"] == n0
+    page.wait_for_timeout(400)
     page.locator(".pk-actions .pk-confirm").click()
     end = time.monotonic() + 8
     while t.view()["poker"]["token"] == n0 and time.monotonic() < end:
