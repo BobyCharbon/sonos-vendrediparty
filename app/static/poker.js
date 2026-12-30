@@ -299,7 +299,8 @@ window.Poker = (() => {
     if (me.rebuy_pending) extra.push(btn("pk-ahead pk-on", "rebuy", "Recharge à la prochaine main ✓", "", 'data-off="1"'));
     else if (me.can_rebuy) extra.push(btn("", "rebuy", "Recharger", `${me.rebuys_left} restante${me.rebuys_left > 1 ? "s" : ""}`));
     if (g.is_host && p.street === "between") extra.push(btn("", "next", "Donne suivante"));
-    if (!s) {
+    if (!g.me && !g.master) extra.push(`<button type="button" class="pk-b pk-go" data-gact="join">Rejoindre la partie</button>`);
+    else if (!s) {
       if (me.offer) extra.push(btn("pk-go", "sitoffer", "Une place est libre : m'asseoir", `${Math.ceil(me.offer.secs_left)} s`));
       else if (me.can_sit) extra.push(btn("pk-call", "sitany", "S'asseoir", "touche une place libre"));
       else if (me.can_wait) extra.push(btn("", "wait", "Liste d'attente"));
@@ -478,7 +479,7 @@ window.Poker = (() => {
       const t = p.table, lobby = g.phase === "lobby";
       const seg = (k, label, opts, cur) => `<div class="pk-opt"><span>${label}</span><div class="pk-seg" role="group" aria-label="${label}">${opts.map(([v, l]) => `<button type="button" data-pk="set" data-k="${k}" data-v="${v}" aria-pressed="${String(cur) === String(v)}">${l}</button>`).join("")}</div></div>`;
       h = `<h3>Réglages de la table</h3><div class="pk-opts">
-        ${lobby ? seg("variant", "Variante", [["nlhe", "Texas Hold'em"], ["plo", "Omaha"], ["pine", "Pineapple"]], t.variant) : ""}
+        ${lobby ? seg("variant", "Variante", [["nlhe", "Texas Hold'em"], ["plo", "Omaha"]], t.variant) : ""}
         ${lobby ? seg("format", "Format", [["libre", "Partie libre"], ["tournoi", "Tournoi"], ["eclair", "Éclair"]], t.format) : ""}
         ${seg("size", "Places", [[2, "2"], [5, "5"], [6, "6"], [7, "7"], [9, "9"]], t.size)}
         ${lobby || t.format === "libre" ? seg("blinds", "Blindes", [["5/10", "5 / 10"], ["10/20", "10 / 20"], ["25/50", "25 / 50"]], `${t.blinds.sb}/${t.blinds.bb}`) : ""}

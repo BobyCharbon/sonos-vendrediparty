@@ -1435,7 +1435,7 @@ function renderGame(g) {
   // Jeu lancé dans une salle : l'animateur passe au jeu suivant sans passer par le menu ☰ (même action que
   // « Terminer ce jeu et revenir à la salle »).
   // Didacticiel de « Je me lève » : une seule fois par appareil, au premier jeu qui le prend.
-  if (g.away_ok && g.me && !g.me.away && g.phase !== "lobby" && g.type !== "room" && !(g.type === "poker" && (g.poker?.me?.my_turn || g.poker?.seats?.[g.poker?.me?.seat]?.cards))) {
+  if (g.away_ok && g.me && !g.me.away && g.phase !== "lobby" && g.type !== "room" && !myTurnKey(g)) {
     try { if (!localStorage.getItem("vp-away-tip")) { localStorage.setItem("vp-away-tip", "1"); toast("☕ Besoin de t'absenter ? ☰ › « Je me lève » : ta place t'attend, le jeu passe pour toi."); } } catch {}
   }
   // « Je me lève » (29.12) : l'absent voit d'abord comment revenir ; le jeu passe pour lui en attendant.
@@ -3296,7 +3296,9 @@ function renderDrawer(g) {
   // « Je me lève » en tête du menu (le conseil dit « ☰ › Je me lève » : il doit se voir sans défiler).
   const seat = g.me && !g.kicked && g.away_ok ? (g.me.away ? `<button type="button" class="g-go g-away-btn" data-gact="back">↩️ Je reviens à la table</button>`
     : `<button type="button" class="secondary g-exit g-away-btn" data-gact="away">☕ Je me lève <small>ta place t'attend, le jeu passe pour toi</small></button>`) : "";
-  patch.gDrawerPlayers = `${seat}${g.type === "poker" ? Poker.drawer(g) : ""}<h2>Participants (${g.players.length})</h2>
+  const pkMenu = g.poker ? Poker.drawer(g) : ""; // <store-cut/>
+  // <store> const pkMenu = "";
+  patch.gDrawerPlayers = `${seat}${pkMenu}<h2>Participants (${g.players.length})</h2>
     <div class="list">${g.players.map((p, i) => `<div class="track ${p.online === false && p.pid !== g.me?.pid ? "g-away" : ""}">${p.account ? `<span ${profileAttrs(g, p)}>${avatar(p, "qs-av-sm")}</span>` : avatar(p, "qs-av-sm")}<div class="meta"><div class="title"><span class="g-pname">${p.account ? `<span ${profileAttrs(g, p)}>${esc(p.name)}</span>` : esc(p.name)}</span>${p.host ? " 🎲" : ""}${p.pid === g.me?.pid ? " (toi)" : ""}${presenceTag(p.pid === g.me?.pid ? { ...p, online: true } : p)}${playerTag(g, p)}${p.pending ? " ⏳" : ""}${tallyBadge(p)}</div></div>
       <div class="icon-btns">
         ${g.away_ok && lead && p.pid !== g.me?.pid && !p.manual ? `<button class="secondary" data-gact="${p.away ? "back" : "away"}" data-target="${esc(p.pid)}" data-name="${esc(p.name)}"
@@ -3395,7 +3397,7 @@ async function gameAction(action, extra = {}, opts = {}) {
     if (actionCode !== myGame) return false;
     if (e.status === 404 && e.detail?.ended) showGameEnded(e.detail.ended);
     else if (opts.quiet && e.status === 409) refreshGame();  // arrivé trop tard : on se recale sans message
-    else if (opts.stale && e.detail?.code === "stale") refreshGame();  // poker : jeton de mise périmé, silencieux ; tout autre refus est dit
+    else if (opts.stale && e.detail?.code === "stale") refreshGame();  // jeton de mise périmé (table de cartes) : silencieux ; tout autre refus est dit
     else if (!window.GuestGate?.refused(e, actionCode)) toast(e.message, "err");
     if (e.status === 404) { setGame(""); renderGame(null); }
     return false;
