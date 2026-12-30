@@ -711,7 +711,7 @@ def test_after_no_value_the_turn_never_comes_back_to_the_author_of_the_pile():
     g = state_with({"player-0": ["7C", "9C", "QC"], "player-1": ["4C", "KC", "AC"], "player-2": ["7D", "8D", "JD"]})
     play(g, "player-0", ["7C"]); pass_turn(g, "player-1"); play(g, "player-2", ["7D"]); pass_turn(g, "player-0")
     s = g["president"]
-    assert s["pile"] is None and s["turn"] == "player-2" and "n'a pas de 7" in s["notice"] and "Pli remporté par J2" in s["notice"]
+    assert s["pile"] is None and s["turn"] == "player-2" and "dit « Pas de 7 »" in s["notice"] and "Pli remporté par J2" in s["notice"]
 
 
 def test_no_value_when_only_a_finished_author_remains_clears_the_trick():
@@ -762,7 +762,7 @@ def test_notices_name_faces_in_french():
     play(g, "player-1", ["AH"])
     assert "As ou rien" in g["president"]["notice"]
     pass_turn(g, "player-2")
-    assert "n'a pas d'As" in g["president"]["notice"]
+    assert "dit « Pas d'As »" in g["president"]["notice"]
     assert pr.view(g, "player-0")["pile"] is None or pr.view(g, "player-0")["pile"]["label"]
 
 
@@ -844,7 +844,7 @@ def test_an_away_player_passes_by_himself_and_comes_back_with_his_cards():
     away(g, "player-1")
     play(g, "player-0", ["5C"]); games.settle_away(g)
     s = g["president"]
-    assert s["turn"] == "player-2" and "player-1" in s["passed"] and s["notice"] == "J1 est absent : il passe pour ce pli."
+    assert s["turn"] == "player-2" and "player-1" in s["passed"] and s["notice"] == "J1 est absent·e : le jeu passe pour ce pli."
     assert s["hands"]["player-1"] == ["7H", "KC"]
     away(g, "player-1", False)
     play(g, "player-2", ["8D"])  # player-1 a passé ce pli : retour au prochain
@@ -880,7 +880,9 @@ def test_an_away_player_gives_his_lowest_cards_at_the_exchange():
     s = g["president"]
     assert g["phase"] == "exchange"
     high = next(gid for gid, job in s["exchange"].items() if not job["best"] and gid not in s["offered"])
-    lowest = s["hands"][high][:s["exchange"][high]["count"]]
+    s["hands"][high] = ["JK1"] + [c for c in s["hands"][high] if c != "JK1"]  # main triée : le joker (= 3) en tête
+    lowest = pr.exchange_hint(s["hands"][high], s["exchange"][high]["count"])
+    assert "JK1" not in lowest  # relecture du 30.12 : un absent ne donne jamais son joker
     away(g, high)
     assert s["offered"].get(high) == lowest or g["phase"] == "play"
 
@@ -973,3 +975,57 @@ def test_pass_ahead_through_the_api(monkeypatch, tmp_path):
     assert c.get(url, params={"guest_id": waiting}).json()["president"]["ahead"] is True
     assert c.post(url, json={"action": "prahead", "guest_id": waiting, "guess": "off"}).status_code == 200
     assert c.get(url, params={"guest_id": waiting}).json()["president"]["ahead"] is False
+
+
+# ── Relecture du 30.12 (version finale Cascade) ──
+
+def test_pass_ahead_under_ou_rien_says_pas_de_then_really_passes_this_trick():
+    """« Je passerai ce pli » : sous « 7 ou rien », « Pas de 7 » est dit pour lui et la case reste cochée ; au passage
+    suivant du même pli, c'est un vrai passe."""
+    g = state_with({"player-0": ["7C", "3C", "KC"], "player-1": ["7H", "9H", "AH"], "player-2": ["4D", "8D", "QD"]})
+    play(g, "player-0", ["7C"])
+    pr.pass_ahead(g, "player-2", True)
+    play(g, "player-1", ["7H"])  # « 7 ou rien » pour player-2
+    s = g["president"]
+    assert s["acts"]["player-2"]["kind"] == "lack" and "player-2" not in s["passed"] and s["ahead"] == ["player-2"]
+    assert pr.view(g, "player-2")["notice"].startswith("Tu dis « Pas de 7 »")
+    play(g, "player-0", ["KC"]); play(g, "player-1", ["AH"])  # le tour revient à player-2 : vrai passe
+    assert "player-2" in s["passed"] and s["ahead"] == []
+
+
+def test_a_new_chance_to_complete_the_family_cancels_pass_ahead():
+    g = state_with({"player-0": ["5C", "5D", "3C"], "player-1": ["7C", "7D", "9H"], "player-2": ["6C", "AD", "QD"],
+                    "player-3": ["7H", "7S", "4D"]}, turn="player-0")
+    play(g, "player-0", ["5C", "5D"])
+    pr.pass_ahead(g, "player-3", True)
+    play(g, "player-1", ["7C", "7D"])  # player-3 a les deux autres 7 : son « Passer » d'avance tombe
+    s = g["president"]
+    assert s["ahead"] == [] and pr.view(g, "player-3")["hint"] == {"cards": ["7H", "7S"], "out": True}
+    pass_turn(g, "player-2")
+    assert "player-3" not in s["passed"]  # il n'a pas passé tout seul sans l'avoir vue
+
+
+def test_one_never_completes_his_own_pair_out_of_turn():
+    g = state_with({"player-0": ["7C", "7D", "7H", "7S", "3C"], "player-1": ["8C", "9H"], "player-2": ["4D", "8D"]})
+    play(g, "player-0", ["7C", "7D"])
+    with pytest.raises(pr.PresidentError):
+        play(g, "player-0", ["7H", "7S"])  # hors tour, sur son propre coup
+
+
+def test_homonyms_never_read_you_for_the_other_one():
+    g = state_with({"player-0": ["7C", "3C"], "player-1": ["5C", "9H"], "player-2": ["4D", "8D"]})
+    for p in g["players"][:2]:
+        p["name"] = "Léa"
+    play(g, "player-0", ["3C"])
+    assert not pr.view(g, "player-1")["notice"].startswith("Tu")
+    g["players"][1]["name"] = "Léa Paul"
+    assert not pr.view(g, "player-0")["notice"].startswith("Tu")  # « Léa » et « Léa Paul » : 3e personne
+
+
+def test_the_thinking_clock_stops_during_a_pause():
+    import time
+    g = state_with({"player-0": ["7C", "3C"], "player-1": ["5C", "9H"], "player-2": ["4D", "8D"]})
+    play(g, "player-0", ["3C"])
+    g["president"]["turn_at"] = time.time() - 30
+    g["paused"] = {"at": time.time() - 20, "by": "J0"}
+    assert pr.view(g, "player-0")["turn_secs"] == 10

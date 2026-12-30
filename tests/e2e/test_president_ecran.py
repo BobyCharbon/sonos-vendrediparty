@@ -15,7 +15,7 @@ SIZES = {'se': (375, 667), 'iphone': (390, 844), 'deplie': (670, 950)}
 MEASURE = """() => {
   const gp = document.querySelector('#gamePlay'), r = (el) => el && el.getBoundingClientRect();
   const cards = [...document.querySelectorAll('#game .pr-hand .pr-card')].map(r);
-  const ctr = r(document.querySelector('#game .pr-controls')), play = r(document.querySelector('#game [data-pr="play"]'));
+  const ctr = r(document.querySelector('#game .pr-controls')), play = r(document.querySelector('#game [data-pr="play"], #game [data-pr="exchange"]'));
   return {sh: gp.scrollHeight, ch: gp.clientHeight, w: innerWidth, h: innerHeight, n: cards.length,
           top: Math.min(...cards.map(c => c.top)), bottom: Math.max(...cards.map(c => c.bottom)),
           right: Math.max(...cards.map(c => c.right)), left: Math.min(...cards.map(c => c.left)),
@@ -141,3 +141,24 @@ def test_six_players_on_the_arc_and_nine_cards_fit(browser, server, size):
         host.shot(f'president-ecran-{size}-6joueurs')
     finally:
         host.close()
+
+
+@pytest.mark.parametrize('size', list(SIZES))
+def test_the_exchange_screen_fits_with_the_give_button_on_screen(browser, server, size):
+    """Relecture du 30.12 : à l'échange, la page défilait et « Donner 2 cartes » était coupé (Président, 18 cartes à 3 ;
+    11 cartes à 5). Le tapis vide se fait petit : la main entière et le bouton restent à l'écran."""
+    for players, hand in ((3, HAND18), (5, HAND18[:11])):
+        host, code, _ = start(browser, server, players, SIZES[size])
+        try:
+            fixed = Fixed(host, code, offline=True)
+            view = table(hand, others(players, len(hand)), turn='me')
+            view['exchange'] = {'count': 2, 'to': 'Sussomax', 'automatic': False, 'sent': False, 'token': 'fixe', 'hint': ['3H', '4C'],
+                                'cards': [], 'pending': ['toi', 'Sussomax']}
+            fixed.show(view, phase='exchange')
+            m = check(host.page, f'{size} échange {players} joueurs')
+            assert host.page.locator('#game [data-pr="exchange"]').inner_text() == 'Donner 2 cartes'
+            note = host.page.locator('#game .pr-selection-note').evaluate('e => e.scrollHeight - e.clientHeight')
+            assert note <= 1, f'{size} : la note de l\'échange est coupée ({note} px)'
+            host.shot(f'president-ecran-{size}-echange-{players}j')
+        finally:
+            host.close()

@@ -494,3 +494,70 @@ body:has(#game.g-pr) #gTop.g-turn { animation-name: pr-gtop-turn; }
    l'étiquette lui laisse la place, le pli descend un peu. */
 .pr-felt.pr-four .pr-table-caption { display: none; }
 .pr-felt.pr-four .pr-felt-center { top: 68%; }
+
+/* ── Relecture finale du 30.12 (trois relectures : jeu, beauté, robustesse) ── */
+/* La note sous la main : `.g-pr p { line-height: 1.5 }` l'emportait et coupait sa 2e ligne. */
+.g-pr .pr-selection-note { line-height: 1.25; height: 2.6em; }
+@media (max-height: 720px) { .g-pr .pr-selection-note { line-height: 1.25; height: 2.6em; } }
+/* Pastille de famille : jamais plus large que le centre du tapis (elle mordait sur un joueur à 5-6). */
+.pr-felt-center .pr-family { display: block; width: max-content; max-width: 100%; margin: 3px auto 0; white-space: normal; text-wrap: balance; text-align: center; }
+.pr-felt-center .pr-family span { white-space: nowrap; }
+/* Temps de réflexion doux : les secondes dans la petite ligne du siège, l'anneau part du haut et se lit sur le tapis. */
+.pr-seat.pr-turn .pr-avatar[data-think]::after { background: conic-gradient(from 0deg, #ffd27a calc(var(--think, 0) * 1%), rgba(13, 44, 34, .9) 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4.5px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4.5px)); }
+/* ⏭ à gauche de l'avatar, à mi-hauteur : hors de l'anneau (qui part du haut, à droite) et du nombre de cartes. */
+.g-pr button.pr-skip, .pr-felt.pr-crowded button.pr-skip { left: auto; right: calc(50% + 25px); top: 4px; }
+.pr-felt.pr-crowded button.pr-skip { right: calc(50% + 22px); top: 1px; }
+/* « ✓ Passé pour toi » du même vert que la case cochée. */
+.pr-ahead-pop { background: #0f3d26; color: #c9ffe1; border-color: #34c283; box-shadow: 0 12px 28px rgba(0, 0, 0, .5), 0 0 22px rgba(52, 194, 131, .45); }
+/* Ma paire complète la famille hors tour : bandeau vert, même gabarit que « À toi de jouer ». */
+.pr-yourturn.pr-out { background: linear-gradient(135deg, #8ef0bd 0%, #4fd394 50%, #23a86a 100%); color: #03210f;
+  box-shadow: 0 0 0 2px rgba(142, 240, 189, .55), 0 10px 26px rgba(35, 168, 106, .4); animation-name: pr-out-glow; }
+@keyframes pr-out-glow { 50% { box-shadow: 0 0 0 4px rgba(142, 240, 189, .7), 0 0 30px 6px rgba(52, 194, 131, .6); } }
+/* Le bandeau brille trois fois puis se repose (une longue réflexion n'est pas agitée). */
+.pr-yourturn, .pr-yourturn::after, .pr-yt-bell { animation-iteration-count: 3; }
+/* Coche de la carte choisie et flèche de la carte donnée : au bord, jamais sur la valeur du coin. */
+.pr-hand .pr-card-check { top: -7px; right: -6px; z-index: 1; }
+.pr-hand .pr-card-given, .pr-card-given { top: -7px; right: -6px; z-index: 1; }
+/* Rangées du haut : le dessin central d'une carte recouverte (joker ✦, carte ★ levée) ne dépasse jamais sur sa voisine. */
+.pr-hand .pr-card:not(.pr-last-row):not(.pr-lift) .pr-card-center { visibility: hidden; }
+.pr-hand.pr-rows-1 .pr-joker .pr-card-corner, .pr-hand.pr-rows-2 .pr-joker .pr-card-corner { font-size: 1.05rem; }
+/* Brelan / carré en miniature sous un joueur : seul le dernier montre sa couleur (les autres étaient rognés). */
+.pr-did-tight i:not(:last-child) b { display: none; }
+/* Sur un écran tactile, une carte touchée puis reposée ne reste pas jaune (elle avait l'air choisie). */
+@media (hover: none) { .g-pr button.pr-card:not(.pr-selected):hover { background: #fff9e9; } }
+/* « Masquer » : zone de toucher de 44 px même quand le bouton est réduit. */
+.g-pr .pr-privacy { position: relative; }
+.g-pr .pr-privacy::before { content: ""; position: absolute; inset: -6px -4px; }
+/* Une seule rangée : aucune carte n'est levée, pas de place gardée pour le décalage. */
+.pr-hand.pr-rows-1 { --push: 0px; }
+/* Échange : le tapis est vide, il se fait petit pour que « Donner 2 cartes » reste à l'écran. */
+.pr-felt.pr-swapping, .pr-felt.pr-swapping.pr-crowded { height: 160px; border-radius: 80px; margin-top: 18px; }
+.pr-game > .pr-exchange { padding: 6px 12px; }
+.pr-game > .pr-exchange p { font-size: .84rem; line-height: 1.3; }
+.pr-game > .pr-exchange .pr-note { margin: 2px 0 0; }
+@media (max-height: 720px) { .pr-felt.pr-swapping, .pr-felt.pr-swapping.pr-crowded { height: 112px; border-radius: 56px; margin-top: 12px; } }
+/* Grand écran (Duo déplié), 5-6 joueurs : la table reprend de la place, les dos de cartes et le nombre reviennent, le pli
+   redevient plus grand que les cartes des sièges. */
+@media (min-width: 520px) {
+  .pr-felt.pr-crowded { height: 300px; border-radius: 150px; }
+  .pr-felt.pr-crowded .pr-avatar { width: 46px; height: 46px; font-size: 1.1rem; }
+  .pr-felt.pr-crowded .pr-backs { position: static; }
+  .pr-felt.pr-crowded .pr-backs i { display: inline-block; }
+  .pr-felt.pr-crowded .pr-backs b { margin-left: 5px; }
+  .pr-felt.pr-crowded .pr-felt-center .pr-pile > .pr-card { width: 60px; height: 86px; }
+  .pr-felt.pr-crowded .pr-felt-center .pr-pile { min-height: 86px; }
+  .pr-felt.pr-crowded .pr-felt-center .pr-pile .pr-card-center { font-size: 1.6rem; }
+  .pr-felt.pr-crowded .pr-seat { width: 124px; }
+  .pr-felt.pr-crowded .pr-seat-name { font-size: .8rem; max-width: 124px; }
+  .pr-felt.pr-crowded button.pr-skip { right: calc(50% + 29px); top: 8px; }
+}
+/* Safari avec ses barres (écran très bas) : tapis plus bas, « À toi de jouer » reste en haut quand on descend à la main. */
+@media (max-height: 600px) {
+  .pr-felt, .pr-felt.pr-crowded { height: 150px; border-radius: 75px; margin-top: 12px; }
+  .pr-yourturn { position: sticky; top: 0; }
+}
+/* Barre du haut : « manche 2 » sur grand écran, « M2 » sur un téléphone (le numéro et le chrono n'étaient plus lus). */
+.g-round-short { display: none; }
+@media (max-width: 480px) { .g-round-long { display: none; } .g-round-short { display: inline; } }

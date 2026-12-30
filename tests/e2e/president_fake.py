@@ -43,18 +43,25 @@ class Fixed:
 
     def __init__(self, phone: Phone, code: str, offline=False):
         """offline : les actions ne partent pas au serveur ; « Passer en avance » coche / décoche la table fixe."""
-        self.phone, self.code, self.view, self.offline, self.last = phone, code, None, offline, None
+        self.phone, self.code, self.view, self.offline, self.last, self.phase = phone, code, None, offline, None, 'play'
         phone.page.route(f'**/api/games/{code}?*', self._handle)
         phone.page.route(f'**/api/games/{code}', self._handle)  # réponse d'une action : la même table fixe
 
     def _handle(self, route):
+        try:
+            self._answer(route)
+        except Exception as e:  # contexte du test déjà fermé pendant une lecture en vol (`-n 3` : TargetClosedError)
+            if 'closed' not in str(e).lower() and 'disposed' not in str(e).lower():
+                raise
+
+    def _answer(self, route):
         if self.view is None:
             return route.continue_()
         if self.offline and route.request.method == 'POST' and self.last:
             body = route.request.post_data_json or {}
             if body.get('action') == 'prahead':
                 self.view = {**self.view, 'ahead': body.get('guess') == 'on', 'token': self.view['token'] + 'a'}
-            return route.fulfill(json={**self.last, 'phase': 'play', 'president': self.view})
+            return route.fulfill(json={**self.last, 'phase': self.phase, 'president': self.view})
         resp = route.fetch()
         try:
             data = resp.json()
@@ -62,10 +69,11 @@ class Fixed:
             return route.fulfill(response=resp)
         if isinstance(data, dict) and data.get('type') == 'president':
             self.last = data
-            data = {**data, 'phase': 'play', 'president': self.view}
+            data = {**data, 'phase': self.phase, 'president': self.view}
         route.fulfill(response=resp, json=data)
 
-    def show(self, view, wait=1500):
+    def show(self, view, wait=1500, phase='play'):
+        self.phase = phase
         self.shown = getattr(self, 'shown', 0) + 1
         self.view = {**view, 'token': f'fixe:{self.shown}'}
         self.phone.page.evaluate('refreshGame()')  # relue tout de suite (le serveur, lui, n'a rien de neuf à signaler)

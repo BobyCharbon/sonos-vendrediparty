@@ -82,7 +82,8 @@ window.PresidentFx = (() => {
         {duration: 1250, delay: i * 50, easing: "ease-in-out", fill: "forwards"}), el);
     });
     launched = new Map();
-    if (BURST[closed.reason] && !celebrating) burst(BURST[closed.reason]);
+    // L'annonce attend que la carte qui ferme le pli ait été vue, posée sur la table (jusqu'à 62 % de l'envol) : elle ne la cache jamais.
+    if (BURST[closed.reason] && !celebrating) setTimeout(() => burst(BURST[closed.reason]), 760);
   }
 
   // Annonces l'une après l'autre (jamais deux au centre en même temps) : chacune attend la fin de la précédente.
@@ -290,11 +291,13 @@ window.PresidentFx = (() => {
     if (!v || !v.seats) { prev = {round: "lobby", seats: {}}; return; }  // salle d'attente : la donne qui suit est animée
     const me = v.seats.find(s => s.me), last = v.trail?.at(-1);
     const now = {round: `${g.id}:${g.round}`, myTurn: !!v.my_turn, closed: v.closed?.key || "", ahead: !!v.ahead,
+      did: `${v.trick}:${me?.did?.kind || ""}`,
       play: v.pile && last ? `${g.id}:${g.round}:${v.trick}:${last.pid}:${last.cards.map(c => c.id).join()}` : "",
       seats: Object.fromEntries(v.seats.map(s => [s.pid, {passed: s.passed, out: !!(s.place || s.dunce)}]))};
     const was = prev;
     prev = now;
-    if (was && now.round === was.round && was.ahead && !now.ahead && now.closed === was.closed && ["pass", "lack"].includes(me?.did?.kind)) aheadFx(me.did);
+    // Seulement quand MON coup vient de changer dans cette réponse (un « Pas de … » d'avant, puis « Annuler » : rien).
+    if (was && now.round === was.round && was.ahead && now.did !== was.did && now.closed === was.closed && ["pass", "lack"].includes(me?.did?.kind)) aheadFx(me.did);
     if (was && calm() && now.round === was.round) {  // annonces gardées, en fondu, sans envols
       const top = v.seats.find(s => s.place === 1 && !was.seats[s.pid]?.out);
       if (now.closed && now.closed !== was.closed && BURST[v.closed.reason] && !top) burst(BURST[v.closed.reason]);

@@ -1,6 +1,6 @@
 // Président : seul le serveur connaît les mains adverses et valide les coups.
 window.President = (() => {
-  let selected = new Set(), dealKey = "", hidden = false, busy = false, hint = new Set(), wake = null, waking = false, aheadWant = null;
+  let selected = new Set(), dealKey = "", hidden = false, busy = false, hint = new Set(), wake = null, waking = false, aheadWant = null, outKey = "";
   const NAMES = ["3", "4", "5", "6", "7", "8", "9", "10", "Valet", "Dame", "Roi", "As", "2"];
   const de = (w) => (/^[AEIOUYÉÈÊÀÂÎ]/i.test(w) ? "d'" : "de ") + w, cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
   // « un Valet », « une Dame », « une paire de Rois », « un brelan d'As » (même texte que president.py › _combo).
@@ -29,8 +29,8 @@ window.President = (() => {
     <h3>Vos jokers</h3><p>Un joker seul vaut un <b>3</b>. Avec d'autres cartes de même valeur, il les duplique : deux Rois et un joker font un brelan de Rois. Deux jokers seuls font une paire de 3. Pas de combinaison de plus de quatre cartes.</p>
     <h3>Conseil et tour sauté</h3><p>À ton tour, le coup conseillé est <b>encadré</b> (★) : la famille complétée, sinon la plus petite valeur qui passe sans casser une paire (les 2 et les jokers en dernier, jamais un coup qui ne te laisserait que des 2). Si rien ne passe, c'est « Passer » qui est encadré. Quand tu ouvres un pli, tout est permis : le conseil propose tes plus petites cartes, ou <b>tes 2 d'abord</b> s'il ne te resterait sinon que des 2. À l'échange, il propose tes plus petites cartes (garde tes jokers et tes 2). L'animateur peut <b>sauter le tour</b> d'un joueur trop long : il passe pour lui (ou dit « Pas de … » sous un « … ou rien », sans quitter le pli) ; s'il devait ouvrir, le suivant ouvre à sa place.</p>
     <h3>Passer</h3><p>Si tu passes, tu es <b>hors du pli</b> jusqu'à ce qu'il soit ramassé : ton tour est sauté et tu ne peux plus rien poser, même pour compléter une famille. Quand tous les autres ont passé, le pli est ramassé et tout le monde peut rejouer : la dernière personne à avoir joué ouvre le nouveau pli, ou le joueur suivant si elle a terminé. On ne peut pas passer pour ouvrir un pli.</p>
-    <h3>Passer en avance</h3><p>Ce n'est pas ton tour et tu ne joueras pas sur ce pli ? Coche « <b>Passer en avance</b> » : la case devient verte, « Je passe dès que c'est à moi », et tu passes tout seul quand la main t'arrive (sous un « … ou rien », c'est « Pas de … » qui est dit pour toi). « Annuler » te fait changer d'avis. Ça ne vaut que pour le pli en cours, et toucher une carte le décoche.</p>
-    <h3>Préparer ses cartes</h3><p>Tu peux toucher tes cartes avant ton tour : « <b>Prêt pour ton tour</b> » les garde choisies jusqu'à ce que la main t'arrive, il ne reste qu'à poser (« Effacer » pour recommencer). Hors tour, seule la paire qui complète une famille se pose tout de suite : elle est encadrée chez toi.</p>
+    <h3>Passer en avance</h3><p>Ce n'est pas ton tour et tu ne joueras pas sur ce pli ? Coche « <b>Passer en avance</b> » : la case devient verte, « Je passe dès que c'est à moi », et tu passes tout seul quand la main t'arrive (sous un « … ou rien », « Pas de … » est dit pour toi et la case reste cochée : tu passes au tour suivant du pli). « Annuler » te fait changer d'avis. Ça ne vaut que pour le pli en cours ; toucher une carte le décoche, et il tombe quand la paire qui complète une famille t'arrive (pour que tu la voies).</p>
+    <h3>Préparer ses cartes</h3><p>Tu peux toucher tes cartes avant ton tour : « <b>Prêt pour ton tour</b> » les garde choisies jusqu'à ce que la main t'arrive, il ne reste qu'à poser (« Effacer » pour recommencer). Hors tour, seule la paire qui complète une famille se pose tout de suite (jamais sur ton propre coup) : un bandeau vert te prévient et elle est déjà choisie.</p>
     <p>La première manche commence chez la personne qui possède le 3 de trèfle. Après les échanges, le Dernier commence. <b>Interdit de finir sur un 2</b> : si ta dernière carte est un 2, tu sors aussitôt et tu seras classé en bas (Dernier, ou juste au-dessus des abandons). Si quelqu'un avait déjà fini sur un 2, il remonte d'un rang. Un joker posé avec des 2 compte comme un 2 ; finir sur un joker seul est permis. Pas de révolution.</p>
     <h3>Les places et les échanges</h3><p>Le premier devient Président, le dernier Dernier. À partir de quatre joueurs, il y a aussi un Vice-président et un Vice-dernier.</p>
     <p>À la donne suivante, le Dernier donne ses <b>deux meilleures cartes</b> au Président, qui choisit, sans les voir, deux de ses cartes à lui donner. Le Vice-dernier donne sa meilleure carte, le Vice-président en choisit une. <b>Les jokers comptent comme des 3</b> pour choisir les meilleures cartes. Les choix restent secrets et tous les échanges se font ensemble.</p>
@@ -85,9 +85,12 @@ window.President = (() => {
       thinkSeen = g;
       const t0 = Date.now() - (v.turn_secs || 0) * 1000;
       const k = `${v.turn}:${v.trick}`;  // le même joueur qui rouvre un pli repart de zéro
-      thinkT0 = k === thinkPid ? Math.min(thinkT0, t0) : t0;
+      // Même joueur : jamais en arrière à 2 s près (lectures décalées), sinon la valeur du serveur (pause reprise,
+      // même joueur qui retrouve la main dans le pli).
+      thinkT0 = k === thinkPid && Math.abs(t0 - thinkT0) < 2000 ? Math.min(thinkT0, t0) : t0;
       thinkPid = k;
     }
+    if (g.paused) return v.turn_secs || 0;  // en pause, le compteur s'arrête
     return g.phase === "play" && v.turn ? Math.max(0, Math.floor((Date.now() - thinkT0) / 1000)) : 0;
   }
   setInterval(() => {
@@ -98,13 +101,13 @@ window.President = (() => {
     const ring = think ? ` data-think style="--think:${Math.min(100, Math.round((secs - THINK_FROM) / THINK_FULL * 100))}"` : "";
     const done = p.departed ? "Parti" : p.dunce ? "Fini sur un 2" : p.place ? `${p.place}${p.place === 1 ? "er" : "e"}${p.place === 1 ? " · Président" : ""}` : "";
     const line = done ? `<small>${esc(done)}</small>` : p.away ? `<small>Absent ☕</small>`
-      : p.did ? didHtml(p, last === p.pid) : p.turn ? `<small class="pr-thinking">Réfléchit…</small>` : p.role ? `<small>${esc(p.role)}</small>` : "";
+      : p.did ? didHtml(p, last === p.pid) : p.turn ? `<small class="pr-thinking">${think ? `Réfléchit · ${secs} s` : "Réfléchit…"}</small>` : p.role ? `<small>${esc(p.role)}</small>` : "";
     return `<div class="pr-seat ${p.turn ? "pr-turn" : ""} ${p.me ? "pr-is-me" : ""} ${p.passed ? "pr-has-passed" : ""} ${p.place || p.dunce ? "pr-is-out" : ""} ${p.away ? "pr-has-passed" : ""}"
         data-key="seat-${esc(p.pid)}" style="left:${spot.left.toFixed(1)}%;top:${spot.top.toFixed(1)}%">
-      <span class="pr-avatar" aria-hidden="true"${ring}>${p.place === 1 ? "👑" : esc((p.name || "?").replace(/^[^\p{L}\p{N}]+/u, "").slice(0, 1).toUpperCase() || "?")}${think ? `<i class="pr-think-secs">${secs} s</i>` : ""}</span>${skip}
+      <span class="pr-avatar" aria-hidden="true"${ring}>${p.place === 1 ? "👑" : esc((p.name || "?").replace(/^[^\p{L}\p{N}]+/u, "").slice(0, 1).toUpperCase() || "?")}</span>${skip}
       ${think ? `<span class="pr-sr">Réfléchit depuis ${secs} secondes</span>` : ""}
       <span class="pr-seat-name">${esc(p.name)}${p.me ? " · toi" : ""}</span>
-      ${p.count && !p.place && !p.dunce ? `<span class="pr-backs" aria-label="${p.count} cartes">${"<i></i>".repeat(backs)}<b>${p.count}</b></span>` : ""}
+      ${p.count && !p.place && !p.dunce ? `<span class="pr-backs" aria-label="${p.count} cartes" title="${p.count} cartes en main">${"<i></i>".repeat(backs)}<b>${p.count}</b></span>` : ""}
       ${line}</div>`;
   }
 
@@ -129,7 +132,8 @@ window.President = (() => {
     if (v.pile && cards.length !== v.pile.cards.length) return {ok: false, text: `Il faut exactement ${v.pile.cards.length} carte${v.pile.cards.length > 1 ? "s" : ""}.`};
     const same = !!v.pile && value === v.pile.value, completes = (same ? v.pile.family : 0) + cards.length >= 4;
     if (v.pile?.locked && !same) return {ok: false, text: `${v.pile.label} ou rien : pose ${combo(v.pile.value, cards.length)}, ou dis « Pas ${de(v.pile.label)} ».`};
-    if (v.pile && !same && value < v.pile.value) return {ok: false, text: `Pose au moins ${v.pile.combo}, ou passe.`};
+    if (v.pile && !same && value < v.pile.value) return {ok: false, text: `Pose au moins ${v.pile.combo}${v.my_turn ? " (ou Effacer, puis Passer)" : ""}.`};
+    if (!v.my_turn && v.pile && v.trail.at(-1)?.pid === v.seats.find(p => p.me)?.pid) return {ok: false, text: "On ne joue jamais sur son propre coup : attends ton tour."};
     if (!v.my_turn && !(completes && cards.length === 2)) return {ok: false, text: same && cards.length === 2 ? `Hors tour, tu ne peux poser que la paire qui complète la famille.` : `Attends ton tour : au tour ${de(turnName)}.`};
     if (completes && !same) return {ok: true, text: `${cap(combo(value, 4))} : tu fermes le pli et tu rouvres.`};
     if (completes) return {ok: true, out: !v.my_turn, text: `Tu complètes la famille${v.my_turn ? "" : " hors tour"} : le pli est pour toi !`};
@@ -175,6 +179,9 @@ window.President = (() => {
     if (dealKey !== key) { dealKey = key; selected.clear(); hidden = false; }
     selected = new Set([...selected].filter(id => v.hand.some(c => c.id === id)));
     hint = new Set(v.hint?.cards || v.exchange?.hint || []);
+    const ok = v.hint?.out && v.pile ? `${g.round}:${v.trick}:${v.pile.family}` : "";
+    if (ok && ok !== outKey && !selected.size) selected = new Set(hint);
+    outKey = ok;
     const join = !g.me && g.players.length < 6 ? `<button type="button" class="secondary" data-gact="join">${g.phase === "lobby" || g.phase === "end" ? "Prendre place" : "Rejoindre à la prochaine donne"}</button>` : "";
     if (g.phase === "lobby") return `<section class="pr-lobby">
       <h2>La présidence se joue aux cartes.</h2><p>Vide ta main avant les autres. À la prochaine donne, les places changent les cartes.</p>
@@ -193,10 +200,10 @@ window.President = (() => {
     const x = v.exchange, canChoose = g.phase === "play" || (x?.count && !x.sent);
     const turn = v.seats.find(p => p.pid === v.turn);
     const secs = thinkSecs(g), slow = !x && !v.my_turn && turn && !turn.place && secs >= THINK_FROM;
-    const title = x ? "Les cartes changent de mains" : v.my_turn ? "À toi de jouer" : slow ? `${turn.name} réfléchit… ${secs} s` : `Au tour ${de(turn?.name || "…")}`;
+    const title = x ? "Les cartes changent de mains" : v.my_turn ? "À toi de jouer" : `Au tour ${de(turn?.name || "…")}`;
     const mine = v.seats.find(p => p.me), d = decision(g);
     const skip = g.is_host && g.phase === "play" && turn && !v.my_turn && !g.paused ? `<button type="button" class="pr-skip" data-pr="skip" data-name="${esc(turn.name)}"
-      data-how="${v.pile?.locked ? `Il dit « Pas ${esc(de(v.pile.label))} » à sa place et reste dans le pli.` : v.pile ? "Il passe pour ce pli." : "Le joueur suivant ouvre le pli à sa place."}" ${busy ? "disabled" : ""} aria-label="Sauter le tour ${esc(de(turn.name))}" title="Sauter le tour ${esc(de(turn.name))}"><span aria-hidden="true">⏭\u{FE0E}</span></button>` : "";
+      data-how="${v.pile?.locked ? `Le jeu dit « Pas ${esc(de(v.pile.label))} » pour ce joueur, qui reste dans le pli.` : v.pile ? "Le jeu passe pour ce joueur, pour ce pli." : "Le joueur suivant ouvre le pli à sa place."}" ${busy ? "disabled" : ""} aria-label="Sauter le tour ${esc(de(turn.name))}" title="Sauter le tour ${esc(de(turn.name))}"><span aria-hidden="true">⏭\u{FE0E}</span></button>` : "";
     const waiting = !!g.me?.waiting;
     const done = !x && g.phase === "play" && !waiting && !!mine && !!(mine.place || mine.dunce || mine.departed);
     const status = waiting ? "Tu prendras place à la prochaine donne." : done ? "" : !g.me ? "Tu regardes la partie. Les mains restent privées." : "";
@@ -211,7 +218,7 @@ window.President = (() => {
           <p class="pr-table-caption">${v.pile ? `<span class="pr-last-tag">Dernier coup</span> ${v.trail.at(-1)?.pid === mine?.pid ? "Tu as posé" : `${esc(v.pile.name)} a posé`}` : ""}</p>
           <div class="pr-pile ${v.pile ? "pr-latest" : ""}">${v.pile ? v.pile.cards.map(c => card(c, false, v.pile.rank)).join("") : `<span class="pr-empty-pile" aria-hidden="true">♣</span>`}</div>
           <p class="pr-note">${v.pile ? `À battre : <b>${esc(short(v.pile.value, v.pile.cards.length))}</b>` : v.closed && v.trick > 1 ? `Pli pour <b>${v.closed.pid === mine?.pid ? "toi" : esc(v.closed.name)}</b>` : "Table libre"}</p>
-          ${v.pile && v.pile.family > 1 && v.pile.family < 4 ? `<p class="pr-family" role="status">${v.pile.locked ? `<b>${esc(v.pile.label)} ou rien</b> · ` : ""}encore ${4 - v.pile.family} et le pli est fermé</p>` : ""}</div>`;
+          ${v.pile && v.pile.family > 1 && v.pile.family < 4 ? `<p class="pr-family" role="status">${v.pile.locked ? `<b>${esc(v.pile.label)} ou rien</b> <span>· plus que ${4 - v.pile.family}</span>` : `Famille : plus que ${4 - v.pile.family}`}</p>` : ""}</div>`;
     const rows = Math.ceil(v.hand.length / (innerWidth < 360 ? 6 : 7)), cols = Math.max(1, Math.ceil(v.hand.length / rows));
     // Carte choisie dans une rangée du haut (demande du 30.12) : elle passe au premier plan, entière ; la carte juste
     // dessous descend d'autant, son coin reste lisible.
@@ -232,24 +239,30 @@ window.President = (() => {
     </div>` : "";
     // « Passer en avance », comme au poker (demande du 30.12) : hors de mon tour, sur un pli entamé, je coche ; le serveur
     // passe pour moi dès que la main m'arrive (« Pas de … » sous un « … ou rien »). Coché = doré, ✓, « Annuler ».
-    const canAhead = !x && !status && !!g.me && !!mine && !mine.passed && !mine.away && !v.my_turn && !!v.pile && v.hand.length > 0 && !act && !selected.size;
-    const prepick = !x && !status && g.me && !v.my_turn && !act && selected.size && !hidden;
+    const canAhead = !x && !status && !!g.me && !!mine && !mine.passed && !mine.away && !v.my_turn && !!v.pile && v.hand.length > 0
+      && (!!v.ahead || !!v.hint?.out || (!act && !selected.size));
+    const prepick = !x && !status && g.me && !v.my_turn && !act && selected.size && !hidden && !canAhead;
     if (!canAhead || aheadWant === !!v.ahead) aheadWant = null;
     const on = aheadWant ?? !!v.ahead;
     const ahead = canAhead ? `<div class="pr-ahead-slot"><button type="button" class="pr-ahead ${on ? "pr-ahead-on" : ""}" data-pr="ahead" aria-pressed="${on}">
         <span class="pr-ahead-box" aria-hidden="true">${on ? "✓" : ""}</span>
-        <span class="pr-ahead-text">${on ? `<b>Je passe dès que c'est à moi</b><small>Choisi d'avance · <u>Annuler</u></small>` : `<b>${v.pile.locked ? `Pas ${esc(de(v.pile.label))} d'avance` : "Passer en avance"}</b><small>Je passerai ce pli dès que ce sera à moi</small>`}</span>
+        <span class="pr-ahead-text">${on ? `<b>Je passe dès que c'est à moi</b><small>Choisi d'avance · <u>Annuler</u></small>` : `<b>Passer en avance</b><small>${lastPid === mine.pid ? "Si quelqu'un te bat, je passerai ce pli" : "Je passerai ce pli dès que ce sera à moi"}</small>`}</span>
 </button></div>`
-      : prepick ? `<div class="pr-ahead-slot pr-prepick" role="status"><span>Prêt pour ton tour : <b>${esc(playName(picks) || picks.map(c => c.joker ? "Joker" : face(c.rank) + c.suit).join(" "))}</b></span>
+      : prepick ? `<div class="pr-ahead-slot pr-prepick" role="status"><span>${playName(picks) ? `Prêt pour ton tour : <b>${esc(playName(picks))}</b>` : "Ces cartes ne vont pas ensemble"}</span>
         <button type="button" class="secondary pr-reset" data-pr="clear" aria-label="Effacer les cartes choisies">Effacer</button></div>`
       : !x && !status && g.me && mine?.passed && !mine.away && v.hand.length ? `<p class="pr-ahead-slot pr-mystate" role="status"><span aria-hidden="true">✓</span> Tu as passé · tu rejoues au prochain pli</p>` : "";
     // Retour du 29.12 : « À toi de jouer » = bandeau doré qui brille en haut, collé sous la barre, chez ce joueur seulement.
     const yourTurn = !x && v.my_turn ? `<div class="pr-yourturn" role="status" aria-live="assertive">
         <span class="pr-yt-bell" aria-hidden="true">🔔</span><span class="pr-yt-text"><strong>À toi de jouer</strong>
         <small>${!v.pile ? (v.hint?.twos ? "Joue tes 2 d'abord ★" : "Tu ouvres le pli") : v.hint?.pass ? (v.pile.locked ? `« Pas ${esc(de(v.pile.label))} » ★` : "Conseil : Passer ★") : v.hint?.cards ? "Conseil : la carte ★" : "Choisis tes cartes"}</small></span></div>` : "";
-    return `<section class="pr-game">${yourTurn || `<h2 class="pr-turn-title ${slow ? "pr-slow" : ""}" aria-live="${slow ? "off" : "polite"}">${esc(title)}</h2>`}
-      <div class="pr-felt ${v.seats.length >= 5 ? "pr-crowded" : v.seats.length <= 3 ? "pr-few" : "pr-four"}" aria-label="Autour de la table">${seats}<div class="pr-felt-center">${x ? "" : table}</div></div>
-      ${x ? table : ""}${!x ? `<p class="pr-notice" role="status">${esc(v.notice || "")}</p>` : ""}
+    const outTurn = !x && !v.my_turn && v.hint?.out && !mine?.passed ? `<div class="pr-yourturn pr-out" role="status" aria-live="assertive">
+        <span class="pr-yt-bell" aria-hidden="true">★</span><span class="pr-yt-text"><strong>Ta paire complète !</strong>
+        <small>Pose-la, même hors tour</small></span></div>` : "";
+    // L'annonce ne répète pas la case « Tu as passé » juste en dessous.
+    const notice = mine?.passed && /^Tu passes\b/.test(v.notice || "") ? "" : v.notice || "";
+    return `<section class="pr-game">${yourTurn || outTurn || `<h2 class="pr-turn-title ${slow ? "pr-slow" : ""}" aria-live="${slow ? "off" : "polite"}">${esc(title)}</h2>`}
+      <div class="pr-felt ${x ? "pr-swapping" : ""} ${v.seats.length >= 5 ? "pr-crowded" : v.seats.length <= 3 ? "pr-few" : "pr-four"}" aria-label="Autour de la table">${seats}<div class="pr-felt-center">${x ? "" : table}</div></div>
+      ${x ? table : ""}${!x ? `<p class="pr-notice" role="status">${esc(notice)}</p>` : ""}
       ${status ? `<p class="pr-status" role="status">${esc(status)}</p>` : ""}${done ? standings(v, mine) : hand}${controls}${ahead}
       ${join}</section>`;
   }

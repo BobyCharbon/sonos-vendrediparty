@@ -73,7 +73,10 @@ def test_passing_ahead_turns_green_can_be_cancelled_and_fires_by_itself(browser,
         drive(server, host, code, bots, ready)
         page.evaluate('refreshGame()')
         box = page.locator('#game [data-pr="ahead"]')
-        box.wait_for(timeout=5000)
+        try:
+            box.wait_for(timeout=5000)
+        except Exception:
+            raise AssertionError(page.evaluate("JSON.stringify({pile: game.president.pile, hint: game.president.hint, ahead: game.president.ahead, my: game.president.my_turn, me: game.me, html: document.querySelector('#game .pr-game')?.innerText})"))
         assert box.get_attribute('aria-pressed') == 'false'
         box.click()
         page.wait_for_function("document.querySelector('#game .pr-ahead-on')")
@@ -158,7 +161,18 @@ def test_the_pair_that_completes_the_family_is_framed_and_playable_out_of_turn(b
         fixed.show(table(['JK1', '4C', 'JH', 'JS', 'KS', 'AC'], [('Rababababat', 12), ('Sussomax', 11)], turn='p2', pile=['JC', 'JD'],
                          by='p1', family=2, hint={'cards': ['JH', 'JS'], 'out': True}, notice='Rababababat pose une paire de Valets.'))
         assert page.locator('#game .pr-hand .pr-hint').count() == 2
+        # Relecture du 30.12 : bandeau vert, paire déjà choisie (un seul toucher), « Passer en avance » toujours là
+        assert 'Ta paire complète !' in page.locator('#game .pr-yourturn.pr-out').inner_text()
+        assert page.locator('#game .pr-hand .pr-selected').count() == 2
+        assert 'complètes la famille hors tour' in page.locator('#game .pr-selection-note').inner_text()
+        assert page.locator('#game [data-pr="ahead"]').count() == 1
+        host.shot('president-paire-hors-tour-bandeau')
+        page.locator('#game .pr-controls [data-pr="clear"]').click()  # « Effacer » : elle reste effacée
+        page.wait_for_timeout(1300)
+        assert page.locator('#game .pr-hand .pr-selected').count() == 0
         assert 'complète la famille' in page.locator('#game .pr-selection-note').inner_text()
+        note = page.locator('#game .pr-selection-note').evaluate('e => e.scrollHeight - e.clientHeight')
+        assert note <= 1, note  # la 2e ligne de la note n'est plus coupée
         page.locator('#game [data-pr-card="JH"]').click()  # la carte encadrée prend toute la paire
         play = page.locator('#game [data-pr="play"]')
         assert page.locator('#game .pr-hand .pr-selected').count() == 2 and play.is_enabled()
@@ -170,7 +184,7 @@ def test_the_pair_that_completes_the_family_is_framed_and_playable_out_of_turn(b
         host.close()
 
 
-def test_thinking_time_is_shown_softly_on_the_avatar_and_in_the_title(browser, server):
+def test_thinking_time_is_shown_softly_on_the_seat(browser, server):
     host, code, _ = start(browser, server, 4, (390, 844))
     try:
         fixed, page = Fixed(host, code, offline=True), host.page
@@ -179,18 +193,20 @@ def test_thinking_time_is_shown_softly_on_the_avatar_and_in_the_title(browser, s
         assert page.locator('#game .pr-turn-title').inner_text() == 'Au tour de Sussomax'
         assert page.locator('#game .pr-avatar[data-think]').count() == 0
         fixed.show(table(['3H', '9S', 'KH'], others, turn='p2', pile=['8H'], by='p1', turn_secs=18), wait=2200)
-        title = page.locator('#game .pr-turn-title').inner_text()
-        assert title.startswith('Sussomax réfléchit… ') and title.endswith(' s'), title
-        secs = int(title.split('… ')[1][:-2])
-        assert 18 <= secs <= 25
+        # Relecture du 30.12 : doux, le titre ne compte pas ; les secondes dans la petite ligne du siège, l'anneau autour.
+        assert page.locator('#game .pr-turn-title').inner_text() == 'Au tour de Sussomax'
         seat = page.locator('#game .pr-seat[data-key="seat-p2"]')
-        assert seat.locator('.pr-avatar[data-think]').count() == 1 and seat.locator('.pr-think-secs').inner_text().endswith(' s')
+        line = seat.locator('.pr-thinking').inner_text()
+        assert line.startswith('Réfléchit · ') and line.endswith(' s'), line
+        secs = int(line.split('· ')[1][:-2])
+        assert 18 <= secs <= 25
+        assert seat.locator('.pr-avatar[data-think]').count() == 1 and seat.locator('.pr-think-secs').count() == 0
         ring = float(seat.locator('.pr-avatar').evaluate("e => getComputedStyle(e).getPropertyValue('--think')") or 0)
         assert 0 < ring <= 100
-        color = page.locator('#game .pr-turn-title').evaluate('e => getComputedStyle(e).color')
-        assert color.startswith('rgb(255, 233'), color  # or pâle, jamais rouge
+        color = seat.locator('.pr-thinking').evaluate('e => getComputedStyle(e).color')
+        assert color.startswith('rgb(255, 2'), color  # or pâle, jamais rouge
         page.wait_for_timeout(1100)
-        assert page.locator('#game .pr-turn-title').inner_text() != title  # l'horloge avance d'elle-même
+        assert seat.locator('.pr-thinking').inner_text() != line  # l'horloge avance d'elle-même
         host.shot('president-reflechit')
     finally:
         host.close()
