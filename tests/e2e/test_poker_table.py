@@ -118,7 +118,7 @@ def no_scroll(page):
     return page.evaluate("""() => {
       const els = [document.scrollingElement, document.querySelector('#gamePlay')].filter(Boolean);
       const over = els.map((e) => e.scrollHeight - e.clientHeight);
-      const cut = [...document.querySelectorAll('.pk-actions .pk-b')].filter((b) => b.offsetParent && b.scrollWidth > b.clientWidth + 1)
+      const cut = [...document.querySelectorAll('.pk-actions .pk-b, .pk-actions .pk-b *')].filter((b) => b.offsetParent && b.scrollWidth > b.clientWidth + 1)
         .map((b) => b.textContent.trim());
       const small = [...document.querySelectorAll('.pk-actions button')].filter((b) => b.offsetParent)
         .map((b) => b.getBoundingClientRect()).filter((r) => r.height < 43.5 || r.width < 43.5).length;
@@ -221,10 +221,14 @@ def test_all_in_and_side_pots(phone, server):
         if not my_turn(v):
             break
         me, n0 = v["poker"]["me"], v["poker"]["token"]
-        sel = '.pk-actions [data-pk="call"]' if not me.get("can_raise") else '.pk-actions [data-pk="allinraise"], .pk-actions [data-pk="raise"]'
-        if me.get("can_raise") and phone.page.locator('.pk-actions [data-pk="raise"]').count():
-            tap(phone, sel, lambda: phone.page.locator('.pk-actions [data-pk="send"]').count() > 0)
-            phone.page.locator('.pk-actions [data-pk="preset"]').last.click()
+        page = phone.page
+        expect(page.locator('.pk-actions [data-pk="fold"]')).to_be_visible(timeout=8000)
+        sel = '.pk-actions [data-pk="call"]'
+        if me.get("can_raise") and page.locator('.pk-actions [data-pk="allinraise"]').count():
+            sel = '.pk-actions [data-pk="allinraise"]'
+        elif me.get("can_raise"):
+            tap(phone, '.pk-actions [data-pk="raise"]', lambda: page.locator('.pk-actions [data-pk="send"]').count() > 0)
+            tap(phone, '.pk-actions [data-pk="preset"] >> nth=-1', lambda: page.locator('.pk-actions [data-pk="preset"].pk-on').count() > 0)
             sel = '.pk-actions [data-pk="send"]'
         # Tapis : premier toucher = « Confirmer le tapis », second = joué.
         tap(phone, sel, lambda: t.view()["poker"]["token"] != n0 or phone.page.locator(".pk-actions .pk-confirm").count() > 0)

@@ -96,7 +96,8 @@ window.Poker = (() => {
     if (!root || !g?.poker) return;
     const t = root.querySelector(".pk-table"), felt = root.querySelector(".pk-felt");
     const W = t.clientWidth, H = t.clientHeight, side = W >= 600 ? 30 : 14, fw = W - 2 * side;
-    const top = 24, fh = Math.max(120, Math.min(H - top, HEIGHT_K(g.poker.table.size) * fw));
+    // Écran haut : le tapis prend la hauteur libre (jusqu'à 1,3 × sa largeur) au lieu de laisser une bande vide au-dessus.
+    const top = 24, fh = Math.max(120, Math.min(H - top, Math.max(HEIGHT_K(g.poker.table.size), 1.3) * fw));
     felt.style.top = Math.max(top, H - fh) + "px"; felt.style.height = fh + "px";
     window.PokerFx?.layout();
   }
