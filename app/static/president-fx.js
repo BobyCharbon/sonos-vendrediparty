@@ -22,6 +22,8 @@ window.PresidentFx = (() => {
   }
 
   const isFresh = (id) => fresh.has(id);
+  let receivedText = "";
+  const received = () => (fresh.size ? receivedText : "");
 
   function ghost(html, r) {
     const el = document.createElement("div");
@@ -270,10 +272,12 @@ window.PresidentFx = (() => {
       sw.moves.forEach((m) => { for (let i = 0; i < m.count; i++) { flyBack(m.from, m.to, delay); delay += 200; } });
     }
     if (!sw.got.length) return;
-    toast(`Reçu ${/^[AEIOUYÉÈÊÀÂÎ]/i.test(sw.from) ? "d'" : "de "}${sw.from} : ${sw.got.map(c => c.joker ? "Joker" : ({J: "V", Q: "D", K: "R"}[c.rank] || c.rank) + c.suit).join(", ")}`);
+    const text = `Reçu ${/^[AEIOUYÉÈÊÀÂÎ]/i.test(sw.from) ? "d'" : "de "}${sw.from} : ${sw.got.map(c => c.joker ? "Joker" : ({J: "V", Q: "D", K: "R"}[c.rank] || c.rank) + c.suit).join(", ")}`;
+    // À mon tour (le Dernier ouvre la manche) : dans le bandeau « À toi de jouer », jamais un message posé dessus.
+    if (g.president.my_turn) receivedText = text; else toast(text);
     fresh = new Set(sw.got.map(c => c.id));
     clearTimeout(freshTimer);
-    freshTimer = setTimeout(() => { fresh.clear(); if (game?.type === "president") renderGame(game); }, 6000);
+    freshTimer = setTimeout(() => { fresh.clear(); receivedText = ""; if (game?.type === "president") renderGame(game); }, 6000);
     renderGame(game);
   }
 
@@ -327,5 +331,5 @@ window.PresidentFx = (() => {
     if (g.phase === "play") swapFx(g);
   }
 
-  return {snapshot, launch, after, isFresh, celebrate};
+  return {snapshot, launch, after, isFresh, received, celebrate};
 })();

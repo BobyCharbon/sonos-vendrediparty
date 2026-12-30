@@ -563,3 +563,28 @@ body:has(#game.g-pr) #gTop.g-turn { animation-name: pr-gtop-turn; }
 @media (max-width: 480px) { .g-round-long { display: none; } .g-round-short { display: inline; } }
 @media (max-height: 600px) { .pr-felt .pr-felt-center, .pr-felt.pr-crowded .pr-felt-center { top: 66%; } .pr-felt-center .pr-pile > .pr-card { height: 64px; } }
 @media (max-width: 430px) { .pr-yourturn.pr-out .pr-yt-text small { display: none; } }  /* la note sous la main le dit */
+/* Relecture n°2 du 30.12 ---------------------------------------------------------------------------------------- */
+/* Barre du haut sur un téléphone : le code d'abord, sans le mot « code » ni ⏱ (« 6636 · Échange · 0:42 »). */
+@media (max-width: 480px) { .g-code-word, .g-clock { display: none; } }
+/* Carte reçue à l'échange : un point vert dans le coin, la valeur reste lisible (l'anneau vert et le bandeau le disent). */
+.pr-hand .pr-card-new { top: 5px; right: 5px; left: auto; bottom: auto; transform: none; width: 10px; height: 10px; padding: 0;
+  border-radius: 50%; background: #3fcf8e; box-shadow: 0 0 0 2px #fff, 0 0 8px rgba(63, 207, 142, .8); }
+/* Paire hors tour : la bande verte dit tout ; pas de phrase en plus, et « Passer en avance » tient sur une ligne. */
+.pr-controls:not(.pr-controls-turn) .pr-selection-note:empty { display: none; }
+.pr-ahead-compact { margin-top: 2px; }
+.g-pr .pr-ahead-compact button.pr-ahead { min-height: 44px; padding-block: 4px; }
+.pr-ahead-compact .pr-ahead-text small { display: none; }
+.pr-ahead-compact .pr-ahead-box { width: 22px; height: 22px; }
+/* Carte préparée qui ne passe plus sur la table : dit avant que la main arrive, en ambre (jamais en rouge). */
+.pr-prepick.pr-prepick-bad { background: rgba(255, 170, 90, .12); border-color: rgba(255, 170, 90, .55); color: #ffd2a6; }
+/* Petit écran, 4 joueurs : le joueur du haut ne se pose plus sur le pli (le pli descend, le siège du haut monte). */
+@media (max-height: 700px) and (min-height: 601px) {
+  .pr-felt.pr-four { height: 190px; border-radius: 95px; }
+  .pr-felt.pr-four .pr-felt-center { top: 75%; }
+  .pr-felt.pr-four .pr-felt-center .pr-pile > .pr-card { height: 60px; width: 42px; }
+  .pr-felt.pr-four .pr-felt-center .pr-pile { min-height: 60px; }
+}
+/* Bouton long (« Poser une paire de Valets ») : deux lignes serrées, même hauteur que Passer et Effacer. */
+.pr-action-row .pr-primary.pr-long { font-size: .9rem; line-height: 1.05; padding-block: 4px; }
+/* À mon tour, un seul signal : le bandeau doré (plus de flash de la barre du haut en même temps). */
+body:has(#game.g-pr) #gTop.g-turn { animation: none; }

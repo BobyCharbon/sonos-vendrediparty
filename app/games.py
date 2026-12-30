@@ -2211,6 +2211,8 @@ def resume_game(g: dict):
         raise GameError("La partie n'est pas en pause")
     g["paused"] = None
     _shift_times(g, paused["at"], time.time() - paused["at"])
+    if g["type"] == "president":
+        president.wake(g)  # un « Passer en avance » attendu pendant la pause part maintenant
 
 
 def bp_call(g: dict, fn, *args):

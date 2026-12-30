@@ -1029,3 +1029,54 @@ def test_the_thinking_clock_stops_during_a_pause():
     g["president"]["turn_at"] = time.time() - 30
     g["paused"] = {"at": time.time() - 20, "by": "J0"}
     assert pr.view(g, "player-0")["turn_secs"] == 10
+
+
+def test_pass_ahead_of_another_player_never_refuses_my_play_nor_the_skip():
+    """Relecture n°2 du 30.12 : « Passer en avance » (réglage privé) changeait le jeton de la table : le coup d'un autre
+    joueur (« La table a changé ») et le saut de l'animateur (« ce tour est déjà passé ») étaient refusés à tort."""
+    g = state_with({"player-0": ["5C", "3C"], "player-1": ["7C", "9H"], "player-2": ["4D", "8D"], "player-3": ["6D", "KD"]})
+    play(g, "player-0", ["5C"])
+    token = pr.view(g, "player-1")["token"]  # J1 lit la table et choisit son 7
+    pr.pass_ahead(g, "player-3", True)
+    pr.pass_ahead(g, "player-3", False)
+    pr.pass_ahead(g, "player-3", True)
+    pr.play(g, "player-1", ["7C"], token)  # accepté
+    token = pr.view(g, "player-0")["token"]  # l'animateur ouvre la confirmation du saut de J2
+    pr.pass_ahead(g, "player-0", True)
+    pr.skip_turn(g, token)  # accepté : le tour n'a pas changé
+    s = g["president"]
+    # J2 sauté, J3 puis J0 passent d'avance : personne n'a battu le 7, J1 ramasse et rouvre.
+    assert s["pile"] is None and s["turn"] == "player-1" and s["closed"]["by"] == "player-1"
+
+
+def test_pass_ahead_waits_during_a_pause_and_leaves_at_the_resume():
+    """Pendant une pause, un départ ne fait partir aucun « Passer en avance » et le compteur ne devient pas négatif ;
+    à la reprise (sans aucun absent), le passe choisi d'avance part."""
+    import time
+    g = state_with({"player-0": ["5C", "3C"], "player-1": ["7C", "9H"], "player-2": ["4D", "8D"], "player-3": ["6D", "KD"]})
+    play(g, "player-0", ["5C"])
+    pr.pass_ahead(g, "player-2", True)
+    games.pause_game(g, "player-0")
+    g["paused"]["at"] -= 30
+    games.leave(g, "player-1")  # J1 (dont c'est le tour) quitte pendant la pause
+    s = g["president"]
+    assert s["turn"] == "player-2" and "player-2" not in s["passed"] and "player-2" in s["ahead"]
+    assert pr.view(g, "player-0")["turn_secs"] == 0
+    games.resume_game(g)
+    assert "player-2" in s["passed"] and s["turn"] == "player-3"
+    assert 0 <= pr.view(g, "player-0")["turn_secs"] <= 1 and s["turn_at"] <= time.time() + 1
+
+
+def test_the_thinking_clock_runs_from_the_first_turn_of_the_first_deal():
+    g = new_table(4)
+    s = g["president"]
+    assert g["phase"] == "play" and s["turn_of"] == [s["turn"], s["trick"]] and s["turn_at"]
+    s["turn_at"] -= 14
+    assert pr.view(g, "player-0")["turn_secs"] >= 14
+
+
+def test_opening_with_only_twos_tells_the_truth():
+    g = state_with({"player-0": ["2C", "2D"], "player-1": ["9H"], "player-2": ["8D"]})
+    assert pr.view(g, "player-0")["hint"] == {"cards": ["2C", "2D"], "open": True, "stuck": True}
+    g = state_with({"player-0": ["2C", "JK1"], "player-1": ["9H"], "player-2": ["8D"]})  # 2 puis joker seul : permis
+    assert pr.view(g, "player-0")["hint"] == {"cards": ["2C"], "open": True, "twos": True}

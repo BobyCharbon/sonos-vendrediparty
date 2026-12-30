@@ -162,3 +162,114 @@ def test_the_exchange_screen_fits_with_the_give_button_on_screen(browser, server
             host.shot(f'president-ecran-{size}-echange-{players}j')
         finally:
             host.close()
+
+
+# Ce qu'un adversaire pose sur le pli (nom, dos, « Réfléchit », avatar) : rien ne doit toucher les cartes du pli.
+OVER_PILE = """() => { const cs = [...document.querySelectorAll('#game .pr-pile .pr-card')].map(c => c.getBoundingClientRect());
+  const pile = {top: Math.min(...cs.map(c => c.top)), bottom: Math.max(...cs.map(c => c.bottom)), left: Math.min(...cs.map(c => c.left)), right: Math.max(...cs.map(c => c.right))};
+  const out = [];
+  for (const s of document.querySelectorAll('#game .pr-seat:not(.pr-is-me)')) for (const el of s.querySelectorAll('.pr-seat-name, .pr-backs, small, .pr-did, .pr-avatar')) {
+    const r = el.getBoundingClientRect(); if (!r.width) continue;
+    const oy = Math.min(r.bottom, pile.bottom) - Math.max(r.top, pile.top), ox = Math.min(r.right, pile.right) - Math.max(r.left, pile.left);
+    if (oy > 1 && ox > 1) out.push(s.querySelector('.pr-seat-name').innerText + ' ' + el.className.split(' ')[0] + ' ' + Math.round(oy)); }
+  return out; }"""
+
+
+@pytest.mark.parametrize('size', list(SIZES))
+def test_the_pair_out_of_turn_never_makes_the_page_scroll(browser, server, size):
+    """Relecture n°2 du 30.12 : quand ma paire qui complète la famille arrivait hors tour, la page défilait (8 cas sur 9)
+    et « Passer en avance » sortait de l'écran. La bande verte suffit ; la case tient sur une ligne."""
+    for players in (3, 6):
+        host, code, _ = start(browser, server, players, SIZES[size])
+        try:
+            fixed = Fixed(host, code, offline=True)
+            hand = sorted(set(HAND18 if players == 3 else HAND18[:9]) | {'9H', '9S'}, key=HAND18.index)
+            fixed.show(table(hand, others(players, 12), turn='p2', pile=['9C', '9D'], by='p1', family=2,
+                             hint={'cards': ['9H', '9S'], 'out': True}, notice='Rababababat pose une paire de 9.'))
+            m = host.page.evaluate(MEASURE)
+            assert m['sh'] <= m['ch'] + 1, f'{size} {players} joueurs : la page défile ({m["sh"]} > {m["ch"]}) {m["parts"]}'
+            slot = host.page.locator('#game .pr-ahead-slot').bounding_box()
+            assert slot and slot['y'] + slot['height'] <= m['h'] + 1, f'{size} {players} joueurs : « Passer en avance » coupé {slot}'
+            assert host.page.locator('#game [data-pr="play"]').inner_text() == 'Poser une paire de 9'
+            assert host.page.locator('#game .pr-out').is_visible()
+            host.shot(f'president-ecran-{size}-paire-hors-tour-{players}j')
+        finally:
+            host.close()
+
+
+def test_small_screen_four_players_the_top_player_never_sits_on_the_trick(browser, server):
+    """Relecture n°2 du 30.12 : en 375x667 à 4 joueurs, le nom, les dos et « Réfléchit · 16 s » du joueur du haut
+    recouvraient le pli."""
+    host, code, _ = start(browser, server, 4, SIZES['se'])
+    try:
+        fixed = Fixed(host, code, offline=True)
+        for pile in (['8H'], ['QC', 'QD']):
+            for turn in ('p1', 'p2', 'p3'):
+                fixed.show(table(HAND18[:14], others(4, 12), turn=turn, pile=pile, by='p1', family=len(pile), turn_secs=16, notice='x'), wait=700)
+                assert host.page.evaluate(OVER_PILE) == [], (pile, turn, host.page.evaluate(OVER_PILE))
+        check(host.page, '4 joueurs pas mon tour', my_turn=False)
+        fixed.show(table(HAND18[:14], others(4, 12), turn='me', pile=['8C', '8D'], by='p1', family=2, hint={'cards': ['9H', '9S']}))
+        host.page.locator('#game [data-pr-card="9H"]').click()
+        m = check(host.page, '4 joueurs mon tour, paire choisie')
+        assert m['play'][2] <= 50, f'« Poser une paire de 9 » plus haut que Passer : {m["play"]}'
+    finally:
+        host.close()
+
+
+def test_a_card_prepared_for_my_turn_says_when_it_no_longer_beats_the_table(browser, server):
+    """Relecture n°2 du 30.12 : un 7 préparé sur un 6, puis la table devient une paire de Rois : la bande disait encore
+    « Prêt pour ton tour : un 7 » et « Jouer » était grisé à l'arrivée du tour, sans prévenir."""
+    host, code, _ = start(browser, server, 4, SIZES['iphone'])
+    try:
+        fixed = Fixed(host, code, offline=True)
+        fixed.show(table(HAND18[:14], others(4, 12), turn='p2', pile=['6C'], by='p1', notice='Rababababat pose un 6.'))
+        host.page.locator('#game [data-pr-card="7C"]').click()
+        slot = host.page.locator('#game .pr-prepick')
+        assert 'Prêt pour ton tour : un 7' in slot.inner_text() and 'pr-prepick-bad' not in slot.get_attribute('class')
+        fixed.show(table(HAND18[:14], others(4, 12), turn='p2', pile=['KC', 'KD'], by='p1', family=2, notice='Rababababat pose une paire de Rois.'))
+        assert 'Ne passe pas sur deux Rois' in slot.inner_text() and 'pr-prepick-bad' in slot.get_attribute('class')
+        slot.locator('[data-pr="clear"]').click()
+        assert host.page.locator('#game .pr-prepick').count() == 0
+    finally:
+        host.close()
+
+
+def test_pass_ahead_touched_three_times_on_a_slow_network_ends_as_shown(browser, server):
+    """Relecture n°2 du 30.12 : cocher, décocher, recocher en 600 ms sur un réseau lent laissait la case cochée alors que
+    le serveur ne passerait pas (le 2e envoi identique était ignoré). Une seule demande en route ; la case et le serveur
+    finissent d'accord."""
+    host, code, _ = start(browser, server, 4, SIZES['iphone'])
+    try:
+        fixed = Fixed(host, code, offline=True)
+        fixed.show(table(HAND18[:14], others(4, 12), turn='p2', pile=['9H'], by='p1', notice='Rababababat pose un 9.'))
+        host.page.evaluate("""() => { window.prSent = []; const orig = gapi;
+          gapi = async (url, body) => { if (body.action === 'prahead') { prSent.push(body.guess); await new Promise(r => setTimeout(r, 800)); } return orig(url, body); }; }""")
+        box = host.page.locator('#game [data-pr="ahead"]')
+        for _ in range(3):
+            box.click()
+            host.page.wait_for_timeout(300)
+        host.page.wait_for_timeout(3500)
+        assert box.get_attribute('aria-pressed') == 'true' and fixed.view['ahead'] is True, (box.get_attribute('aria-pressed'), fixed.view['ahead'], host.page.evaluate('prSent'))
+        # Et retour : décoché pour de bon.
+        box.click()
+        host.page.wait_for_timeout(2000)
+        assert box.get_attribute('aria-pressed') == 'false' and fixed.view['ahead'] is False
+    finally:
+        host.close()
+
+
+def test_a_second_pair_in_the_same_trick_picks_the_right_cards(browser, server):
+    """Relecture n°2 du 30.12 : paire de 7 (mes 7 choisis tout seuls), puis paire de 9 dans le même pli : la page gardait
+    les 7, « Jouer » grisé sous « Ta paire complète ! »."""
+    host, code, _ = start(browser, server, 4, SIZES['iphone'])
+    try:
+        fixed = Fixed(host, code, offline=True)
+        hand = ['3H', '7C', '7D', '9C', '9D', 'KS']
+        fixed.show(table(hand, others(4, 12), turn='p2', pile=['7H', '7S'], by='p1', family=2, hint={'cards': ['7C', '7D'], 'out': True}))
+        assert host.page.locator('#game [data-pr="play"]').inner_text() == 'Poser une paire de 7'
+        fixed.show(table(hand, others(4, 12), turn='p3', pile=['9H', '9S'], by='p2', family=2, hint={'cards': ['9C', '9D'], 'out': True}))
+        play = host.page.locator('#game [data-pr="play"]')
+        assert play.inner_text() == 'Poser une paire de 9' and play.is_enabled()
+        assert host.page.locator('#game .pr-hand [aria-pressed="true"]').evaluate_all('els => els.map(e => e.dataset.prCard)') == ['9C', '9D']
+    finally:
+        host.close()

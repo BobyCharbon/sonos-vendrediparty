@@ -1,6 +1,6 @@
 // Président : seul le serveur connaît les mains adverses et valide les coups.
 window.President = (() => {
-  let selected = new Set(), dealKey = "", hidden = false, busy = false, hint = new Set(), wake = null, waking = false, aheadWant = null, outKey = "", autoPick = false;
+  let selected = new Set(), dealKey = "", hidden = false, busy = false, hint = new Set(), wake = null, waking = false, aheadWant = null, aheadSending = false, outKey = "", autoPick = false;
   const NAMES = ["3", "4", "5", "6", "7", "8", "9", "10", "Valet", "Dame", "Roi", "As", "2"];
   const de = (w) => (/^[AEIOUYÉÈÊÀÂÎ]/i.test(w) ? "d'" : "de ") + w, cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
   // « un Valet », « une Dame », « une paire de Rois », « un brelan d'As » (même texte que president.py › _combo).
@@ -40,12 +40,12 @@ window.President = (() => {
   function card(c, interactive = false, effective = "", given = "", lastRow = false, extra = "") {
     const picked = selected.has(c.id), hinted = interactive && hint.has(c.id), tag = interactive ? "button" : "span", isNew = interactive && !!window.PresidentFx?.isFresh(c.id);
     const attr = interactive ? ` type="button" data-pr-card="${esc(c.id)}" aria-pressed="${picked}"` : ` role="img"`;
-    const name = c.label + (effective && c.joker ? `, joué comme ${effective}` : "") + (hinted ? ", conseillée" : "");
+    const name = c.label + (effective && c.joker ? `, joué comme ${effective}` : "") + (hinted ? ", conseillée" : "") + (isNew ? ", nouvelle" : "");
     return `<${tag}${attr} class="pr-card ${c.red ? "pr-red" : ""} ${c.joker ? "pr-joker" : ""} ${interactive && picked ? "pr-selected" : ""} ${hinted ? "pr-hint" : ""} ${isNew ? "pr-new" : ""} ${given ? "pr-given" : ""} ${lastRow ? "pr-last-row" : ""} ${extra}" aria-label="${esc(name + (given ? `, donnée à ${given}` : ""))}">
       <span class="pr-card-corner" aria-hidden="true">${c.joker ? "Jkr" : esc(face(c.rank))}<small>${c.suit || "✦"}</small></span>
       <span class="pr-card-center" aria-hidden="true">${c.joker ? "✦" : c.suit}</span>
       ${interactive && picked ? `<span class="pr-card-check" aria-hidden="true">✓</span>` : ""}
-      ${isNew ? `<span class="pr-card-new">Nouvelle</span>` : ""}${given ? `<span class="pr-card-given" aria-hidden="true">→</span>` : ""}
+      ${isNew ? `<span class="pr-card-new" aria-hidden="true"></span>` : ""}${given ? `<span class="pr-card-given" aria-hidden="true">→</span>` : ""}
       ${c.joker ? `<span class="pr-card-joker" aria-hidden="true">${effective ? "Vaut " + esc(effective) : "Joker"}</span>` : ""}
     </${tag}>`;
   }
@@ -120,10 +120,11 @@ window.President = (() => {
     }
     if (v.seats.some(p => p.me && p.passed)) return {ok: false, text: "Tu as passé : tu rejoueras au prochain pli."};
     const turnName = v.seats.find(p => p.pid === v.turn)?.name || "…";
-    if (!cards.length && v.hint?.out) return {ok: false, text: `Tu as la paire qui complète la famille : pose-la maintenant, même hors tour !`};
+    if (!cards.length && v.hint?.out) return {ok: false, text: ""};  // le bandeau vert le dit
     if (!cards.length && !v.my_turn) return {ok: false, text: `Au tour ${de(turnName)}.` + (v.pile ? ` À battre : ${v.pile.combo}.` : "")};
     const lack = v.pile?.locked ? `dis « Pas ${de(v.pile.label)} »` : "passe ton tour";
     if (!cards.length && v.hint?.pass) return {ok: false, text: v.hint.last_two ? `Jouer te laisserait finir sur un 2 (Dernier) : ${lack}.` : v.hint.joker ? `Garde ton joker pour plus tard : ${lack}.` : `Aucune carte ne passe : ${lack}.`};
+    if (!cards.length && v.hint?.stuck) return {ok: false, text: "Il ne te reste que des 2 : quoi que tu joues, tu seras classé en bas."};
     if (!cards.length && v.hint?.open) return {ok: false, text: v.hint.twos ? "Conseil ★ : joue tes 2 d'abord. Ils ferment le pli, tu rouvres, et tu ne finis pas sur un 2." : "Tu ouvres le pli. Conseil ★ : tes plus petites cartes."};
     if (!cards.length && v.hint?.cards) return {ok: false, text: ""};  // le bandeau dit déjà « Conseil : la carte ★ »
     if (!cards.length) return {ok: false, text: v.pile ? `À battre : ${v.pile.combo}.` : "Ouvre le pli : une carte ou plusieurs de même valeur."};
@@ -136,7 +137,7 @@ window.President = (() => {
     if (!v.my_turn && v.pile && v.trail.at(-1)?.pid === v.seats.find(p => p.me)?.pid) return {ok: false, text: "On ne joue jamais sur son propre coup : attends ton tour."};
     if (!v.my_turn && !(completes && cards.length === 2)) return {ok: false, text: same && cards.length === 2 ? `Hors tour, tu ne peux poser que la paire qui complète la famille.` : `Attends ton tour : au tour ${de(turnName)}.`};
     if (completes && !same) return {ok: true, text: `${cap(combo(value, 4))} : tu fermes le pli et tu rouvres.`};
-    if (completes) return {ok: true, out: !v.my_turn, text: `Tu complètes la famille${v.my_turn ? "" : " hors tour"} : le pli est pour toi !`};
+    if (completes) return {ok: true, out: !v.my_turn, text: v.my_turn ? "Tu complètes la famille : le pli est pour toi !" : ""};  // hors tour, le bandeau vert le dit
     if (value === 12 && cards.length === v.hand.length) return {ok: true, text: "Attention : finir sur un 2 est interdit, tu seras classé en bas."};
     const rest = v.hand.filter(c => !selected.has(c.id));
     if (value !== 12 && rest.length && rest.every(c => !c.joker && c.value === 12)) return {ok: true, text: "Attention : il ne te resterait que des 2, et on ne finit pas sur un 2. Joue tes 2 d'abord."};
@@ -179,7 +180,7 @@ window.President = (() => {
     if (dealKey !== key) { dealKey = key; selected.clear(); hidden = false; }
     selected = new Set([...selected].filter(id => v.hand.some(c => c.id === id)));
     hint = new Set(v.hint?.cards || v.exchange?.hint || []);
-    const ok = v.hint?.out && v.pile ? `${g.round}:${v.trick}:${v.pile.family}` : "";
+    const ok = v.hint?.out && v.pile ? `${g.round}:${v.trick}:${v.pile.value}:${v.pile.family}` : "";
     // L'occasion passée (quelqu'un a joué dessus) : une paire choisie par la page, jamais touchée, est relâchée.
     if (autoPick && ok !== outKey) { selected.clear(); autoPick = false; }
     if (ok && ok !== outKey && !selected.size) { selected = new Set(hint); autoPick = true; }
@@ -224,10 +225,10 @@ window.President = (() => {
     const rows = Math.ceil(v.hand.length / (innerWidth < 360 ? 6 : 7)), cols = Math.max(1, Math.ceil(v.hand.length / rows));
     // Carte choisie dans une rangée du haut (demande du 30.12) : elle passe au premier plan, entière ; la carte juste
     // dessous descend d'autant, son coin reste lisible.
-    const lift = (i) => i < (rows - 1) * cols && selected.has(v.hand[i]?.id);
+    const lift = (i) => !!canChoose && i < (rows - 1) * cols && selected.has(v.hand[i]?.id);
     const hand = v.hand.length && !waiting && !mine?.place ? `<section class="pr-hand-section">
       <div class="pr-hand-heading"><h3>Ta main <span>${v.hand.length}</span>${mine?.away ? `<em>Absent ☕</em>` : mine?.passed ? "" : mine?.did?.kind === "lack" ? `<em>Tu as dit « Pas ${esc(de(mine.did.label))} »</em>`
-        : mine?.did?.kind === "play" ? `<em class="pr-my-did">Tu as posé ${didHtml(mine, lastPid === mine.pid)}</em>` : mine?.role ? `<em>${esc(mine.role)}</em>` : ""}</h3><button type="button" class="pr-privacy" data-pr="privacy" aria-pressed="${hidden}">${hidden ? "Voir mes cartes" : "Masquer"}</button></div>
+        : mine?.did?.kind === "play" ? `<em class="pr-my-did">Tu as posé ${didHtml(mine, lastPid === mine.pid)}</em>` : mine?.role ? `<em>${esc(mine.role)}</em>` : ""}</h3>${hidden ? "" : `<button type="button" class="pr-privacy" data-pr="privacy" aria-pressed="false">Masquer</button>`}</div>
       ${hidden ? `<div class="pr-hidden-hand"><span aria-hidden="true">${crown}</span><p>Tes cartes sont masquées.</p><button type="button" class="secondary" data-pr="privacy">Voir mes cartes</button></div>` : `<div class="pr-hand pr-rows-${rows}" role="group" aria-label="Cartes de ta main" style="--cols:${cols}">${v.hand.map((c, i) => card(c, !!canChoose, "", x && x.cards.some(o => o.id === c.id) ? x.to : "", i >= (rows - 1) * cols, lift(i) ? "pr-lift" : i >= cols && lift(i - cols) && !selected.has(c.id) ? "pr-room" : "")).join("")}</div>`}
     </section>` : "";
     // Hors de mon tour, une carte touchée ne fait jamais revenir la barre (sauf la paire qui complète la famille).
@@ -244,19 +245,26 @@ window.President = (() => {
     const canAhead = !x && !status && !!g.me && !!mine && !mine.passed && !mine.away && !v.my_turn && !!v.pile && v.hand.length > 0
       && (!!v.ahead || !!v.hint?.out || (!act && !selected.size));
     const prepick = !x && !status && g.me && !v.my_turn && !act && selected.size && !hidden && !canAhead;
-    if (!canAhead || aheadWant === !!v.ahead) aheadWant = null;
+    // La table a changé depuis (un 7 préparé, puis une paire de Rois) : on le dit avant que la main arrive.
+    const pv = Math.max(0, ...picks.filter(c => !c.joker).map(c => c.value));
+    const prepickOk = !!playName(picks) && (!v.pile || (picks.length === v.pile.cards.length && pv >= v.pile.value));
+    // Pendant un envoi, une lecture plus ancienne ne fait jamais oublier ce que le joueur a choisi (syncAhead décide).
+    if (!aheadSending && (!canAhead || aheadWant === !!v.ahead)) aheadWant = null;
     const on = aheadWant ?? !!v.ahead;
-    const ahead = canAhead ? `<div class="pr-ahead-slot"><button type="button" class="pr-ahead ${on ? "pr-ahead-on" : ""}" data-pr="ahead" aria-pressed="${on}">
+    const ahead = canAhead ? `<div class="pr-ahead-slot ${v.hint?.out && !on ? "pr-ahead-compact" : ""}"><button type="button" class="pr-ahead ${on ? "pr-ahead-on" : ""}" data-pr="ahead" aria-pressed="${on}">
         <span class="pr-ahead-box" aria-hidden="true">${on ? "✓" : ""}</span>
-        <span class="pr-ahead-text">${on ? `<b>Je passe dès que c'est à moi</b><small>Choisi d'avance · <u>Annuler</u></small>` : `<b>Passer en avance</b><small>${lastPid === mine.pid ? "Si quelqu'un te bat, je passerai ce pli" : "Je passerai ce pli dès que ce sera à moi"}</small>`}</span>
+        <span class="pr-ahead-text">${on ? `<b>Je passe dès que c'est à moi</b><small>Choisi d'avance · <u>Annuler</u></small>` : `<b>Passer en avance</b><small>${v.hint?.out ? "Ta paire attend : tu peux aussi la poser" : lastPid === mine.pid ? "Si quelqu'un te bat, tu passeras ce pli" : "Tu passeras ce pli dès que ce sera à toi"}</small>`}</span>
 </button></div>`
-      : prepick ? `<div class="pr-ahead-slot pr-prepick" role="status"><span>${playName(picks) ? `Prêt pour ton tour : <b>${esc(playName(picks))}</b>` : "Ces cartes ne vont pas ensemble"}</span>
+      : prepick ? `<div class="pr-ahead-slot pr-prepick ${prepickOk ? "" : "pr-prepick-bad"}" role="status"><span>${!playName(picks) ? "Ces cartes ne vont pas ensemble"
+          : prepickOk ? `Prêt pour ton tour : <b>${esc(playName(picks))}</b>` : `Ne passe pas sur <b>${esc(short(v.pile.value, v.pile.cards.length))}</b>`}</span>
         <button type="button" class="secondary pr-reset" data-pr="clear" aria-label="Effacer les cartes choisies">Effacer</button></div>`
       : !x && !status && g.me && mine?.passed && !mine.away && v.hand.length ? `<p class="pr-ahead-slot pr-mystate" role="status"><span aria-hidden="true">✓</span> Tu as passé · tu rejoues au prochain pli</p>` : "";
     // Retour du 29.12 : « À toi de jouer » = bandeau doré qui brille en haut, collé sous la barre, chez ce joueur seulement.
+    // Cartes reçues à l'échange quand la main m'arrive : dites dans le bandeau, pas par un message posé dessus.
+    const received = window.PresidentFx?.received?.() || "";
     const yourTurn = !x && v.my_turn ? `<div class="pr-yourturn" role="status" aria-live="assertive">
         <span class="pr-yt-bell" aria-hidden="true">🔔</span><span class="pr-yt-text"><strong>À toi de jouer</strong>
-        <small>${!v.pile ? (v.hint?.twos ? "Joue tes 2 d'abord ★" : "Tu ouvres le pli") : v.hint?.pass ? (v.pile.locked ? `« Pas ${esc(de(v.pile.label))} » ★` : "Conseil : Passer ★") : v.hint?.cards ? "Conseil : la carte ★" : "Choisis tes cartes"}</small></span></div>` : "";
+        <small>${received ? esc(received) : !v.pile ? (v.hint?.stuck ? "Il ne te reste que des 2" : v.hint?.twos ? "Joue tes 2 d'abord ★" : "Tu ouvres le pli") : v.hint?.pass ? (v.pile.locked ? `« Pas ${esc(de(v.pile.label))} » ★` : "Conseil : Passer ★") : v.hint?.cards ? "Conseil : la carte ★" : "Choisis tes cartes"}</small></span></div>` : "";
     const outTurn = !x && !v.my_turn && v.hint?.out && !mine?.passed ? `<div class="pr-yourturn pr-out" role="status" aria-live="assertive">
         <span class="pr-yt-bell" aria-hidden="true">★</span><span class="pr-yt-text"><strong>Ta paire complète !</strong>
         <small>Pose-la, même hors tour</small></span></div>` : "";
@@ -269,19 +277,33 @@ window.President = (() => {
       ${join}</section>`;
   }
 
+  // « Passer en avance » (relecture n°2 du 30.12) : une seule demande en route ; à chaque réponse, si la case affichée
+  // diffère encore du serveur (touchée trois fois sur un réseau lent), on renvoie. Refus ou réseau coupé : la case
+  // revient à ce que le serveur sait (le message d'erreur le dit), jamais « cochée » sans y être, ni vide en passant.
+  async function syncAhead() {
+    if (aheadSending) return;
+    aheadSending = true;
+    try {
+      for (let n = 0; n < 4 && game?.type === "president" && aheadWant !== null && aheadWant !== !!game.president.ahead; n++) {
+        const want = aheadWant;
+        if (await gameAction("prahead", {guess: want ? "on" : "off"}) !== true) { if (aheadWant === want) aheadWant = null; break; }
+      }
+    } finally {
+      aheadSending = false;
+      if (game?.type === "president") renderGame(game);
+    }
+  }
+
   document.addEventListener("click", async ev => {
     const b = ev.target.closest("[data-pr], [data-pr-card]");
     if (!b || game?.type !== "president" || busy) return;
     if (b.dataset.pr === "ahead") {
-      const want = !(aheadWant ?? !!game.president.ahead);
-      aheadWant = want; haptic(15); renderGame(game);
-      // Refusé par le serveur : le bouton revient à ce que le serveur sait (jamais « coché » sans y être).
-      if (await gameAction("prahead", {guess: want ? "on" : "off"}) === false && aheadWant === want) { aheadWant = null; renderGame(game); }
+      aheadWant = !(aheadWant ?? !!game.president.ahead); haptic(15); renderGame(game); syncAhead();
       return;
     }
     if (b.dataset.prCard) {
       autoPick = false;  // la main est à moi : ce que je choisis reste choisi
-      if (game.phase === "play" && (aheadWant ?? !!game.president.ahead)) { aheadWant = false; gameAction("prahead", {guess: "off"}); }  // choisir une carte décoche
+      if (game.phase === "play" && (aheadWant ?? !!game.president.ahead)) { aheadWant = false; syncAhead(); }  // choisir une carte décoche
       const id = b.dataset.prCard, limit = game.phase === "exchange" ? game.president.exchange.count : 4;
       if (selected.has(id)) selected.delete(id);
       else if (!selected.size && hint.has(id)) selected = new Set(hint); // la carte conseillée prend toute la combinaison

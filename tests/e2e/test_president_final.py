@@ -125,7 +125,7 @@ def test_cards_chosen_before_my_turn_stay_ready_and_the_label_says_the_move(brow
         fixed, page = Fixed(host, code, offline=True), host.page
         hand = ['JK1', 'JK2', '5C', '9H', '9S', 'KH', '2D', '2S']
         others = [('Rababababat', 12), ('Sussomax', 11)]
-        fixed.show(table(hand, others, turn='p1', pile=['5D'], by='p2', notice='Sussomax pose un 5.'))
+        fixed.show(table(hand, others, turn='p1', pile=['5D', '5S'], by='p2', notice='Sussomax pose une paire de 5.'))
         assert page.locator('#game [data-pr="ahead"]').is_visible()
         page.locator('#game [data-pr-card="9H"]').click()
         page.locator('#game [data-pr-card="9S"]').click()
@@ -161,15 +161,14 @@ def test_the_pair_that_completes_the_family_is_framed_and_playable_out_of_turn(b
         # Relecture du 30.12 : bandeau vert, paire déjà choisie (un seul toucher), « Passer en avance » toujours là
         assert 'Ta paire complète !' in page.locator('#game .pr-yourturn.pr-out').inner_text()
         assert page.locator('#game .pr-hand .pr-selected').count() == 2
-        assert 'complètes la famille hors tour' in page.locator('#game .pr-selection-note').inner_text()
+        # Relecture n°2 : le bandeau vert et « Poser une paire de Valets » le disent ; pas de phrase en plus (la page défilait).
+        assert page.locator('#game [data-pr="play"]').inner_text().replace('\n', ' ') == 'Poser une paire de Valets'
         assert page.locator('#game [data-pr="ahead"]').count() == 1
         host.shot('president-paire-hors-tour-bandeau')
         page.locator('#game .pr-controls [data-pr="clear"]').click()  # « Effacer » : elle reste effacée
         page.wait_for_timeout(1300)
         assert page.locator('#game .pr-hand .pr-selected').count() == 0
-        assert 'complète la famille' in page.locator('#game .pr-selection-note').inner_text()
-        note = page.locator('#game .pr-selection-note').evaluate('e => e.scrollHeight - e.clientHeight')
-        assert note <= 1, note  # la 2e ligne de la note n'est plus coupée
+        assert page.locator('#game .pr-yourturn.pr-out').is_visible() and page.locator('#game .pr-hand .pr-hint').count() == 2  # toujours proposée
         page.locator('#game [data-pr-card="JH"]').click()  # la carte encadrée prend toute la paire
         play = page.locator('#game [data-pr="play"]')
         assert page.locator('#game .pr-hand .pr-selected').count() == 2 and play.is_enabled()

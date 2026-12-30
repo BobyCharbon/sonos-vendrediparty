@@ -111,12 +111,22 @@ def _everyone_else_passed(s, author):
 def _touch(s, g=None):
     """Nouvelle version de la table. Avec g : les « Passer » choisis d'avance partent d'abord (une seule fois, sous le
     verrou des jeux, même si le téléphone dort) ; l'heure du tour sert au compteur de réflexion de la table."""
-    if g is not None:
+    paused = (g or {}).get("paused")
+    if g is not None and not paused:  # en pause, rien ne part tout seul : « Reprendre » le rappelle (wake)
         _fire_ahead(g, s)
-    # Le compteur repart aussi quand le même joueur rouvre un pli (il l'a fermé avec un 2 ou une famille).
+    # Le compteur repart aussi quand le même joueur rouvre un pli (il l'a fermé avec un 2 ou une famille). En pause, il
+    # part de l'heure de la pause : la reprise le décale (games.resume_game), il repart alors de zéro.
     if s.get("turn_of") != [s.get("turn"), s.get("trick")]:
-        s["turn_of"], s["turn_at"] = [s.get("turn"), s.get("trick")], time.time()
+        s["turn_of"], s["turn_at"] = [s.get("turn"), s.get("trick")], paused["at"] if paused else time.time()
     s["revision"] += 1
+
+
+@serialized
+def wake(g):
+    """Reprise d'une pause : le « Passer en avance » de celui dont c'est le tour part maintenant (relecture du 30.12)."""
+    s = g.get("president") or {}
+    if g["type"] == "president" and g["phase"] == "play" and s.get("turn") in s.get("ahead", []):
+        _touch(s, g)
 
 
 def _fire_ahead(g, s):
@@ -144,10 +154,11 @@ def pass_ahead(g, gid, on):
     """Coche ou décoche « Passer » d'avance, hors de son tour, pour le pli en cours (privé : seul le joueur le voit)."""
     s = _state(g)
     ahead = s.setdefault("ahead", [])
+    # Réglage privé : la version de la table (le jeton des coups et du saut) ne change pas, sinon le « Passer en avance »
+    # d'un joueur faisait refuser le coup d'un autre et le saut de l'animateur (relecture du 30.12).
     if not on:
         if gid in ahead:
             ahead.remove(gid)
-            _touch(s)
         return
     if g["phase"] != "play" or gid not in _active(s) or gid in s["passed"]:
         raise PresidentError("Tu ne joues pas ce pli")
@@ -157,7 +168,6 @@ def pass_ahead(g, gid, on):
         raise PresidentError("C'est ton tour : passe directement")
     if gid not in ahead:
         ahead.append(gid)
-        _touch(s)
 
 
 def _token(s):
@@ -238,6 +248,7 @@ def start(g, rng=None):
         g["phase"] = "exchange"
     else:
         s["turn"] = next(gid for gid, hand in hands.items() if "3C" in hand)
+        s["turn_of"], s["turn_at"] = [s["turn"], s["trick"]], time.time()  # compteur de réflexion dès le premier tour
         g["phase"] = "play"
 
 
@@ -479,6 +490,8 @@ def _open_hint(hand):
         if not c.startswith("JK"):
             groups.setdefault(rank(c), []).append(c)
     twos, others = groups.pop(TWO, []), sorted(groups.items())
+    if twos and not others and not any(c.startswith("JK") for c in hand):  # plus que des 2 : on finira sur un 2, quoi qu'on joue
+        return {"cards": twos, "open": True, "stuck": True}
     if twos and len(others) <= 1:
         return {"cards": twos, "open": True, "twos": True}
     if others:
