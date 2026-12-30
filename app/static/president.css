@@ -588,3 +588,6 @@ body:has(#game.g-pr) #gTop.g-turn { animation-name: pr-gtop-turn; }
 .pr-action-row .pr-primary.pr-long { font-size: .9rem; line-height: 1.05; padding-block: 4px; }
 /* À mon tour, un seul signal : le bandeau doré (plus de flash de la barre du haut en même temps). */
 body:has(#game.g-pr) #gTop.g-turn { animation: none; }
+/* Essai dans Safari (30.12) : la carte choisie de la rangée du haut montait sur « Ta main ». Elle ne monte que dans la
+   marge au-dessus de la main (sa voisine du dessous descend toujours), jamais sur le titre. */
+.pr-hand .pr-card.pr-selected.pr-lift.pr-top { transform: translateY(-9px); }
