@@ -561,3 +561,5 @@ body:has(#game.g-pr) #gTop.g-turn { animation-name: pr-gtop-turn; }
 /* Barre du haut : « manche 2 » sur grand écran, « M2 » sur un téléphone (le numéro et le chrono n'étaient plus lus). */
 .g-round-short { display: none; }
 @media (max-width: 480px) { .g-round-long { display: none; } .g-round-short { display: inline; } }
+@media (max-height: 600px) { .pr-felt .pr-felt-center, .pr-felt.pr-crowded .pr-felt-center { top: 66%; } .pr-felt-center .pr-pile > .pr-card { height: 64px; } }
+@media (max-width: 430px) { .pr-yourturn.pr-out .pr-yt-text small { display: none; } }  /* la note sous la main le dit */
