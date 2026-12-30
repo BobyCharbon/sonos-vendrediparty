@@ -296,3 +296,26 @@ def test_check_ahead_survives_the_new_street_others_fall(clock):
         assert s["to_act"] != first
         play(g, s["to_act"], "check")
     assert any(e["k"] == "check" and e.get("seat") == seat and e["n"] > last_board for e in s["log"])
+
+
+def test_attach_after_a_showdown_never_reveals_a_mucked_hand(clock):
+    for seed in range(1, 60):  # une donne où une main est jetée à l'abattage
+        g = make(3, seed=seed)
+        s = g["poker"]
+        while s["street"] not in ("between", "idle"):  # tout le monde suit jusqu'à l'abattage
+            if s["to_act"]:
+                play(g, s["to_act"], "call" if poker.to_call(s, s["to_act"]) else "check")
+            else:
+                clock(3)
+                poker.tick(g)
+        old = next((x for x in s["dealt"] if x not in s["shown"]), None)
+        if old and not s["results"]["uncontested"] and s["made"].get(old):
+            break
+    else:
+        raise AssertionError("aucune main jetée")
+    games.join(g, "guest-newdevice0002", "Neuf")
+    poker.attach(g, games.player(g, old)["pid"], games.player(g, "guest-newdevice0002")["pid"], lambda x: x != old)
+    new = "guest-newdevice0002"
+    assert new not in s["hole"] and new not in s["made"] and new not in s["outs"]
+    me = poker.view(g, new)["me"]
+    assert not me["hole"] and me["made"] is None

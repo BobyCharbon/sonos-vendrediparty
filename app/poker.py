@@ -1367,8 +1367,9 @@ def attach(g, who, target, online=None):
         g["players"].append(np)
     for a in devices + [old]:  # l'ancien appareil ne joue plus cette place (ni ne lit ses cartes)
         (g.get("aliases") or {}).pop(a, None)
-    if new not in s["shown"]:
-        s["hole"].pop(new, None)  # main de la donne finie, jamais montrée : le nouvel appareil ne la lit pas
+    if new not in s["shown"]:  # main de la donne finie, jamais montrée : le nouvel appareil ne la lit pas
+        for k in ("hole", "made", "outs"):
+            s[k].pop(new, None)
     _log(s, "notice", text=f"La place de {name} a été rattachée à un nouvel appareil.")
 
 
@@ -1796,7 +1797,7 @@ def _advice(s, gid, tc):
         made = s["made"].get(gid) or {}
         if made.get("cat") == H.HIGH:  # rien en main : jamais un conseil qui pousse à suivre
             return {"short": f"Rien pour l'instant · il faudrait gagner 1 fois sur {(pot + tc) // tc}",
-                    "full": f"Ta main : rien (la meilleure carte est au milieu). Suivre {tc} pour un pot de {pot} ne "
+                    "full": f"Ta main : rien pour l'instant. Suivre {tc} pour un pot de {pot} ne "
                             f"vaut le coup que si tu gagnes au moins 1 fois sur {(pot + tc) // tc}."}
         return {"short": f"Pot : 1 fois sur {(pot + tc) // tc} suffit", "full": need}
     n, unseen = o["n"], 52 - len(hole) - len(s["board"])
