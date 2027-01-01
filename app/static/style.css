@@ -1994,3 +1994,39 @@ html.native-tabs body.has-mini[data-tab="events"] .events-panel, html.native-tab
 .g-away-banner .g-go { flex: none; width: auto; margin: 0; min-height: 44px; padding: 0 14px; background: #2b1a00; color: #ffd27a; white-space: nowrap; }
 .g-away-btn { width: 100%; margin: 0 0 14px; }
 .g-away-tag { display: inline-block; padding: 1px 7px; border-radius: 999px; background: rgba(255, 210, 122, .2); color: #ffd27a; font-size: .78rem; font-weight: 700; }
+
+/* Salle de jeux : les couleurs propres à chaque jeu restent sur son icône. */
+.gcard.g-room-card, .g-room-block.g-room-launcher {
+  background: radial-gradient(ellipse at 98% 0%, #41387988, transparent 46%),
+    linear-gradient(145deg,#172e51,#10182e 70%);
+  color: #f7fbff; border: 1px solid #98caff38;
+}
+.g-room-card .g-go {
+  min-height: 50px; background: linear-gradient(115deg,#55ffe0,#72ccff);
+  color: #071d33; box-shadow: 0 6px 18px #25e3d326; font-weight: 850;
+}
+.g-room-card .g-opt { background:#091a3277; border-radius:14px; padding:10px 12px; }
+.g-room-launcher .g-room-sub { color:#d5e5ff; opacity:1; }
+.g-room-filters { display:flex; flex-wrap:wrap; gap:6px; margin:14px 0 16px; }
+.g-room-filters button {
+  flex:0 1 auto; min-height:44px; width:auto; padding:8px 12px; margin:0;
+  border:1px solid #ffffff30; border-radius:22px; background:#0c1a34;
+  color:#e4eeff; font-size:.84rem; font-weight:700; line-height:1.2;
+}
+.g-room-filters button[aria-pressed="true"] { color:#062836; background:#5af4db; border-color:transparent; }
+.g-room-launcher button:focus-visible { outline:3px solid #fff; outline-offset:3px; }
+.g-room-launcher .g-room-cat[hidden] { display:none; }
+.g-room-launcher .g-room-cat-h { margin:18px 0 14px; opacity:1; font-size:.98rem; }
+.g-room-cat-h small { display:inline-block; padding:2px 7px; color:#b8d5ff; background:#ffffff12; border-radius:9px; }
+.g-room-launcher .g-room-grid { grid-template-columns:repeat(auto-fill,minmax(min(100%,108px),1fr)); gap:18px 12px; }
+.g-room-launcher .g-room-cell { min-width:0; }
+.g-room-launcher .g-room-tile { min-height:116px; padding:16px 6px 12px; gap:9px; overflow-wrap:anywhere; }
+.g-room-launcher .g-room-tile-i { width:46px; height:46px; border-radius:15px; }
+.g-room-launcher .g-room-tile-i svg { width:29px; height:29px; }
+.g-room-launcher .g-room-tile b { font-size:.88rem; line-height:1.22; }
+.g-room-launcher .g-room-tile.voted { box-shadow:inset 0 0 0 3px #54ffe1,0 4px 14px #2ce3ce33; }
+.g-room-launcher .g-room-tile.top .g-room-votes { color:#302100; box-shadow:0 0 0 2px #15213a,0 2px 10px #ffc94266; }
+@media (prefers-reduced-motion:no-preference) {
+  .g-room-filters button, .g-room-launcher .g-room-tile { transition:transform .14s ease-out; }
+  .g-room-filters button:active { transform:scale(.96); }
+}
