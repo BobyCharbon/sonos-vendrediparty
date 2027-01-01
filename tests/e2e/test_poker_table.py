@@ -469,7 +469,7 @@ def test_choose_a_table_sends_one_pkset_and_the_card_follows(gpu_browser, server
         page.on("request", lambda r: r.method == "POST" and '"pkset"' in (r.post_data or "") and sent.append(r.post_data))
         phone.join(t.code)
         expect(page.locator('.pk-pc[data-id="decouverte"]')).to_have_attribute("aria-checked", "true", timeout=10000)
-        assert page.locator(".pk-pc").count() == 7
+        assert page.locator(".pk-pc").count() == 8
         page.locator('.pk-pc[data-id="classique"]').click()
         expect(page.locator('.pk-pc[data-id="classique"]')).to_have_attribute("aria-checked", "true", timeout=5000)
         assert len(sent) == 1, sent

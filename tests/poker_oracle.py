@@ -863,7 +863,7 @@ class Recorder:
     def cfg(self):
         s = self.g["poker"]
         return {"variant": s["variant"], "structure": s["structure"], "discard_at": s["discard_at"], "sb": s["sb"],
-                "bb": s["bb"], "unit": s["unit"], "tourney": s["format"] in ("tournoi", "eclair"),
+                "bb": s["bb"], "unit": s["unit"], "tourney": s["format"] in ("tournoi", "eclair", "sprint"),
                 "open_showdown": s["open_showdown"], "size": s["size"]}
 
     def observe(self):

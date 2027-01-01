@@ -331,11 +331,12 @@ PRESETS = {
     "fl": {"format": "libre", "variant": "nlhe", "structure": "fl", "think": 0, "help": "all", "open_showdown": True},
     "tournoi": {"format": "tournoi", "variant": "nlhe", "structure": "nl", "start_stack": 1500, "think": 45, "help": "name"},
     "eclair": {"format": "eclair", "variant": "nlhe", "start_stack": 500, "speed": "fast", "rebuy_max": 0, "think": 30},
+    "sprint": {"format": "sprint", "variant": "nlhe", "start_stack": 500, "rebuy_max": 0, "think": 15, "bank": 15, "size": 3},
     "omaha": {"format": "libre", "variant": "plo", "structure": "pl", "help": "all", "open_showdown": True},
     "pine": {"format": "libre", "variant": "pine", "discard_at": "flop", "help": "all", "open_showdown": True},
 }
 SUMMARY = {"decouverte": "Hold'em · 5/10 · Partie libre", "classique": "Hold'em · 5/10 · Partie libre", "fl": "Hold'em · Limite fixe · 5/10",
-           "tournoi": "Hold'em · Tournoi · départ 10/20", "eclair": "Hold'em · Éclair · départ 10/20", "omaha": "Omaha · 5/10 · Partie libre",
+           "tournoi": "Hold'em · Tournoi · départ 10/20", "eclair": "Hold'em · Éclair · départ 10/20", "sprint": "Hold'em · Sprint à 3 · départ 10/20", "omaha": "Omaha · 5/10 · Partie libre",
            "pine": "Crazy Pineapple · 5/10 · Partie libre"}
 
 
