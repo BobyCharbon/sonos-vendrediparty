@@ -1694,7 +1694,7 @@ def attach(g, who, target, online=None):
         raise PokerError("Entre deux mains seulement")
     old = next((gid for gid, pid in s["pids"].items() if pid == who), "")
     new = next((p["id"] for p in g["players"] if p["pid"] == target), "")
-    if not old or not new or old == new:
+    if not old or not new or old == new or old.startswith("bot:") or new.startswith("bot:"):
         raise PokerError("Choisis la personne et le nouvel appareil")
     if _seat_of(s, new) is not None or new in s["people"]:
         raise PokerError("Cet appareil joue déjà")
@@ -2437,7 +2437,7 @@ def view(g, gid):
         "return_choice": "ask" if st["missed_bb"] and not st["asked"] and not _tourney(s)
         and not _away(g, gid) and (st["sat_out"] or st["status"] == "new") else None,
         "attachable": [{"pid": s["pids"].get(x, ""), "name": s["names"].get(x, "")} for x, y in s["people"].items()
-                       if (not _player(g, x)) and y["status"] != "busted" and s["pids"].get(x)] if is_lead else None,
+                       if (not _player(g, x)) and y["status"] != "busted" and s["pids"].get(x) and not x.startswith("bot:")] if is_lead else None,
     })
     out["me"] = me
     return out

@@ -510,6 +510,8 @@ def check_text(text, store: bool, kind: str = "answer"):
 def name_refused(name) -> bool:
     """Prénom jamais montré dans une partie de l'app : hors de l'alphabet des prénoms, refusé par l'app
     (player_offensive) ou par le filtre commun (un prénom du web hors de l'alphabet devient « Joueur N »)."""
+    if isinstance(name, str):
+        name = name.removesuffix(" 🤖")  # marque des bots (app/bots) ; jamais dans un prénom humain (main.name_refusal)
     return isinstance(name, str) and bool(name) and (
         not name_chars_ok(name) or glued_hit(name_safe(name)) or player_offensive(name_safe(name)) or name_word(name)
         or not moderation_check(name, "name").ok)

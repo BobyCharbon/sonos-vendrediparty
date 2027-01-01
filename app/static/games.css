@@ -125,3 +125,28 @@ b[data-bump] { display: inline-block; }
 #gDrawerPlayers .g-pname { white-space: nowrap; }
 #gDrawerPlayers .icon-btns { margin-left: auto; }
 #gDrawerPlayers .icon-btns button { padding: 8px; }
+
+/* 🤖 Bots (app/bots) : avatar, étiquette, bouton d'ajout, feuille du bot et didacticiel. */
+.qs-av-bot { background: hsl(var(--h) 35% 38%); display: inline-grid; place-items: center; }
+.qs-av-bot svg { width: 60%; height: 60%; }
+.tag-bot { font-size: .72rem; padding: 2px 8px; margin-left: 4px; vertical-align: middle; background: rgba(140, 200, 255, .16); }
+.g-pill-bot { animation: py-in .35s ease both; }
+.g-bot-add { margin-top: 12px; display: grid; gap: 6px; }
+.g-bot-btn { width: 100%; min-height: 44px; transition: transform .12s ease; }
+.g-bot-btn:active { transform: scale(.97); }
+.g-bot-note { text-wrap: balance; }
+.g-bot-sheet #botTitle { text-wrap: balance; }
+.g-bot-k { font-size: .8rem; opacity: .7; margin: 10px 0 4px; }
+.g-bot-levels { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; padding: 3px; border-radius: 12px; background: rgba(255,255,255,.08); margin-bottom: 10px; }
+.g-bot-levels button { min-height: 40px; border-radius: 9px; background: transparent; border: 0; color: inherit; }
+.g-bot-levels button.on { background: rgba(255,255,255,.18); font-weight: 600; }
+.g-bot-how { background: none; border: 0; color: inherit; opacity: .75; text-decoration: underline; margin-top: 6px; min-height: 44px; }
+.g-bot-tuto { text-align: center; position: relative; }
+.g-bot-tuto-x { position: absolute; top: 10px; right: 10px; z-index: 1; background: none; border: 0; color: inherit; font-size: 1.1rem; min-width: 44px; min-height: 44px; }
+.g-bot-tuto-art { width: 72px; height: 72px; margin: 8px auto; animation: g-bot-bob 2.4s ease-in-out infinite; }
+.g-bot-tuto-dots { display: flex; justify-content: center; gap: 6px; margin: 12px 0; }
+.g-bot-tuto-dots i { width: 7px; height: 7px; border-radius: 50%; background: rgba(255,255,255,.25); }
+.g-bot-tuto-dots i.on { background: currentColor; }
+.g-bot-tuto .row { gap: 8px; } .g-bot-tuto .row button { flex: 1; min-height: 44px; }
+@keyframes g-bot-bob { 50% { transform: translateY(-5px) rotate(-3deg); } }
+@media (prefers-reduced-motion: reduce) { .g-bot-tuto-art, .g-pill-bot { animation: none; } .g-bot-btn:active { transform: none; } }

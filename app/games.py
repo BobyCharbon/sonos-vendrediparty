@@ -261,6 +261,16 @@ def alive(g: dict) -> list[dict]:
     return [p for p in g["players"] if p["alive"] and not p.get("waiting")]
 
 
+# Places par jeu (défaut 30) ; lu aussi par app.bots pour refuser un bot de trop.
+MAX_PLAYERS = {"president": 6, "neon": 8, "island": 8, "heist": 8}
+
+
+def is_bot(p_or_gid) -> bool:
+    """Bot des jeux (app/bots) : identifiant « bot: » qu'aucun téléphone ne peut porter (GUEST_ID_RE refuse « : »)."""
+    gid = p_or_gid if isinstance(p_or_gid, str) else (p_or_gid or {}).get("id", "")
+    return gid.startswith("bot:")
+
+
 def join(g: dict, gid: str, name: str = ""):
     if p := player(g, gid):
         p["name"] = name or p["name"]
@@ -269,7 +279,7 @@ def join(g: dict, gid: str, name: str = ""):
         raise GameError("Ce match en duo a commencé. Tu peux regarder et rejoindre au prochain match.")
     if gid in g.get("kicked", []):
         raise GameError("Tu as été banni de cette partie : tu ne peux plus la rejoindre")
-    if len(g["players"]) >= ({"president": 6, "neon": 8, "island": 8, "heist": 8}.get(g["type"], 30)):
+    if len(g["players"]) >= MAX_PLAYERS.get(g["type"], 30):
         raise GameError("La partie est complète")
     if gid in g.get("removed", []):  # revenir après une exclusion efface la marque
         g["removed"].remove(gid)
@@ -377,8 +387,8 @@ def leave(g: dict, gid: str):
         g["candidates"] = [c for c in g["candidates"] if c != gid] or None
     # L'animateur s'en va : le joueur suivant reprend la main.
     if g["host"] == gid:
-        nxt = next((p for p in g["players"] if not p.get("manual") and not p.get("away")), None) \
-            or next((p for p in g["players"] if not p.get("manual")), None)
+        nxt = next((p for p in g["players"] if not p.get("manual") and not is_bot(p) and not p.get("away")), None) \
+            or next((p for p in g["players"] if not p.get("manual") and not is_bot(p)), None)
         g["host"], g["host_name"] = (nxt["id"], nxt["name"]) if nxt else ("", "")
     if g["type"] in BLACKJACKS:
         bj = g["bj"]
@@ -409,7 +419,7 @@ def handover(g: dict, actor: str, target: str):
     p = player(g, target)
     if not p or target == actor:
         raise GameError("Choisis un autre joueur")
-    if p.get("manual") or p.get("pending") or p.get("away"):
+    if p.get("manual") or p.get("pending") or p.get("away") or is_bot(p):
         raise GameError("Choisis un joueur présent avec son téléphone")
     g["host"], g["host_name"] = target, p["name"]
     if actor in g.get("leads", []):
@@ -447,6 +457,8 @@ def set_away(g: dict, actor: str, target: str, on: bool):
         raise GameError("Pas possible dans ce jeu")
     if p.get("manual"):
         raise GameError("L'animateur joue déjà pour ce participant")
+    if is_bot(p):
+        raise GameError("Un bot ne se lève pas")
     p["away"] = bool(on)
     p["away_by_lead"] = bool(on) and target != actor  # « L'animateur t'a mis·e en pause »
 
@@ -2219,6 +2231,11 @@ def _shift_times(node, since: float, delta: float):
             node[k] = v + delta
 
 
+def shift_since(g: dict, at: float):
+    """Attente des bots sans humain en ligne (app/bots) : les minuteurs repartent comme après une pause."""
+    _shift_times(g, at, time.time() - at)
+
+
 def resume_game(g: dict):
     """Reprise : chaque minuteur repart là où il s'était arrêté."""
     paused = g.get("paused")
@@ -2689,7 +2706,7 @@ def view(g: dict, gid: str) -> dict:
         out = {"pid": p["pid"], "name": p["name"], "alive": p["alive"] and not waiting, "waiting": waiting,
                "voted": p["id"] in g["votes"], "host": p["id"] == g["host"],
                "drink": t.get("drink", 0), "give": t.get("give", 0), "manual": bool(p.get("manual")),
-               "away": bool(p.get("away"))}
+               "away": bool(p.get("away")), "bot": is_bot(p)}
         if p.get("manual") and is_lead(g, gid) and g["type"] == "never":
             out["answer"] = g["votes"].get(p["id"])  # l'animateur voit ce qu'il a saisi pour lui
         # Un éliminé dévoile son rôle, pas son mot (celui d'un civil aiderait les undercovers restants).
@@ -2980,6 +2997,10 @@ def room_merge(room: dict, g: dict):
         for p in g["players"]:
             room["rpts"][p["id"]] = room["rpts"].get(p["id"], 0) + s["scores"].get(p["pid"], 0)
         winner = next((p["name"] for p in g["players"] if p["pid"] == s["winner"]), None)
+    for gid in [i for i in room["rpts"] if is_bot(i)]:  # un bot n'entre jamais au tableau de la soirée
+        room["rpts"].pop(gid)
+    for gid in [i for i in room["rtally"] if is_bot(i)]:
+        room["rtally"].pop(gid)
     room["rhistory"].append({"type": g["type"], "name": GAMES.get(g["type"], ""), "at": time.time(), "players": len(g["players"]),
                              "winner": winner})
     room["current"] = None
@@ -3022,7 +3043,7 @@ def room_view(room: dict, gid: str, child: dict | None) -> dict:
     if child and child["type"] in hidden:
         child = None
     names = {**room.get("rnames", {}), **{p["id"]: p["name"] for p in room["players"]}}
-    ids = set(room["rtally"]) | set(room["rpts"]) | {p["id"] for p in room["players"]}
+    ids = {i for i in set(room["rtally"]) | set(room["rpts"]) | {p["id"] for p in room["players"]} if not is_bot(i)}
     board = [{"name": names.get(i, "?"), "me": i == gid, "drink": room["rtally"].get(i, {}).get("drink", 0),
               "give": room["rtally"].get(i, {}).get("give", 0), "pts": room["rpts"].get(i, 0)} for i in ids if i in names]
     # Classement aux points seulement, jamais aux gorgées (App Store 1.4.3 : ne jamais récompenser le fait de boire).
