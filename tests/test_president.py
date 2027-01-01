@@ -968,8 +968,12 @@ def test_pass_ahead_through_the_api(monkeypatch, tmp_path):
     s = g["president"]
     turn, others = s["turn"], [i for i in s["seats"] if i != s["turn"]]
     assert c.post(url, json={"action": "prahead", "guest_id": others[0], "guess": "on"}).status_code == 409  # table vide : refusé
-    view = c.get(url, params={"guest_id": turn}).json()["president"]
-    c.post(url, json={"action": "prplay", "guest_id": turn, "values": view["hint"]["cards"], "guess": view["token"]})
+    for _ in range(6):  # un 2 ou un joker ferme le pli (table vide, même joueur) : il rejoue jusqu'à laisser des cartes
+        turn = s["turn"]
+        view = c.get(url, params={"guest_id": turn}).json()["president"]
+        c.post(url, json={"action": "prplay", "guest_id": turn, "values": view["hint"]["cards"], "guess": view["token"]})
+        if s["pile"]:
+            break
     waiting = next(i for i in s["seats"] if i not in (turn, s["turn"]))
     assert c.post(url, json={"action": "prahead", "guest_id": waiting, "guess": "on"}).status_code == 200
     assert c.get(url, params={"guest_id": waiting}).json()["president"]["ahead"] is True
