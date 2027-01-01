@@ -200,7 +200,7 @@ def test_home_and_game_room_list_games_by_category(phones):
     page.locator('#gHome [data-create="room"]').click()
     expect(page.locator('#gamePlay')).to_be_visible()
     # Coups de cœur en tête (01.01.2027) : Divan, Pyramide, Président et Poker n'y sont plus répétés dans leur catégorie.
-    expect(page.locator('.g-room-cat-h')).to_have_text(['❤️ Coups de cœur', '🍻 Alcool', '🎮 Jeux 3D', '💞 Parler vrai', '🃏 Jeux de cartes', '🎉 Ambiance'])
+    expect(page.locator('.g-room-cat-h')).to_have_text(['❤️ Coups de cœur', '🍻 Alcool 7', '🎮 Jeux 3D 3', '💞 Parler vrai 5', '🃏 Jeux de cartes 1', '🎉 Ambiance 3'])  # nombre de jeux (filtres du 01.01)
     expect(page.locator('.g-room-cat[data-cat="talk"] [data-room-pick]')).to_have_count(5)
     page.locator('.g-room-cat[data-cat="talk"] [data-room-pick="debate"]').click()
     expect(page.locator('.g-room-sheet [data-create="debate"]')).to_be_visible()
