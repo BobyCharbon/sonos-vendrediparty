@@ -276,31 +276,24 @@ def test_coming_back_cancels_the_lead_stand_up_of_the_hand(clock):
     assert not games.player(g, x).get("away")
 
 
-def test_check_ahead_survives_the_new_street_others_fall(clock):
+def test_every_ahead_choice_falls_with_the_street(clock):
     g = make(4, size=4)
     s = g["poker"]
     first = s["to_act"]
     play(g, first, "call")  # parle en premier, a suivi : plus rien à suivre pour lui
-    second = s["to_act"]
-    poker.ahead(g, first, "check", 0, poker._token(s))
-    poker.ahead(g, s["dealt"][-1], "callany", 0, poker._token(s)) if s["dealt"][-1] not in (first, second) else None
+    with pytest.raises(poker.PokerError):  # « Parole » ne servirait plus dans cette rue : refusée
+        poker.ahead(g, first, "check", 0, poker._token(s))
+    poker.ahead(g, first, "checkfold", 0, poker._token(s))
+    assert s["ahead"].get(first, {}).get("kind") == "checkfold"
     while s["street"] == "preflop" and s["to_act"]:
         p = s["to_act"]
         play(g, p, "call" if poker.to_call(s, p) else "check")
-    assert s["ahead"].get(first, {}).get("kind") == "check"  # « Parole » reste cochée pour la rue suivante
-    assert all(v["kind"] == "check" for v in s["ahead"].values())  # les autres cases tombent avec la rue
-    clock(2)
-    poker.tick(g)
-    seat, last_board = poker._seat_of(s, first), max(x["n"] for x in s["log"] if x["k"] == "board")
-    while s["street"] == "flop" and s["to_act"]:  # à son tour, sa « Parole » part toute seule
-        assert s["to_act"] != first
-        play(g, s["to_act"], "check")
-    assert any(e["k"] == "check" and e.get("seat") == seat and e["n"] > last_board for e in s["log"])
+    assert s["ahead"] == {}  # « Parole » d'avance valable pour la rue seulement (SPEC-v3, décision prise)
 
 
 def test_attach_after_a_showdown_never_reveals_a_mucked_hand(clock):
     for seed in range(1, 60):  # une donne où une main est jetée à l'abattage
-        g = make(3, seed=seed)
+        g = make(3, seed=seed, open_showdown=False)  # abattage ouvert éteint : le perdant peut jeter sa main
         s = g["poker"]
         while s["street"] not in ("between", "idle"):  # tout le monde suit jusqu'à l'abattage
             if s["to_act"]:
@@ -351,7 +344,7 @@ def test_an_eliminated_player_leaving_never_ends_the_tournament_during_an_all_in
             play(g, p, "call" if poker.to_call(s, p) else "check")
     _hand(g, c_shoves, clock)
     assert s["people"][C]["status"] == "busted"
-    clock(10)
+    clock(18)  # pause de fin de main : 18 s au plus
     poker.tick(g)
     p = s["to_act"]
     play(g, p, "bet", poker.view(g, p)["me"]["max_to"])  # A ou B à tapis, l'autre réfléchit
@@ -382,9 +375,15 @@ def test_a_new_time_bank_applies_to_everyone(clock):
     g = make(3, size=3, think=30, bank=0)
     s = g["poker"]
     _hand(g, lambda p: play(g, p, "fold" if poker.to_call(s, p) else "check"), clock)
-    poker.configure(g, {"bank": 120})
+    poker.configure(g, {"bank": 120})  # la main est encore à l'écran : compte à la donne suivante (SPEC-v3 § 4.4)
+    assert s["next_settings"] == {"bank": 120} and all(st["bank_left"] == 0 for st in s["people"].values())
+    clock(18)
+    poker.tick(g)
     assert all(st["bank_left"] == 120 for st in s["people"].values())
     poker.configure(g, {"bank": 0})
+    _hand(g, lambda p: play(g, p, "fold" if poker.to_call(s, p) else "check"), clock)
+    clock(18)
+    poker.tick(g)
     assert all(st["bank_left"] == 0 for st in s["people"].values())
 
 

@@ -73,7 +73,9 @@
     gameSeen(g) {
       const gate = g?.gate;
       // Président : « end » est la fin d'une manche, pas de la partie (le message couvrait le classement et « Distribuer »).
-      const ended = prev && g && prev.id === g.id && prev.me && prev.phase !== "end" && g.phase === "end" && g.type !== "president";
+      // Poker : rien n'est gardé d'une partie (jetons fictifs), le message couvrait aussi son classement. // <store-cut/>
+      const ended = prev && g && prev.id === g.id && prev.me && prev.phase !== "end" && g.phase === "end" && !["president", "poker"].includes(g.type);  // <store-cut/>
+      // <store> const ended = prev && g && prev.id === g.id && prev.me && prev.phase !== "end" && g.phase === "end" && g.type !== "president";
       prev = g ? { id: g.id, me: !!g.me, phase: g.phase } : null;
       if (!gate || signedIn()) return;
       if (gate.blocked && !g.me && !g.is_owner && g.type !== "room" && !asked.has(g.code)) {

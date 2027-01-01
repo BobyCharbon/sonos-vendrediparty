@@ -126,9 +126,20 @@ def no_scroll(page):
     }""")
 
 
+# Didacticiel et « Choisis ta table » : vus une fois par appareil. Les tests d'une partie les marquent comme vus (sinon la
+# feuille couvre la table) ; seuls les tests du didacticiel et des réglages les laissent s'ouvrir.
+QUIET = "".join(f'localStorage.setItem("{k}", "1");' for k in ("vp-poker-tuto", "vp-poker-tuto-omaha", "vp-poker-tuto-pine",
+                                                               "vp-poker-tuto-fl", "vp-poker-tuto-host", "vp-poker-table-tip"))
+
+
+def quiet(p):
+    p.ctx.add_init_script(QUIET)
+    return p
+
+
 @pytest.fixture
 def phone(gpu_browser, server):
-    p = Phone(gpu_browser, server, "Lea")
+    p = quiet(Phone(gpu_browser, server, "Lea"))
     yield p
     p.close()
 
@@ -265,9 +276,9 @@ def test_stand_up_and_come_back(phone, server):
 
 
 def test_join_a_running_table_and_sit_in_two_d(browser_type, browser_type_launch_args, gpu_browser, server):
-    host = Phone(gpu_browser, server, "Lea")
+    host = quiet(Phone(gpu_browser, server, "Lea"))
     flat = browser_type.launch(**{**browser_type_launch_args, "args": ["--disable-webgl", "--disable-3d-apis"]})
-    late = Phone(flat, server, "Nora")
+    late = quiet(Phone(flat, server, "Nora"))
     try:
         t = Table(server, host, 3, size=5)
         t.start()
@@ -303,11 +314,19 @@ def test_ahead_actions_play_for_me(phone, server):
     t = Table(server, phone, 5)
     t.start()
     page = phone.page
-    if my_turn(t.view()):  # bouton tiré au hasard : si je parle d'abord, je suis et l'avance se règle à la suite
+    if my_turn(t.view()):  # bouton tiré au hasard : si je parle d'abord, je suis ; ma « Parole » d'avance ne servirait
+        # plus dans cette rue (la parole ne me revient que sur une relance), l'avance se règle à la rue suivante, où je
+        # ne parle pas le premier (à 5, le 1er avant le flop n'est jamais le 1er après)
         n0 = t.view()["poker"]["token"]
         tap(phone, '.pk-actions [data-pk="call"], .pk-actions [data-pk="check"]', lambda: t.view()["poker"]["token"] != n0)
+        street = t.view()["poker"]["street"]
+        t.bots_until(lambda v: v["poker"]["street"] not in (street, "between") and v["poker"]["to_act"] is not None)
     v = t.view()["poker"]
     assert not my_turn(t.view()) and v["to_act"] is not None
+    # Aides « Toutes » (table par défaut) : les coups d'avance sont repliés derrière « Choisir mon coup d'avance ».
+    link = page.locator('.pk-actions [data-pk="aheadopen"]')
+    expect(link).to_be_visible(timeout=8000)
+    link.click()
     box = page.locator('.pk-actions [data-pk="ahead"]').locator("visible=true")
     expect(box.first).to_be_visible(timeout=8000)
     r = no_scroll(page)
@@ -377,11 +396,12 @@ def test_the_pot_is_seen_going_to_the_winner(phone, server, how):
     t = Table(server, phone, 3, size=5)
     t.start()
     page = phone.page
-    page.evaluate("""() => { window.__pkT = {}; const t0 = performance.now();
+    page.evaluate("""() => { window.__pkT = {}; window.__pkH = []; const t0 = performance.now();
+      const h = window.haptic; window.haptic = (x) => { window.__pkH.push(x); try { return h?.(x); } catch {} };
       new MutationObserver(() => {
-        const toast = document.querySelector('.pk-toast.pk-on'), w = window.__pkT;
+        const award = document.querySelector('.pk-root')?.dataset.award || '', w = window.__pkT;
         const hole = [...document.querySelectorAll('.pk-hole .pk-card')].map((c) => c.dataset.card).join();
-        if (toast && /ramasse/.test(toast.textContent) && !w.said) { w.said = performance.now(); w.hole = hole; }
+        if (/ramasse/.test(award) && !w.said) { w.said = performance.now(); w.hole = hole; }
         if (w.said && !w.cleared && hole !== w.hole) w.cleared = performance.now();  // la main suivante a effacé la mienne
         const line = document.querySelector('.pk-line')?.textContent || '', L = window.__pkLine || (window.__pkLine = {});
         if (/ramass|gagne avec|partag/.test(line) && !L.at) L.at = performance.now();
@@ -409,5 +429,269 @@ def test_the_pot_is_seen_going_to_the_winner(phone, server, how):
     assert w.get("said"), w
     assert w["cleared"] - w["said"] >= 1200, w
     assert line.get("at") and line["gone"] - line["at"] >= 1200, line  # la phrase sous le tableau reste lisible, elle aussi
+    # Une seule vibration courte, chez moi, quand MA pile se pose ; rien quand je perds.
+    r = next(e for e in reversed(t.view()["poker"]["log"]) if e["k"] == "award")
+    won = any(x["seat"] == 0 for x in r["winners"])
+    if how == "folds":
+        assert won
+    assert page.evaluate("window.__pkH").count(18) == (1 if won else 0), (page.evaluate("window.__pkH"), won)
+    assert not phone.errors, phone.errors
+    assert not server.errors()
+
+
+# ── Série v3 (01.01.2027) : réglages, didacticiel, rythme des cartes ─────────────────────────────────────────────────
+TUTO_SEEN = "".join(f'localStorage.setItem("{k}", "1");' for k in ("vp-poker-tuto", "vp-poker-tuto-omaha", "vp-poker-tuto-pine",
+                                                                   "vp-poker-tuto-fl", "vp-poker-tuto-host"))
+
+
+def play_to_the_end(t, phone, hand, policy=None, timeout=40):
+    """Les robots jouent, le téléphone touche Parole / Suivre jusqu'à la fin de la main."""
+    page = phone.page
+    for _ in range(10):
+        v = t.bots_until(lambda v: my_turn(v) or v["poker"]["street"] == "between" or v["poker"]["hand_no"] != hand, policy, timeout=timeout)
+        if not my_turn(v):
+            return
+        n0 = v["poker"]["token"]
+        sel = '.pk-actions [data-pk="check"]' if v["poker"]["me"].get("can_check") else '.pk-actions [data-pk="call"]'
+        tap(phone, sel, lambda: t.view()["poker"]["token"] != n0, timeout=12)
+
+
+def test_choose_a_table_sends_one_pkset_and_the_card_follows(gpu_browser, server):
+    """« Choisis ta table » s'ouvre une fois chez l'animateur ; une carte = un seul pkset ; la carte cochée suit la table."""
+    phone = Phone(gpu_browser, server, "Lea")
+    phone.ctx.add_init_script(TUTO_SEEN)
+    try:
+        t = Table(server, phone, 3, size=5)
+        page = phone.page
+        sent = []
+        page.on("request", lambda r: r.method == "POST" and '"pkset"' in (r.post_data or "") and sent.append(r.post_data))
+        phone.join(t.code)
+        expect(page.locator('.pk-pc[data-id="decouverte"]')).to_have_attribute("aria-checked", "true", timeout=10000)
+        assert page.locator(".pk-pc").count() == 7
+        page.locator('.pk-pc[data-id="classique"]').click()
+        expect(page.locator('.pk-pc[data-id="classique"]')).to_have_attribute("aria-checked", "true", timeout=5000)
+        assert len(sent) == 1, sent
+        tb = t.view()["poker"]["table"]
+        assert (tb["think"], tb["bank"], tb["help"], tb["open_showdown"]) == (30, 60, "name", False), tb
+        # Personnaliser › Aides « Toutes » : la table n'est plus Classique tout court (carte « Modifiée », lien Rétablir).
+        page.locator(".pk-perso").click()
+        page.locator('.pk-seg [data-k="help"][data-v="all"]').click()
+        expect(page.locator('.pk-seg [data-k="help"][data-v="all"]')).to_have_attribute("aria-checked", "true", timeout=5000)
+        page.locator(".pk-back").click()
+        expect(page.locator(".pk-mod")).to_have_count(1, timeout=5000)
+        page.locator('.pk-linkb[data-id]').click()
+        expect(page.locator(".pk-mod")).to_have_count(0, timeout=5000)
+        # Rien n'est coupé dans les cartes en 390 px ; la mention « 18 ans et plus » est là.
+        cut = page.evaluate("() => [...document.querySelectorAll('.pk-pc, .pk-pc *')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent)")
+        assert not cut, cut
+        expect(page.locator(".pk-sheet .pk-legal")).to_contain_text("18 ans et plus")
+        # Une seule fois : revenir sur la table ne la rouvre pas ; le résumé la rouvre.
+        page.locator(".pk-sheet-x").click()
+        phone.join(t.code)
+        expect(page.locator(".pk-sum")).to_be_visible(timeout=10000)
+        page.wait_for_timeout(800)
+        assert page.locator(".pk-sheet:not([hidden])").count() == 0
+        expect(page.locator(".pk-sum")).to_contain_text("Hold'em · 5/10 · Partie libre")
+        assert not phone.errors, phone.errors
+        assert not server.errors()
+    finally:
+        phone.close()
+
+
+def test_tutorial_opens_once_can_be_skipped_and_reopened(gpu_browser, server):
+    phone = Phone(gpu_browser, server, "Lea")
+    try:
+        t = Table(server, phone, 2, size=5)
+        page = phone.page
+        phone.join(t.code)
+        dlg = page.locator('.pk-tuto[role="dialog"]')
+        expect(dlg).to_be_visible(timeout=10000)
+        expect(page.locator(".pk-dots")).to_have_attribute("aria-label", "Carte 1 sur 5")  # 4 cartes + « Tu animes la table » (le reste dans « ? »)
+        page.locator(".pk-tgo").click()
+        expect(dlg.locator("h3")).to_have_text("Une main, 4 tours")
+        page.keyboard.press("Escape")
+        # Passé : « Choisis ta table » prend la suite chez l'animateur, une seule fois.
+        expect(page.locator(".pk-pc").first).to_be_visible(timeout=5000)
+        page.locator(".pk-sheet-x").click()
+        phone.join(t.code)
+        expect(page.locator(".pk-sum")).to_be_visible(timeout=10000)
+        page.wait_for_timeout(800)
+        assert page.locator(".pk-tuto").count() == 0
+        # ☰ › Revoir le didacticiel
+        page.locator('[data-gdrawer="open"]').locator("visible=true").first.click()
+        page.locator('#gDrawer [data-pk="tuto"]').click()
+        expect(dlg).to_be_visible(timeout=5000)
+        assert not phone.errors, phone.errors
+    finally:
+        phone.close()
+
+
+def test_the_flop_turns_card_by_card_and_the_verdict_comes_before_the_pot(phone, server):
+    """Mouvement réduit : aucune animation de transform, mais le même rythme (les 3 cartes du flop apparaissent une à une,
+    à 170 ms d'écart) ; le verdict (5 cartes levées) précède le pot ; une seule vibration, et seulement si je gagne."""
+    phone.page.emulate_media(reduced_motion="reduce")
+    t = Table(server, phone, 3, size=5)
+    t.start()
+    page = phone.page
+    page.evaluate("""() => { const L = window.__pkV3 = { board: [], transforms: [], haptic: [] }, t0 = performance.now();
+      const h = window.haptic; window.haptic = (x) => { L.haptic.push(x); try { return h?.(x); } catch {} };
+      new MutationObserver(() => {
+        const n = document.querySelectorAll('.pk-board .pk-card:not(.pk-slot)').length;
+        if (n > (L.board.at(-1)?.n ?? 0)) L.board.push({ n, t: performance.now() - t0 });
+        if (document.querySelector('.pk-board.pk-sd') && !L.verdict) L.verdict = performance.now() - t0;
+        if (document.querySelector('.pk-root')?.dataset.award && !L.pot) L.pot = performance.now() - t0;
+        const pl = document.querySelector('.pk-plaque.pk-on'); if (pl) { const r = pl.getBoundingClientRect(); L.plaque = [r.left, r.right, innerWidth]; }
+        document.getAnimations().forEach((a) => { const k = a.effect?.getKeyframes?.() || [];
+          if (k.some((f) => (f.transform && f.transform !== 'none') || (f.translate && f.translate !== 'none')) || /transform|translate/.test(a.transitionProperty || ''))
+            L.transforms.push((a.animationName || a.transitionProperty) + '@' + (a.effect?.target?.className || '')); });
+      }).observe(document.body, { subtree: true, childList: true, attributes: true }); }""")
+    hand = t.view()["poker"]["hand_no"]
+    play_to_the_end(t, phone, hand)
+    t.bots_until(lambda v: v["poker"]["street"] == "between" or v["poker"]["hand_no"] != hand)
+    end = time.monotonic() + 20
+    while time.monotonic() < end and not page.evaluate("window.__pkV3.pot"):
+        time.sleep(0.2)
+    L = page.evaluate("window.__pkV3")
+    flop = [x["t"] for x in L["board"] if x["n"] <= 3]
+    assert len(flop) == 3 and all(b - a >= 150 for a, b in zip(flop, flop[1:])), L["board"]
+    assert L.get("verdict") and L.get("pot") and L["verdict"] < L["pot"], L
+    assert not L["transforms"], L["transforms"]
+    if L.get("plaque"):
+        assert L["plaque"][0] >= 0 and L["plaque"][1] <= L["plaque"][2], L["plaque"]
+    r = t.view()["poker"]["results"]
+    won = any(w["seat"] == 0 for p in r["pots"] for w in p["winners"])
+    assert L["haptic"].count(18) == (1 if won else 0), (L["haptic"], won)
+    assert not phone.errors, phone.errors
+    assert not server.errors()
+
+
+def test_pineapple_discard_gesture(phone, server):
+    t = Table(server, phone, 3, size=5)
+    assert t.api(phone.gid, "pkset", settings={"variant": "pine", "discard_at": "preflop"}).status_code == 200
+    t.start()
+    page = phone.page
+    hand = t.view()["poker"]["hand_no"]
+    for _ in range(6):
+        v = t.bots_until(lambda v: my_turn(v) or v["poker"]["street"] in ("discard", "between") or v["poker"]["hand_no"] != hand)
+        if not my_turn(v):
+            break
+        n0 = v["poker"]["token"]
+        tap(phone, '.pk-actions [data-pk="check"], .pk-actions [data-pk="call"]', lambda: t.view()["poker"]["token"] != n0)
+    assert t.view()["poker"]["street"] == "discard"
+    cards = page.locator(".pk-hole .pk-pick")
+    expect(cards).to_have_count(3, timeout=8000)
+    assert all(c.bounding_box()["height"] >= 44 for c in cards.all())
+    expect(page.locator('.pk-actions [data-pk="discard"]')).to_be_disabled()
+    pick = cards.nth(2).get_attribute("data-card")
+    cards.nth(2).click()
+    expect(cards.nth(2)).to_have_attribute("aria-pressed", "true")
+    page.locator('.pk-actions [data-pk="discard"]').click()
+    end = time.monotonic() + 8
+    while time.monotonic() < end:
+        me = t.view()["poker"]["me"]
+        if (me.get("discard") or {}).get("done") or len(me.get("hole") or []) == 2:
+            break
+        time.sleep(0.2)
+    assert pick not in [c["id"] for c in t.view()["poker"]["me"]["hole"]]
+    assert not phone.errors, phone.errors
+    assert not server.errors()
+
+
+def test_a_setting_taken_mid_hand_shows_the_gold_dot_and_applies_next_hand(phone, server):
+    t = Table(server, phone, 3, size=5)
+    t.start()
+    page = phone.page
+    hand = t.view()["poker"]["hand_no"]
+    assert t.view()["poker"]["street"] not in ("between", "idle")
+    page.locator('[data-gdrawer="open"]').locator("visible=true").first.click()
+    page.locator('#gDrawer [data-pk="settings"]').click()
+    btn = page.locator('.pk-sheet .pk-seg [data-k="think"][data-v="30"]')
+    btn.click()
+    expect(btn).to_have_attribute("aria-checked", "true", timeout=5000)
+    expect(page.locator(".pk-sheet .pk-next").first).to_be_visible()
+    assert t.view()["poker"]["table"]["think"] == 0
+    page.locator(".pk-sheet-x").click()
+    play_to_the_end(t, phone, hand)
+    t.api(phone.gid, "pknext")
+    t.bots_until(lambda v: v["poker"]["hand_no"] != hand, timeout=30)
+    assert t.view()["poker"]["table"]["think"] == 30
+    assert not phone.errors, phone.errors
+    assert not server.errors()
+
+
+def test_at_my_turn_the_flop_is_not_compressed(browser_type, browser_type_launch_args, server):
+    """Mouvement normal, repli 2D (cartes qui volent dans le DOM) : les 3 cartes du flop se retournent une à une, à 150 ms
+    d'écart au moins, même quand la parole m'arrive tout de suite."""
+    flat = browser_type.launch(**{**browser_type_launch_args, "args": ["--disable-webgl", "--disable-3d-apis"]})
+    phone = quiet(Phone(flat, server, "Lea"))
+    try:
+        t = Table(server, phone, 2, size=5)
+        t.start()
+        page = phone.page
+        page.evaluate("""() => { const L = window.__pkF = [], t0 = performance.now();
+          new MutationObserver(() => document.querySelectorAll('.pk-fly:not([hidden]) [data-card]').forEach((c) => {
+            if (!L.some((x) => x.id === c.dataset.card)) L.push({ id: c.dataset.card, t: performance.now() - t0 }); }))
+          .observe(document.body, { subtree: true, childList: true, attributes: true }); }""")
+        hand = t.view()["poker"]["hand_no"]
+        for _ in range(4):
+            v = t.bots_until(lambda v: my_turn(v) or len(v["poker"]["board"]) >= 3 or v["poker"]["hand_no"] != hand)
+            if len(v["poker"]["board"]) >= 3 or not my_turn(v):
+                break
+            n0 = v["poker"]["token"]
+            tap(phone, '.pk-actions [data-pk="check"], .pk-actions [data-pk="call"]', lambda: t.view()["poker"]["token"] != n0)
+        flop = [c["id"] for c in t.view()["poker"]["board"][:3]]
+        assert len(flop) == 3
+        end = time.monotonic() + 8
+        while time.monotonic() < end and len(page.evaluate("window.__pkF")) < 3:
+            time.sleep(0.2)
+        seen = {x["id"]: x["t"] for x in page.evaluate("window.__pkF")}
+        ts = [seen.get(c) for c in flop]
+        assert None not in ts and all(b - a >= 150 for a, b in zip(ts, ts[1:])), (flop, seen)
+        assert not phone.errors, phone.errors
+    finally:
+        phone.close()
+        flat.close()
+
+
+def test_the_ranking_waits_for_the_last_river(phone, server):
+    """Éclair à deux, tapis jusqu'à la fin : le classement ne s'ouvre qu'après la river et le pot à l'écran."""
+    t = Table(server, phone, 2, size=5)
+    assert t.api(phone.gid, "pkset", settings={"format": "eclair", "random_seats": False}).status_code == 200
+    t.start()
+    page = phone.page
+    page.evaluate("""() => { const L = window.__pkR = { pots: [], n: 0 }, t0 = performance.now();
+      new MutationObserver(() => {
+        const n = document.querySelectorAll('.pk-board .pk-card:not(.pk-slot)').length; if (n === 5 && L.n !== 5) L.b5 = performance.now() - t0; L.n = n;
+        const award = document.querySelector('.pk-root')?.dataset.award; if (award && L.pots.at(-1)?.txt !== award) L.pots.push({ txt: award, t: performance.now() - t0 });
+        if (document.querySelector('.pk-sheet .pk-ranks') && !L.rank) L.rank = performance.now() - t0;
+      }).observe(document.body, { subtree: true, childList: true, attributes: true }); }""")
+
+    def shove(bv):
+        me = bv["me"]
+        return ("pkbet", me["max_to"]) if me.get("can_raise") else Table.calm(bv)
+    end = time.monotonic() + 150
+    while time.monotonic() < end and t.view()["phase"] != "end":
+        v = t.view()["poker"]
+        if v["me"].get("my_turn"):
+            kind, amount = shove(v)
+            t.api(phone.gid, kind, guess=v["token"], **({"amount": amount} if amount else {}))
+            continue
+        gid = t.bots.get(v.get("to_act"))
+        if gid:
+            bv = t.view(gid)["poker"]
+            if bv.get("to_act") == bv["me"].get("seat"):
+                kind, amount = shove(bv)
+                t.api(gid, kind, guess=bv["token"], **({"amount": amount} if amount else {}))
+                continue
+        time.sleep(0.3)
+    assert t.view()["phase"] == "end"
+    end = time.monotonic() + 25
+    while time.monotonic() < end and not page.evaluate("window.__pkR.rank"):
+        time.sleep(0.3)
+    L = page.evaluate("window.__pkR")
+    last = t.view()["poker"]
+    assert not last["results"]["uncontested"] and len(last["board"]) == 5, last["results"]  # fini sur un abattage à tapis
+    assert L.get("rank") and L["pots"] and L.get("b5"), L
+    assert L["rank"] > L["b5"] and L["rank"] > L["pots"][-1]["t"], L
     assert not phone.errors, phone.errors
     assert not server.errors()

@@ -75,7 +75,7 @@ def test_short_big_blind_all_in_asks_nothing_of_the_small_blind(clock):
     assert s["to_act"] is None and s["due"]["kind"] == "runout"  # rien demandé à la PB
     assert s["people"][gid(0)]["stack"] == s["start_stack"] - 15  # 10 rendus : mise non suivie
     for _ in range(4):
-        clock(2)
+        clock(3)  # chaque carte du déroulé à tapis prend son temps (SPEC-v3 § 5.2)
         poker.tick(g)
     assert s["street"] == "between" and len(s["board"]) == 5
     invariants(g)
@@ -479,8 +479,8 @@ def test_twenty_simultaneous_reads_deal_the_flop_once(client, monkeypatch):
 
 
 # ───────── contrat de la vue (clés relevées dans vue-v2/mine.json du 30.12) ─────────
-TOP = {'bb_seat', 'board', 'button', 'current_bet', 'dead_button', 'dead_sb', 'due_in', 'hand_no', 'lobby', 'log', 'me',
-       'next_in', 'notice', 'pot_total', 'pots', 'ranking', 'results', 'sb_seat', 'seats', 'seq', 'spectators', 'street',
+TOP = {'bb_seat', 'bets', 'board', 'button', 'current_bet', 'dead_button', 'dead_sb', 'due_in', 'hand_no', 'lobby', 'log', 'me',
+       'next_in', 'next_ok', 'notice', 'pot_total', 'pots', 'ranking', 'results', 'sb_seat', 'seats', 'seq', 'spectators', 'street',
        'table', 'to_act', 'token', 'turn', 'waitlist'}
 ME = {'advice', 'ahead', 'ahead_done', 'ahead_dropped', 'ahead_options', 'attachable', 'call', 'can_check', 'can_clock',
       'can_raise', 'can_rebuy', 'can_show', 'can_sit', 'can_skip', 'can_wait', 'discard', 'hole', 'made', 'max_to', 'min_to',
@@ -488,8 +488,8 @@ ME = {'advice', 'ahead', 'ahead_done', 'ahead_dropped', 'ahead_options', 'attach
       'stand_after', 'status', 'to_call', 'waitlist_rank'}
 SPECT = {'seat', 'status', 'waitlist_rank', 'offer', 'can_sit', 'can_wait'}
 TABLE = {'bank', 'blinds', 'burn', 'confirm_allin', 'discard_at', 'entry', 'format', 'help', 'help_next', 'last_round',
-         'late_levels', 'level', 'open_showdown', 'random_seats', 'rebuy_below', 'rebuy_max', 'size', 'speed',
-         'start_stack', 'structure', 'think', 'unit', 'variant', 'variant_label'}
+         'late_levels', 'level', 'limit', 'next', 'open_showdown', 'random_seats', 'rebuy_below', 'rebuy_max',
+         'room_size', 'size', 'speed', 'start_stack', 'structure', 'think', 'unit', 'variant', 'variant_label'}
 SEAT = {'allin', 'away', 'bet', 'blind', 'button', 'cards', 'did', 'folded', 'leaving', 'me', 'name', 'online', 'pid',
         'rebuys', 'seat', 'shown', 'stack', 'status', 'turn'}
 
@@ -502,7 +502,7 @@ def test_view_matches_the_contract_keys(clock):
     assert set(v) == TOP and set(v["me"]) == ME and set(v["table"]) == TABLE
     assert set(v["turn"]) == {'bank_left', 'clock', 'limit', 'seat', 'secs'}
     assert all(set(x) == SEAT for x in v["seats"] if "pid" in x)
-    assert all(set(x) == {"seat", "empty", "joins"} and set(x["joins"]) == {"post", "wait"} for x in v["seats"] if "pid" not in x)
+    assert all(set(x) == {"seat", "empty", "joins", "offered"} and set(x["joins"]) == {"post", "wait"} for x in v["seats"] if "pid" not in x)
     assert set(poker.view(g, gid(5))["me"]) == SPECT and poker.view(g, "")["me"] is None
     tok = v["token"].split(":")
     assert len(tok[0]) == 8 and tok[1].isdigit()

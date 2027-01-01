@@ -82,6 +82,14 @@ def best_omaha(hole, board, rules=CLASSIC):
                key=lambda kc: kc[0])
 
 
+def best_hold(hole, board, rules=CLASSIC):
+    """Hold'em et Pineapple : avec 3 cartes en main (avant la défausse), la meilleure des 3 paires, chacune avec tout
+    le tableau ; jamais la meilleure main de 6 cartes (SPEC-v3 E1)."""
+    if len(hole) == 3 and len(board) >= 3:
+        return max((best(list(p) + board, rules) for p in combinations(hole, 2)), key=lambda kc: kc[0])
+    return best(hole + board, rules)
+
+
 def shown(five, key=None):
     """Ordre d'affichage : groupes d'abord (K K K 7 7), roue 5-4-3-2-A."""
     vals = [value(c) for c in five]
@@ -169,7 +177,7 @@ def made(hole, board, omaha=False, rules=CLASSIC):
         vals = [value(c) for c in hole]
         return {"label": label_preflop(hole), "cat": PAIR if len(vals) != len(set(vals)) else HIGH, "five": [],
                 "board_only": False, "preflop": True}
-    key, five = best_omaha(hole, board, rules) if omaha else best(hole + board, rules)
+    key, five = best_omaha(hole, board, rules) if omaha else best_hold(hole, board, rules)
     text = label(key, five)
     board_only = not omaha and not set(five) & set(hole)
     if board_only:
@@ -192,13 +200,13 @@ def outs(hole, board, omaha=False, rules=CLASSIC):
     if len(board) not in (3, 4):
         return None
     pocket = not omaha and len(hole) == 2 and value(hole[0]) == value(hole[1])
-    cur = (best_omaha(hole, board, rules) if omaha else best(hole + board, rules))[0]
+    cur = (best_omaha(hole, board, rules) if omaha else best_hold(hole, board, rules))[0]
     seen = set(hole) | set(board)
     kinds, n = set(), 0
     for c in deck(rules):
         if c in seen:
             continue
-        key, five = best_omaha(hole, board + [c], rules) if omaha else best(hole + board + [c], rules)
+        key, five = best_omaha(hole, board + [c], rules) if omaha else best_hold(hole, board + [c], rules)
         if key <= cur or not set(five) & set(hole):
             continue
         if key[1] in (STRAIGHT, FLUSH, STRAIGHT_FLUSH) and cur[1] < STRAIGHT:

@@ -135,7 +135,8 @@ export async function createScene(canvas, table, felt, opts = {}) {
       g.font = "56px system-ui, sans-serif"; g.fillText(SUIT[s] || "", 70, 152);  // index rang + couleur
       g.font = "130px system-ui, sans-serif"; g.textAlign = "right"; g.fillText(SUIT[s] || "", w - 18, h - 26);
     });
-    const m = keep(new THREE.MeshStandardMaterial({ map: t, roughness: 0.5 }));
+    // Un peu de lumière propre : une face en vol a l'éclat de la même carte posée (DOM), pas 80 % (flash au retournement).
+    const m = keep(new THREE.MeshStandardMaterial({ map: t, roughness: 0.5, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.28 }));
     faces.set(id, m); return m;
   };
   const cardPool = [];
