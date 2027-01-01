@@ -94,7 +94,7 @@ GAME_THEME.president = "g-pr";
 GAME_ICONS.poker = Poker.icon; // <store-cut/>
 GAME_THEME.poker = "g-pk"; // <store-cut/>
 // Jeux récents : étiquette « Nouveau » sur leur carte et leur tuile dans la salle de jeux (retirer le type pour l'enlever).
-const NEW_GAMES = ["pet", "brain", "masque", "reflet", "psy", "debate", "beerpong"]; // <store-cut/>
+const NEW_GAMES = ["pet", "brain", "masque", "reflet", "psy", "debate", "beerpong", "poker"]; // <store-cut/>
 // <store> const NEW_GAMES = ["pet", "brain", "masque", "reflet", "psy", "debate"];
 const newBadge = (type) => NEW_GAMES.includes(type) ? `<span class="g-new" aria-label="Nouveau jeu">Nouveau</span>` : "";
 // Catégories de l'écran Jeux et de la salle de jeux : [id, titre, jeux dans l'ordre d'affichage].
@@ -107,7 +107,7 @@ const PET_ON = document.documentElement.dataset.compagnon !== "off";
 // BLOQUÉS pour la 1.0.0). Le serveur refuse aussi ces jeux et ces parties (app/store_app.py HIDDEN_GAMES) ; le site, l'app
 // BETA et Android gardent tout.
 const STORE = document.documentElement.classList.contains("party-store");
-const STORE_HIDDEN = STORE ? ["casino", "blackjack", "beerpong", "biskit", "purity", "pyramid", "never", "whoof", "roulette"] : []; // <store-cut/>
+const STORE_HIDDEN = STORE ? ["casino", "blackjack", "beerpong", "biskit", "purity", "pyramid", "never", "whoof", "roulette", "poker"] : []; // <store-cut/>
 // <store> const STORE_HIDDEN = [];  // jeux cachés : absents de cette page et retirés par le serveur (catalogue de la salle)
 // « ⭐ Mode points » (gorgées converties en points, Pyramide en points) : ÉTEINT pour la 1.0.0 (décision du 25.11). Il ne
 // reviendra que dans une mise à jour décrite à Apple : le code reste en place, inactif tant que STORE_POINTS est faux.
@@ -164,6 +164,16 @@ const GAME_CATEGORIES = [
 const DRINK_TAG_GAMES = ["pyramid", "blackjack", "quiz", "likely"]; // <store-cut/>
 const drinkTag = (type) => !STORE && DRINK_TAG_GAMES.includes(type) ? `<span class="g-drink" title="Se joue aussi avec de l'alcool" aria-label="Se joue aussi avec de l'alcool">🍻</span>` : ""; // <store-cut/>
 // <store> const drinkTag = () => "";
+// Coups de cœur (demande de l'admin, 01.01.2027) : en tête de la salle de jeux, en grand, avec une phrase tirée des règles ;
+// chacun n'y apparaît qu'une fois (roomCatalogHtml le retire de sa catégorie). App App Store : seulement les jeux qu'elle a.
+const FAV_GAMES = ["divan", "pyramid", "president", "poker"]; // <store-cut/>
+// <store> const FAV_GAMES = ["divan", "president"];
+const FAV_HOOKS = {
+  divan: "Chacun passe sur le divan et répond à une vraie question.",
+  pyramid: "4 cartes à retenir, du bluff, puis la pyramide se dévoile.", // <store-cut/>
+  president: "Vide ta main le premier et prends la présidence.",
+  poker: "Texas Hold'em entre amis, jetons fictifs et sans valeur.", // <store-cut/>
+};
 const helpBtn = (type, inGame = false) => `<button type="button" class="g-help" data-rules="${type}" ${inGame ? "data-ingame" : ""} aria-label="Règles du jeu">?</button>`;
 
 // Règles détaillées, ouvertes par le « ? » de chaque jeu.
@@ -570,6 +580,7 @@ document.getElementById("gamesRoot").innerHTML = `
       </div>
       <!-- <store-cut> -->
       <div class="gcard g-pk">
+        ${newBadge("poker")}
         <div class="g-head">
           <div class="g-icon">${GAME_ICONS.poker}</div>
           <div class="g-meta"><div class="g-title">Poker</div><div class="g-tag">Texas Hold'em, Omaha. Jetons fictifs.</div></div>
@@ -3116,12 +3127,20 @@ function lobbyInviteFull(g) {
 // En haut à gauche : le compteur de votes (vu de tous), sinon « Nouveau » ; en haut à droite : « ? », les règles du jeu, pour
 // savoir ce que c'est avant de voter (avis de l'admin, 10.11). Le « ? » est à côté de la tuile, jamais dedans (un bouton
 // dans un bouton) : le toucher ouvre les règles sans voter.
-function roomTileHtml(c, R = {}, lead = false) {
+// Coup de cœur (fav) : même geste en plus grand, avec sa phrase ; le compteur ET « Nouveau » (à côté du nom).
+function roomTileHtml(c, R = {}, lead = false, fav = false) {
   const n = (R.votes || {})[c.type] || 0, mine = R.my_vote === c.type;
   const action = lead ? `data-room-pick="${c.type}"` : `data-room-vote="${c.type}" aria-pressed="${mine}"`;
   const help = GAME_RULES[c.type] ? `<button type="button" class="g-room-help" data-rules="${esc(c.type)}" aria-label="Règles : ${esc(c.name)}">?</button>` : "";
-  return `<div class="g-room-cell"><button type="button" class="g-room-tile ${GAME_THEME[c.type] || ""} ${mine ? "voted" : ""} ${(R.top || []).includes(c.type) ? "top" : ""}" ${action}
-      aria-label="${esc(c.name)}${n ? `, ${n} vote${n > 1 ? "s" : ""}` : ""}${mine ? ", ton vote" : ""}">${n ? `<i class="g-room-votes" data-bump="room-${esc(c.type)}" aria-hidden="true">${n}</i>` : newBadge(c.type)}
+  const count = n ? `<i class="g-room-votes" data-bump="room-${esc(c.type)}" aria-hidden="true">${n}</i>` : "";
+  const label = `${esc(c.name)}${n ? `, ${n} vote${n > 1 ? "s" : ""}` : ""}${mine ? ", ton vote" : ""}`;
+  const state = `${GAME_THEME[c.type] || ""} ${mine ? "voted" : ""} ${(R.top || []).includes(c.type) ? "top" : ""}`;
+  if (fav) return `<div class="g-room-cell g-fav-cell"><button type="button" class="g-fav ${state}" ${action} aria-label="${label}${NEW_GAMES.includes(c.type) ? ", nouveau jeu" : ""}. ${esc(FAV_HOOKS[c.type] || "")}">${count}
+    <span class="g-fav-glyph" aria-hidden="true">${GAME_ICONS[c.type] || ""}</span><span class="g-room-tile-i">${GAME_ICONS[c.type] || ""}</span>
+    <b class="g-fav-name">${esc(c.name)}${drinkTag(c.type)}${NEW_GAMES.includes(c.type) ? `<span class="g-new" aria-hidden="true">Nouveau</span>` : ""}</b>
+    <span class="g-fav-hook">${esc(FAV_HOOKS[c.type] || "")}</span></button>${help}</div>`;
+  return `<div class="g-room-cell"><button type="button" class="g-room-tile ${state}" ${action}
+      aria-label="${label}">${count || newBadge(c.type)}
     <span class="g-room-tile-i">${GAME_ICONS[c.type] || ""}</span><b>${esc(c.name)}${drinkTag(c.type)}</b></button>${help}</div>`;
 }
 // Tuiles groupées par catégorie, dans le même ordre que l'écran Jeux ; un jeu sans catégorie va à la fin.
@@ -3129,17 +3148,21 @@ let roomFilter = { code: null, category: "all" };
 function roomCatalogHtml(catalog, R = {}, lead = false, code = "") {
   const byType = new Map(catalog.filter((c) => !STORE_HIDDEN.includes(c.type)).map((c) => [c.type, c]));
   const known = new Set(GAME_CATEGORIES.flatMap(([, , types]) => types));
-  const groups = [...GAME_CATEGORIES.map(([id, label, types]) => [id, label, types.filter((t) => byType.has(t)).map((t) => byType.get(t))]),
+  const favs = FAV_GAMES.filter((t) => byType.has(t)).map((t) => byType.get(t));
+  const groups = [...GAME_CATEGORIES.map(([id, label, types]) => [id, label, types.filter((t) => byType.has(t) && !FAV_GAMES.includes(t)).map((t) => byType.get(t))]),
     ["other", "Autres jeux", catalog.filter((c) => !known.has(c.type) && !STORE_HIDDEN.includes(c.type))]];
   const visible = groups.filter(([, , list]) => list.length);
-  if (!visible.length) return '<p class="g-room-sub">Aucun jeu disponible dans cette salle.</p>';
+  if (!visible.length && !favs.length) return '<p class="g-room-sub">Aucun jeu disponible dans cette salle.</p>';
   if (roomFilter.code !== code || !visible.some(([id]) => id === roomFilter.category)) {
     roomFilter = { code, category: "all" };
   }
   const selected = roomFilter.category;
   const filters = visible.length < 2 ? "" : `<div class="g-room-filters" role="group" aria-label="Filtrer les jeux">
     ${[["all", "Tous"], ...visible].map(([id, label]) => `<button type="button" data-room-filter="${id}" aria-pressed="${selected === id}">${esc(label)}</button>`).join("")}</div>`;
-  return filters + visible.map(([id, label, list]) => `<div class="g-room-cat" data-cat="${id}" ${selected !== "all" && selected !== id ? "hidden" : ""}>
+  const top = favs.length ? `<div class="g-room-cat g-room-favs" data-cat="coeur"><div class="g-room-cat-h">❤️ Coups de cœur</div>
+      <div class="g-fav-grid">${favs.map((c) => roomTileHtml(c, R, lead, true)).join("")}</div></div>` : "";
+  // Coups de cœur toujours visibles, au-dessus des filtres (un filtre ne les cache jamais).
+  return top + filters + visible.map(([id, label, list]) => `<div class="g-room-cat" data-cat="${id}" ${selected !== "all" && selected !== id ? "hidden" : ""}>
       <div class="g-room-cat-h">${esc(label)} <small>${list.length}</small></div><div class="g-room-grid">${list.map((c) => roomTileHtml(c, R, lead)).join("")}</div></div>`).join("");
 }
 function filterRoomGames(button) {
@@ -3150,7 +3173,7 @@ function filterRoomGames(button) {
   panel.querySelectorAll("[data-room-filter]").forEach((el) => {
     el.setAttribute("aria-pressed", String(el.dataset.roomFilter === category));
   });
-  panel.querySelectorAll(".g-room-cat").forEach((el) => {
+  panel.querySelectorAll(".g-room-cat:not(.g-room-favs)").forEach((el) => {
     el.hidden = category !== "all" && el.dataset.cat !== category;
   });
 }
@@ -3176,7 +3199,8 @@ function roomBestHtml(g) {
 }
 // Les jeux par catégorie, avec les votes : l'animateur lance, un participant vote.
 function roomPickHtml(g, R, lead, cur, votes, named) {
-  return !cur ? `<div class="g-room-block g-room-launcher"><div class="g-room-h">${lead ? "Lancer un jeu pour la salle" : "Vote pour le prochain jeu"}</div>
+  // data-key : gardé quand la case « Le plus voté » apparaît au-dessus (sinon toutes les tuiles étaient recréées à chaque vote).
+  return !cur ? `<div class="g-room-block g-room-launcher" data-key="room-pick"><div class="g-room-h">${lead ? "Lancer un jeu pour la salle" : "Vote pour le prochain jeu"}</div>
       ${lead ? `<div class="g-room-sub">${votes ? `${votes} vote${votes > 1 ? "s" : ""} des participants` : "Choisis un jeu pour le configurer. Les votes apparaissent sur les vignettes."}</div>`
         : `<div class="g-room-sub">${R.my_vote ? `Ton vote : <b>${esc(named(R.my_vote))}</b> · touche un autre jeu pour changer` : "Touche le jeu que tu veux jouer (un seul choix)"} · ${esc(g.host_name || "L'animateur")} lance le jeu</div>`}
       ${roomCatalogHtml(R.catalog || [], R, lead, g.code)}</div>` : "";

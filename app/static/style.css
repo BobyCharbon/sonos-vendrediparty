@@ -1328,6 +1328,40 @@ body.pyr-full #game.g-rm { background: transparent; border: 0; padding: 0; box-s
 .g-room-best-go:active { transform: translateY(4px); box-shadow: 0 2px 0 #b97a00; }
 .g-room-best-go .g-room-tile-i { width: 30px; height: 30px; border-radius: 10px; }
 .g-room-best-go .g-room-tile-i svg { width: 19px; height: 19px; }
+/* Coups de cœur de la salle (01.01.2027) : en tête, plus grands, même geste que les tuiles (lancer / voter, « ? » à côté).
+   2 colonnes (téléphone comme ordinateur : la salle fait au plus ~530 px) ; l'icône du jeu en grand filigrane, couleurs du jeu. */
+.g-room-favs .g-room-cat-h { margin-bottom: 10px; font: 800 1.05rem/1.2 "Bricolage Grotesque", system-ui, sans-serif; letter-spacing: -0.01em; opacity: 1; }
+.g-fav-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.g-fav { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
+  width: 100%; min-height: 160px; margin: 0; padding: 14px; border-radius: 22px; text-align: left; color: #fff;
+  background: radial-gradient(110% 80% at 100% 0%, color-mix(in srgb, var(--g-accent, #ffd84d) 26%, transparent), transparent 62%),
+    linear-gradient(160deg, var(--g-chip, #2a2142), var(--g-bg, #17112a));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), inset 0 0 0 1px color-mix(in srgb, var(--g-accent, #ffd84d) 30%, transparent), 0 10px 24px rgba(0, 0, 0, .38);
+  animation: g-fav-in .45s var(--spring) both; }
+.g-fav-cell:nth-child(2) .g-fav { animation-delay: .05s; } .g-fav-cell:nth-child(3) .g-fav { animation-delay: .1s; }
+.g-fav-cell:nth-child(4) .g-fav { animation-delay: .15s; }
+@keyframes g-fav-in { from { opacity: 0; transform: translateY(8px) scale(.98); } }
+.g-fav:not(:disabled):active { transform: scale(.97); }
+.g-fav:focus-visible { outline: 3px solid var(--g-accent, #ffd84d); outline-offset: 3px; }
+.g-fav .g-room-tile-i { width: 44px; height: 44px; border-radius: 14px; }
+.g-fav .g-room-tile-i svg { width: 28px; height: 28px; }
+.g-fav-glyph { position: absolute; right: -16px; bottom: -20px; z-index: -1; width: 104px; height: 104px; color: var(--g-accent, #ffd84d);
+  opacity: .13; transform: rotate(-12deg); pointer-events: none; }
+.g-fav-glyph svg { width: 100%; height: 100%; }
+.g-fav-name { margin-top: 2px; font: 800 1.08rem/1.15 "Bricolage Grotesque", system-ui, sans-serif; letter-spacing: -0.01em; text-wrap: balance; }
+.g-fav-name .g-drink { margin-left: 5px; font-size: .85em; }
+.g-fav-name .g-new { position: static; display: inline-block; margin-left: 6px; padding: 2px 7px; font-size: .6rem; vertical-align: .2em;
+  box-shadow: 0 3px 8px rgba(255, 159, 67, .35); }
+.g-fav-hook { font-size: .8rem; line-height: 1.35; color: var(--g-soft, #dfe7ff); text-wrap: pretty; }
+/* Compteur et « ? » dans la carte (elle coupe son filigrane) : en haut à droite, le « ? » dans le coin. */
+.g-fav .g-room-votes { top: 12px; right: 48px; left: auto; }
+.g-fav-cell .g-room-help { top: 10px; right: 10px; width: 30px; height: 30px; background: rgba(0, 0, 0, .32);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .28); }
+.g-fav.voted { box-shadow: inset 0 0 0 3px #ffd84d, 0 10px 24px rgba(0, 0, 0, .38); }
+.g-fav.top .g-room-votes { background: linear-gradient(135deg, #ffe680, #ffb347); }
+.g-fav.g-pk { --g-bg: #0b1a15; --g-chip: #17382d; --g-accent: #6fe3b0; --g-ink: #042319; --g-soft: #cdeedd; }
+@media (hover: hover) and (pointer: fine) { .g-fav:not(:disabled):hover { transform: translateY(-2px); } }
+@media (prefers-reduced-motion: reduce) { .g-fav { animation: none; } .g-fav:not(:disabled):active, .g-fav:not(:disabled):hover { transform: none; } }
 .g-room-wait { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: 14px; padding: 22px 14px; border-radius: 22px;
   text-align: center; font-weight: 700; color: #dfe7ff; background: rgba(255, 255, 255, .05); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08); }
 .g-room-dots { display: flex; gap: 6px; }

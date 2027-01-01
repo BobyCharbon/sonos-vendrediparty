@@ -354,12 +354,14 @@ def test_round_three_no_dormant_sips_buttons_friends_pack_or_hidden_game_list_in
         assert word not in lk, word
     assert "Entre amis" not in js and 'data-opt="lkfriends"' not in js
     assert "const STORE_HIDDEN = [];" in js
+    assert 'const FAV_GAMES = ["divan", "president"];' in js  # coups de cœur de l'app (01.01.2027)
     for game in ("beerpong", "biskit", "purity", "pyramid", "whoof", '"never"', "roulette", "casino", "blackjack"):
         assert game not in js, game
     web = client(WEB_UA)
     wlk, wjs = web.get("/static/likely.js").text, web.get("/static/games.js").text
     assert "data-lk-sips" in wlk and "Entre amis" in wlk and 'data-opt="lkfriends"' in wjs
     assert 'STORE_HIDDEN = STORE ? ["casino"' in wjs
+    assert 'const FAV_GAMES = ["divan", "pyramid", "president", "poker"];' in wjs
 
 
 def test_the_store_chip_of_pour_ou_contre_never_promises_players_dilemmas():
