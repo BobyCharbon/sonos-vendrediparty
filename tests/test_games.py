@@ -1173,3 +1173,34 @@ def test_question_banks_are_large_distinct_and_do_not_repeat():
         games.next_step(g, random.Random(len(seen)))
         seen.append(g["question"])
     assert len(set(seen)) == 120  # pas de répétition sur les 120 premières questions d'une partie
+
+
+def test_intrus_keeps_the_table_order_from_one_round_to_the_next():
+    """Demande du 01.01 : les gens restent assis à la même place ; la manche suivante garde le même ordre de parole,
+    sans l'éliminé, et la partie suit l'ordre de la tablée (liste des joueurs) à partir d'un joueur tiré au sort."""
+    g = games.new_game("undercover", host="h", name="H", white=False)
+    for i in range(5):
+        games.join(g, f"p{i}", f"P{i}")
+    seats = [p["id"] for p in g["players"]]
+    games.start(g, random.Random(7))
+    first = g["order"]
+    k = seats.index(first[0])
+    assert first == seats[k:] + seats[:k]  # sens de la tablée
+    civil = next(i for i in first[1:] if games.player(g, i)["role"] == "civil")
+    games.player(g, civil)["alive"] = False
+    g["phase"] = "reveal"
+    games.next_step(g, random.Random(99))
+    assert g["order"] == [i for i in first if i != civil]
+
+
+def test_intrus_fantome_never_starts_and_the_order_stays_circular():
+    g = games.new_game("undercover", host="h", name="H", white=True)
+    for i in range(5):
+        games.join(g, f"p{i}", f"P{i}")
+    seats = [p["id"] for p in g["players"]]
+    for seed in range(30):
+        games.start(g, random.Random(seed)) if g["phase"] == "lobby" else games._deal(g, random.Random(seed))
+        o = g["order"]
+        assert games.player(g, o[0])["role"] != "white"
+        k = seats.index(o[0])
+        assert o == seats[k:] + seats[:k]

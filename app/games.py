@@ -2373,12 +2373,19 @@ def _deal(g: dict, rng):
     _speaking_order(g, rng)
 
 
-def _speaking_order(g: dict, rng):
-    order = [p["id"] for p in alive(g)]
-    rng.shuffle(order)
-    # Mr. White ne commence jamais : il n'a rien pour donner un indice.
+def _speaking_order(g: dict, rng, keep: bool = False):
+    """Ordre de la tablée (liste des joueurs, réglable par l'animateur) à partir d'un joueur tiré au sort ; les manches
+    suivantes gardent le même ordre (les gens restent assis à la même place), sans les éliminés (demande du 01.01)."""
+    seats = [p["id"] for p in alive(g)]
+    order = [i for i in g["order"] if i in seats] if keep else []
+    if order:
+        order += [i for i in seats if i not in order]
+    else:
+        k = rng.randrange(len(seats)) if seats else 0
+        order = seats[k:] + seats[:k]
+    # Mr. White ne commence jamais : il n'a rien pour donner un indice (on passe au suivant, l'ordre reste le même).
     if len(order) > 1 and player(g, order[0])["role"] == "white":
-        order.append(order.pop(0))
+        order = order[1:] + order[:1]
     g["order"] = order
     g["phase"] = "words"
 
@@ -2589,7 +2596,7 @@ def next_step(g: dict, rng: random.Random = random):
             raise GameError("Pas encore")
         g["round"] += 1
         g["last"] = None
-        _speaking_order(g, rng)
+        _speaking_order(g, rng, keep=True)
     else:
         if g["phase"] not in ("results", "question"):
             raise GameError("Pas encore")
