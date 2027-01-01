@@ -27,6 +27,17 @@ window.Poker = (() => {
     c = card(c);
     return `<span class="pk-card ${c.red ? "pk-red" : ""} ${cls}" role="img" aria-label="${esc(c.label)}" data-card="${esc(c.id)}" ${attrs}>${face(c)}</span>`;
   };
+  // Ordre des mains, avec un exemple de 5 cartes : dans « ? » (règles) et sous le nom de ma main (« Toi »).
+  const HANDS = [["Quinte flush royale", "La suite du 10 à l'As, même symbole.", "AS KS QS JS TS"],
+    ["Quinte flush", "Une suite de 5, même symbole.", "9H 8H 7H 6H 5H"], ["Carré", "4 cartes de même valeur.", "7C 7D 7H 7S KD"],
+    ["Full", "Un brelan et une paire. Deux brelans font un full.", "TH TD TS 4C 4H"],
+    ["Couleur", "5 cartes du même symbole, dans n'importe quel ordre.", "AD JD 8D 6D 2D"],
+    ["Quinte", "5 cartes qui se suivent (l'As peut compter comme 1).", "9C 8D 7S 6H 5C"], ["Brelan", "3 cartes de même valeur.", "QS QH QD 8C 3S"],
+    ["Double paire", "Deux paires.", "JH JC 5S 5D AC"], ["Paire", "2 cartes de même valeur.", "AH AC KS 9D 4C"],
+    ["Carte haute", "Rien de tout ça : la carte la plus haute compte.", "AS JD 8C 6H 2S"]];
+  const handsList = (cat) => `<ol class="pk-ranks pk-hands">${HANDS.map(([n, d, ex], k) => { const mine = cat != null && 9 - cat === k;
+      return `<li class="${mine ? "pk-mine" : ""}"><b>${k + 1}. ${n}${mine ? " · Toi" : ""}</b><span class="pk-mini">${ex.split(" ").map((c) => cardHtml(c)).join("")}</span><small>${d}</small></li>`; }).join("")}</ol>
+    <p style="margin-top:10px">Même nom de main ? On compare la valeur de la main, puis les cartes d'à côté. Seules 5 cartes comptent. Toujours égal : on partage. Les symboles ne départagent jamais.</p>`;
   const fmt = (n) => (n == null ? "" : Number(n).toLocaleString("fr-CH").replace(/[\u2019']/g, " "));
   // Espaces insécables avant « ? ! : ; » et dans les guillemets : jamais un signe seul en bout de ligne.
   const nb = (h) => String(h).replace(/ ([?!:;»])/g, "\u00a0$1").replace(/« /g, "«\u00a0");
@@ -1028,12 +1039,10 @@ window.Poker = (() => {
           <label class="pk-opt" style="display:flex;align-items:center;gap:10px;min-height:44px"><input type="checkbox" class="switch" data-skip-away> <span>et marquer ${esc(s?.name)} absent·e</span></label>
           ${btn("pk-go", "go", "Lancer la pendule", "", 'data-go="skip"')}${btn("", "x", "Attendre")}`;
     } else if (kind === "ranks") {
-      const RANKS = [["Quinte flush royale", "La suite du 10 à l'As, même symbole."], ["Quinte flush", "Une suite de 5, même symbole."], ["Carré", "4 cartes de même valeur."], ["Full", "Un brelan et une paire. Deux brelans font un full."], ["Couleur", "5 cartes du même symbole, dans n'importe quel ordre."], ["Quinte", "5 cartes qui se suivent (l'As peut compter comme 1)."], ["Brelan", "3 cartes de même valeur."], ["Double paire", "Deux paires."], ["Paire", "2 cartes de même valeur."], ["Carte haute", "Rien de tout ça : la carte la plus haute compte."]];
       const cat = view?.made?.cat;
       h = `<h3>Ordre des mains</h3><p>De la plus forte à la plus faible. On garde les 5 meilleures cartes.${p.table.variant === "plo" ? " En Omaha, ta main = exactement <b>2</b> de tes 4 cartes + <b>3</b> du tableau." : ""}</p>
         ${view?.advice?.full ? `<p><b>${esc(view.advice.full)}</b></p>` : ""}
-        <ol class="pk-ranks">${RANKS.map(([n, d], k) => `<li class="${cat != null && 9 - cat === k ? "pk-mine" : ""}"><b>${k + 1}. ${n}${cat != null && 9 - cat === k ? " · Toi" : ""}</b><small>${d}</small></li>`).join("")}</ol>
-        <p style="margin-top:10px">Même nom de main ? On compare la valeur de la main, puis les cartes d'à côté. Seules 5 cartes comptent. Toujours égal : on partage. Les symboles ne départagent jamais.</p>
+        ${handsList(cat)}
         <button type="button" class="pk-linkb" data-pk="tuto"><b>Comment on joue</b><span aria-hidden="true">›</span></button>${btn("", "x", "Fermer")}`;
     } else if (kind === "rank") {
       // Tournoi : la place compte, pas un solde (les jetons d'un abandon sortent du jeu : le vainqueur pouvait finir à « −85 »).
@@ -1138,6 +1147,6 @@ window.Poker = (() => {
   document.addEventListener("keydown", key);
   document.addEventListener("input", (e) => { if (e.target.classList?.contains("pk-range") && raise) { raise.to = +e.target.value; raise.preset = -1; controls(); } });
 
-  return { icon, rules, mount, stop, accept, draw, exit, drawer, card, cardHtml, fmt, slots, handWords, summary, PRESETS,
+  return { icon, rules: rules.replace("<p><button", `<h3 class="pk-hands-t">Ordre des mains</h3>${handsList()}<p><button`), mount, stop, accept, draw, exit, drawer, card, cardHtml, fmt, slots, handWords, summary, PRESETS,
     get g() { return g; }, get root() { return root; } };
 })();
