@@ -523,8 +523,8 @@ document.getElementById("gamesRoot").innerHTML = `
           <div class="g-meta"><div class="g-title">Salle de jeux</div><div class="g-tag">Multijoueurs · un seul code pour toute la soirée</div></div>
           ${helpBtn("room")}
         </div>
-        <p class="g-desc">Crée la salle ou rejoins celle de tes amis. Dedans, l'animateur passe d'un jeu à l'autre : personne n'a besoin de quitter.</p>
-        <div class="g-chips"><span>✨ Recommandé</span><span>Tous les jeux à plusieurs</span><span>Tableau de la soirée</span></div>
+        <p class="g-desc">Partage le code avec tes amis. Ils votent, tu lances le jeu et tout le monde reste dans la salle.</p>
+        <div class="g-chips"><span>Votes en direct</span><span>Classement de la soirée</span></div>
         <label class="g-opt"><span>Je joue aussi</span><input type="checkbox" class="switch" data-opt="plays" checked></label>
         <button class="g-go" data-create="room">Créer une salle</button>
         <div class="g-sep"><span>ou rejoindre</span></div>
@@ -3125,13 +3125,34 @@ function roomTileHtml(c, R = {}, lead = false) {
     <span class="g-room-tile-i">${GAME_ICONS[c.type] || ""}</span><b>${esc(c.name)}${drinkTag(c.type)}</b></button>${help}</div>`;
 }
 // Tuiles groupées par catégorie, dans le même ordre que l'écran Jeux ; un jeu sans catégorie va à la fin.
-function roomCatalogHtml(catalog, R = {}, lead = false) {
+let roomFilter = { code: null, category: "all" };
+function roomCatalogHtml(catalog, R = {}, lead = false, code = "") {
   const byType = new Map(catalog.filter((c) => !STORE_HIDDEN.includes(c.type)).map((c) => [c.type, c]));
   const known = new Set(GAME_CATEGORIES.flatMap(([, , types]) => types));
   const groups = [...GAME_CATEGORIES.map(([id, label, types]) => [id, label, types.filter((t) => byType.has(t)).map((t) => byType.get(t))]),
     ["other", "Autres jeux", catalog.filter((c) => !known.has(c.type) && !STORE_HIDDEN.includes(c.type))]];
-  return groups.filter(([, , list]) => list.length).map(([id, label, list]) => `<div class="g-room-cat" data-cat="${id}">
-      <div class="g-room-cat-h">${label}</div><div class="g-room-grid">${list.map((c) => roomTileHtml(c, R, lead)).join("")}</div></div>`).join("");
+  const visible = groups.filter(([, , list]) => list.length);
+  if (!visible.length) return '<p class="g-room-sub">Aucun jeu disponible dans cette salle.</p>';
+  if (roomFilter.code !== code || !visible.some(([id]) => id === roomFilter.category)) {
+    roomFilter = { code, category: "all" };
+  }
+  const selected = roomFilter.category;
+  const filters = visible.length < 2 ? "" : `<div class="g-room-filters" role="group" aria-label="Filtrer les jeux">
+    ${[["all", "Tous"], ...visible].map(([id, label]) => `<button type="button" data-room-filter="${id}" aria-pressed="${selected === id}">${esc(label)}</button>`).join("")}</div>`;
+  return filters + visible.map(([id, label, list]) => `<div class="g-room-cat" data-cat="${id}" ${selected !== "all" && selected !== id ? "hidden" : ""}>
+      <div class="g-room-cat-h">${esc(label)} <small>${list.length}</small></div><div class="g-room-grid">${list.map((c) => roomTileHtml(c, R, lead)).join("")}</div></div>`).join("");
+}
+function filterRoomGames(button) {
+  const panel = button.closest(".g-room-launcher");
+  if (!panel) return;
+  const category = button.dataset.roomFilter;
+  roomFilter.category = category;
+  panel.querySelectorAll("[data-room-filter]").forEach((el) => {
+    el.setAttribute("aria-pressed", String(el.dataset.roomFilter === category));
+  });
+  panel.querySelectorAll(".g-room-cat").forEach((el) => {
+    el.hidden = category !== "all" && el.dataset.cat !== category;
+  });
 }
 function roomHtml(g) {
   const R = g.room_info || {}, lead = g.is_host;
@@ -3155,10 +3176,10 @@ function roomBestHtml(g) {
 }
 // Les jeux par catégorie, avec les votes : l'animateur lance, un participant vote.
 function roomPickHtml(g, R, lead, cur, votes, named) {
-  return !cur ? `<div class="g-room-block"><div class="g-room-h">${lead ? "Lancer un jeu pour la salle" : "Vote pour le prochain jeu"}</div>
-      ${lead ? `<div class="g-room-sub">${votes ? `${votes} vote${votes > 1 ? "s" : ""} des participants` : "Les participants votent pour leur jeu préféré : tu vois les votes ici."}</div>`
+  return !cur ? `<div class="g-room-block g-room-launcher"><div class="g-room-h">${lead ? "Lancer un jeu pour la salle" : "Vote pour le prochain jeu"}</div>
+      ${lead ? `<div class="g-room-sub">${votes ? `${votes} vote${votes > 1 ? "s" : ""} des participants` : "Choisis un jeu pour le configurer. Les votes apparaissent sur les vignettes."}</div>`
         : `<div class="g-room-sub">${R.my_vote ? `Ton vote : <b>${esc(named(R.my_vote))}</b> · touche un autre jeu pour changer` : "Touche le jeu que tu veux jouer (un seul choix)"} · ${esc(g.host_name || "L'animateur")} lance le jeu</div>`}
-      ${roomCatalogHtml(R.catalog || [], R, lead)}</div>` : "";
+      ${roomCatalogHtml(R.catalog || [], R, lead, g.code)}</div>` : "";
 }
 // Jeu en cours à rejoindre, tableau de la soirée et jeux déjà joués.
 function roomTallyHtml(R, resume) {
@@ -3239,6 +3260,8 @@ function closeRoomSheet(now = false) {
   setTimeout(() => w.remove(), 260);
 }
 document.addEventListener("click", (ev) => {
+  const filter = ev.target.closest("[data-room-filter]");
+  if (filter) return filterRoomGames(filter);
   const t = ev.target.closest("[data-room-pick]");
   if (t) return openRoomSheet(t.dataset.roomPick);
   const v = ev.target.closest("[data-room-vote]");
