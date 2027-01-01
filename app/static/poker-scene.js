@@ -54,14 +54,14 @@ export async function createScene(canvas, table, felt, opts = {}) {
 
   // ── Matières peintes dans la page (0 ko à télécharger) ──
   const feltTex = canvasTex(1024, 512, (g, w, h) => {
-    g.fillStyle = "#155a45"; g.fillRect(0, 0, w, h);
+    g.fillStyle = "#105548"; g.fillRect(0, 0, w, h);
+    const weave = [0, 4, 4, 0, -4, -4];
     const img = g.getImageData(0, 0, w, h), d = img.data;
-    for (let i = 0; i < d.length; i += 4) { const n = (Math.random() - 0.5) * 16; d[i] += n; d[i + 1] += n; d[i + 2] += n; }
+    for (let i = 0; i < d.length; i += 4) { const n = (Math.random() - 0.5) * 27 + weave[(i / 4 + 2 * Math.floor(i / (4 * w))) % 6]; d[i] += n; d[i + 1] += n; d[i + 2] += n; }
     g.putImageData(img, 0, 0);
     const pool = g.createRadialGradient(w * 0.5, h * 0.44, 10, w / 2, h / 2, w * 0.56);
-    pool.addColorStop(0, "rgba(64,170,128,.55)"); pool.addColorStop(0.5, "rgba(0,0,0,0)"); pool.addColorStop(1, "rgba(5,24,18,.75)");
+    pool.addColorStop(0, "rgba(47,153,119,.62)"); pool.addColorStop(0.46, "rgba(0,0,0,0)"); pool.addColorStop(1, "rgba(5,24,18,.75)");
     g.fillStyle = pool; g.fillRect(0, 0, w, h);
-    g.strokeStyle = "rgba(243,216,140,.38)"; g.lineWidth = 3; g.beginPath(); g.roundRect(64, 48, w - 128, h - 96, (h - 96) / 2); g.stroke();
   });
   const feltMat = keep(new THREE.MeshStandardMaterial({ map: feltTex, roughness: 1, metalness: 0 }));
   const repeat = (t, x, y) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(x, y); return t; };
@@ -70,17 +70,23 @@ export async function createScene(canvas, table, felt, opts = {}) {
     for (let i = 0; i < 2600; i++) { const v = 100 + Math.random() * 60 | 0; g.fillStyle = `rgba(${v},${v},${v},.55)`; g.beginPath(); g.arc(Math.random() * w, Math.random() * h, 0.6 + Math.random() * 1.6, 0, 7); g.fill(); }
   }, false), 3, 3);
   const leatherTex = repeat(canvasTex(256, 256, (g, w, h) => {
-    g.fillStyle = "#3d2017"; g.fillRect(0, 0, w, h);
+    g.fillStyle = "#211c20"; g.fillRect(0, 0, w, h);
     for (let i = 0; i < 900; i++) { g.fillStyle = Math.random() < 0.5 ? "rgba(0,0,0,.12)" : "rgba(120,60,40,.10)"; g.beginPath(); g.arc(Math.random() * w, Math.random() * h, 2 + Math.random() * 6, 0, 7); g.fill(); }
-  }), 3, 3);
-  const leather = keep(new THREE.MeshStandardMaterial({ map: leatherTex, bumpMap: grain, bumpScale: 0.6, roughness: 0.42, metalness: 0, envMapIntensity: 1.6 }));
+      // Surpiqûre en fil de lin dans une gorge sombre.
+    g.fillStyle = "#100e12"; g.fillRect(0, 76, w, 14);
+    g.fillStyle = "#b99464";
+    for (let x = 0; x < w; x += 64) g.fillRect(x + 6, 79, 45, 7);
+  }), 1, 1);
+  const leather = keep(new THREE.MeshStandardMaterial({ map: leatherTex, bumpMap: grain, bumpScale: 0.12, roughness: 0.42, metalness: 0, envMapIntensity: 1.6 }));
   const woodTex = repeat(canvasTex(512, 64, (g, w, h) => {
     const lg = g.createLinearGradient(0, 0, 0, h); lg.addColorStop(0, "#4a2a12"); lg.addColorStop(0.5, "#7a4d26"); lg.addColorStop(1, "#43250f");
     g.fillStyle = lg; g.fillRect(0, 0, w, h);
     for (let i = 0; i < 40; i++) { const y = Math.random() * h; g.strokeStyle = `rgba(${40 + Math.random() * 30 | 0},20,8,${0.15 + Math.random() * 0.25})`; g.lineWidth = 0.6 + Math.random() * 1.6;
       g.beginPath(); g.moveTo(0, y); for (let x = 0; x <= w; x += 32) g.lineTo(x, y + Math.sin(x / 60 + i) * 3); g.stroke(); }
-  }), 4, 4);
+      g.fillStyle = "#edc57d"; g.fillRect(0, 5, w, 8); g.fillRect(0, 52, w, 4);
+  }), 1, 1);
   const wood = keep(new THREE.MeshPhysicalMaterial({ map: woodTex, roughness: 0.38, metalness: 0, clearcoat: 0.8, clearcoatRoughness: 0.18 }));
+  const ink = keep(new THREE.MeshBasicMaterial({ color: 0xe9cc8a, transparent: true, opacity: 0.46, depthWrite: false }));
   const shadowTex = canvasTex(128, 128, (g, w) => {
     const r = g.createRadialGradient(w / 2, w / 2, 3, w / 2, w / 2, w / 2);
     r.addColorStop(0, "rgba(0,0,0,.6)"); r.addColorStop(0.55, "rgba(0,0,0,.26)"); r.addColorStop(1, "rgba(0,0,0,0)");
@@ -90,21 +96,22 @@ export async function createScene(canvas, table, felt, opts = {}) {
 
   // Jetons : cylindre de 28 côtés (rayon et hauteur 1, mis à l'échelle par instance), tranche à plots, face à anneau ;
   // une InstancedMesh par couleur (5 appels de dessin pour toutes les piles).
-  const chipGeo = keep(new THREE.CylinderGeometry(1, 1, 1, 28, 1));
+  const chipGeo = keep(new THREE.CylinderGeometry(1, 1, 1, 32, 1));
   const MAX = 260, chipMesh = {};
   for (const [k, [base, spot]] of Object.entries(COLORS)) {
     const sideT = canvasTex(512, 32, (g, w, h) => {
       g.fillStyle = base; g.fillRect(0, 0, w, h);
-      for (let i = 0; i < 8; i++) { g.fillStyle = spot; g.fillRect(i * w / 8 + 14, 0, w / 16, h); }
+      for (let i = 0; i < 8; i++) { g.fillStyle = spot; g.fillRect(i * w / 8 + 22, 0, 20, h); }
       g.fillStyle = "rgba(255,255,255,.2)"; g.fillRect(0, 2, w, 2); g.fillStyle = "rgba(0,0,0,.28)"; g.fillRect(0, h - 4, w, 4);
     });
     const topT = canvasTex(256, 256, (g, w) => {
       const c = w / 2; g.fillStyle = base; g.fillRect(0, 0, w, w);
-      g.fillStyle = spot; for (let i = 0; i < 8; i++) { g.save(); g.translate(c, c); g.rotate(i * Math.PI / 4); g.fillRect(-14, -c + 2, 28, 34); g.restore(); }
+      g.fillStyle = spot; for (let i = 0; i < 8; i++) { g.save(); g.translate(c, c); g.rotate((i + 0.5) * Math.PI / 4); g.fillRect(-16, -c, 32, 36); g.restore(); }
       g.beginPath(); g.arc(c, c, c * 0.62, 0, 7); g.fillStyle = "rgba(0,0,0,.18)"; g.fill();
       g.beginPath(); g.arc(c, c, c * 0.56, 0, 7); g.fillStyle = spot; g.fill();
       g.beginPath(); g.arc(c, c, c * 0.48, 0, 7); g.fillStyle = base; g.fill();
       g.strokeStyle = "rgba(255,255,255,.25)"; g.lineWidth = 3; g.beginPath(); g.arc(c, c, c * 0.4, 0, 7); g.stroke();
+      g.fillStyle = spot; g.font = "bold 84px serif"; g.textAlign = "center"; g.fillText("♠", c, c + 28);
     });
     const mSide = keep(new THREE.MeshStandardMaterial({ map: sideT, roughness: 0.38 })), mTop = keep(new THREE.MeshStandardMaterial({ map: topT, roughness: 0.32 }));
     const m = new THREE.InstancedMesh(chipGeo, [mSide, mTop, mTop], MAX); m.count = 0; m.frustumCulled = false; m.castShadow = true; scene.add(m); chipMesh[k] = m;
@@ -182,19 +189,42 @@ export async function createScene(canvas, table, felt, opts = {}) {
     wpp = c.distanceTo(c1);
     tableMeshes.forEach((m) => { scene.remove(m); m.geometry.dispose(); });
     const shape = (pts) => new THREE.Shape(pts);
-    const ring = (o, i) => { const sh = shape(pill(r, o)); sh.holes.push(new THREE.Path(pill(r, i))); return sh; };
-    const inner = pill(r, 21);
-    const feltG = new THREE.ShapeGeometry(shape(inner)); feltG.rotateX(-Math.PI / 2); remapUVxz(feltG);
-    // liseré de bois verni, à peine en relief, entre le tapis et le coussin
-    const woodG = new THREE.ExtrudeGeometry(ring(12, 21.5), { depth: 1.6 * wpp, bevelEnabled: true, bevelThickness: 0.8 * wpp, bevelSize: 0.6 * wpp, bevelSegments: 2, curveSegments: 4 });
-    woodG.rotateX(-Math.PI / 2);
-    // coussin de cuir : haut, bombé (biseau arrondi), il déborde du plateau comme une vraie table
-    const b = 6 * wpp;
-    const railG = new THREE.ExtrudeGeometry(ring(-5, 5), { depth: 7 * wpp, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 6, curveSegments: 5 });
-    railG.rotateX(-Math.PI / 2);
+    // Balayage d'un profil autour du tapis. U suit la longueur du bord,
+    // V suit le profil. Le veinage et la couture tournent avec les coins.
+    function band(profile, period) {
+      const rows = profile.map(([inset]) => pill(r, inset));
+      const n = rows[0].length, stride = n + 1;
+      const pos = [], uv = [], idx = [], dist = [0];
+      for (let i = 1; i <= n; i++) dist.push(dist[i-1] + rows[0][i-1].distanceTo(rows[0][i % n]));
+      const repeats = Math.max(1, Math.round(dist[n] / (period * wpp)));
+      rows.forEach((row, j) => {
+        for (let i = 0; i <= n; i++) {
+          const p = row[i % n], a = j * stride + i;
+          pos.push(p.x, profile[j][1] * wpp, -p.y);
+          uv.push(dist[i] / dist[n] * repeats, 1 - profile[j][2]);
+          if (j && i) idx.push(a-stride-1, a-1, a, a-stride-1, a, a-stride);
+        }
+      });
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+      geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+      geo.setIndex(idx); geo.computeVertexNormals();
+      return geo;
+    }
+    const feltG = new THREE.ShapeGeometry(shape(pill(r, 20)));
+    feltG.rotateX(-Math.PI / 2); remapUVxz(feltG);
+    const woodG = band([[9,0,0],[11,2,0.06],[20,2,0.94],[22,0,1]], 108);
+    const railG = band([[-11,-2,0],[-11,5,0.1],[-10,9,0.17],[-8,11,0.23],
+      [-5,12.5,0.31],[0,13,0.46],[5,12.5,0.62],[8,11,0.73],[10,8,0.83],
+      [11,5,0.9],[11,0,1]], 30);
     const feltM = new THREE.Mesh(feltG, feltMat), woodM = new THREE.Mesh(woodG, wood), railM = new THREE.Mesh(railG, leather);
     feltM.receiveShadow = woodM.receiveShadow = true; railM.castShadow = woodM.castShadow = true;
     tableMeshes = [feltM, woodM, railM];
+    const line = Math.min(42, Math.min(r.w, r.h) * 0.18);
+    if (line > 23) {
+      const print = band([[line,0.07,0],[line+1.3,0.07,1]], 100);
+      tableMeshes.push(new THREE.Mesh(print, ink));
+    }
     // ombres calées sur la table (boîte de la lampe)
     const box = new THREE.Box3().setFromObject(railM), cx = (box.min.x + box.max.x) / 2, cz = (box.min.z + box.max.z) / 2;
     const half = Math.max(box.max.x - box.min.x, box.max.z - box.min.z) * 0.62, sc2 = lamp.shadow.camera;
