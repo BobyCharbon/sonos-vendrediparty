@@ -3732,7 +3732,7 @@ def same_name(a: str, b: str) -> bool:
     return bool(key(a)) and key(a) == key(b)
 
 
-SECRET_SEAT_GAMES = ("masque", "reflet")
+SECRET_SEAT_GAMES = ("masque", "reflet", "president")  # Président (30.12) : un homonyme du même Wi-Fi lisait la main d'un joueur en ligne
 # Poker : aucune reprise de place par prénom, sur aucun chemin ni dans aucune phase (un homonyme lirait une main).
 NO_NAME_RECLAIM_GAMES = ("poker",)
 
@@ -4015,7 +4015,7 @@ def perform_game_action(code: str, body: GameAction, request: Request):
         scrub_store_names(g)
         save_games(g["code"], g.get("room") or "", g.get("current") or "")
         return full_view(g, me, request)
-    if g["type"] == "president" and a not in {"join", "leave", "away", "back", "start", "next", "restart", "remove", "ban", "up", "down", "handover", "end", "prplay", "prpass", "prexchange", "prskip", "pause", "resume"}:
+    if g["type"] == "president" and a not in {"join", "leave", "away", "back", "start", "next", "restart", "remove", "ban", "up", "down", "handover", "end", "prplay", "prpass", "prexchange", "prskip", "prahead", "pause", "resume"}:
         raise HTTPException(400, "Action indisponible au Président")
     if g["type"] == "poker" and a not in POKER_ACTIONS:
         raise HTTPException(400, "Action indisponible au poker")
@@ -4138,6 +4138,7 @@ def perform_game_action(code: str, body: GameAction, request: Request):
         "prpass": (president.pass_turn, me, body.guess),
         "prexchange": (president.exchange_cards, me, body.values, body.guess),
         "prskip": (president.skip_turn, body.guess),
+        "prahead": (president.pass_ahead, me, body.guess != "off"),  # « Passer » coché d'avance (guess = on / off)
         # Poker : toujours pour soi ; target et who bruts (target est résolu en joueur, ou vidé, plus haut).
         **({"pkfold": (poker.act, me, "fold", body.guess), "pkcheck": (poker.act, me, "check", body.guess),
             "pkcall": (poker.act, me, "call", body.guess), "pkbet": (poker.act, me, "bet", body.guess, body.amount),

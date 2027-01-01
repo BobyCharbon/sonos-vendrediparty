@@ -384,6 +384,14 @@ la barre web reste dans le DOM, sans place ni visibilité. Un nouvel onglet = un
 - Tout texte libre d'un jeu montré aux autres (prénom ajouté par l'animateur, roue, réponse écrite, règle, devinette)
   passe aussi le filtre commun : `games.shown_text` (« name » refuse, « answer » masque une insulte) ; en base, prénom,
   nom, nom de lien d'invitation et nom du lieu sont filtrés (migration 20261114123000). Test : `tests/test_compliance_1411_contenu.py`.
+- Président « Cascade » (choisi par l'admin le 30.12, après 3 maquettes, 2 tours de relecture) : table « stade » basse,
+  adversaires sur l'arc du haut, main en rangées chevauchées ; à mon tour TOUT tient sans défiler (375x667 à 670x950, 3 à 6
+  joueurs) ; pas de barre grisée hors tour. « Passer en avance » (prahead, privé, part sous le verrou, « Pas de X » sous un
+  « … ou rien », tombe au pli ramassé, coché en VERT, jamais doré) ; préparer ses cartes hors tour et la paire hors tour sont
+  gardés (demande de l'admin) ; ce que chacun a fait (seats[].did) ; temps de réflexion doux (turn_secs) ; classement en
+  direct quand j'ai fini. Sécurité : jamais de place reprise par prénom pendant la manche (president dans
+  SECRET_SEAT_GAMES) ; mélange par secrets.SystemRandom. Tests : tests/e2e/test_president_ecran.py, test_president_final.py,
+  tests/test_president_securite.py.
 - Pyramide (avis 4c55c231a4d2) : après la distribution, phase « look » : chacun voit SES cartes (et l'animateur celles
   des joueurs sans téléphone) au moins `PYR_LOOK_SECONDS` (30 s), puis l'animateur lance la pyramide (`plook`). Dans l'app
   iPhone, la page ne dessine pas ces cartes : `PartyNative.secret.update` → panneau natif `SecretCardsView`, qu'une

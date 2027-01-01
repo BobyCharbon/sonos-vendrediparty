@@ -1432,12 +1432,12 @@ function renderGame(g) {
   const nameOf = (pid) => esc(g.players.find((p) => p.pid === pid)?.name || "?");
   $("game").className = "card game " + (GAME_THEME[g.type] || "");
   if (g.me || g.is_owner || g.kicked) autoJoin = false;  // déjà dans la partie (ou banni) : plus de « rejoindre » automatique
-  // Jeu lancé dans une salle : l'animateur passe au jeu suivant sans passer par le menu ☰ (même action que
-  // « Terminer ce jeu et revenir à la salle »).
-  // Didacticiel de « Je me lève » : une seule fois par appareil, au premier jeu qui le prend.
+  // Didacticiel de « Je me lève » : une seule fois par appareil, au premier jeu qui le prend ; au Président, jamais
+  // sur la main à la distribution ni à son tour (retours du 29.12), seulement en attendant, après le premier pli.
   let tipLater = false;  // jeu où le conseil couvrirait toujours quelque chose d'utile : il reste dans ☰
   tipLater = g.type === "poker"; // <store-cut/>
-  if (g.away_ok && g.me && !g.me.away && g.phase !== "lobby" && g.type !== "room" && !myTurnKey(g) && !tipLater) {
+  const pr = g.type === "president" && g.president;
+  if (g.away_ok && g.me && !g.me.away && g.phase !== "lobby" && g.type !== "room" && !myTurnKey(g) && !tipLater && (!pr || (!pr.my_turn && pr.trick > 1))) {
     try { if (!localStorage.getItem("vp-away-tip")) { localStorage.setItem("vp-away-tip", "1"); toast("☕ Besoin de t'absenter ? ☰ › « Je me lève » : ta place t'attend, le jeu passe pour toi."); } } catch {}
   }
   // « Je me lève » (29.12) : l'absent voit d'abord comment revenir ; le jeu passe pour lui en attendant.
@@ -3277,7 +3277,7 @@ function gameTopBar(g) {
   const alerts = (g.pyr?.pending?.length || 0) + (g.is_host ? (g.pyr?.peeks || []).filter((r) => r.status === "pending").length : 0);
   return `<button type="button" class="py-icon g-burger" data-gdrawer="open" aria-label="Menu : joueurs, code, QR"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>${alerts ? `<i class="badge">${alerts}</i>` : ""}</button>
     <div class="g-top-mid"><div class="g-top-name"><span class="g-top-ico" aria-hidden="true">${GAME_ICONS[g.type] || ""}</span>${esc(g.name)}</div>
-      <div class="g-top-sub">${g.mode ? `<span class="g-mode">${esc(g.mode)} · </span>` : ""}<span class="g-phase">${QUESTION_TYPES.includes(g.type) && g.round && g.phase !== "lobby" && g.phase !== "end" ? `Question ${g.round}` : (g.type === "room" ? "Soirée" : phase) + round} · </span>${g.room || g.type === "room" ? "salle" : "code"} <b>${esc(g.room || g.code)}</b> · ⏱ <span id="gTimer">${fmtDuration(g.elapsed)}</span></div></div>
+      <div class="g-top-sub">${g.type === "president" ? `<span class="g-code-word">${g.room ? "salle" : "code"} </span><b>${esc(g.room || g.code)}</b> · ${g.phase === "play" ? `<span class="g-round-long">manche </span><span class="g-round-short">M</span>${g.round}` : `<span class="g-round-long">${esc(phase)}</span><span class="g-round-short">${esc({exchange: "Échange", end: "Classement"}[g.phase] || phase)}</span>`} · <span class="g-clock">⏱ </span><span id="gTimer">${fmtDuration(g.elapsed)}</span>` /* code en premier et toujours entier ; « M2 », « Échange » sur un téléphone (relectures du 30.12) */ : `${g.mode ? `<span class="g-mode">${esc(g.mode)} · </span>` : ""}<span class="g-phase">${QUESTION_TYPES.includes(g.type) && g.round && g.phase !== "lobby" && g.phase !== "end" ? `Question ${g.round}` : (g.type === "room" ? "Soirée" : phase) + round} · </span>${g.room || g.type === "room" ? "salle" : "code"} <b>${esc(g.room || g.code)}</b> · ⏱ <span id="gTimer">${fmtDuration(g.elapsed)}</span>`}</div></div>
     ${GameAudio.button()}
     ${g.is_host && !["lobby", "end"].includes(g.phase) && g.type !== "room" ? `<button type="button" class="py-icon g-pause-btn" data-gact="${g.paused ? "resume" : "pause"}"
       aria-label="${g.paused ? "Reprendre la partie" : "Mettre la partie en pause"}">${g.paused ? "▶" : "⏸"}</button>` : ""}

@@ -2226,6 +2226,8 @@ def resume_game(g: dict):
         raise GameError("La partie n'est pas en pause")
     g["paused"] = None
     _shift_times(g, paused["at"], time.time() - paused["at"])
+    if g["type"] == "president":
+        president.wake(g)  # un « Passer en avance » attendu pendant la pause part maintenant
 
 
 def bp_call(g: dict, fn, *args):
@@ -2291,7 +2293,7 @@ def start(g: dict, rng: random.Random = random):
         neon.start(g, rng)
         return
     if g["type"] == "president":
-        president.start(g, rng)
+        president.start(g, rng if isinstance(rng, random.Random) else None)  # le module random par défaut : vrai hasard du système
         return
     if g["type"] == "poker":
         _pk(poker.start, g)  # paquet mélangé par secrets.SystemRandom, jamais par le `random` reçu
@@ -2389,12 +2391,19 @@ def _deal(g: dict, rng):
     _speaking_order(g, rng)
 
 
-def _speaking_order(g: dict, rng):
-    order = [p["id"] for p in alive(g)]
-    rng.shuffle(order)
-    # Mr. White ne commence jamais : il n'a rien pour donner un indice.
+def _speaking_order(g: dict, rng, keep: bool = False):
+    """Ordre de la tablée (liste des joueurs, réglable par l'animateur) à partir d'un joueur tiré au sort ; les manches
+    suivantes gardent le même ordre (les gens restent assis à la même place), sans les éliminés (demande du 01.01)."""
+    seats = [p["id"] for p in alive(g)]
+    order = [i for i in g["order"] if i in seats] if keep else []
+    if order:
+        order += [i for i in seats if i not in order]
+    else:
+        k = rng.randrange(len(seats)) if seats else 0
+        order = seats[k:] + seats[:k]
+    # Mr. White ne commence jamais : il n'a rien pour donner un indice (on passe au suivant, l'ordre reste le même).
     if len(order) > 1 and player(g, order[0])["role"] == "white":
-        order.append(order.pop(0))
+        order = order[1:] + order[:1]
     g["order"] = order
     g["phase"] = "words"
 
@@ -2566,7 +2575,7 @@ def next_step(g: dict, rng: random.Random = random):
         neon.start(g, rng)
         return
     if g["type"] == "president":
-        president.start(g, rng)
+        president.start(g, rng if isinstance(rng, random.Random) else None)  # le module random par défaut : vrai hasard du système
         return
     if g["type"] == "tmc":
         tmc_next(g, rng)
@@ -2607,7 +2616,7 @@ def next_step(g: dict, rng: random.Random = random):
             raise GameError("Pas encore")
         g["round"] += 1
         g["last"] = None
-        _speaking_order(g, rng)
+        _speaking_order(g, rng, keep=True)
     else:
         if g["phase"] not in ("results", "question"):
             raise GameError("Pas encore")
@@ -2634,7 +2643,7 @@ def restart(g: dict, rng: random.Random = random) -> dict:
     elif g["type"] == "neon":
         neon.start(g, rng)
     elif g["type"] == "president":
-        president.start(g, rng)
+        president.start(g, rng if isinstance(rng, random.Random) else None)  # le module random par défaut : vrai hasard du système
     elif g["type"] == "poker":
         poker.reset(g)  # nouvelle partie en salle d'attente, mêmes places ; le journal continue
     elif g["type"] in ("quiz", "purity", "likely", "debate", "psy", "masque", "reflet"):

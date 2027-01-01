@@ -35,7 +35,7 @@ def test_turn_hint_pass_guard_and_host_skip(table):
     for p in (bob, chloe):
         p.join(code)
     wait_state(alice, lambda g: len(g['players']) == 3)
-    for p in (alice, bob, chloe):  # compte les annonces « À toi de jouer » (elles s'effacent en 1,3 s)
+    for p in (alice, bob, chloe):  # relecture du 30.12 : plus de grand « À toi de jouer ! » par-dessus la table
         p.page.evaluate("""() => { window.__splash = 0; new MutationObserver(m => m.forEach(r => r.addedNodes.forEach(n => {
             if (n.classList?.contains('pr-splash')) window.__splash++; }))).observe(document.body, {childList: true}); }""")
     alice.tap('[data-gact="start"]')
@@ -50,20 +50,20 @@ def test_turn_hint_pass_guard_and_host_skip(table):
     for other in phones.values():
         if other is not nxt:
             expect(other.page.locator('.pr-yourturn')).to_have_count(0)
-    page.wait_for_timeout(1500)  # après l'annonce plein écran
+    page.wait_for_timeout(1500)
     nxt.shot('president-a-toi')
     page.evaluate("document.querySelector('#gamePlay').scrollTop = 500")
     nxt.shot('president-a-toi-defile')
     top = page.evaluate("[document.querySelector('#gTop').getBoundingClientRect().bottom, document.querySelector('.pr-yourturn').getBoundingClientRect().top]")
     assert top[1] >= top[0] - 14, top  # le bandeau reste visible sous la barre du jeu
     page.evaluate("document.querySelector('#gamePlay').scrollTop = 0")
-    page.wait_for_function('window.__splash > 0', timeout=5000)
+    assert page.evaluate('window.__splash') == 0  # le bandeau doré suffit
     hint = nxt.state()['president']['hint']
     if hint.get('pass'):
         expect(page.locator('[data-pr="pass"].pr-hint')).to_be_visible()
     else:
         expect(page.locator('.pr-card.pr-hint')).to_have_count(len(hint['cards']))
-        expect(page.locator('.pr-selection-note')).to_contain_text('Conseil')
+        expect(page.locator('.pr-yourturn')).to_contain_text('Conseil')
     nxt.shot('president-conseil')
     expect(page.locator('[data-pr="pass"]')).to_be_enabled()
     page.locator('[data-pr-card]').first.click()
@@ -124,7 +124,7 @@ def test_a_full_hand_ends_on_a_ranking_with_round_points(table):
     alice.shot('president-classement')
 
 
-def test_the_turn_announcement_shows_even_with_reduced_motion(table, browser):
+def test_the_turn_banner_shows_even_with_reduced_motion(table, browser):
     server, (alice, bob, chloe) = table
     code = alice.create('president')
     for p in (bob, chloe):
@@ -132,17 +132,13 @@ def test_the_turn_announcement_shows_even_with_reduced_motion(table, browser):
     wait_state(alice, lambda g: len(g['players']) == 3)
     for p in (alice, bob, chloe):
         p.page.emulate_media(reduced_motion='reduce')
-        p.page.evaluate("""() => { window.__splashMs = 0; new MutationObserver(m => m.forEach(r => r.addedNodes.forEach(n => {
-            if (n.classList?.contains('pr-splash')) { const t0 = performance.now();
-              new MutationObserver((_, o) => { if (!n.isConnected) { window.__splashMs = performance.now() - t0; o.disconnect(); } })
-                .observe(document.body, {childList: true}); } }))).observe(document.body, {childList: true}); }""")
     alice.tap('[data-gact="start"]')
     wait_state(alice, lambda g: g['phase'] == 'play')
     phones = {p.pid(): p for p in (alice, bob, chloe)}
     move(server, phones[alice.state()['president']['turn']], 'prplay', ['3C'])
     nxt = phones[alice.state()['president']['turn']]
-    nxt.page.wait_for_function('window.__splashMs > 0', timeout=6000)
-    assert nxt.page.evaluate('window.__splashMs') > 800  # lisible, pas effacée aussitôt
+    expect(nxt.page.locator('.pr-game > .pr-yourturn')).to_contain_text('À toi de jouer')  # le bandeau, sans animation
+    expect(nxt.page.locator('.pr-splash')).to_have_count(0)
 
 
 def test_a_player_gets_up_and_comes_back_from_the_menu(table):
