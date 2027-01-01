@@ -14,7 +14,9 @@ import time
 
 import httpx
 import pytest
-from playwright.sync_api import expect
+
+pytest.importorskip("playwright.sync_api")
+from playwright.sync_api import expect  # noqa: E402
 
 from helpers import ROOT, Phone, Server
 
