@@ -298,7 +298,7 @@ window.PokerFx = (() => {
     const s = v.seats[e.seat];
     switch (e.k) {
       case "hand":
-        gone = {}; if (root) delete root.dataset.award;
+        clearPrizes(); gone = {}; if (root) delete root.dataset.award;
         v.seats.forEach((x) => { if (!x.empty) Object.assign(x, { bet: 0, did: null, shown: null, hand: null, five: null, folded: false, allin: false, cards: 0, blind: null, flip: false }); });
         Object.assign(v, { hand_no: e.hand_no ?? v.hand_no, board: [], pots: [], pot_total: 0, results: null, win: [], notice: "", made: null, advice: null, hole: [], five: [], fresh: [], street: "preflop",
           lead: [], labels: {}, fx: {}, fxd: {}, out: [], tail: "", say: "", sweat: false, runout: false });
@@ -600,6 +600,43 @@ window.PokerFx = (() => {
     await awards(info, r, ms);
   }
   // Du dernier pot annexe au principal. Un seul ensemble de gagnants : un vol, + 0,25 s par pot. Sinon 4 s au plus en tout.
+  // Une salve par attribution, sans bloquer la file ni déplacer les cibles tactiles.
+  const prizes = new Set();
+  function clearPrizes() {
+    for (const layer of prizes) layer.remove();
+    prizes.clear();
+  }
+  function celebrate(parts, me, duration) {
+    clearPrizes();
+    if (!root || reduced() || document.hidden || duration < 220 || !parts.length) return;
+    const frame = root.getBoundingClientRect();
+    const points = parts.map(({seat}) => {
+      const node = root.querySelector(seat === me ? ".pk-who .pk-nm" : `.pk-seat[data-seat="${seat}"] .pk-av`);
+      const r = node?.getBoundingClientRect();
+      return r?.width ? [r.left + r.width / 2 - frame.left, r.top + r.height / 2 - frame.top] : null;
+    }).filter(Boolean);
+    if (!points.length) return;
+    const layer = document.createElement("div");
+    layer.className = "pk-prizes";
+    layer.setAttribute("aria-hidden", "true");
+    const count = Math.min(12, Math.floor(30 / points.length));
+    for (const [x, y] of points) {
+      const halo = document.createElement("i");
+      halo.style.left = x + "px"; halo.style.top = y + "px";
+      layer.append(halo);
+      for (let j = 0; j < count; j++) {
+        const a = 2 * Math.PI * j / count, radius = 39 + (j % 3) * 9;
+        const spark = document.createElement("b");
+        spark.style.setProperty("--dx", Math.round(radius * Math.cos(a)) + "px");
+        spark.style.setProperty("--dy", Math.round(radius * Math.sin(a)) + "px");
+        halo.append(spark);
+      }
+    }
+    layer.style.setProperty("--burst", duration + "ms");
+    prizes.add(layer);
+    root.append(layer);
+    setTimeout(() => { layer.remove(); prizes.delete(layer); }, duration + 40);
+  }
   async function awards(info, r, ms) {
     const me = bottom(), key = (x) => x.ws.map((w) => w.seat).sort().join();
     const one = info.every((x) => key(x) === key(info[0]));
@@ -637,6 +674,7 @@ window.PokerFx = (() => {
       draw();
       landed(parts);
       sayAward(parts, me);
+      celebrate(parts, me, ms(640 * k));
       await wait(ms(350 * k));
       await Promise.all(piles.map((p, j) => { const to = anchor("stack", parts[j].seat), a = { x: p.x, y: p.y };
         // Elle rentre dans le tapis du gagnant : effacée avant d'arriver, jamais posée sur ses cartes ni sur le nom de sa main.
@@ -851,6 +889,7 @@ window.PokerFx = (() => {
     setTimeout(() => load3d(my), 0);
   }
   function stop() {
+    clearPrizes();
     token++; mountId++;
     cancelAnimationFrame(frame); frame = 0;
     tweens.forEach((t) => t.done()); tweens.clear();
