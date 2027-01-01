@@ -510,3 +510,36 @@ body:not(.pk-full) #rulesBody [data-pk="tuto"] { display: none; }
 @keyframes pk-gone-fade { to { opacity: 0; } }
 @keyframes pk-fade { from { opacity: 0; } }
 @keyframes pk-fade-pop { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
+
+/* Cascade : cyan pour le tour, or pour les gains. */
+.pk-root { --gold: #ffda69; --soft: #d3fff2; }
+.pk-seat.pk-turn:not(.pk-win) .pk-av, .pk-who.pk-turn:not(.pk-win) .pk-nm {
+  box-shadow: 0 0 0 3px #4ffff0, 0 0 18px #00d9df99;
+}
+.pk-seat.pk-win .pk-av, .pk-who.pk-win .pk-nm {
+  box-shadow: 0 0 0 3px #ffe273, 0 0 18px #ffae29aa;
+}
+.pk-root button.pk-call:enabled { color: #04261f; background: linear-gradient(155deg,#91ffe1,#28e7bb); }
+.pk-root button.pk-raise:enabled, .pk-root button.pk-go:enabled {
+  background: linear-gradient(145deg,#fff1ad,#ffca42 70%,#ffac34); color: #321b00;
+}
+.pk-prizes { position:absolute; inset:0; z-index:9; overflow:hidden; pointer-events:none; contain:strict; }
+.pk-prizes i, .pk-prizes b { position:absolute; display:block; }
+.pk-prizes i { width:0; height:0; }
+.pk-prizes i::before { content:""; position:absolute; inset:-23px; border:2px solid #ffe680;
+  border-radius:50%; box-shadow:0 0 8px #ffc443; animation:pk-prize-ring var(--burst) ease-out both; }
+.pk-prizes b { width:5px; height:9px; border-radius:2px; background:#ffdf60;
+  animation:pk-prize-spark var(--burst) cubic-bezier(.15,.64,.36,1) both; }
+.pk-prizes b:nth-child(3n) { background:#57ffdc; }
+.pk-prizes b:nth-child(3n+1) { background:#fffbe3; }
+@keyframes pk-prize-ring { from { transform:scale(.75); } to { transform:scale(2); opacity:0; } }
+@keyframes pk-prize-spark {
+  from { transform:translate(calc(var(--dx) * .44),calc(var(--dy) * .44)) scale(.4); opacity:0; }
+  24%,60% { opacity:1; }
+  to { transform:translate(var(--dx),var(--dy)) rotate(215deg); opacity:0; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .pk-root .pk-actions button:enabled { transition:transform 115ms ease-out; }
+  .pk-root .pk-actions button:enabled:active { transform:scale(.97); }
+}
+@media (prefers-reduced-motion:reduce) { .pk-prizes { display:none; } }
