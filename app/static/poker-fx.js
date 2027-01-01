@@ -181,10 +181,14 @@ window.PokerFx = (() => {
   // bas vers le pot, pot vers un gagnant du bas) en fait le tour, en courbe douce (Catmull-Rom par ses coins), par le côté
   // où aucun joueur n'est assis. Chaque chemin reçoit une note :
   // le tableau compte 4 fois plus que les noms et actions des sièges (hors ceux de la place d'où elle part ou où elle va).
+  // La phrase du gagnant (déjà écrite quand le pot part) compte comme le tableau : le tour passe au-delà des deux, jamais
+  // à travers ses mots (vidéos du 01.01 : « Zoé gagne avec un carré… » traversée en 0,2 s).
   function around(a, b, amount, arc, skip = []) {
     const b0 = rect(root.querySelector(".pk-board"));
     if (!b0 || b0.w < 10) return null;
     const r = { ...b0, y: b0.y - 11, h: b0.h + 11 };  // cartes gagnantes levées (jusqu'à 11 px, .pk-up)
+    const words = lineWords(), o = words.reduce((u, w) => { const x = Math.min(u.x, w.x), y = Math.min(u.y, w.y);
+      return { x, y, w: Math.max(u.x + u.w, w.x + w.w) - x, h: Math.max(u.y + u.h, w.y + w.h) - y }; }, r);  // tableau + phrase
     // pile de 22 px, en 1 à 3 colonnes de 23 px (dessin plus bas) ; ses jetons empilés montent de 3 px chacun
     const n = chipsOf(amount).length, cols = Math.min(3, Math.ceil(n / 5)), side = 13 + (cols - 1) * 11.5;
     const up = 12 + (Math.min(8, Math.ceil(n / Math.max(1, cols))) - 1) * 3;
@@ -196,32 +200,49 @@ window.PokerFx = (() => {
     const people = [...root.querySelectorAll(".pk-seat:not(.pk-empty)")].filter((el) => !skip.includes(+el.dataset.seat))
       .flatMap((el) => [...el.querySelectorAll(".pk-av, .pk-shown .pk-card")]).filter((e) => e.offsetParent !== null).map(rect).filter((o) => o && !near(a, o) && !near(b, o));
     const hit = (x, y, o) => Math.max(0, Math.min(x + side, o.x + o.w) - Math.max(x - side, o.x)) * Math.max(0, Math.min(y + 12, o.y + o.h) - Math.max(y - up, o.y));
+    const hard = [r, ...words];  // tableau et mots de la phrase : 4 fois un nom de siège
     const cost = (f) => { let c = 0; for (let k = 1; k < 40; k++) { const t = k / 40, q = f(t), y = q.y - Math.sin(Math.PI * t) * arc;
-      c += 4 * hit(q.x, y, r); for (const o of seats) c += hit(q.x, y, o); for (const o of people) c += 4 * hit(q.x, y, o); } return c; };
+      for (const o of hard) c += 4 * hit(q.x, y, o); for (const o of seats) c += hit(q.x, y, o); for (const o of people) c += 4 * hit(q.x, y, o); } return c; };
     const line = (t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
     let best = null, low = 0;
-    for (let k = 1; k < 40; k++) { const q = line(k / 40), y = q.y - Math.sin(Math.PI * k / 40) * arc; low += hit(q.x, y, r); for (const o of people) low += hit(q.x, y, o); }
+    for (let k = 1; k < 40; k++) { const q = line(k / 40), y = q.y - Math.sin(Math.PI * k / 40) * arc; for (const o of hard) low += hit(q.x, y, o); for (const o of people) low += hit(q.x, y, o); }
     if (!low) return null;  // la ligne droite ne touche pas le tableau : rien à contourner
     low = cost(line);
     // Jamais par le bois du bord : les coins restent sur le tapis (le couloir entre le tableau et le bord, à 390 px, ne
-    // laisse que 2 px de marge). S'il n'y a pas de côté libre (un perdant de chaque côté), la pile passe au-dessus du
-    // tableau, jamais sur un perdant.
+    // laisse que 2 px de marge). Trop étroit pour la pile (2 colonnes et plus) : le coin se colle au bord du tapis et la
+    // pile frôle la carte du bout du tableau, jamais la phrase (avant : ligne droite, à travers le tableau et la phrase).
+    // S'il n'y a pas de côté libre (un perdant de chaque côté), la pile passe au-dessus du tableau, jamais sur un perdant.
     const fe = rect(root.querySelector(".pk-felt"));
+    const lo = fe ? fe.x + 10 + side : -Infinity, hi = fe ? fe.x + fe.w - 10 - side : Infinity;
+    // la courbe (Catmull-Rom) bombe vers l'extérieur à ses coins : tenue sur le tapis, départ et arrivée compris
+    const xl = Math.min(lo, a.x, b.x), xh = Math.max(hi, a.x, b.x);
+    const inside = (f) => (t) => { const q = f(t); return { x: Math.min(xh, Math.max(xl, q.x)), y: q.y }; };
     for (const m of [2, 8, 16, 26, 38]) {
-      const top = r.y - 12 - m, bot = r.y + r.h + up + m;
-      for (const x of [r.x - side - m, r.x + r.w + side + m]) {
-        if (fe && (x - side < fe.x + 10 || x + side > fe.x + fe.w - 10)) continue;
-        const pts = [a];
-        // au-dessus du tableau : coin du haut ; en dessous : coin du bas ; à côté : aucun coin
-        const corner = (q) => { const y = q.y < r.y - 12 ? top : q.y > r.y + r.h + up ? bot : null, l = pts[pts.length - 1];
+      // coins au-dessus du tableau et sous la phrase ; le côté : au ras du tableau, ou au-delà de la phrase si elle déborde
+      const top = o.y - 12 - m, bot = o.y + o.h + up + m;
+      const xs = lo > hi ? [] : [...new Set([r.x - side - m, r.x + r.w + side + m, o.x - side - m, o.x + o.w + side + m]
+        .map((x) => Math.min(hi, Math.max(lo, x))))];
+      for (const x of xs) {
+        const pts = [a], left = x < o.x + o.w / 2;
+        // déjà de ce côté-là (à côté du tableau) : aucun coin ; sinon le coin du haut ou du bas, selon sa hauteur (le pot,
+        // posé contre le haut du tableau, prend le coin du haut : avant, il coupait le coin du tableau)
+        const corner = (q) => { const y = (left ? q.x <= x : q.x >= x) ? null : q.y < o.y + o.h / 2 ? top : bot, l = pts[pts.length - 1];
           if (y != null && (l.x !== x || l.y !== y)) pts.push({ x, y }); };
         corner(a); corner(b); pts.push(b);
         if (pts.length < 3) continue;
-        const f = spline(pts), c = cost(f) + pts.slice(1).reduce((s, q, i) => s + Math.hypot(q.x - pts[i].x, q.y - pts[i].y), 0) * .01;
+        const f = inside(spline(pts)), c = cost(f) + pts.slice(1).reduce((s, q, i) => s + Math.hypot(q.x - pts[i].x, q.y - pts[i].y), 0) * .01;
         if (c < low) { low = c; best = f; }
       }
     }
     return best;
+  }
+  // Mots de la phrase du verdict (une boîte par ligne écrite), jamais sa boîte vide de 2 lignes.
+  function lineWords() {
+    const el = root.querySelector(".pk-line");
+    if (!el || !el.textContent.trim() || el.offsetParent === null) return [];
+    const rg = document.createRange(), t = table.getBoundingClientRect();
+    rg.selectNodeContents(el);
+    return [...rg.getClientRects()].filter((q) => q.width > 1 && q.height > 1).map((q) => ({ x: q.left - t.left, y: q.top - t.top, w: q.width, h: q.height }));
   }
   // Courbe qui passe par chaque point, vitesse régulière (chaque tronçon selon sa longueur) ; au-delà de 1 (pose avec un
   // petit dépassement), elle continue tout droit.

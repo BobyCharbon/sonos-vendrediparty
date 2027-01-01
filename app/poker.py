@@ -1131,11 +1131,9 @@ def _award(g, s, showdown, keys=None, collected=False, revealed=0):
         if r and res["odd"] is None:
             res["odd"] = {"pot": i, "seat": _seat_of(s, winners[0])}
         for w, amt in shares.items():
-            st = s["people"][w]
-            if st["quit"]:
-                s["removed"] += amt
-            else:
-                st["stack"] += amt
+            # abandon de tournoi : le gain va aussi sur son tapis, qui sort du jeu en entier à la donne suivante
+            # (_drop_quit) ; le retirer ici faisait fondre tapis + pot à l'écran pendant la pause (banc, 01.01)
+            s["people"][w]["stack"] += amt
         why = None
         if showdown:  # comparé aux seules mains MONTRÉES : une main jetée ne se devine jamais par « why »
             losers = [keys[p] for p in elig if p not in winners and p in s["shown"]]

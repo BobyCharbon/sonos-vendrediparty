@@ -17,9 +17,18 @@ Vérifié en continu :
 
 Le serveur tourne avec une horloge du poker accélérée (`--speed`, 3 par défaut : 1 s réelle = 3 s de partie) pour
 jouer beaucoup de mains ; `--speed 1` = temps réel. Rien dans le code de l'app n'est modifié : le lanceur remplace
-seulement `app.poker._now` dans le processus du serveur.
+seulement, dans le processus du serveur, `app.poker._now` (horloge) et l'aléa passé à `seat_room`, `start` et
+`_new_hand` (graine).
 
     .venv/bin/python -m tests.bots.poker_http --out <dossier> [--speed 3] [--parallel 7] [--only 5,7,9] [--quick]
+                                              [--seed N]
+
+Graine (`--seed`, tirée au hasard et écrite dans le journal si absente, rappelée dans chaque écart) : elle fixe le
+paquet et le bouton de chaque main de chaque table (dérivés de la graine, de l'animateur de la table et du numéro de la
+main : indépendants des autres tables) et tous les choix des bots et du directeur. Rejouer une table :
+`--seed N --names <réglage> --only <taille> --parallel 1`. Les fils restent en temps réel : un levé ou un abandon qui
+tombe une seconde plus tôt peut encore faire diverger la suite ; l'écart de jetons garde donc aussi le journal de la
+main.
 """
 from __future__ import annotations
 
@@ -152,11 +161,12 @@ class Stats:
                     f["more"].append(repro)
             else:
                 self.findings[key] = {"side": side, "severity": severity, "summary": summary, "repro": repro,
-                                      "count": 1, "more": []}
-                print(f"  !! [{severity}] {summary} :: {repro[:4000]}", flush=True)
+                                      "count": 1, "more": [], "seed": SEED}
+                print(f"  !! [{severity}] {summary} (--seed {SEED}) :: {repro[:4000]}", flush=True)
 
 
 STATS = Stats()
+SEED = 0  # --seed : paquet (serveur) et choix des bots / du directeur ; posé par main()
 
 
 def detail_of(r):
@@ -258,7 +268,7 @@ class Bot(threading.Thread):
         self.t, self.name, self.style, self.host = table, name, style, host
         self.gid = f"pkbot-{uuid.uuid4().hex[:12]}"
         self.net = Net(table.base)
-        self.rng = random.Random()
+        self.rng = random.Random(f"{SEED}:{table.label}:{name}")  # choix du bot rejoués par --seed
         self.last = None
         self.pid = None
         self.gone = False
@@ -486,7 +496,7 @@ class Table:
         self.blocked = 0
         self.attach_checks = []
         self.quit_tourney = False
-        self.rng = random.Random()
+        self.rng = random.Random(f"{SEED}:{self.label}")  # choix du directeur rejoués par --seed
 
     def ev(self, text):
         self.events.append(f"{time.strftime('%H:%M:%S')} m{self.max_hand} {text}")
@@ -626,8 +636,15 @@ class Table:
         if now != total:
             STATS.finding("serveur", "bloquant", "Jetons non conservés pendant une main (vue)",
                           f"{self.label} main {h} : {total} ({st0}) puis {now} ({street}) ; "
-                          f"tapis {[(seats[p]['name'], seats[p]['stack']) for p in pids]} pot {pot}",
+                          f"tapis {[(seats[p]['name'], seats[p]['stack']) for p in pids]} pot {pot} ; journal "
+                          f"{[{k: v for k, v in e.items() if k != 't'} for e in self._hand_entries(pk['log'])]}",
                           key=f"chips-{self.label}-{h}")
+
+    @staticmethod
+    def _hand_entries(log):
+        """Entrées de la main en cours (depuis son « hand ») : de quoi rejouer l'écart sans la graine."""
+        i = max((j for j, e in enumerate(log) if e["k"] == "hand"), default=0)
+        return log[i:]
 
     # ---- abattage recalculé ----
     def _check_result(self, h):
@@ -771,13 +788,13 @@ class Director:
 
     def name_pool(self):
         pool = NAMES[:]
-        random.shuffle(pool)
+        self.t.rng.shuffle(pool)
         for i in itertools.count(1):
             for n in pool:
                 yield f"{n}{i}" if i > 1 else n
 
     def new_bot(self, style=None, host=False):
-        b = Bot(self.t, next(self.names), style or random.choice(self.t.spec.get("styles") or list(STYLES)), host)
+        b = Bot(self.t, next(self.names), style or self.t.rng.choice(self.t.spec.get("styles") or list(STYLES)), host)
         self.t.bots.append(b)
         return b
 
@@ -861,7 +878,7 @@ class Director:
 
     def arrive(self, tag):
         b = self.new_bot()
-        b.sat_choice = random.choice(["", "post", "wait"])
+        b.sat_choice = self.t.rng.choice(["", "post", "wait"])
         r = b.net.post(self.t.room, {"action": "join", "guest_id": b.gid, "name": b.name})
         self.t.ev(f"arrivée {b.name} ({r.status_code})")
         STATS.inc("arrivees")
@@ -882,7 +899,7 @@ class Director:
     def ev_stand(self):
         c = self.seated()
         if c:
-            b = random.choice(c)
+            b = self.t.rng.choice(c)
             b.keep_away = True
             r = b.post({"action": "pkstand"}, "je me lève")
             if self.t.spec["format"] != "libre":
@@ -901,7 +918,7 @@ class Director:
     def ev_away(self):
         c = self.seated()
         if c:
-            b = random.choice(c)
+            b = self.t.rng.choice(c)
             b.keep_away = True
             r = b.post({"action": "away", "target": ""}, "absent")
             self.t.ev(f"{b.name} absent ({r.status_code})")
@@ -939,7 +956,7 @@ class Director:
     def ev_leave(self):
         c = self.seated()
         if len(c) > 2:
-            b = random.choice(c)
+            b = self.t.rng.choice(c)
             r = b.net.post(self.t.room, {"action": "leave", "guest_id": b.gid})
             b.gone = True
             if self.t.spec["format"] != "libre":
@@ -951,7 +968,7 @@ class Director:
         c = self.seated()
         if len(c) < 3:
             return
-        b = random.choice(c)
+        b = self.t.rng.choice(c)
         b.offline = True
         self.dead = b
         self.dead_at = time.time()
@@ -1041,8 +1058,8 @@ class Director:
         t = self.t
         sets = [{"think": 30, "bank": 30}, {"help": "name"}, {"open_showdown": True}]
         if t.spec["format"] == "libre":
-            sets.append({"blinds": random.choice(["10/20", "5/10", "25/50"])})
-        st = random.choice(sets)
+            sets.append({"blinds": self.t.rng.choice(["10/20", "5/10", "25/50"])})
+        st = self.t.rng.choice(sets)
         r = self.host_post({"action": "pkset", "settings": st}, "réglage en partie")
         t.ev(f"réglage en partie {st} ({r.status_code})")
         STATS.inc("reglages_en_partie")
@@ -1066,7 +1083,7 @@ class Director:
         others = [b for b in t.bots if not b.host and not b.gone and not b.offline and b.last]
         if not others:
             return
-        b = random.choice(others)
+        b = self.t.rng.choice(others)
         me = b.last["poker"].get("me") or {}
         bad = [
             {"action": "pkzzz"},
@@ -1126,7 +1143,7 @@ class Director:
         libre = t.spec["format"] == "libre"
         started = time.time()
         finish_sent = False
-        last_round = random.random() < 0.4
+        last_round = self.t.rng.random() < 0.4
         while True:
             time.sleep(0.5)
             hv = self.hv()
@@ -1259,6 +1276,25 @@ K = float(os.environ["PK_SPEED"])
 import app.poker as P
 T0 = time.time()
 P._now = lambda: T0 + (time.time() - T0) * K
+import random
+from functools import wraps
+SEED, TABLES = os.environ["PK_SEED"], {}
+
+
+def seeded(fn, what):
+    # paquet et bouton tirés d'une graine par table (nom de l'animateur à la création) et par main : une table se
+    # rejoue sans dépendre des autres tables qui tirent en même temps
+    @wraps(fn)
+    def call(g, rng=None):
+        if rng is None:
+            s = g.get("poker") or {}
+            table = TABLES.setdefault(g.get("code"), f"{g.get('host_name', '')}:{len(g.get('players', []))}")
+            rng = random.Random(f"{SEED}:{table}:{what}:{s.get('hand_no', 0) + (what == 'hand')}")
+        return fn(g, rng)
+    return call
+
+
+P.seat_room, P.start, P._new_hand = seeded(P.seat_room, "seats"), seeded(P.start, "start"), seeded(P._new_hand, "hand")
 import uvicorn
 uvicorn.run("app.main:app", host="127.0.0.1", port=int(os.environ["PK_PORT"]), log_level="warning")
 """
@@ -1270,7 +1306,7 @@ class Server:
         self.data = Path(tempfile.mkdtemp(prefix="vp-pokerbots-"))
         env = {**os.environ, "DATA_DIR": str(self.data), "ADMIN_PIN": "4242", "COMPAGNON_ENABLED": "0",
                "DISCUSSIONS_ENABLED": "0", "GUEST_GAMES_BEFORE_ACCOUNT": "1000", "PK_SPEED": str(speed),
-               "PK_PORT": str(port)}
+               "PK_PORT": str(port), "PK_SEED": str(SEED)}
         env.pop("SPOTIFY_CLIENT_ID", None)
         self.logf = out / "server.log"
         self.log = open(self.logf, "w")
@@ -1375,7 +1411,11 @@ def main():
     ap.add_argument("--names", default="", help="seulement ces réglages (noms séparés par des virgules)")
     ap.add_argument("--styles", default="", help="styles des bots (prudent,calleur,agressif,lent,avance,fou)")
     ap.add_argument("--late", type=int, default=0, help="main de l'arrivée tardive (tournoi)")
+    ap.add_argument("--seed", type=int, default=None, help="graine (paquet de chaque main, choix des bots) ; "
+                    "tirée au hasard et écrite dans le journal si absente")
     a = ap.parse_args()
+    global SEED
+    SEED = a.seed if a.seed is not None else random.SystemRandom().randrange(10 ** 9)
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     sizes = [int(x) for x in a.only.split(",")]
@@ -1393,7 +1433,8 @@ def main():
             sp["late"] = a.late
     # les longues d'abord (tournois), puis les parties libres
     specs.sort(key=lambda x: x[1]["format"] == "libre")
-    print(f"{len(specs)} tables, vitesse {a.speed}, {a.parallel} en même temps, serveur {server.url}", flush=True)
+    print(f"{len(specs)} tables, vitesse {a.speed}, {a.parallel} en même temps, serveur {server.url}, graine {SEED}",
+          flush=True)
     sem = threading.Semaphore(a.parallel)
     threads = []
 
@@ -1431,7 +1472,7 @@ def main():
     tempo = {k: {"n": len(v), "min": round(min(v), 2), "moy": round(sum(v) / len(v), 2), "max": round(max(v), 2)}
              for k, v in STATS.tempo.items() if v}
     summary = {
-        "duree_min": round((time.time() - t0) / 60, 1), "vitesse": a.speed, "tables": len(specs),
+        "duree_min": round((time.time() - t0) / 60, 1), "vitesse": a.speed, "tables": len(specs), "graine": SEED,
         "parties": STATS.games, "compteurs": dict(STATS.c), "mains_par_reglage": dict(STATS.hands),
         "moments": dict(STATS.moments), "categories_montrees": {str(k): v for k, v in sorted(STATS.cats.items())},
         "tempo": tempo, "latence_ms": {"p50": pct(.5), "p95": pct(.95), "p99": pct(.99), "max": pct(1.0),

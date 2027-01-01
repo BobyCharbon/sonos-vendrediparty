@@ -1366,6 +1366,56 @@ def test_a_tournament_quit_in_the_last_hand_counts_like_a_quit_between_hands(clo
     invariants(g)
 
 
+def _seen_chips(g):
+    """Tapis + pot tels que la vue les montre (pot seulement en pleine main), comme le banc réseau."""
+    v = poker.view(g, gid(0))
+    return sum(x["stack"] for x in v["seats"] if not x.get("empty")) + \
+        (v["pot_total"] if v["street"] not in ("between", "idle") else 0)
+
+
+@pytest.mark.parametrize("case", ["walk", "showdown"])
+def test_what_a_quitter_wins_stays_on_his_stack_until_the_next_deal(clock, case):
+    """Banc réseau (Éclair, 01.01) : Tom, GB, se lève (abandon) sans que ce soit à lui ; tout le monde se couche. Son
+    pot (20) partait aussitôt dans `removed` mais sa mise non suivie revenait sur son tapis (190, resté à l'écran
+    jusqu'à la donne) : la vue passait de 3 000 à 2 980 pendant la pause. Même chose à tapis couvert à l'abattage.
+    Ce qu'il gagne va sur son tapis (vu gagner), puis tout sort du jeu à la donne suivante, comme le reste."""
+    g = table(4, preset="eclair")
+    s = g["poker"]
+    utg, d, sb, bb = [poker._gid_at(s, i) for i in (3, 0, 1, 2)]
+    quitter = bb if case == "walk" else utg
+    if case == "walk":
+        trim(g, bb, 180)  # 200 au départ de la main, comme Tom
+    else:
+        trim(g, bb, 280)
+        deal(g, {utg: ["AS", "AH"], d: ["2C", "7D"], sb: ["3C", "8D"], bb: ["KS", "KH"]},
+             ["AD", "9C", "5H", "4S", "JD"])
+    before = _seen_chips(g)
+    if case == "walk":
+        poker.stand(g, bb)
+        for p in (utg, d, sb):
+            play(g, p, "fold")
+    else:
+        play(g, utg, "raise", 300)
+        play(g, d, "fold")
+        play(g, sb, "fold")
+        play(g, bb, "call")  # GB à tapis ; UTG garde 200 et ne reparlera plus
+        poker.stand(g, utg)
+        _until(g, clock, lambda: s["street"] == "between")
+    assert s["street"] == "between" and s["people"][quitter]["quit"]
+    won = sum(w["amount"] for p in s["results"]["pots"] for w in p["winners"] if w["seat"] == poker._seat_of(s, quitter))
+    assert won > 0
+    assert _seen_chips(g) == before
+    seat = next(x for x in poker.view(g, gid(0))["seats"] if x["seat"] == poker._seat_of(s, quitter))
+    assert seat["stack"] == (210 if case == "walk" else 810) and seat["leaving"]
+    invariants(g)
+    left = s["people"][quitter]["stack"]
+    removed = s["removed"]
+    _until(g, clock, lambda: s["street"] not in ("between", "idle"))
+    assert s["removed"] == removed + left and s["people"][quitter]["stack"] == 0
+    assert poker._seat_of(s, quitter) is None
+    invariants(g)
+
+
 def test_what_happens_between_two_hands_is_never_cut_from_the_log_by_the_next_deal(clock):
     """Main plus longue que le journal : la donne suivante coupe le début du journal à son entrée `hand`. Ce qui s'est
     passé entre les deux mains (recharge, annonce, arrivée…) reste : un téléphone qui a lu jusqu'au dernier « award »
