@@ -35,6 +35,13 @@ def no_real_sonos_watch():
 
 
 @pytest.fixture(autouse=True)
+def fresh_game_creations(monkeypatch):
+    """Les clients partagent une adresse. Le quota de création s'applique à l'intérieur de chaque test."""
+    from app import main
+    monkeypatch.setattr(main, "_game_creations", {})
+
+
+@pytest.fixture(autouse=True)
 def fresh_pin_limiters():
     """Les verrous des codes PIN (admin, invité) sont des objets du module : sans remise à zéro, les échecs voulus d'un
     test bloquaient les connexions des suivants (429 dans la CI, plus rapide et dans un autre ordre, 28.11)."""
