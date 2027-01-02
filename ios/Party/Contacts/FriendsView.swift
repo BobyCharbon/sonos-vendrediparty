@@ -1,3 +1,8 @@
+// « Mes amis dans Party » et noms des contacts : compilé dans la BETA seulement (PARTY_SWIFT_CONDITIONS=BETA) ; absent
+// du binaire de l'App Store et de la BETA TestFlight (décision de l'admin du 16.12, 2.5.19 : ni Contacts ni
+// ContactsUI, aucune phrase d'autorisation des contacts). Le site garde la fonction.
+#if BETA
+
 import SwiftUI
 
 /// Réglages › Mes amis dans Party (avis 84fab3987f68) : les personnes de mes contacts inscrites sur Party, A–Z sous
@@ -86,12 +91,12 @@ struct FriendsView: View {
             .presentationDetents([.medium, .large])
         }
         .sheet(isPresented: $explaining) {
-            ContactsExplainer { allow in
+            ContactsExplainer {
                 explaining = false
-                contacts.promptShown()
-                if allow { Task { await contacts.requestAccess(); await store.load() } }
+                Task { await contacts.requestAccess(); await store.load() }
             }
             .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
         }
         .overlay(alignment: .bottom) {
             NoticeBanner(notice: store.notice.map { NoticeBanner.Notice(text: $0, isError: false) }) { store.notice = nil }
@@ -128,7 +133,7 @@ struct FriendsView: View {
             }
             Section {
             } footer: {
-                Text("\(all.count) contact\(all.count > 1 ? "s" : "") sur Party, reconnu\(all.count > 1 ? "s" : "") grâce à une empreinte chiffrée des numéros : tes contacts restent sur ton iPhone.")
+                Text("\(all.count) contact\(all.count > 1 ? "s" : "") sur Party, reconnu\(all.count > 1 ? "s" : "") grâce à une empreinte des numéros : tes contacts restent sur ton iPhone.")
             }
         }
     }
@@ -236,7 +241,7 @@ struct FriendRowView: View {
 
     private var detail: String? {
         if showJoined, let joined = row.friend.joinedAt {
-            return "Arrivé sur Party \(joined.formatted(.relative(presentation: .named)))"
+            return "Arrivé sur Party \(joined.formatted(.relative(presentation: .named).locale(.party)))"
         }
         return row.friend.commonGroups.isEmpty ? nil : "En commun : " + row.friend.commonGroups.joined(separator: ", ")
     }
@@ -290,7 +295,7 @@ private struct AccessSection: View {
             EmptyState(symbol: access == .notDetermined ? "person.crop.circle.badge.questionmark" : "person.crop.circle.badge.xmark",
                        title: access == .notDetermined ? "Retrouve tes amis" : "Accès aux contacts refusé",
                        text: access == .notDetermined
-                           ? "Party compare une empreinte chiffrée des numéros de tes contacts pour te montrer qui est déjà inscrit. Tes contacts restent sur ton iPhone."
+                           ? "Party compare une empreinte des numéros de tes contacts pour te montrer qui est déjà inscrit. Tes contacts restent sur ton iPhone."
                            : access == .restricted ? "Les restrictions de cet iPhone empêchent l'accès aux contacts."
                                                    : "Autorise Contacts pour Party dans les Réglages de l'iPhone pour voir tes amis.")
             if access == .notDetermined {
@@ -320,24 +325,4 @@ struct EmptyState: View {
     }
 }
 
-/// Fiche d'un membre › « Invité par » : admins seulement (droit « Voir qui a invité qui », vérifié par la base).
-struct InvitedBySection: View {
-    let rows: [InvitedBy]
-
-    var body: some View {
-        Section {
-            ForEach(rows) { row in
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(row.inviter.isEmpty ? "Compte supprimé" : row.inviter).font(.body.weight(.medium))
-                    Text(row.how + (row.at.map { " · " + $0.formatted(date: .abbreviated, time: .omitted) } ?? ""))
-                        .font(.footnote).foregroundStyle(.secondary)
-                }
-                .accessibilityElement(children: .combine)
-            }
-        } header: {
-            Text("Invité par")
-        } footer: {
-            Text("Visible seulement des admins (droit « Voir qui a invité qui »).")
-        }
-    }
-}
+#endif

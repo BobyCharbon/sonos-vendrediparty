@@ -20,7 +20,11 @@
   // Onglets que l'app peut afficher en natif. L'hôte aussi : l'app lui propose « Gérer la soirée » /
   // « Gérer les retours », qui rouvrent l'onglet de la page avec ses réglages. Réglages (account) : écran natif,
   // qui ouvre encore dans la page les écrans du compte pas encore natifs (profil, confidentialité…).
-  const NATIVE_SCREENS = ["music", "feedback", "chats", "account"];
+  const NATIVE_SCREENS = ["music", "feedback", "chats", "account"]; // <store-cut/>
+  // App App Store et BETA, version 1.0 (décision de l'admin du 16.12) : ni Musique ni Jeux, jamais décrits à l'app.
+  // « Ton avis » et la boîte « Retours » de l'hôte aussi (sortis de l'app, 16.12) : ni écran natif ni page décrite.
+  // <store> const NATIVE_SCREENS = ["chats", "account"];
+  // <store> const OUT_OF_APP = ["music", "games", "stats", "host", "feedback"];
   // fbIsAdmin est déclarée plus loin dans index.html : tant qu'elle n'existe pas, on est invité.
   const isHost = () => typeof fbIsAdmin === "function" && fbIsAdmin();
 
@@ -36,13 +40,15 @@
       // Page affichée, y compris une page des Réglages sans bouton dans la barre (« Ton avis » : écran natif).
       screen,
       // Ligne « Ton avis » / « Retours » des Réglages natifs (sortie de la barre le 4.11) : libellé et pastille.
-      feedback: typeof window.fbInfo === "function" ? window.fbInfo() : null,
+      feedback: typeof window.fbInfo === "function" ? window.fbInfo() : null, // <store-cut/>
+      // <store> feedback: null,
       // Un jeu en plein écran masque la barre web (display: none) : la barre native suit.
       hidden: getComputedStyle(bar).display === "none",
       // Un écran derrière (couche de la page ou page du module) : bouton Retour de la barre verticale (iPhone Duo).
       back: !!(window.PartyBack && window.PartyBack.can()),
       // Onglet masqué par la page (« Ton avis » sans le droit d'écrire un avis) : absent de la barre native aussi.
-      tabs: [...bar.querySelectorAll("button[data-tab]")].filter((button) => !button.classList.contains("hidden")).map((button) => ({
+      tabs: [...bar.querySelectorAll("button[data-tab]")].filter((button) => !button.classList.contains("hidden")).map((button) => ({ // <store-cut/>
+      // <store> tabs: [...bar.querySelectorAll("button[data-tab]")].filter((button) => !button.classList.contains("hidden") && !OUT_OF_APP.includes(button.dataset.tab)).map((button) => ({
         id: button.dataset.tab,
         label: (button.querySelector("span")?.textContent || "").trim(),
         active: button.classList.contains("on") && !webInbox,
@@ -88,5 +94,8 @@
     /** La page a changé quelque chose hors de la barre (pastille de « Ton avis ») : nouvelle description. */
     refresh: schedule,
   };
-  send();
+  // Première description seulement une fois la page lue : sinon l'app App Store recevait d'abord l'onglet Musique, caché
+  // juste après par index.html (STORE_APP), et le montrait un instant au démarrage (recette de nuit du 28.11).
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", send, { once: true });
+  else send();
 })();

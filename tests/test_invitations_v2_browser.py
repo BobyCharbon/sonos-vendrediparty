@@ -147,7 +147,7 @@ def test_organizer_sees_who_comes_filters_nudges_and_invites(browser, v2_origin)
         card = open_event(page, v2_origin)
         # Vue d'ensemble : la règle, les compteurs, qui a invité qui, les liens envoyés.
         pw.expect(card.get_by_text('Vendredi Party + 4 invités', exact=True)).to_be_visible()
-        for label in ('3 Viennent', '2 Peut-être', '1 Absents', '2 Pas répondu', '1 Lien pas ouvert'):
+        for label in ('3 Présents', '2 Peut-être', '1 Absents', '2 Pas répondu', '1 Lien pas ouvert'):
             pw.expect(card.get_by_role('tab', name=label)).to_be_visible()
         pw.expect(card.get_by_text('Ajouté par toi', exact=True)).to_be_visible()
         pw.expect(card.get_by_text('Par le lien « Léa » · de toi', exact=True)).to_be_visible()
@@ -185,18 +185,19 @@ def test_organizer_sees_who_comes_filters_nudges_and_invites(browser, v2_origin)
         shot(page, '03-organisateur-feuille-inviter')
         sheet.get_by_role('tab', name='Une personne').click()
         sheet.get_by_label('Pour qui ? (facultatif)').fill('Léa')
-        pw.expect(sheet.get_by_text('Hello Léa !', exact=False)).to_be_visible()
+        pw.expect(sheet.get_by_text('Salut Léa !', exact=False)).to_be_visible()
         sheet.get_by_role('button', name='Copier').click()
         pw.expect(sheet.get_by_text('✓ Lien prêt', exact=False)).to_be_visible(timeout=5000)
+        # Le lien « Plusieurs » se prépare à l'ouverture (partage dans le toucher, 16.12) ; celui de Léa au toucher.
         created = [c for c in calls if c[0] == 'create_event_invite']
-        assert created == [('create_event_invite', {'e': EVENT, 'places': 1, 'until': None, 'label': 'Léa'})]
+        assert created[-1] == ('create_event_invite', {'e': EVENT, 'places': 1, 'until': None, 'label': 'Léa'})
         shot(page, '04-organisateur-lien-une-personne')
         # Pour plusieurs (retour de l'admin du 11.11) : sans limite par défaut, jusqu'à la fin de l'événement, sans durée
         # à choisir ; − / + pour un nombre de places, + au-delà de 50 revient à ∞. QR code.
         sheet.get_by_role('tab', name='Plusieurs').click()
         pw.expect(sheet.get_by_label('Sans limite', exact=True).first).to_be_visible()
         pw.expect(sheet.get_by_text('Sans limite : tous ceux qui ont le lien peuvent répondre.', exact=True)).to_be_visible()
-        pw.expect(sheet.get_by_text('Valable jusqu’à la fin de l’événement', exact=False)).to_be_visible()
+        pw.expect(sheet.get_by_text('Valable jusqu’au lendemain de l’événement', exact=False)).to_be_visible()
         shot(page, '04b-organisateur-lien-plusieurs-sans-limite')
         assert sheet.get_by_role('radio', name='7 jours').count() == 0 and sheet.get_by_role('radio', name='3 jours').count() == 0
         sheet.get_by_role('button', name='Une place de moins').click()
@@ -239,6 +240,11 @@ def test_guest_without_app_signs_in_by_the_normal_page_then_the_answer_is_sent(b
         pw.expect(page.get_by_text('L’adresse exacte après ta réponse', exact=True)).to_be_visible()
         pw.expect(page.get_by_text('Mariana, Marco, Sofia et 8 autres viennent', exact=True)).to_be_visible()
         assert ('invite_preview', {'token': TOKEN, 'opened': True}) in calls  # « A ouvert » chez l'organisateur
+        # Apple 1.2 (27.11) : signalable sans compte, par e-mail, avec le délai et l'adresse.
+        report = page.get_by_test_id('invite-report')
+        pw.expect(report).to_have_text('🚩 Signaler cette invitation')
+        assert report.get_attribute('href').startswith('mailto:support@vendrediparty.ch?subject=')
+        pw.expect(page.get_by_text('Traité sous 24 h · support@vendrediparty.ch', exact=False)).to_be_visible()
         shot(page, '07-invite-carte-sans-compte', full=True)
 
         page.get_by_role('button', name='Je viens !').click()
@@ -370,6 +376,55 @@ def test_an_account_without_the_terms_sees_the_terms_sheet_before_its_answer(bro
         assert names.count('accept_invite') == 2, names  # refusée (CGU), puis acceptée une seule fois de plus
         assert ('accept_invite', {'token': TOKEN, 'answer': 'yes', 'first_name': None}) in calls
         pw.expect(page.get_by_text('terms_required', exact=False)).to_have_count(0)
+        assert not errors, errors
+    finally:
+        context.close()
+
+
+def test_later_on_the_terms_of_an_invitation_says_why_and_retry_opens_them(browser, v2_origin):  # noqa: F811
+    """Nouvel arrivant (26.11) : « Plus tard » sur les conditions ne laisse ni phrase brute de la base (« Réglages ›
+    Confidentialité ») ni écran muet : la page dit pourquoi, « Réessayer » rouvre les conditions, puis la réponse part."""
+    context = browser.new_context(viewport={'width': 390, 'height': 844}, color_scheme='dark')
+    page = context.new_page()
+    errors = []
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    try:
+        mock_services(page)
+        calls = mock_invites(page, card={**CARD, 'inviter': 'Ludo'})
+        terms = {'accepted': False}
+
+        def answer(route):
+            if route.request.method == 'OPTIONS':
+                return route.fulfill(status=204, headers=CORS)
+            name = route.request.url.split('?')[0].rsplit('/', 1)[-1]
+            calls.append((name, json.loads(route.request.post_data or '{}')))
+            if name == 'accept_terms':
+                terms['accepted'] = True
+            if name == 'accept_invite':
+                if not terms['accepted']:
+                    return route.fulfill(status=403, content_type='application/json', headers=CORS, body=json.dumps(
+                        {'code': '42501', 'message': 'terms_required: accepte les conditions d\'utilisation de Party pour publier (Réglages › Confidentialité).'}))
+                return route.fulfill(status=200, content_type='application/json', headers=CORS, body=json.dumps(ACCEPTED))
+            route.fulfill(status=200, content_type='application/json', headers=CORS, body=json.dumps(
+                {'version': '2026-11-25', 'accepted': terms['accepted'], 'accepted_at': None, 'contact_email': None, 'enforced': True}))
+        for name in ('my_terms', 'accept_terms', 'accept_invite'):
+            page.route(f'https://gsuetixzobooggeaubvb.supabase.co/rest/v1/rpc/{name}', answer)
+
+        page.goto(f'{v2_origin}/events/invite/{TOKEN}', wait_until='domcontentloaded')
+        page.get_by_role('button', name='Je viens !').click()
+        login(page)
+        sheet = page.get_by_label('Conditions d’utilisation')
+        pw.expect(sheet.get_by_text('Avant de répondre', exact=True)).to_be_visible(timeout=15000)
+        sheet.get_by_role('button', name='Plus tard', exact=True).click()
+        pw.expect(page.get_by_text('Pour répondre, accepte d’abord les conditions d’utilisation de Party : touche « Réessayer » pour les relire.',
+                                   exact=True)).to_be_visible(timeout=10000)
+        pw.expect(page.get_by_text('Réglages › Confidentialité', exact=False)).to_have_count(0)
+        shot(page, '12-invite-cgu-plus-tard')
+        page.get_by_role('button', name='Réessayer', exact=True).click()
+        pw.expect(page.get_by_label('Conditions d’utilisation').get_by_text('Avant de répondre', exact=True)).to_be_visible(timeout=10000)
+        page.get_by_role('button', name='J’accepte les conditions', exact=True).click()
+        pw.expect(page.get_by_text('C’est noté, Camille !', exact=True)).to_be_visible(timeout=10000)
+        assert [c[0] for c in calls].count('accept_terms') == 1
         assert not errors, errors
     finally:
         context.close()

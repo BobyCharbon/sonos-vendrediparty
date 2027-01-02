@@ -62,7 +62,7 @@ struct TricountListView: View {
             }
             Section {
                 NavigationLink { PaymentProfileView(store: store) } label: {
-                    SettingsRow(symbol: "creditcard.fill", tint: .green, title: "Mon profil de paiement",
+                    SettingsRow(symbol: "arrow.uturn.left.circle.fill", tint: .green, title: "Mon profil de paiement",
                                 hint: "IBAN, Revolut, Twint, PayPal : pour qu'on te rembourse facilement")
                 }
             }
@@ -84,6 +84,7 @@ struct TricountListView: View {
             CreateTricountView(store: store, myName: myName) { opened = $0 }
         }
         .overlay(alignment: .bottom) { TCNotice(text: $store.notice) }
+        .tcTermsGate(store)
     }
 }
 
@@ -129,7 +130,8 @@ struct CreateTricountView: View {
     @State private var emoji = "💸"
     @State private var currency = "CHF"
     @State private var me = ""
-    static let emojis = ["💸", "🏖️", "⛷️", "🏠", "🍕", "🎉", "🚗", "✈️", "🍻", "🎁", "🏕️", "🎂"]
+    /// Sans emoji de boisson (refus Apple 1.4.3) : aussi la liste des réglages du pot (TricountGroupView).
+    static let emojis = ["💸", "🏖️", "⛷️", "🏠", "🍕", "🎉", "🚗", "✈️", "🎁", "🏕️", "🎂"]
 
     var body: some View {
         NavigationStack {
@@ -137,7 +139,7 @@ struct CreateTricountView: View {
                 Section {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 10) {
-                            ForEach(AppConfig.isStoreApp ? Self.emojis.filter { $0 != "🍻" } : Self.emojis, id: \.self) { e in
+                            ForEach(Self.emojis, id: \.self) { e in
                                 Button { emoji = e } label: {
                                     Text(e).font(.system(size: 30)).frame(width: 52, height: 52)
                                         .background(emoji == e ? Palette.accent.opacity(0.3) : Color.white.opacity(0.06),
@@ -180,6 +182,7 @@ struct CreateTricountView: View {
             }
             .onAppear { if me.isEmpty { me = myName } }
         }
+        .tcTermsGate(store)
     }
 }
 
@@ -230,6 +233,16 @@ struct JoinTricountView: View {
                         if claim == nil {
                             Section("Ton prénom") { TextField("Prénom", text: $name) }
                         }
+                        // Apple 1.2 (jugement final du 28.11) : le nom du pot et les prénoms viennent d'autres personnes ;
+                        // comme les pages d'invitation du web (InviteReportLine), on peut signaler avant d'entrer.
+                        Section {
+                            if let mail = URL(string: "mailto:\(TermsView.supportEmail)?subject=Signalement%20d%27une%20invitation%20au%20Pot%20commun") {
+                                Link(destination: mail) {
+                                    Text("🚩 Signaler cette invitation · Traité sous 24 h · \(TermsView.supportEmail)").font(.footnote)
+                                }
+                                .accessibilityIdentifier("tc-join-report")
+                            }
+                        }
                     }
                 } else if loaded {
                     VStack(spacing: 12) {
@@ -264,6 +277,7 @@ struct JoinTricountView: View {
                 loaded = true
             }
         }
+        .tcTermsGate(store)
     }
 }
 

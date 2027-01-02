@@ -7,8 +7,10 @@ import { useAuth } from '@/lib/auth';
 import { signedPhotos } from '@/lib/chats';
 import { GROUP_PHOTOS, signGroupPhoto } from '@/lib/groups';
 import { useQuery } from '@/lib/data';
+import { storeApp } from '@/lib/features';
 import { dbMessage, moderationInfo, REPORT_REASONS, type PublicInfo } from '@/lib/moderation';
 import { roleRank } from '@/lib/roles';
+import { souvenirLinks } from '@/lib/souvenirs';
 import { supabase } from '@/lib/supabase';
 import { colors } from '@/lib/theme';
 
@@ -19,6 +21,8 @@ type Report = {
   resolution: string | null; note: string | null; created_at: string; handled_at: string | null; handled_by: string | null;
   snapshot: {
     text?: string; photo_path?: string | null; place?: string; at?: string; cover_url?: string | null; event_id?: string;
+    /** Compartiment de la photo quand ce n'est pas celui des discussions (Souvenirs : « souvenirs »). */
+    bucket?: string;
     // Discussions v2 (18.11) : copie de la photo / du vocal gardée pour la modération, 10 messages précédents si demandé.
     evidence?: { photo?: string; audio?: string }; context?: { author: string; at: string; text: string }[];
   };
@@ -30,24 +34,31 @@ type Report = {
 
 const KIND_LABELS: Record<string, string> = {
   group_message: 'Message de groupe', direct_message: 'Message direct', event_message: 'Discussion d’événement',
-  profile: 'Profil', profile_photo: 'Photo de profil', group_photo: 'Photo de groupe', event: 'Événement',
+  profile: 'Profil', profile_photo: 'Photo de profil', group: 'Groupe (nom)', group_photo: 'Photo de groupe', event: 'Événement',
   rsvp_note: 'Petit mot', poll: 'Sondage', poll_option: 'Choix de sondage', bring_item: 'Objet à amener', pet_name: 'Nom du Zicou', pet_item: 'Objet de Zicou',
   pet_offer: 'Offre d’échange', pet_showcase: 'Vitrine', pet_word: 'Mot de Zicou',
   // Agenda (17.11) : demande d'une personne sans compte (« Masquer » l'efface) ; page publique d'un lien (« Masquer » l'arrête).
   booking_request: 'Demande de rendez-vous (personne sans compte)', agenda_link: 'Lien de dispo (page publique)',
+  // Souvenirs (24.11) : masquée aussitôt pour tous ; « Masquer » l'efface, « Classer » la remet.
+  souvenir: 'Photo Souvenirs',
+  // Pot commun (27.11) : dépense, nom du pot, prénom d'un membre (signalés depuis l'app iPhone).
+  tc_expense: 'Dépense du Pot commun', tc_group: 'Nom du Pot commun', tc_member: 'Prénom (Pot commun)',
 };
 /** Contenus rattachés à un événement : « Ouvrir l'événement » mène au contexte (la copie garde event_id). */
-const EVENT_KINDS = new Set(['event', 'event_message', 'rsvp_note', 'poll', 'poll_option', 'bring_item']);
+const EVENT_KINDS = new Set(['event', 'event_message', 'rsvp_note', 'poll', 'poll_option', 'bring_item', 'souvenir']);
 /** Ce que « Masquer le contenu » fait, dit avant de toucher (la base : private.moderation_hide). */
 const HIDE_EFFECT: Record<string, string> = {
   rsvp_note: 'Masquer supprime ce mot.', poll: 'Masquer remplace la question par « Question masquée par la modération ».',
   poll_option: 'Masquer supprime ce choix (et ses votes).', bring_item: 'Masquer retire cet objet de la liste.',
+  souvenir: 'Déjà masquée pour tous depuis le signalement. Masquer l’efface (aussi des souvenirs de ceux qui l’avaient gardée) ; Classer sans suite la remet.',
 };
 const RESOLUTIONS: Record<string, string> = {
   hide: 'Contenu masqué', warn: 'Averti', suspend: 'Suspendu', ban: 'Banni', dismiss: 'Classé sans suite',
 };
 const DAYS = [1, 7, 30];
-const reasonLabel = (key: string) => REPORT_REASONS.find((r) => r.key === key)?.label ?? key;
+const reasonLabel = (key: string) => REPORT_REASONS.find((r) => r.key === key)?.label
+  ?? ({ my_image: 'Droit à l’image (« Je suis sur la photo »)', money: 'Demande d’argent' } as Record<string, string>)[key] ?? key;
+const SOUVENIRS = 'souvenirs';
 const when = (iso: string) => new Date(iso).toLocaleString('fr-CH', { dateStyle: 'short', timeStyle: 'short' });
 const EVIDENCE = 'moderation-evidence';
 
@@ -64,15 +75,19 @@ export default function ReportsScreen() {
   }, [status]);
   const [photos, setPhotos] = useState<Map<string, string>>(new Map());
   useEffect(() => {
-    const paths = (data ?? []).filter((r) => r.kind !== 'profile_photo' && r.kind !== 'group_photo').map((r) => r.snapshot.photo_path).filter((p): p is string => !!p);
+    const paths = (data ?? []).filter((r) => r.kind !== 'profile_photo' && r.kind !== 'group_photo' && r.snapshot.bucket !== SOUVENIRS).map((r) => r.snapshot.photo_path).filter((p): p is string => !!p);
+    // Photo Souvenirs signalée : fichier sur le disque du serveur Party ; lien signé par le serveur si la base laisse la
+    // modération la voir (souvenir_readable → souvenir_may_read).
+    const souvenirPaths = (data ?? []).filter((r) => r.snapshot.bucket === SOUVENIRS).map((r) => r.snapshot.photo_path).filter((p): p is string => !!p);
+    const souvenirs = souvenirLinks(souvenirPaths).then((m) => [...m]).catch(() => [] as [string, string][]);
     const groupPaths = (data ?? []).filter((r) => r.kind === 'group_photo').map((r) => r.snapshot.photo_path).filter((p): p is string => !!p);
     const kept = (data ?? []).flatMap((r) => [r.snapshot.evidence?.photo, r.snapshot.evidence?.audio]).filter((p): p is string => !!p);
     const evidence = kept.length
       ? supabase.storage.from(EVIDENCE).createSignedUrls(kept, 3600)
         .then(({ data: rows }) => (rows ?? []).flatMap((d) => (d.signedUrl && d.path ? [[d.path, d.signedUrl] as [string, string]] : [])))
       : Promise.resolve([] as [string, string][]);
-    void Promise.all([signedPhotos(paths), evidence, ...groupPaths.map(async (p) => [p, await signGroupPhoto(p)] as const)])
-      .then(([chat, ev, ...groups]) => setPhotos(new Map([...chat, ...ev, ...groups.filter((g): g is readonly [string, string] => !!g[1])])))
+    void Promise.all([signedPhotos(paths), evidence, souvenirs, ...groupPaths.map(async (p) => [p, await signGroupPhoto(p)] as const)])
+      .then(([chat, ev, souv, ...groups]) => setPhotos(new Map([...chat, ...ev, ...souv, ...groups.filter((g): g is readonly [string, string] => !!g[1])])))
       .catch(() => {});
   }, [data]);
 
@@ -224,7 +239,9 @@ function ModerationSettings() {
   if (!info) return null;
   return (
     <Section title="Réglages de la modération">
-      <Field label="Adresse de contact publiée" hint="Affichée dans les conditions d’utilisation (exigée par Apple et Google)"
+      {/* L'app App Store ne cite qu'Apple (2.3.10, comme ReportsAdminView) ; le site garde les deux magasins. */}
+      <Field label="Adresse de contact publiée" hint={storeApp ? 'Affichée dans les conditions d’utilisation (exigée par Apple)'
+        : 'Affichée dans les conditions d’utilisation (exigée par Apple et Google)'}
         value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" />
       <Button small variant="secondary" label="Enregistrer l’adresse" onPress={() => void save({ contact_email: email.trim() || '' })} />
       <ToggleRow label="Exiger les conditions d’utilisation" value={info.terms_enforced}

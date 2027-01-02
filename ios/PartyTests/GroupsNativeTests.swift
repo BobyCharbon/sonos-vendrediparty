@@ -120,11 +120,16 @@ struct GroupsNativeTests {
         #expect(GroupText.phone("+41 79 123 45 67") == "41791234567")
         #expect(GroupText.phone("Léa") == nil && GroupText.phone("1234") == nil)
         #expect(GroupText.phone("0041 79 123 45 67") == "41791234567")
+        #expect(GroupText.phone("+41 (0)79 123 45 67") == "41791234567")
+        #expect(GroupText.phone("+41 079 123 45 67") == "41791234567")
+        #expect(GroupText.phone("0041 079 123 45 67") == "41791234567")
+        #expect(GroupText.phone("79 123 45 67") == "41791234567")
+        #expect(GroupText.phone("+41791234567") == "41791234567")
         let p = try page(#"{"group":{"id":"g","name":"Foot","emoji":"⚽"},"me":"m","members":[]}"#)
         #expect(GroupText.inviteMessage(host: "", group: p.group, url: "https://p/x")
                 == "Hello ! Moi t’invite dans le groupe « ⚽ Foot » sur Party. Rejoins-le ici : https://p/x")
         #expect(GroupText.createdLine("2026-11-17T10:00:00Z") == "Groupe créé le 17 novembre 2026")
-        #expect(GroupText.emojis.count == 16 && GroupText.colors.count == 6 && GroupText.nameMax == 60)
+        #expect(GroupText.emojis == NewChatGroupView.emojis && GroupText.colors.count == 6 && GroupText.nameMax == 60)
     }
 
     @Test("Routes : liste, création, page d'un UUID ; rien d'autre")
@@ -134,6 +139,7 @@ struct GroupsNativeTests {
         #expect(GroupRoute.from("5E0D6A51-8F1C-4C51-9A6B-2B8F1E4C0A02") == .page("5e0d6a51-8f1c-4c51-9a6b-2b8f1e4c0a02"))
         #expect(GroupRoute.from("../admin") == nil)
         #expect(ReportTarget.Kind.groupPhoto.rawValue == "group_photo")
+        #expect(ReportTarget.Kind.group.rawValue == "group")  // « Signaler le groupe » (son nom), cible = id du groupe
     }
 
     @Test("Photo : recadrée en carré, 1024 au plus, en JPEG")

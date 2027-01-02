@@ -147,14 +147,17 @@ def _when(event: dict, start: datetime, end: datetime | None) -> str:
     return when
 
 
-def _status_fields(ticket: dict) -> list[dict]:
-    """Arrivée et paiement : changent pendant la soirée (le pass se met à jour, Cartes l'annonce)."""
+def _status_fields(ticket: dict, payment_mode: str | None = None) -> list[dict]:
+    """Arrivée et paiement : changent pendant la soirée (le pass se met à jour, Cartes l'annonce). Paiement en ligne noté
+    « J'ai payé » (19.11) : « Payé en ligne », comme la fiche (TicketCard), jamais « À payer » ; il ne passe jamais en
+    « payé » (paid) sur la seule parole. pay_pending et payment_mode : rendus par la base (wallet_payload), si elle les donne."""
     fields = []
     price = ticket.get("price_chf")
     if price:
         amount = f"{int(price) if float(price).is_integer() else f'{float(price):.2f}'} CHF"
-        fields.append({"key": "pay", "label": "PAIEMENT", "value": "Payé ✓" if ticket.get("paid") else f"À payer : {amount}",
-                       "changeMessage": "Paiement : %@"})
+        value = ("Payé ✓" if ticket.get("paid") else "Payé en ligne" if ticket.get("pay_pending") and payment_mode == "online"
+                 else f"À payer : {amount}")
+        fields.append({"key": "pay", "label": "PAIEMENT", "value": value, "changeMessage": "Paiement : %@"})
     arrived = _instant(ticket.get("checked_in_at"))
     fields.append({"key": "arrival", "label": "ARRIVÉE", "value": f"✓ {clock(arrived)}" if arrived else "—",
                    "changeMessage": "Arrivée enregistrée : %@"})
@@ -188,7 +191,8 @@ def _fields(event: dict, ticket: dict, holder: str) -> dict:
     # Apple 1.5 : un pass Wallet porte le contact de son émetteur (adresse du site tirée de PARTY_PUBLIC_URL).
     back.append({"key": "contact", "label": "Contact", "value": f"Ludovic Trombert · support@vendrediparty.ch · {configured_public_url()}/support"})
     return {"primaryFields": [{"key": "event", "label": "ÉVÉNEMENT", "value": title, "changeMessage": "%@"}],
-            "secondaryFields": secondary, "auxiliaryFields": auxiliary + _status_fields(ticket), "backFields": back}
+            "secondaryFields": secondary, "auxiliaryFields": auxiliary + _status_fields(ticket, event.get("payment_mode")),
+            "backFields": back}
 
 
 def _chf(amount, currency: str | None = "CHF") -> str:

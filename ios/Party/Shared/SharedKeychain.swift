@@ -1,3 +1,7 @@
+// Extension « Partager › Party » : compilé dans la BETA seulement (PARTY_SWIFT_CONDITIONS=BETA) ; absent du binaire de
+// l'App Store et de la BETA TestFlight, qui n'embarquent plus l'extension (décision de l'admin du 16.12, 2.5.19).
+#if BETA
+
 import Foundation
 import Security
 
@@ -53,3 +57,5 @@ enum SharedKeychain {
         }
     }
 }
+
+#endif

@@ -15,48 +15,78 @@ struct PartyApp: App {
                 // Suivi de la file en direct (Live Activity « Ton titre arrive ») tant que l'app est au premier plan,
                 // quel que soit l'onglet, et aussi pour l'hôte en « Gérer la soirée » (écran natif non affiché).
                 .onChange(of: scenePhase) { phase in
-                    if phase == .active { model.refreshFeatures() }
+                    if phase == .active { model.refreshFeatures(); model.dropAccountIfGone() }
+                    #if BETA
                     if phase == .active { model.music?.start() } else if phase == .background { model.music?.stop() }
+                    #endif
                     // « Partager › Party › Créer un événement » : l'assistant IA démarre avec le lien mis de côté.
+                    // BETA seulement : l'app App Store et la BETA TestFlight n'embarquent plus l'extension (16.12).
+                    #if BETA
                     if phase == .active, let link = SharedSession.takePendingEvent() { model.startAIEvent(link: link) }
-                    // Noms des contacts : accès changé dans Réglages, ou reconnaissance ancienne (12 h).
+                    #endif
+                    // Noms des contacts : accès changé dans Réglages, ou reconnaissance ancienne (12 h). BETA seulement.
+                    #if BETA
                     if phase == .active { ContactNames.shared.appBecameActive() }
+                    #endif
                     // Agenda : pastille des demandes relue ; plages « pris » renvoyées si cet iPhone partage ses dispos.
+                    #if BETA || E2E_HOOKS
                     if phase == .active, model.settings?.agendaOn == true, let agenda = model.settings?.agenda { Task { await agenda.appBecameActive() } }
+                    #endif
                     // Action rapide de l'icône (lancement à froid compris) ; éclosion de Zicou finie app fermée.
+                    #if BETA
                     if phase == .active, let action = QuickAction.take() { model.perform(action) }
-                    if phase == .active && AppConfig.zicouBuild { PetWidgetBridge.appBecameActive() }
+                    if phase == .active { PetWidgetBridge.appBecameActive() }
+                    #endif
                 }
                 #if DEBUG
+                .overlay { MotionDemo(model: model) }
+                #endif
+                // Musique et Zicou (Activité en direct, actions rapides) : BETA seulement (décision du 16.12).
+                #if DEBUG && BETA
                 .task { TrackActivities.startDemoIfAsked() }
                 .task { QuickAction.registerBase() }
+                #endif
+                // Zicou (éclosion de démonstration) : BETA seulement, jamais dans un Debug sans BETA (captures App Store).
+                #if DEBUG && BETA
                 .task { HatchActivities.startDemoIfAsked() }
-                .overlay { MotionDemo(model: model) }
                 #endif
                 // Recette réelle (simulateur, serveur local, base de TEST) et tests d'interface en Release : aussi avec
                 // E2E_HOOKS, jamais dans l'app de l'App Store (le réglage n'est passé qu'en ligne de commande).
                 #if DEBUG || E2E_HOOKS
-                .overlay { HostDemo(model: model) }
                 .overlay { GroupAdminDemo(model: model) }
                 .overlay { AIEventDemo(model: model) }
+                #endif
+                // « Gérer la soirée » figé (Musique de l'hôte) : BETA seulement (décision du 16.12).
+                #if DEBUG && BETA
+                .overlay { HostDemo(model: model) }
                 #endif
                 .onReceive(NotificationCenter.default.publisher(for: .partyOpenURL)) { note in
                     if let url = note.object as? URL { model.open(url) }
                 }
+                #if BETA
                 .onReceive(NotificationCenter.default.publisher(for: .partyQuickAction)) { _ in
                     if let action = QuickAction.take() { model.perform(action) }
                 }
+                #else
+                // Aucune action rapide dans ce binaire : celles qu'une ancienne BETA a laissées sur l'icône (« Ajouter un
+                // titre », « Zicou »…) sont retirées au lancement.
+                .task { if UIApplication.shared.shortcutItems?.isEmpty == false { UIApplication.shared.shortcutItems = [] } }
+                #endif
         }
     }
 }
 
 struct ContentView: View {
     @ObservedObject var model: WebModel
+    #if BETA
     @AppStorage(ZicouBubblePrefs.shownKey) private var zicouBubbleShown = true
+    #endif
     /// iPhone Duo : côté de la barre verticale du système ; nil sur les autres iPhone (barre d'onglets en bas).
     @State private var barEdge: HorizontalEdge?
     /// Largeur que la barre verticale prend en plus de la zone sûre (souvent 0 : elle loge sous la barre d'état).
     @State private var barExtraInset: CGFloat = 0
+    /// Barre d'accueil : zone sûre du bas SANS le clavier (celle de `proxy` compte le clavier quand il est ouvert).
+    @State private var homeBarInset: CGFloat = 0
 
     private var sideBarVisible: Bool {
         barEdge != nil && model.visibleTabs.map { !$0.hidden } == true && !model.failed
@@ -67,6 +97,7 @@ struct ContentView: View {
         sideBarVisible ? proxy.safeAreaInsets.bottom : 0
     }
 
+    #if BETA
     /// Bulle de Zicou : au-dessus de la barre d'accueil (Duo) et, posé comme un portable, au-dessus du pli.
     private func zicouBottom(_ proxy: GeometryProxy) -> CGFloat {
         guard model.fold?.posture == .laptop, let fold = model.fold?.fold else { return homeInset(proxy) }
@@ -76,13 +107,16 @@ struct ContentView: View {
             ? full - NativeTabBar.height - proxy.safeAreaInsets.bottom : full
         return max(homeInset(proxy), area - fold.minY)
     }
+    #endif
 
+    #if BETA
     /// « Gérer la soirée » (écran natif de l'hôte) / « Gérer les retours » (page) : réservé à l'hôte.
     private func hostTools(_ screen: String) -> (() -> Void)? {
         guard model.isHost else { return nil }
         if screen == "music" { return { [model] in Motion.animate(Motion.smooth) { model.hostNativeMusic = true } } }
         return { [model] in Motion.animate(Motion.smooth) { model.setHostManages(true, screen: screen) } }
     }
+    #endif
 
     var body: some View {
         GeometryReader { proxy in
@@ -93,6 +127,8 @@ struct ContentView: View {
                 VStack(spacing: 0) {
                     ZStack {
                         PartyWebView(model: model)
+                        // Musique (invité et hôte) : BETA seulement (décision du 16.12, 2.5.19).
+                        #if BETA
                         if model.nativeScreen == "music", let music = model.music {
                             if model.isHost && model.hostNativeMusic, let host = model.hostMusic {
                                 HostMusicView(store: host, topInset: proxy.safeAreaInsets.top,
@@ -108,22 +144,35 @@ struct ContentView: View {
                                     .transition(.opacity)
                             }
                         }
+                        #endif
+                        // « Ton avis » et la boîte « Retours » de l'hôte : BETA seulement (sortis de l'app le 16.12).
+                        #if BETA
                         if model.nativeScreen == "feedback", let feedback = model.feedback {
                             // Page des Réglages depuis le 4.11 (l'onglet Zicou a pris sa place) : « ‹ Réglages ».
                             FeedbackView(store: feedback, topInset: proxy.safeAreaInsets.top, admin: model.isHost ? model.feedbackAdmin : nil,
                                          back: model.tabs?.isSubScreen == true ? { Motion.animate(Motion.smooth) { model.selectTab("account") } } : nil)
                                 .sideSafeArea(proxy)
                         }
+                        #endif
                         if model.nativeScreen == "chats", let chats = model.chats {
                             ChatsView(store: chats, topInset: proxy.safeAreaInsets.top)
                                 .sideSafeArea(proxy, ChatNeon.bg)
                         }
                         if model.nativeScreen == "account", let settings = model.settings {
+                            #if BETA
                             SettingsView(store: settings, topInset: proxy.safeAreaInsets.top, isHost: model.isHost, hostMusic: model.hostMusic,
-                                         feedbackEntry: model.tabs?.feedback, zicouAvailable: model.zicouBubble != nil) { place in
+                                         feedbackEntry: model.tabs?.feedback) { place in
+                                Motion.animate(Motion.smooth) { model.show(place) }
+                            }
+                            .zicouBubbleSetting(model.zicouBubble != nil)
+                            .sideSafeArea(proxy)
+                            #else
+                            // « Gérer la soirée » de l'hôte (Musique) et « Ton avis » : BETA seulement (décision du 16.12).
+                            SettingsView(store: settings, topInset: proxy.safeAreaInsets.top, isHost: model.isHost) { place in
                                 Motion.animate(Motion.smooth) { model.show(place) }
                             }
                             .sideSafeArea(proxy)
+                            #endif
                         }
                         if model.pageDetail != nil {
                             Button {
@@ -142,6 +191,7 @@ struct ContentView: View {
                             .accessibilityHint("Revient aux Réglages de l'app")
                             .motionTransition(.opacity.combined(with: .scale(scale: 0.9, anchor: .bottomLeading)))
                         }
+                        #if BETA
                         if let managed = model.hostManagedScreen {
                             Button {
                                 Motion.animate(Motion.smooth) { model.setHostManages(false, screen: managed) }
@@ -159,6 +209,8 @@ struct ContentView: View {
                             .accessibilityHint("Affiche l'écran Musique des invités ; le choix est retenu")
                             .motionTransition(.opacity.combined(with: .scale(scale: 0.9, anchor: .bottomTrailing)))
                         }
+                        #endif
+                        #if BETA || E2E_HOOKS
                         // Pyramide : les cartes à mémoriser, en bas de l'écran de jeu, protégées des captures.
                         if let secret = model.secretCards {
                             SecretCardsView(state: secret)
@@ -169,6 +221,8 @@ struct ContentView: View {
                                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                                 .motionTransition(.move(edge: .bottom).combined(with: .opacity))
                         }
+                        #endif
+                        #if BETA
                         // Bulle de Zicou (BETA) : par-dessus la page et les écrans natifs, déplaçable, masquable.
                         if zicouBubbleShown, let zicou = model.zicouBubble, zicou.visible, model.tabs?.hidden != true {
                             ZicouBubble(state: zicou, insets: EdgeInsets(top: proxy.safeAreaInsets.top, leading: proxy.safeAreaInsets.leading,
@@ -177,10 +231,15 @@ struct ContentView: View {
                             }
                             .motionTransition(.opacity.combined(with: .scale(scale: 0.6)))
                         }
+                        #endif
                     }
                     if let tabs = model.visibleTabs, !tabs.hidden, barEdge == nil {
+                        // Clavier ouvert : la barre garde sa hauteur et sa place, derrière le clavier ; seul l'espace
+                        // réservé monte jusqu'au haut du clavier, où la page (ou l'écran natif) s'arrête. Avant (16.12),
+                        // la barre prenait la hauteur du clavier EN PLUS de la sienne : bande vide de 49 pt sous la page.
                         NativeTabBar(state: tabs, select: model.selectTab)
-                            .frame(height: NativeTabBar.height + proxy.safeAreaInsets.bottom)
+                            .frame(height: NativeTabBar.height + homeBarInset)
+                            .frame(height: max(NativeTabBar.height + homeBarInset, proxy.safeAreaInsets.bottom), alignment: .bottom)
                             .motionTransition(.move(edge: .bottom))
                     }
                 }
@@ -189,9 +248,13 @@ struct ContentView: View {
                 // Barre d'onglets native qui se cache (plein écran d'un jeu) ou revient : glissement court,
                 // fondu avec Réduire les animations.
                 .motion(Motion.snappy, value: model.tabs?.hidden ?? true)
+                #if BETA
                 .motion(Motion.snappy, value: zicouBubbleShown && model.zicouBubble?.visible == true)
+                #endif
                 .motion(Motion.smooth, value: model.notice)
+                #if BETA || E2E_HOOKS
                 .motion(Motion.smooth, value: model.secretCards)
+                #endif
                 // Discussion ouverte : la page derrière (fiche, barre d'onglets) sort de VoiceOver et des tests d'interface.
                 .accessibilityHidden(model.eventChatID != nil)
 
@@ -228,13 +291,22 @@ struct ContentView: View {
                     OfflineView(busy: model.serverBusy, quietRetry: { model.retryQuietly() }) { model.reload() }
                 }
             }
+            // Barre d'accueil sans le clavier (homeBarInset), lue hors du VStack qui ignore les zones sûres. Jamais
+            // d'ignoresSafeArea(.keyboard) sur ce ZStack : la discussion d'un événement y évite le clavier.
+            .background(GeometryReader { home in
+                Color.clear.preference(key: HomeBarInsetKey.self, value: home.safeAreaInsets.bottom)
+            }.ignoresSafeArea(.keyboard))
+            .onPreferenceChange(HomeBarInsetKey.self) { homeBarInset = $0 }
         }
         .background(VerticalBarEdgeReader { edge in Motion.animate(Motion.snappy) { barEdge = edge } })
         .preferredColorScheme(.dark)
-        // Fiche d'un membre › son Zicou : visite (ami) ou « Adopter le mien », dans l'onglet Zicou de la page.
+        // Fiche d'un membre › son Zicou : visite (ami) ou « Adopter le mien », dans l'onglet Zicou de la page (BETA).
+        #if BETA
         .environment(\.openZicou, OpenZicouAction { visit in model.openZicou(visit: visit) })
+        #endif
         // Groupes : « Nouveau groupe », Réglages › Groupes → écrans natifs (18.11) ; sans Discussions, pages du module Événements.
         .environment(\.openGroupPage, OpenGroupPageAction { target in model.openGroupPage(target) })
+        #if BETA
         .sheet(isPresented: $model.aiEventOpen, onDismiss: { model.aiEditEventId = nil }) {
             if let settings = model.settings {
                 AIEventView(store: settings.aiEvent, editing: model.aiEditEventId,
@@ -242,12 +314,36 @@ struct ContentView: View {
                     .presentationDragIndicator(.visible)
             }
         }
+        #else
+        // « Créer avec l'IA » seulement : « Modifier avec l'IA » n'est pas dans le binaire distribué (2.5.19).
+        .sheet(isPresented: $model.aiEventOpen) {
+            if let settings = model.settings {
+                AIEventView(store: settings.aiEvent, open: { id in model.openEvent(id) }, openInvite: { created in model.openInvite(created) })
+                    .presentationDragIndicator(.visible)
+            }
+        }
+        #endif
         // Pronos (17.11) : écrans natifs par-dessus la page (bouton de la page, notification) ; « ✕ » ramène à la page.
+        // BETA seulement : absents du binaire de l'App Store.
+        #if BETA || E2E_HOOKS
         .fullScreenCover(item: $model.pronoRoute) { route in
             if let store = model.settings?.pronos {
                 PronoRouteView(store: store, route: route) { model.pronoRoute = nil }
             }
         }
+        #endif
+        // Souvenirs (24.11) : appareil photo et story, plein écran par-dessus tout ; la page relit sa fiche à la fermeture.
+        // BETA seulement : absents du binaire de l'App Store.
+        #if BETA || E2E_HOOKS
+        .fullScreenCover(item: $model.souvenirRoute, onDismiss: { model.souvenirsClosed() }) { route in
+            if let store = model.souvenirs {
+                switch route {
+                case .camera(let event): SouvenirCameraView(store: store, eventID: event) { model.souvenirRoute = nil }
+                case .story(let event): SouvenirStoryView(store: store, eventID: event) { model.souvenirRoute = nil }
+                }
+            }
+        }
+        #endif
         // Groupes en natif (18.11, « tout en natif ») : Réglages › Groupes, « Nouveau groupe », page d'un groupe ; « ✕ » ferme.
         .fullScreenCover(item: $model.groupRoute) { route in
             GroupsHostView(route: route) { model.groupRoute = nil }
@@ -271,16 +367,12 @@ struct ContentView: View {
         // ci-dessus (discussion d'événement, pronos, personnes) les reçoivent aussi.
         .environment(\.writeDirect, model.canWriteDirect ? WriteDirectAction { user in await model.writeDirect(to: user) } : nil)
         .environment(\.people, model.canWriteDirect ? model.people : nil)
+        // Bulles des Souvenirs en haut des Discussions.
+        #if BETA || E2E_HOOKS
+        .environment(\.souvenirs, model.souvenirs)
+        #endif
         // Groupes natifs : ce qu'ils ouvrent ailleurs (discussion, fiche d'un événement, création d'un événement, pronos).
-        .environment(\.groupHub, model.canWriteDirect ? GroupHub(
-            pronos: model.settings?.pronosOn == true ? model.settings?.pronos : nil,
-            leave: { then in
-                guard model.groupRoute != nil else { return then() }
-                model.groupRoute = nil
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { then() }
-            },
-            openChat: { model.openChatNow($0) }, openEvent: { model.openEvent($0) },
-            createEvent: { model.openNewEvent(group: $0) }) : nil)
+        .environment(\.groupHub, model.canWriteDirect ? groupHub : nil)
         .environment(\.chatsRoutes, model.canWriteDirect
             ? ChatsRoutes(newMessage: { AnyView(NewMessageView(eventID: $0)) },
                           miniProfile: { AnyView(MiniProfileSheet(userID: $0)) })
@@ -290,9 +382,25 @@ struct ContentView: View {
         .environment(\.conversationRoutes, ConversationRoutes(miniProfile: { AnyView(MiniProfileSheet(userID: $0)) },
                                                               openEvent: { model.openEvent($0) }))
     }
+
+    private var groupHub: GroupHub {
+        var hub = GroupHub(
+            leave: { then in
+                guard model.groupRoute != nil else { return then() }
+                model.groupRoute = nil
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { then() }
+            },
+            openChat: { model.openChatNow($0) }, openEvent: { model.openEvent($0) },
+            createEvent: { model.openNewEvent(group: $0) })
+        #if BETA || E2E_HOOKS
+        hub.pronos = model.groupPronos  // Pronos du groupe : BETA et recettes seulement
+        #endif
+        return hub
+    }
 }
 
 #if DEBUG || E2E_HOOKS
+#if BETA
 /// Simulateur : PARTY_DEBUG_HOST_DEMO=<état JSON de /api/admin/state> affiche « Gérer la soirée » sur un état figé.
 private struct HostDemo: View {
     @ObservedObject var model: WebModel
@@ -314,6 +422,7 @@ private struct HostDemo: View {
         }
     }
 }
+#endif
 
 /// Simulateur : PARTY_DEBUG_GROUP_ADMIN=<GroupAdminStore.Demo en JSON> affiche Administration du groupe sur un état figé.
 private struct GroupAdminDemo: View {
@@ -374,6 +483,12 @@ private struct AIEventDemo: View {
     }
 }
 #endif
+
+/// Zone sûre du bas d'une vue qui ignore le clavier : la barre d'accueil seule (iOS 16 : pas d'onGeometryChange).
+private struct HomeBarInsetKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}
 
 /// iPhone Duo, écran extérieur : la colonne de la barre d'état (heure, réseau) et la barre d'onglets verticale sont sur le
 /// côté. La page s'arrête avant (env(safe-area-inset-*)) ; les écrans natifs aussi, sur le même fond (recette du 19.11 :

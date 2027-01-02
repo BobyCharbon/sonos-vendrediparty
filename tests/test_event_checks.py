@@ -101,7 +101,7 @@ def test_double_tap_on_publish_is_guarded_before_the_terms_wait():
     step = src('components/InviteStep.tsx')
     assert 'if (publishing.current) return;' in step and 'publishing.current = true;' in step
     sheet = src('components/InviteSheet.tsx')
-    assert 'if (inviting.current) return;' in sheet and 'if (creating.current) return null;' in sheet
+    assert 'if (inviting.current) return;' in sheet and 'if (creating.current?.key === key) return creating.current.made;' in sheet
 
 
 def test_form_checks_are_wired_and_never_clamp_silently():

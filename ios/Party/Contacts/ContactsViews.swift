@@ -1,66 +1,16 @@
+// « Mes amis dans Party » et noms des contacts : compilé dans la BETA seulement (PARTY_SWIFT_CONDITIONS=BETA) ; absent
+// du binaire de l'App Store et de la BETA TestFlight (décision de l'admin du 16.12, 2.5.19 : ni Contacts ni
+// ContactsUI, aucune phrase d'autorisation des contacts). Le site garde la fonction.
+#if BETA
+
 import Contacts
 import ContactsUI
 import SwiftUI
 
-/// « Nom du contact · pseudo » : le nom du répertoire (police de l'appelant), le pseudo Party en plus petit et gris.
-/// Sans contact : le pseudo seul, comme avant.
-struct PersonName: View {
-    let id: String?
-    let pseudo: String
-    var pseudoFont: Font = .footnote
-    @ObservedObject private var contacts = ContactNames.shared
-
-    init(id: String?, pseudo: String, pseudoFont: Font = .footnote) {
-        self.id = id
-        self.pseudo = pseudo
-        self.pseudoFont = pseudoFont
-    }
-
-    var body: some View {
-        let label = contacts.label(for: id, pseudo: pseudo)
-        HStack(alignment: .firstTextBaseline, spacing: 4) {
-            Text(label.primary).lineLimit(1)
-            if let nick = label.secondary {
-                Text("· \(nick)").font(pseudoFont).foregroundStyle(.secondary).lineLimit(1).layoutPriority(-1)
-            }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(label.text)
-    }
-}
-
-// MARK: Demande d'accès au bon moment
-
-extension View {
-    /// Première ouverture des Discussions : explication puis fenêtre d'iOS, une seule fois.
-    func contactsPrompt() -> some View { modifier(ContactsPromptModifier()) }
-}
-
-private struct ContactsPromptModifier: ViewModifier {
-    @ObservedObject private var contacts = ContactNames.shared
-    @State private var shown = false
-
-    func body(content: Content) -> some View {
-        content
-            .task {
-                guard contacts.shouldPrompt else { return }
-                try? await Task.sleep(nanoseconds: 700_000_000)
-                if contacts.shouldPrompt { shown = true }
-            }
-            .sheet(isPresented: $shown, onDismiss: { contacts.promptShown() }) {
-                ContactsExplainer { allow in
-                    shown = false
-                    if allow { Task { await contacts.requestAccess() } } else { contacts.promptShown() }
-                }
-                .presentationDetents([.medium, .large])
-                .presentationDragIndicator(.visible)
-            }
-    }
-}
-
 /// Écran d'explication, avant la fenêtre d'iOS : à quoi sert l'accès, ce qui part (des empreintes) et ce qui reste.
+/// Un seul bouton (5.1.1(iv)) : ouvert seulement au toucher de la personne ; elle ferme d'un geste vers le bas.
 struct ContactsExplainer: View {
-    let answer: (Bool) -> Void
+    let onContinue: () -> Void
 
     var body: some View {
         VStack(spacing: 18) {
@@ -72,20 +22,17 @@ struct ContactsExplainer: View {
             Text("Reconnais tes amis").font(.title2.weight(.bold))
             VStack(alignment: .leading, spacing: 12) {
                 point("text.badge.checkmark", "Les membres Party qui sont dans tes contacts s'affichent sous le nom que tu leur as donné, avec leur pseudo en plus petit.")
-                point("lock.fill", "Tes contacts ne quittent pas ton iPhone : seule une empreinte chiffrée des numéros est comparée, jamais un nom.")
+                point("lock.fill", "Tes contacts ne quittent pas ton iPhone : seule une empreinte des numéros est comparée, jamais un nom.")
                 point("eye.slash.fill", "Ces noms ne sont visibles que par toi.")
             }
             .padding(.horizontal, 4)
             Spacer(minLength: 0)
-            Button { Haptics.tap(); answer(true) } label: {
+            Button { Haptics.tap(); onContinue() } label: {
                 Text("Continuer").font(.headline).frame(maxWidth: .infinity).padding(.vertical, 4)
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
             .accessibilityIdentifier("contacts-allow")
-            Button("Plus tard") { answer(false) }
-                .foregroundStyle(.secondary)
-                .accessibilityIdentifier("contacts-later")
         }
         .padding(.horizontal, 24)
         .padding(.bottom, 20)
@@ -130,7 +77,7 @@ struct ContactNamesSettingsView: View {
                 .accessibilityIdentifier("contacts-state")
                 actions
             } footer: {
-                Text("Les membres Party qui sont dans tes contacts s'affichent sous le nom de ton répertoire (« Nom · pseudo ») dans les Discussions, les Événements et les fiches. Seule une empreinte chiffrée de chaque numéro est comparée, jamais un nom ; ces noms restent sur cet iPhone et ne sont visibles que par toi.")
+                Text("Les membres Party qui sont dans tes contacts s'affichent sous le nom de ton répertoire (« Nom · pseudo ») dans les Discussions, les Événements et les fiches. Seule une empreinte de chaque numéro est comparée, jamais un nom ; ces noms restent sur cet iPhone et ne sont visibles que par toi.")
             }
             if let error = contacts.error, contacts.access.canRead {
                 Section { Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange) }
@@ -150,7 +97,8 @@ struct ContactNamesSettingsView: View {
     @ViewBuilder private var actions: some View {
         switch contacts.access {
         case .notDetermined:
-            Button("Autoriser l'accès aux contacts") { Task { await contacts.requestAccess() } }
+            // 5.1.1(iv) : la fenêtre d'iOS suit, jamais un bouton « Autoriser » juste avant elle.
+            Button("Continuer") { Task { await contacts.requestAccess() } }
                 .accessibilityIdentifier("contacts-request")
         case .denied, .restricted:
             Button("Ouvrir les Réglages de l'iPhone") {
@@ -186,7 +134,7 @@ struct ContactNamesSettingsView: View {
         case .authorized, .limited:
             let count = contacts.recognized
             let who = count == 0 ? "Aucun membre reconnu pour l'instant" : "\(count) membre\(count > 1 ? "s" : "") reconnu\(count > 1 ? "s" : "")"
-            let when = contacts.snapshot.syncedAt.map { " · actualisé \($0.formatted(.relative(presentation: .named)))" } ?? ""
+            let when = contacts.snapshot.syncedAt.map { " · actualisé \($0.formatted(.relative(presentation: .named).locale(.party)))" } ?? ""
             return ("person.crop.circle.badge.checkmark", .green,
                     contacts.access == .limited ? "Accès limité aux contacts choisis" : "Activé", who + when)
         }
@@ -298,3 +246,5 @@ struct ContactCardSheet: UIViewControllerRepresentable {
         }
     }
 }
+
+#endif

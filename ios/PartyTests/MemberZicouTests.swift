@@ -1,3 +1,6 @@
+// Zicou : compilé dans la BETA seulement (comme Party/Pet) ; ces tests aussi.
+#if BETA
+
 import Foundation
 import SwiftUI
 import Testing
@@ -78,3 +81,5 @@ struct MemberZicouShots {
         }
     }
 }
+
+#endif

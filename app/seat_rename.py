@@ -43,7 +43,7 @@ def _id_shaped(gid: str) -> bool:
 
 def can_rename(g: dict, old: str, new: str) -> bool:
     """La place de old peut devenir celle de new dans cette partie."""
-    if not old or not new or old == new or old.startswith(("acct-", "manual-")) or not _id_shaped(old):
+    if not old or not new or old == new or old.startswith(("acct-", "manual-", "bot:")) or new.startswith("bot:") or not _id_shaped(old):
         return False
     players = g.get("players") or []
     seat = next((p for p in players if p["id"] == old), None)

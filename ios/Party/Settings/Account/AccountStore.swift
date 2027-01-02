@@ -14,12 +14,15 @@ final class AccountStore: ObservableObject {
     @Published var error: String?
     @Published var notice: String?
     @Published private(set) var announcements: AnnouncementPage?
+    // Mes stats de jeu : BETA seulement (Jeux hors du binaire de l'App Store et de la BETA TestFlight, décision du 16.12).
+    #if BETA
     @Published private(set) var stats: PurityStats?
     @Published private(set) var statsError: String?
     @Published private(set) var brain: BrainStats?
     @Published private(set) var brainBoard: BrainBoard?
     @Published private(set) var brainCatalog = BrainCatalog.fallback
     @Published private(set) var brainError: String?
+    #endif
 
     private let api: PartyAPI
     private weak var web: WebStorage?
@@ -64,9 +67,11 @@ final class AccountStore: ObservableObject {
         await web?.clearSession()
         await settings?.accountSwitched()
         announcements = nil
+        #if BETA
         stats = nil
         brain = nil
         brainBoard = nil
+        #endif
         notice = "Tu es déconnecté"
     }
 
@@ -75,15 +80,37 @@ final class AccountStore: ObservableObject {
             error = "Connecte-toi d'abord"
             return false
         }
-        var done = false
-        await work {
-            await settings?.accountWillSignOut()
+        busy = true
+        defer { busy = false }
+        do {
             try await api.deleteAccount(token: token)
+            await settings?.accountWillSignOut()  // notifications coupées seulement une fois le compte supprimé
             await web?.clearSession()
             await settings?.accountSwitched()
-            done = true
+            error = nil
+            return true
+        } catch {
+            self.error = Self.deleteRefusal(error)
+            return false
         }
-        return done
+    }
+
+    /// Suppression refusée (e2e du 27.11) : on ne parle de connexion que si la requête n'a pas atteint le serveur ;
+    /// sinon la phrase du serveur, ou, quand elle accuse la connexion à tort (phrase générique), le contact de Party.
+    static func deleteRefusal(_ error: Error) -> String {
+        let refused = "Le serveur a refusé la suppression : écris à \(TermsView.supportEmail)."
+        switch error as? PartyAPIError {
+        case .offline?:
+            return "Ton compte n'a pas pu être supprimé : Party ne répond pas. Vérifie ta connexion, puis réessaie."
+        case .needsCode?:
+            return "Ta session a expiré : reconnecte-toi, puis réessaie."
+        case .server(let message)?, .termsRequired(let message)?, .duplicate(let message)?:
+            let text = message.trimmingCharacters(in: .whitespacesAndNewlines)
+            let generic = text.isEmpty || text == "Erreur, réessaie" || text.localizedCaseInsensitiveContains("connexion")
+            return generic ? refused : text
+        case nil:
+            return refused
+        }
     }
 
     // MARK: Annonces admin
@@ -110,8 +137,10 @@ final class AccountStore: ObservableObject {
         return done
     }
 
-    // MARK: Mes stats de jeu
+    // MARK: Mes stats de jeu (BETA seulement)
 
+    #if BETA
+    /// Purify Test : seul son écran (GameStatsView, BETA) l'appelle ; absent du binaire de l'App Store (2.5.19).
     func loadStats() async {
         guard let token = await web?.accountToken() else {
             statsError = AppConfig.isStoreApp ? "Connecte-toi avec ton numéro pour retrouver tes stats de Méninges." : "Connecte-toi avec ton numéro pour retrouver tes stats Purify Test."
@@ -146,6 +175,7 @@ final class AccountStore: ObservableObject {
         if let loaded = await board { brainBoard = loaded }
         if let loaded = await catalog { brainCatalog = loaded }
     }
+    #endif
 
     private func withToken(_ job: (String) async throws -> Void) async {
         guard let token = await web?.accountToken() else {

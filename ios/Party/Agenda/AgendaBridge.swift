@@ -1,3 +1,6 @@
+// Compilé dans la BETA seulement (et les recettes E2E_HOOKS) : absent du binaire de l'App Store (Agenda, contrôle Apple du 26.11).
+#if BETA || E2E_HOOKS
+
 import EventKit
 import EventKitUI
 import UIKit
@@ -34,7 +37,7 @@ final class AgendaBridge: NSObject, WKScriptMessageHandlerWithReply {
     @MainActor
     func userContentController(_ controller: WKUserContentController,
                                didReceive message: WKScriptMessage) async -> (Any?, String?) {
-        guard AppConfig.isInternal(message.frameInfo.securityOrigin.url),
+        guard AppConfig.mayUseBridge(message.frameInfo.securityOrigin.url),
               let body = message.body as? [String: Any], let action = body["action"] as? String else { return (nil, "Action inconnue") }
         guard let agenda = model?.settings?.agenda else { return (nil, "App pas encore prête") }
         switch action {
@@ -123,3 +126,4 @@ enum AgendaPhoneSheet {
         static var key = 0
     }
 }
+#endif

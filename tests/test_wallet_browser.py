@@ -41,11 +41,15 @@ def wallet_server(page, enabled=True):
     return state
 
 
-def launch(browser, origin, user_agent=None, native=False, enabled=True):
+APP_IPAD = ('Mozilla/5.0 (iPad; CPU OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 '
+            'PartyApp-iOS/1.0 PartyStore')
+
+
+def launch(browser, origin, user_agent=None, native=False, enabled=True, wallet_available=True):
     context = browser.new_context(viewport={'width': 390, 'height': 844}, user_agent=user_agent, accept_downloads=True)
     page = context.new_page()
     if native:  # app iPhone : pont natif dans tous les cadres ; les liens reçus sont notés dans la page principale
-        page.add_init_script("""window.PartyNative = { platform: 'ios', wallet: { available: true,
+        page.add_init_script("""window.PartyNative = { platform: 'ios', wallet: { available: %s,""" % ('true' if wallet_available else 'false') + """
           add: (url) => { (window.top.__walletAdded = window.top.__walletAdded || []).push(url); return Promise.resolve(true); } } };""")
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
@@ -140,5 +144,19 @@ def test_a_new_qr_updates_the_pass_already_in_cartes(browser, origin):
         assert state['notified'] and state['notified'][0]['event_id'] == EVENT and state['notified'][0]['member'] == USER
         assert state['notified'][0]['token']
         assert not errors
+    finally:
+        context.close()
+
+
+@pytest.mark.parametrize('user_agent', [APP_IPAD, None])
+def test_the_app_without_cartes_shows_no_badge(browser, origin, user_agent):
+    """App iPhone sur iPad (mode compatible) : le pont dit `available: false` (pas d'app Cartes) ; la vue web n'ouvre pas
+    un .pkpass : aucun badge, jamais un bouton qui ne fait rien (contrôle Apple du 23.12)."""
+    context, page, frame, state, errors = launch(browser, origin, user_agent, native=True, wallet_available=False)
+    try:
+        pw.expect(frame.get_by_role('button', name='Afficher ton billet à montrer à l’entrée', exact=True)).to_be_visible()
+        page.wait_for_timeout(500)  # le statut du serveur est arrivé
+        assert frame.get_by_role('button', name=BADGE, exact=True).count() == 0
+        assert not state['prepared'] and not errors
     finally:
         context.close()

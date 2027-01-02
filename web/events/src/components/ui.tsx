@@ -272,16 +272,19 @@ export function ConfirmButton({
   onConfirm,
   small,
   style,
+  accessibilityLabel,
 }: {
   label: string;
   confirmLabel: string;
   onConfirm: () => void | Promise<unknown>;
   small?: boolean;
   style?: StyleProp<ViewStyle>;
+  /** Nom lu par VoiceOver du premier bouton (« Supprimer la demande de Zoé ») ; sinon le texte affiché. */
+  accessibilityLabel?: string;
 }) {
   const [armed, setArmed] = useState(false);
   const [busy, setBusy] = useState(false);
-  if (!armed) return <Button small={small} variant="danger" label={label} style={style} onPress={() => setArmed(true)} />;
+  if (!armed) return <Button small={small} variant="danger" label={label} style={style} accessibilityLabel={accessibilityLabel} onPress={() => setArmed(true)} />;
   return (
     <View style={[s.row, enter('fade'), style]}>
       <Button small={small} variant="secondary" label="Garder" style={{ flex: 1 }} onPress={() => setArmed(false)} />
@@ -336,22 +339,26 @@ export function ToggleRow({
   disabled?: boolean;
 }) {
   return (
-    <View style={s.toggleRow}>
+    // Toute la ligne se touche (52 px de haut) : l'interrupteur seul ne faisait que 40 × 20.
+    <Pressable accessibilityRole="switch" aria-checked={value} accessibilityState={{ checked: value, disabled }} accessibilityLabel={label}
+      disabled={disabled} onPress={() => onChange(!value)} style={s.toggleRow}>
       <View style={{ flex: 1, gap: 2 }}>
         <T>{label}</T>
         {hint ? <T muted size={12}>{hint}</T> : null}
       </View>
-      <Switch
-        accessibilityLabel={label}
-        value={value}
-        disabled={disabled}
-        onValueChange={onChange}
-        trackColor={{ false: colors.fillStrong, true: colors.mint }}
-        thumbColor="#FFFFFF"
-        {...{ activeThumbColor: '#FFFFFF' }}
-        ios_backgroundColor={colors.fillStrong}
-      />
-    </View>
+      {/* Dessin seulement : sur le web, seul aria-hidden cache l'interrupteur, et disabled ôte son <input> du focus (la
+          ligne est l'interrupteur ; axe : label, nested-interactive). Couleurs données : même rendu, désactivé ou non. */}
+      <View pointerEvents="none" aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <Switch
+          value={value}
+          disabled
+          trackColor={{ false: colors.fillStrong, true: colors.mint }}
+          thumbColor="#FFFFFF"
+          {...{ activeThumbColor: '#FFFFFF' }}
+          ios_backgroundColor={colors.fillStrong}
+        />
+      </View>
+    </Pressable>
   );
 }
 
@@ -454,7 +461,8 @@ function AvatarFace({ id, name, size, photo }: { id: string; name: string; size:
 export function Loading() {
   return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg }}>
-      <ActivityIndicator color={colors.accent} />
+      {/* Nommé : sur le web, une barre de progression sans nom (axe aria-progressbar-name, page encore en chargement). */}
+      <ActivityIndicator color={colors.accent} accessibilityLabel="Chargement…" />
     </View>
   );
 }

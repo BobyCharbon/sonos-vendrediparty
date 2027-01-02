@@ -14,6 +14,7 @@ struct ExpenseEditor: View {
     @State private var scanned: TC.Receipt?
     @State private var showReceipt = false
     @State private var confirmDelete = false
+    @State private var reporting: ReportTarget?
     @FocusState private var amountFocused: Bool
 
     private var advanced: Bool { store.advanced || draft.split != .equal || draft.transfer }
@@ -93,6 +94,10 @@ struct ExpenseEditor: View {
                 if receipt != nil || savedReceipt != nil { receiptSection }
                 if draft.id != nil {
                     Section {
+                        if let id = draft.id, reportable {
+                            Button("Signaler cette dépense") { reporting = Self.report(expense: id, title: draft.title) }
+                                .accessibilityIdentifier("tc-report-expense")
+                        }
                         Button("Supprimer cette dépense", role: .destructive) { confirmDelete = true }
                     }
                 }
@@ -103,16 +108,12 @@ struct ExpenseEditor: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Annuler") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Enregistrer") {
-                        Task {
-                            if await store.save(draft, receipt: receipt) { Haptics.success(); dismiss() } else { Haptics.error() }
-                        }
-                    }
+                    Button("Enregistrer") { Task { await save() } }
                     .bold().disabled(store.busy)
                     .accessibilityIdentifier("tc-save")
                 }
             }
-            .onAppear { if draft.id == nil { amountFocused = true } }
+            .onAppear { store.needsTerms = false; if draft.id == nil { amountFocused = true } }
             .onChange(of: photo) { item in
                 Task { receipt = try? await item?.loadTransferable(type: Data.self).flatMap(Self.jpeg) }
             }
@@ -122,12 +123,34 @@ struct ExpenseEditor: View {
                 }
             }
             .overlay(alignment: .bottom) { TCNotice(text: $store.notice) }
+            .sheet(item: $reporting) { ReportSheet(store: store.moderation, target: $0) }
+            // Conditions d'utilisation exigées par la base (terms_required) : la feuille, puis nouvel essai.
+            .tcTermsGate(store) { await save() }
         }
+    }
+
+    private func save() async {
+        if await store.save(draft, receipt: receipt) { Haptics.success(); dismiss() } else { Haptics.error() }
+    }
+
+    /// Signaler (contrôle Apple du 26.11) : la dépense, ou la photo de son ticket (même type tc_expense, cible = la dépense).
+    static func report(expense id: String, title: String) -> ReportTarget {
+        let name = title.trimmingCharacters(in: .whitespaces)
+        return ReportTarget(kind: .tcExpense, id: id, label: name.isEmpty ? "cette dépense" : "la dépense « \(name) »")
+    }
+
+    static func report(receipt id: String) -> ReportTarget {
+        ReportTarget(kind: .tcExpense, id: id, label: "la photo du ticket")
     }
 
     /// Photo du ticket gardée avec la dépense (scannée ou ajoutée) : le lien signé que renvoie le serveur.
     private var savedReceipt: URL? {
         group.expenses.first { $0.id == draft.id }?.receipt_url.flatMap(URL.init(string:))
+    }
+
+    /// « Signaler » jamais sur sa propre dépense (base d'avant, sans `mine` : pas sur une dépense que j'ai payée).
+    private var reportable: Bool {
+        group.expenses.first { $0.id == draft.id }?.reportable(me: group.me) ?? true
     }
 
     /// Le ticket, en vignette ; un toucher l'ouvre en grand (avis 070af8c56ae4).
@@ -144,6 +167,10 @@ struct ExpenseEditor: View {
                 }
             }
             .accessibilityIdentifier("tc-receipt")
+            if receipt == nil, savedReceipt != nil, let id = draft.id, reportable {
+                Button("Signaler la photo du ticket") { reporting = Self.report(receipt: id) }
+                    .accessibilityIdentifier("tc-report-receipt")
+            }
         }
         .sheet(isPresented: $showReceipt) {
             NavigationStack {
@@ -241,12 +268,13 @@ struct ExpenseEditor: View {
         }
     }
 
-    /// Catégorie devinée côté app pour l'aperçu (le serveur a la même règle et tranche).
+    /// Catégorie devinée côté app pour l'aperçu, avec des mots que le serveur range aussi ainsi (app/tricount_logic.py) ;
+    /// lui seul tranche à l'enregistrement. Aucun mot d'alcool dans l'app (refus 1.4.3) : « Boissons 🥤 » reste à choisir.
     static func guess(_ title: String) -> String {
         let t = " \(title.lowercased()) "
         let rules: [(String, [String])] = [("food", ["migros", "coop", "denner", "aldi", "lidl", "courses", "épicerie", "boulangerie"]),
                                            ("restaurant", ["resto", "restaurant", "pizza", "burger", "kebab", "sushi", "repas"]),
-                                           ("drinks", ["bière", "bar", "apéro", "vin", "alcool", "cocktail"]),
+                                           ("drinks", ["boissons"]),
                                            ("transport", ["essence", "train", "cff", "bus", "taxi", "uber", "parking", "avion"]),
                                            ("lodging", ["airbnb", "hôtel", "hotel", "chalet", "camping", "loyer"]),
                                            ("leisure", ["cinéma", "concert", "musée", "ski", "billet", "bowling", "karting"])]
@@ -266,7 +294,8 @@ struct ExpenseEditor: View {
     }
 }
 
-/// Mon profil de paiement : ce que voient les membres de mes tricounts pour me rembourser.
+/// Mon profil de paiement : ce que voient les membres de mes pots communs pour me rembourser, et les présents de mes
+/// événements payants en « On me paie » pour me payer leur place.
 struct PaymentProfileView: View {
     @ObservedObject var store: TricountStore
     @State private var p = TC.Payment.empty
@@ -296,7 +325,8 @@ struct PaymentProfileView: View {
                 .disabled(store.busy)
                 .accessibilityIdentifier("tc-payment-save")
             } footer: {
-                Text("Visible seulement des personnes qui partagent un pot commun avec toi, quand elles te remboursent.")
+                // Qui le voit (base) : tc_members.show_payment et event_pay_info (« On me paie » seulement, 26.11).
+                Text("Visible des membres des pots communs où tu le montres et, pour tes événements payants en « On me paie », de l'organisation et des personnes qui répondent Présent.")
             }
         }
         .scrollContentBackground(.hidden)
@@ -308,6 +338,7 @@ struct PaymentProfileView: View {
         }
         .onChange(of: store.payment) { saved in if let saved { p = saved } }
         .overlay(alignment: .bottom) { TCNotice(text: $store.notice) }
+        .tcTermsGate(store) { _ = await store.savePayment(p) }
     }
 
     private func link(_ kind: String, _ placeholder: String, _ symbol: String) -> some View {

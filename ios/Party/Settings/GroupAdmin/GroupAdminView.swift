@@ -95,7 +95,7 @@ struct GroupAdminView: View {
                     HStack {
                         Button("Accepter") { Task { await store.decide(request, accept: true) } }
                             .buttonStyle(.borderedProminent).disabled(!request.complete)
-                        Button("Refuser", role: .destructive) { Task { await store.decide(request, accept: false) } }
+                        ConfirmedButton("Refuser", question: "Refuser cette demande ?") { Task { await store.decide(request, accept: false) } }
                             .buttonStyle(.bordered)
                     }
                     .controlSize(.small)
@@ -141,7 +141,7 @@ struct GroupAdminView: View {
             if access.full {
                 NavigationLink { GroupJournalView(store: store, member: nil, name: nil) } label: {
                     SettingsRow(symbol: "list.bullet.rectangle.portrait.fill", tint: .gray, title: "Journal des membres",
-                                hint: "Inscriptions, connexions, rôles, bêta, groupes, suppressions")
+                                hint: GroupJournalView.contents + ", suppressions")
                 }
                 NavigationLink { GroupUsersView(store: store) } label: {
                     SettingsRow(symbol: "person.crop.rectangle.stack.fill", tint: .teal, title: "Utilisateurs",

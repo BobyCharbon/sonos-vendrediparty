@@ -44,6 +44,7 @@ struct ChatsView: View {
     @State private var query = ""
     @State private var filter = ChatFilter.all
     @State private var collapsed = false
+    @State private var width: CGFloat = 0  // invite de la recherche raccourcie sur un écran étroit (Duo)
     @State private var topY: CGFloat?
     @State private var writing = false
     @State private var profile: ProfileTarget?
@@ -54,6 +55,9 @@ struct ChatsView: View {
     @State private var tileMenu: ChatSummary?
     @Environment(\.openGroupPage) private var openGroupPage
     @Environment(\.chatsRoutes) private var routes
+    #if BETA || E2E_HOOKS
+    @Environment(\.souvenirs) private var souvenirs
+    #endif
 
     private struct ProfileTarget: Identifiable { let id: String }
 
@@ -65,7 +69,10 @@ struct ChatsView: View {
                 .background(NeonNavigationBar())
                 .navigationTitle("Discussions")
                 .navigationBarTitleDisplayMode(.large)
-                .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Personnes, groupes, événements, messages")
+                .measureWidth($width)
+                // Champ = largeur - 2 × 16 ; loupe et marges du champ ≈ 44.
+                .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always),
+                            prompt: PromptFit.text("Personnes, groupes, événements, messages", short: "Rechercher", width: width, chrome: 32 + 44))
                 .toolbar {
                     ToolbarItemGroup(placement: .navigationBarTrailing) {
                         ChatsMoonMenu(store: store.pause)
@@ -106,10 +113,8 @@ struct ChatsView: View {
                                     titleVisibility: .visible, presenting: blocking) { chat in
                     Button("Bloquer", role: .destructive) { Task { await store.block(chat) } }
                 } message: { _ in
-                    Text("Elle ne pourra plus t'écrire. Tu pourras la débloquer dans les infos de la discussion.")
+                    Text("Elle ne pourra plus t'écrire. Les modérateurs sont prévenus. Tu pourras la débloquer dans les infos de la discussion.")
                 }
-                // Première ouverture des Discussions : proposer de reconnaître ses contacts (« Nom · pseudo »).
-                .contactsPrompt()
         }
         .tint(Color(uiColor: AppConfig.uiAccent))
         .padding(.top, topInset)
@@ -119,14 +124,21 @@ struct ChatsView: View {
             guard path.isEmpty else { return store.stopListLive() }
             await store.loadList()
             openRequested()
+            #if BETA || E2E_HOOKS
+            await souvenirs?.refreshBubbles()  // bulles des Souvenirs (story, labo)
+            #endif
             await store.startListLive()  // nouveaux messages : la liste se met à jour en direct
             while !Task.isCancelled {
                 try? await Task.sleep(for: ChatsStore.listEvery)
                 guard !Task.isCancelled else { break }
                 await store.loadList()
+                #if BETA || E2E_HOOKS
+                await souvenirs?.refreshBubbles()
+                #endif
             }
         }
         .onDisappear { store.stopListLive() }
+        .onReceive(NotificationCenter.default.publisher(for: .partyBlockChanged)) { _ in Task { await store.loadList() } }
         .onChange(of: store.requested) { _ in openRequested() }
     }
 
@@ -208,6 +220,14 @@ struct ChatsView: View {
         let requests = ChatListLogic.requests(chats).count
         let archived = ChatListLogic.archived(chats).count
         return List {
+            #if BETA || E2E_HOOKS
+            if let souvenirs {
+                SouvenirBubblesRow(store: souvenirs)
+                    .listRowInsets(EdgeInsets())
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
+            }
+            #endif
             filters(unread: ChatListLogic.unreadChats(chats))
                 .listRowInsets(EdgeInsets())
                 .listRowSeparator(.hidden)
@@ -278,6 +298,7 @@ struct ChatsView: View {
             Color.clear.frame(height: 76).listRowBackground(Color.clear).listRowSeparator(.hidden)
         }
         .listStyle(.plain)
+        .environment(\.defaultMinListRowHeight, 0)  // bulles des Souvenirs absentes : leur ligne ne prend aucune place
         .scrollContentBackground(.hidden)
         .onAppear { ChatTiming.mark("list.shown") }
         // Nouveau message : sa discussion remonte en tête en glissant, sans saut.

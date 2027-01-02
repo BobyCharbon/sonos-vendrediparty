@@ -16,7 +16,10 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulati
 *{-webkit-tap-highlight-color:transparent}
 body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 :is(input,textarea,[contenteditable="true"]){-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+[aria-modal="true"]{padding-left:var(--shell-left,0px)!important;padding-right:var(--shell-right,0px)!important}
 </style>`;
+// Dernière ligne : toute feuille ou fenêtre (Modal de react-native-web, racine [aria-modal]) garde les côtés que Party
+// donne au module (lib/shellInsets.tsx) : rien sous la barre d'onglets verticale de l'iPhone Duo (captures du 28.11).
 let html = readFileSync(path, 'utf8')
   .replace('<html lang="en">', '<html lang="fr">')
   .replace('You need to enable JavaScript to run this app.', 'Active JavaScript pour consulter les événements de Party.')

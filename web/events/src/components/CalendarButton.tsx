@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import {
-  addToAgenda, agendaLink, calendarPlatform, googleCalendarUrl, icsUrl, openGoogleCalendar, openIcs, pollDatesOnce,
+  addToAgenda, agendaLink, calendarPlatform, googleCalendarUrl, icsUrl, nativeCalendar, openGoogleCalendar, openIcs, pollDatesOnce,
   type AddDatesResult, type AgendaLink, type AgendaVia,
 } from '@/lib/calendar';
 import { duration, transition } from '@/lib/motion';
@@ -96,7 +96,8 @@ export function CalendarButton({ event, prominent = false, answer = null, dates 
       {result && result !== 'file' ? (
         <T size={12} weight="semibold" color={result === 'denied' ? colors.coralSoft : colors.mint} style={st.center}>{AGENDA_DONE[result]}</T>
       ) : null}
-      {choices ? <AgendaChoices token={link?.token ?? null} onPick={pick} file={poll || !!ics} /> : null}
+      {choices ? <AgendaChoices token={link?.token ?? null} onPick={pick} file={poll || !!ics}
+        fileHint={poll && nativeCalendar() ? 'Les dates vont directement dans ton calendrier' : undefined} /> : null}
       {other && !choices && (!result || result === 'file' || inAgenda) ? (
         <Pressable accessibilityRole="button" onPress={() => setChoices(true)} style={st.alt}>
           <T size={12} weight="semibold" color={colors.textSoft}>{other}</T>

@@ -6,16 +6,32 @@ struct SettingsView: View {
     @ObservedObject var store: SettingsStore
     let topInset: CGFloat
     let isHost: Bool
+    #if BETA
     var hostMusic: HostMusicStore?
-    /// « Ton avis » / « Retours » (page, native-tabs.js) : libellé et pastille des avis à traiter ou des réponses.
+    #endif
+    #if BETA
+    /// « Ton avis » / « Retours » (page, native-tabs.js) : libellé et pastille des avis à traiter ou des réponses. BETA
+    /// seulement : « Ton avis » est sorti de l'app App Store le 16.12 (l'hôte gère les avis sur le site).
     var feedbackEntry: TabBarState.FeedbackEntry?
-    /// Zicou présent sur ce site (la page a décrit sa bulle) : ligne « Bulle de Zicou ».
+    /// Zicou présent sur ce site (la page a décrit sa bulle) : ligne « Bulle de Zicou » (BETA seulement).
     var zicouAvailable = false
+    #endif
     let open: (WebModel.PagePlace) -> Void
     @State private var confirmSignOut = false
+    #if BETA
     @AppStorage(ZicouBubblePrefs.shownKey) private var zicouBubbleShown = true
+    #endif
     @State private var joinLink: JoinLink?
     @Environment(\.openGroupPage) private var openGroupPage
+
+    /// Section « Administration » : sans BETA, ses lignes n'existent que pour admin et groupAdmin (l'hôte seul y aurait vu
+    /// une section vide, contrôle de la 1.0, tour 2) ; la BETA locale garde les outils de la soirée de l'hôte.
+    private var showsAdministration: Bool {
+        #if BETA
+        if isHost { return true }
+        #endif
+        return store.account?.admin == true || store.account?.groupAdmin == true
+    }
 
     var body: some View {
         NavigationStack {
@@ -29,7 +45,7 @@ struct SettingsView: View {
                         NotificationSettingsView(store: store)
                     } label: {
                         SettingsRow(symbol: "bell.badge.fill", tint: .red, title: "Notifications",
-                                    hint: AppConfig.isStoreApp ? "Jeux, avis et événements ; catégories et tags suivis" : "Musique, jeux, avis et événements ; catégories et tags suivis")
+                                    hint: Self.notificationsHint)
                     }
                     if store.account != nil {
                         if let openGroupPage {
@@ -48,6 +64,8 @@ struct SettingsView: View {
                                             hint: "Les groupes dont tu fais partie ; crée les tiens")
                             }
                         }
+                        // « Mes amis dans Party » (contacts du téléphone) : BETA seulement, sorti de l'app le 16.12.
+                        #if BETA
                         NavigationLink {
                             FriendsView(store: store.friends, privacy: store.privacy)
                         } label: {
@@ -55,13 +73,17 @@ struct SettingsView: View {
                                         hint: "Tes contacts inscrits sur Party ; invite les autres")
                         }
                         .accessibilityIdentifier("settings-friends")
+                        #endif
                     }
                 }
                 if store.account != nil {
                     // « Autres apps » (17.11) : des apps à part entière dans Party (Agenda, Pot commun), pas des
-                    // réglages ; plus tard peut-être un lanceur dans la barre d'onglets.
+                    // réglages ; plus tard peut-être un lanceur dans la barre d'onglets. Binaire de l'App Store : la
+                    // seule ligne Pot commun, sans en-tête ni pied (contrôle de la 1.0, tour 2).
                     Section {
                         // Agenda (17.11) : la page /events/agenda dans l'onglet Événements ; pastille = demandes en attente.
+                        // Agenda et Pronos : BETA seulement (absents du binaire de l'App Store, contrôle du 26.11).
+                        #if BETA || E2E_HOOKS
                         if store.agendaOn { AgendaRow(agenda: store.agenda) { open(.agenda) } }
                         // Pronos (17.11) : pour l'honneur ; pastille = à jouer + résultats à donner.
                         if store.pronosOn {
@@ -72,6 +94,7 @@ struct SettingsView: View {
                             }
                             .accessibilityIdentifier("settings-pronos")
                         }
+                        #endif
                         NavigationLink {
                             TricountListView(store: store.tricount, myName: store.account?.name ?? "")
                         } label: {
@@ -80,12 +103,17 @@ struct SettingsView: View {
                         }
                         .accessibilityIdentifier("settings-tricount")
                     } header: {
+                        #if BETA || E2E_HOOKS
                         Text("Autres apps")
+                        #endif
                     } footer: {
+                        #if BETA || E2E_HOOKS
                         Text("Des apps à part entière dans Party, à côté des soirées.")
+                        #endif
                     }
                     .accessibilityIdentifier("settings-other-apps")
                 }
+                #if BETA
                 if zicouAvailable {
                     Section {
                         Toggle(isOn: $zicouBubbleShown) {
@@ -98,8 +126,10 @@ struct SettingsView: View {
                         Text("Masquée, Zicou reste dans son onglet.")
                     }
                 }
-                if isHost || store.account?.admin == true || store.account?.groupAdmin == true {
+                #endif
+                if showsAdministration {
                     Section("Administration") {
+                        #if BETA
                         if isHost || store.account?.admin == true {
                             if let hostMusic {
                                 NavigationLink { HostPeopleView(store: hostMusic) } label: {
@@ -114,6 +144,7 @@ struct SettingsView: View {
                                 }
                             }
                         }
+                        #endif
                         if store.account?.admin == true {
                             // Avis eb710b132330 : un message pour tout le monde (maintenance, information, annonce).
                             page(.tab("notice"), "megaphone.fill", .orange, "Annonce et maintenance",
@@ -138,24 +169,28 @@ struct SettingsView: View {
                         }
                     }
                 }
+                // « Mes stats de jeu » et « Ton avis » : BETA seulement (sortis de l'app le 16.12) ; sans eux, pas de section vide.
+                #if BETA
                 Section {
                     if store.account != nil {
                         NavigationLink {
                             GameStatsView(store: store.session) { open(.tab("games")) }
                         } label: {
                             SettingsRow(symbol: "trophy.fill", tint: .orange, title: "Mes stats de jeu",
-                                        hint: AppConfig.isStoreApp ? "Méninges : scores, profil, records" : "Purify Test et Méninges : scores, profil, records")
+                                        hint: Self.statsHint)
                         }
                     }
                     // « Ton avis » : l'hôte (« Retours »), et les comptes Guest+ et au-dessus (droit « Écrire un avis »).
-                    // Sorti de la barre d'onglets le 4.11 (onglet Zicou) : sa pastille est reportée ici.
+                    // Sorti de la barre d'onglets le 4.11 (onglet Zicou) : sa pastille est reportée ici. BETA seulement
+                    // depuis le 16.12 (ni ligne ni écran dans l'app App Store, l'hôte compris : les avis se gèrent sur le site).
                     if Self.showsFeedback(isHost: isHost, account: store.account?.feedback == true, entry: feedbackEntry) {
                         page(.tab("feedback"), "bubble.left.and.bubble.right.fill", .green, Self.feedbackTitle(isHost: isHost, entry: feedbackEntry),
-                             isHost ? "Les idées et bugs des invités ; ton avis aussi" : "Une idée, un bug ? Écris à l'organisateur",
+                             isHost ? "Les idées et bugs des invités ; ton avis aussi" : "Une idée, un bug ? Écris à l'équipe de Party",
                              badge: feedbackEntry?.badge)
                         .accessibilityIdentifier("settings-feedback")
                     }
                 }
+                #endif
                 Section {
                     NavigationLink { PrivacyView(moderation: store.account != nil ? store.moderation : nil,
                                              chatPrefs: store.account != nil ? store.chatPrefs : nil) } label: {
@@ -170,7 +205,7 @@ struct SettingsView: View {
                         }
                         Button { confirmSignOut = true } label: {
                             SettingsRow(symbol: "rectangle.portrait.and.arrow.right", tint: .red, title: "Se déconnecter",
-                                        hint: "Cet iPhone oublie ton compte ; tu restes invité de la soirée")
+                                        hint: Self.signOutHint)
                         }
                         .foregroundStyle(.primary)
                         .disabled(store.session.busy)
@@ -188,7 +223,9 @@ struct SettingsView: View {
             .motion(Motion.smooth, value: store.account != nil)
             .motion(Motion.smooth, value: store.account?.admin)
             .motion(Motion.smooth, value: store.account?.groupAdmin)
+            #if BETA
             .motion(Motion.smooth, value: store.account?.feedback)
+            #endif
             .background(AppConfig.background)
             .navigationTitle("Réglages")
             // Lien d'invitation dans Party ouvert dans l'app (/events/join/<lien>) : « X t'invite sur Party ».
@@ -215,6 +252,7 @@ struct SettingsView: View {
         .background(AppConfig.background.ignoresSafeArea())
         .task {
             await store.refreshAccount()
+            await store.loadFeatures()
             await store.pause.load()
         }
         // « Connexions récentes » (Root, Admin) : les droits d'administration sont lus ici, la ligne vide ne se montre pas.
@@ -254,7 +292,7 @@ struct SettingsView: View {
                         Avatar(photo: nil, name: "")
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Se connecter").font(.title3.weight(.semibold))
-                            Text("Avec ton numéro : événements, jeux à compte et tes stats sur tous tes appareils")
+                            Text(Self.signInHint)
                                 .font(.footnote).foregroundStyle(.secondary)
                         }
                     }
@@ -264,6 +302,39 @@ struct SettingsView: View {
         }
     }
 
+    // Jeux et Musique : hors du binaire de l'App Store et de la BETA TestFlight (décision du 16.12, 2.5.19) ; ces lignes ne
+    // les citent plus.
+    #if BETA
+    static let notificationsHint = AppConfig.isStoreApp ? "Jeux, avis et événements ; catégories et tags suivis" : "Musique, jeux, avis et événements ; catégories et tags suivis"
+    static let signInHint = "Avec ton numéro : événements, jeux à compte et tes stats sur tous tes appareils"
+    static let signOutHint = "Cet iPhone oublie ton compte ; tu restes invité de la soirée"
+    #else
+    static let notificationsHint = "Événements et discussions ; catégories et tags suivis"
+    static let signInHint = "Avec ton numéro : tes événements et tes groupes sur tous tes appareils"
+    static let signOutHint = "Cet iPhone oublie ton compte"
+    #endif
+
+    #if BETA
+    /// « Mes stats de jeu » : le Purify Test n'est pas compilé dans le binaire de l'App Store (e2e du 27.11).
+    static var statsHint: String {
+        #if BETA || E2E_HOOKS
+        AppConfig.isStoreApp ? "Méninges : scores, profil, records" : "Purify Test et Méninges : scores, profil, records"
+        #else
+        "Méninges : scores, profil, records"
+        #endif
+    }
+    #endif
+
+    #if BETA
+    /// La page a décrit la bulle de Zicou : ligne « Bulle de Zicou » (BETA seulement, absente de l'App Store).
+    func zicouBubbleSetting(_ available: Bool) -> SettingsView {
+        var view = self
+        view.zicouAvailable = available
+        return view
+    }
+    #endif
+
+    #if BETA
     static func showsFeedback(isHost: Bool, account: Bool, entry: TabBarState.FeedbackEntry?) -> Bool {
         isHost || account || entry?.allowed == true
     }
@@ -271,6 +342,7 @@ struct SettingsView: View {
     static func feedbackTitle(isHost: Bool, entry: TabBarState.FeedbackEntry?) -> String {
         entry?.label ?? (isHost ? "Retours" : "Ton avis")
     }
+    #endif
 
     private func page(_ place: WebModel.PagePlace, _ symbol: String, _ tint: Color, _ title: String, _ hint: String,
                       badge: String? = nil) -> some View {
@@ -352,6 +424,7 @@ private struct SessionNotice: View {
     var body: some View { AdminNotice(notice: $store.notice) }
 }
 
+#if BETA || E2E_HOOKS
 /// Réglages › Autres apps › « Pronos » : pastille rouge = pronos à jouer + résultats à donner (relue à l'affichage).
 struct PronosRow: View {
     @ObservedObject var pronos: PronosStore
@@ -409,6 +482,7 @@ struct AgendaRow: View {
         pending <= 0 ? nil : pending > 99 ? "99+" : String(pending)
     }
 }
+#endif
 
 private struct TricountLink: Identifiable { let id: String }
 private struct JoinLink: Identifiable { let id: String }

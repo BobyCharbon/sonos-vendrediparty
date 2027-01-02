@@ -71,7 +71,7 @@ struct DirectChatInfoView: View {
                     } header: {
                         Text("Confidentialité")
                     } footer: {
-                        Text("Conversation privée : seuls vous deux la lisez. Une personne bloquée ne peut plus t'écrire (et toi non plus), ni te citer, t'inviter ou voir ta fiche ; elle n'en est pas prévenue. L'historique reste.")
+                        Text("Conversation privée : seuls vous deux la lisez. Une personne bloquée ne peut plus t'écrire (et toi non plus), ni te citer, t'inviter ou voir ta fiche ; elle n'en est pas prévenue. Ses messages sont masqués ici et dans les groupes ; la débloquer les fait réapparaître.")
                     }
                     .listRowBackground(ConvNeon.surface)
                 }
@@ -85,7 +85,7 @@ struct DirectChatInfoView: View {
             .confirmationDialog("Bloquer cette personne ?", isPresented: $confirmBlock, titleVisibility: .visible) {
                 Button("Bloquer", role: .destructive) { Task { await store.setBlocked(true) } }
             } message: {
-                Text("Elle ne pourra plus t'écrire. Tu pourras la débloquer ici.")
+                Text("Elle ne pourra plus t'écrire. Les modérateurs sont prévenus. Tu pourras la débloquer ici.")
             }
             .sheet(item: $reporting) { ReportSheet(store: store.moderation, target: $0) }
             // Déjà dans la conversation : pas de « Écrire » sur sa fiche.

@@ -68,7 +68,7 @@ def test_one_gesture_nudges_everyone_who_did_not_answer_then_shares_the_link_wit
         pw.expect(sheet.get_by_text('Kevin est prévenu dans Party', exact=True)).to_be_visible(timeout=5000)
         assert calls == [[IDS[3]]]  # seulement ceux qui reçoivent les notifications
         pw.expect(sheet.get_by_text('Anaïs n’a pas l’app : envoie-lui le lien', exact=True)).to_be_visible()
-        message = sheet.get_by_text('Hello Anaïs ! Petit rappel : tu viens à « Sortie de démonstration (test local) »', exact=False)
+        message = sheet.get_by_text('Salut Anaïs ! Petit rappel : tu viens à « Sortie de démonstration (test local) »', exact=False)
         pw.expect(message).to_be_visible()
         assert f'/events/event/{EVENT}' in message.inner_text()
         for how in ('WhatsApp', 'Messages', 'Copier le message'):

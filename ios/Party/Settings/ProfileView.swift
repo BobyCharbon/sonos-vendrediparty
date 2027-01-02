@@ -16,14 +16,26 @@ struct ProfileView: View {
     @State private var filled = false
     /// CGU exigées (terms_enforced) avant un nouveau surnom : la feuille, puis l'enregistrement repart.
     @State private var askTerms = false
-    @FocusState private var focused: Bool
+    /// Champ actif : le formulaire le fait remonter au-dessus du clavier (recette iPhone du 27.11 : Nom et Surnom cachés).
+    private enum Field: Hashable { case first, last, nickname }
+    @FocusState private var focused: Field?
 
     var body: some View {
+        ScrollViewReader { proxy in
         Form {
+            // « Enregistrer » grisé : on dit ce qui manque, juste dessous (comme le web, IdentityForm).
+            if filled, let missing = ProfileRules.missingText(first: first, last: last, nickname: nickname) {
+                Section {
+                    Label(missing, systemImage: "exclamationmark.circle").font(.footnote).foregroundStyle(.orange)
+                        .accessibilityIdentifier("profile-missing")
+                }
+            }
             photoSection
             Section {
                 TextField("Prénom", text: $first).textContentType(.givenName)
+                    .focused($focused, equals: .first).id(Field.first).accessibilityIdentifier("profile-first")
                 TextField("Nom", text: $last).textContentType(.familyName)
+                    .focused($focused, equals: .last).id(Field.last).accessibilityIdentifier("profile-last")
             } header: {
                 Text("Identité")
             } footer: {
@@ -32,6 +44,7 @@ struct ProfileView: View {
             NamePrivacySection(store: store.privacy)
             Section {
                 TextField("Surnom", text: $nickname)
+                    .focused($focused, equals: .nickname).id(Field.nickname).accessibilityIdentifier("profile-nickname")
                     .onChange(of: nickname) { new in
                         // Un surnom d'avant la règle (plus long) reste affiché tel quel ; dès qu'on y touche, il passe à 12.
                         if new.count > ProfileRules.nicknameLength && new != store.profile?.displayName {
@@ -41,7 +54,11 @@ struct ProfileView: View {
             } header: {
                 Text("Surnom")
             } footer: {
+                #if BETA
                 Text("👀 Ce que tout le monde voit : jeux, événements, discussions. \(nickname.count) / \(ProfileRules.nicknameLength)")
+                #else
+                Text("👀 Ce que tout le monde voit : événements, groupes, discussions. \(nickname.count) / \(ProfileRules.nicknameLength)")
+                #endif
             }
             if let profile = store.profile {
                 Section("Compte") {
@@ -52,7 +69,12 @@ struct ProfileView: View {
                 }
             }
         }
-        .focused($focused)
+        .onChange(of: focused) { field in
+            guard let field else { return }
+            // Le clavier monte en ~0,3 s : on vise le champ une fois la place connue.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { withAnimation { proxy.scrollTo(field, anchor: .center) } }
+        }
+        }
         .textInputAutocapitalization(.words)
         .scrollContentBackground(.hidden)
         .background(AppConfig.background.ignoresSafeArea())
@@ -71,14 +93,21 @@ struct ProfileView: View {
             AdminLoading(loaded: store.profile != nil, error: store.profileError) { await store.loadProfile() }
         }
         .motion(Motion.smooth, value: store.profile == nil)
-        .overlay(alignment: .bottom) { SettingsNoticeBanner(store: store) }
+        // En haut et 6 s (recette iPhone du 28.11) : en bas, au-dessus du clavier, le bandeau « Plus tard » couvrait le
+        // champ Surnom et partait avant d'être lu.
+        .overlay(alignment: .top) { SettingsNoticeBanner(store: store, seconds: 6).padding(.top, 8) }
         .task {
             await store.loadProfile()
             fill()
         }
         .onChange(of: picked) { item in Task { await load(item) } }
         .sheet(isPresented: $askTerms) {
-            TermsAcceptSheet(store: store.moderation) { accepted in if accepted { save() } }
+            TermsAcceptSheet(store: store.moderation, title: "Avant de choisir ton surnom") { accepted in
+                if accepted { save() } else {
+                    focused = nil
+                    store.notice = .init(text: TermsLater.message("choisir ton surnom", button: "Enregistrer"), isError: true)
+                }
+            }
         }
     }
 
@@ -98,7 +127,11 @@ struct ProfileView: View {
             .frame(maxWidth: .infinity)
             .padding(.vertical, 6)
         } footer: {
-            Text("Facultative, mais vivement conseillée : elle aide le groupe à te reconnaître, dans les jeux comme dans les événements. La photo est recadrée en carré.")
+            #if BETA
+            Text("Facultative, mais vivement conseillée : elle aide les autres à te reconnaître, dans les jeux comme dans les événements. La photo est recadrée en carré.")
+            #else
+            Text("Facultative, mais vivement conseillée : elle aide les autres à te reconnaître dans les événements et les groupes. La photo est recadrée en carré.")
+            #endif
         }
     }
 
@@ -162,7 +195,7 @@ struct ProfileView: View {
     }
 
     private func save() {
-        focused = false
+        focused = nil
         Task {
             if nickname != store.profile?.displayName, !(await store.moderation.termsAccepted()) {
                 askTerms = true

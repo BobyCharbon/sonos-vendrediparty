@@ -5,6 +5,7 @@ nommé « Collègues », le retrouve dans « Mes liens » et le recopie (le mêm
 Lancement : SUPABASE_LIVE_TESTS=1 PARTY_TEST_EVENTS_DIST=<module construit contre la base de test> python -m pytest <ce fichier>
 Captures dans $PARTAGE_SHOTS si la variable est définie."""
 import os
+import time
 from pathlib import Path
 
 import pytest
@@ -58,7 +59,7 @@ def test_a_guest_sees_numbers_only_creates_his_named_link_and_copies_it_again(br
         card = page.get_by_label('Invités', exact=True)
         pw.expect(card.get_by_text('Invités · 3', exact=True)).to_be_visible(timeout=30000)
         expand_guests(card)  # carte repliée par défaut (12.11)
-        pw.expect(card.get_by_role('tab', name='1 Viennent')).to_be_visible()
+        pw.expect(card.get_by_role('tab', name='1 Présents')).to_be_visible()  # « Viennent » → « Présents » (16.12)
         pw.expect(card.get_by_role('tab', name='1 Lien pas ouvert')).to_be_visible()
         # Aucun nom : ni Testeur 2 (qui vient), ni le lien de l'admin.
         assert card.get_by_text('Testeur 2', exact=False).count() == 0
@@ -75,6 +76,19 @@ def test_a_guest_sees_numbers_only_creates_his_named_link_and_copies_it_again(br
                     f"and created_by = '{guest.uid}'")[0]['token']
         sheet.get_by_role('button', name='Fermer').first.click()
 
+        # Un seul lien VISIBLE : celui que l'invité a nommé et envoyé. Depuis le 16.12, la feuille prépare d'avance le lien
+        # « Plusieurs » par défaut (premier toucher qui marche) ; resté sans usage, il est arrêté à la fermeture, et un
+        # lien arrêté jamais ouvert n'apparaît nulle part (event_guest_list) ni dans les limites. Jamais un lien par pause.
+        deadline = time.monotonic() + 15
+        while True:
+            mine = sql(f"select label from private.invite_links where target = '{e}' and created_by = '{guest.uid}' "
+                       f"and (revoked_at is null or uses > 0 or used_by is not null)")
+            if [r['label'] for r in mine] == ['Collègues'] or time.monotonic() > deadline:
+                break
+            time.sleep(0.5)
+        assert [r['label'] for r in mine] == ['Collègues'], mine
+        made = sql(f"select count(*) as n from private.invite_links where target = '{e}' and created_by = '{guest.uid}'")
+        assert made[0]['n'] <= 2, made  # le lien nommé + au plus le lien par défaut préparé (arrêté)
         pw.expect(card.get_by_text('MES LIENS · 1', exact=True)).to_be_visible(timeout=15000)
         pw.expect(card.get_by_text('Lien pour Collègues', exact=True)).to_be_visible()
         page.evaluate('navigator.clipboard.writeText("")')

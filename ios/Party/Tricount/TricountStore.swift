@@ -18,8 +18,23 @@ final class TricountStore: ObservableObject {
         didSet { UserDefaults.standard.set(advanced, forKey: "tricountAdvanced") }
     }
 
+    /// La base exige les conditions d'utilisation avant d'enregistrer (terms_required) : la feuille des CGU s'ouvre.
+    @Published var needsTerms = false
+    /// Écrans et feuilles du Pot commun qui portent la feuille des CGU (`tcTermsGate`), dans l'ordre d'apparition : seule
+    /// la dernière (celle du dessus) l'ouvre. Sinon l'écran du pot l'ouvrait aussi par-dessus l'éditeur de dépense, qui
+    /// était fermé puis rouvert vide : la première dépense tapée était perdue (recette réelle du 15.12).
+    @Published private(set) var termsGates: [UUID] = []
+
+    func addTermsGate(_ id: UUID) { if !termsGates.contains(id) { termsGates.append(id) } }
+    func removeTermsGate(_ id: UUID) { termsGates.removeAll { $0 == id } }
+    /// La feuille des CGU de cette porte est-elle ouverte ? Seulement si c'est la porte du dessus.
+    func termsShown(by id: UUID) -> Bool { needsTerms && termsGates.last == id }
+
     private let api: PartyAPI
     private weak var web: WebStorage?
+
+    /// Signaler une dépense ou la photo d'un ticket, et les conditions d'utilisation : la modération commune.
+    private(set) lazy var moderation = ModerationStore(api: api, web: web)
 
     init(api: PartyAPI, web: WebStorage?) {
         self.api = api
@@ -82,7 +97,7 @@ final class TricountStore: ObservableObject {
 
     func ensureAIConsent(token: String) async -> Bool {
         if aiConsentAccepted { return true }
-        if await api.aiConsentAccepted(web: web, token: token) {
+        if await api.aiConsentAccepted(token: token) {
             aiConsentAccepted = true
             return true
         }
@@ -94,7 +109,7 @@ final class TricountStore: ObservableObject {
         askingAIConsent = true
         guard await withCheckedContinuation({ consentAnswer = $0 }) else { return false }
         do {
-            aiConsentAccepted = try await api.acceptAIConsent(web: web, token: token)
+            aiConsentAccepted = try await api.acceptAIConsent(token: token)
         } catch {
             notice = error.localizedDescription
             return false
@@ -208,8 +223,32 @@ final class TricountStore: ObservableObject {
     func settle(_ t: TC.Settle) async {
         guard let id = group?.id else { return }
         await apply { token in try await api.settleTricount(token: token, id: id, from: t.from, to: t.to, cents: t.amount_cents) }
-        notice = "✅ Remboursement enregistré"
+        if !needsTerms { notice = "✅ Remboursement enregistré" }
         await refreshOverview()
+    }
+
+    /// Le serveur ne connaît pas encore « montrer mes moyens de paiement » : l'interrupteur se cache, sans erreur.
+    @Published private(set) var showPaymentMissing = false
+
+    /// Mon interrupteur dans ce pot : nil = caché (serveur d'avant, ou fonction absente).
+    var myShowPayment: Bool? {
+        guard !showPaymentMissing, let g = group, let me = g.me else { return nil }
+        return g.member(me)?.show_payment
+    }
+
+    func setShowPayment(_ on: Bool) async {
+        guard let id = group?.id, let token = await web?.accountToken() else { return }
+        busy = true
+        defer { busy = false }
+        do {
+            group = try await api.setTricountShowPayment(token: token, id: id, on: on)
+        } catch PartyAPIError.termsRequired {
+            needsTerms = true
+        } catch PartyAPIError.server {
+            showPaymentMissing = true  // route ou fonction absente : caché sans message
+        } catch {
+            notice = error.localizedDescription
+        }
     }
 
     func loadPayment() async { await run(loading: payment == nil) { token in payment = try await api.tricountPayment(token: token) } }
@@ -245,6 +284,8 @@ final class TricountStore: ObservableObject {
             if loading { error = nil }
         } catch PartyAPIError.needsCode {
             error = "Ta connexion a expiré : reconnecte-toi dans Réglages"
+        } catch PartyAPIError.termsRequired {
+            needsTerms = true
         } catch is CancellationError {
             return
         } catch {
@@ -361,5 +402,32 @@ struct TricountDraft: Equatable {
         if !category.isEmpty { body["category"] = category }
         if let receiptPath { body["receipt_path"] = receiptPath }
         return .success(body)
+    }
+}
+
+extension View {
+    /// Conditions d'utilisation exigées par la base pour le Pot commun (fonctions tc_*, terms_required → 403) : la
+    /// feuille des CGU, puis `retry` une fois acceptées (sinon « réessaie »). Posée sur chaque écran et chaque feuille du
+    /// Pot commun : seule celle du dessus s'ouvre (`termsGates`).
+    func tcTermsGate(_ store: TricountStore, retry: (() async -> Void)? = nil) -> some View {
+        modifier(TCTermsGate(store: store, retry: retry))
+    }
+}
+
+private struct TCTermsGate: ViewModifier {
+    @ObservedObject var store: TricountStore
+    let retry: (() async -> Void)?
+    @State private var id = UUID()
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { store.addTermsGate(id) }
+            .onDisappear { store.removeTermsGate(id) }
+            .sheet(isPresented: Binding(get: { store.termsShown(by: id) }, set: { if !$0 { store.needsTerms = false } })) {
+                TermsAcceptSheet(store: store.moderation, title: "Avant de continuer") { accepted in
+                    guard accepted else { store.notice = TermsLater.message("utiliser le Pot commun"); return }
+                    if let retry { Task { await retry() } } else { store.notice = "C'est accepté : tu peux réessayer" }
+                }
+            }
     }
 }

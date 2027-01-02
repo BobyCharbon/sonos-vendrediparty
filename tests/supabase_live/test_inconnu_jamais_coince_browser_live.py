@@ -206,7 +206,8 @@ def test_d_a_group_invitation_link_lands_in_the_group_inside_party(browser, part
     page = world['a']
     page.goto(f"{party}/events/group-invite/{world['group_token']}", wait_until='domcontentloaded')
     frame = in_party(page, f"/events/group/{world['group']}", timeout=45000)
-    assert party_path(f"/group/{world['group']}").match(page.url), page.url
+    # « ?joined=1 » : la page du groupe dit « Tu es dans le groupe » (InviteScreen, 27.11), gardé au rechargement.
+    assert party_path(f"/group/{world['group']}?joined=1").match(page.url), page.url
     pw.expect(frame.get_by_text('Impasses recette', exact=False).first).to_be_visible(timeout=30000)
     shot(page, 'd-1-groupe-dans-party')
     members = httpx.get(f"{TEST_URL}/rest/v1/member_group_members?group_id=eq.{world['group']}&select=user_id", timeout=30,

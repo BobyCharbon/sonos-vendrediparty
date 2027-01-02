@@ -154,7 +154,7 @@ struct UndercoverTV: View {
                 if !words.isNull {
                     HStack(spacing: 40) {
                         word("Civils", words["civil"].string ?? words["civilian"].string)
-                        word("Undercover", words["undercover"].string)
+                        word("L'Intrus", words["undercover"].string)
                     }
                 }
             } else if game["phase"].string == "words", let first = game["order"].array.first?.string {
@@ -188,7 +188,7 @@ struct UndercoverTV: View {
         switch code {
         case "civils": return "Les civils gagnent"
         case "impostors": return "Les imposteurs gagnent"
-        case "white": return "Mr. White gagne"
+        case "white": return "Le Fantôme gagne"
         default: return "Partie terminée"
         }
     }

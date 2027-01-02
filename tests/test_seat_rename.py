@@ -41,6 +41,7 @@ SCRIPTS = {
     "biskit": [("A", "start"), ("A", "bdraw"), ("B", "bdraw"), ("C", "bdraw")],
     "quiz": [("A", "start"), ("A", "qans", {"amount": 0}), ("B", "qans", {"amount": 1})],
     "president": [("A", "start")],
+    "poker": [("A", "pksit", {"amount": 0}), ("B", "pksit", {"amount": 1}), ("C", "pksit", {"amount": 3}), ("A", "start")],
     "neon": [("A", "start")],
     "island": [("A", "start")],
     "heist": [("A", "start")],

@@ -1,3 +1,8 @@
+// « Mes amis dans Party » et noms des contacts : compilé dans la BETA seulement (PARTY_SWIFT_CONDITIONS=BETA) ; absent
+// du binaire de l'App Store et de la BETA TestFlight (décision de l'admin du 16.12, 2.5.19 : ni Contacts ni
+// ContactsUI, aucune phrase d'autorisation des contacts). Le site garde la fonction.
+#if BETA
+
 import Contacts
 import Foundation
 
@@ -38,16 +43,6 @@ struct AppInviteLink: Decodable, Equatable, Sendable {
     let token: String
     let url: URL
     let joined: Int
-}
-
-/// Dates de Postgres (« 2026-11-03T10:00:00.518591+00:00 », avec ou sans fractions).
-enum PartyDates {
-    static func parse(_ text: String) -> Date? {
-        let fractional = ISO8601DateFormatter()
-        fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let date = fractional.date(from: text) { return date }
-        return ISO8601DateFormatter().date(from: text)
-    }
 }
 
 /// Une ligne de la liste : le compte et le nom que je lui ai donné dans mes contacts.
@@ -190,3 +185,5 @@ enum FriendsLogic {
         return "\(hello) ! Je suis sur Party pour nos soirées et événements, rejoins-moi : \(link.absoluteString)"
     }
 }
+
+#endif

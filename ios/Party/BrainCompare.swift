@@ -1,3 +1,6 @@
+// Jeux (Mes stats de jeu : Méninges) : compilés dans la BETA seulement ; absents du binaire de l'App Store et de la BETA TestFlight (décision du 16.12, 2.5.19).
+#if BETA
+
 import SwiftUI
 
 /// 🧠 Méninges sur la fiche d'un membre : sa Température et ses domaines face aux miens (POST /api/brain/compare).
@@ -164,3 +167,5 @@ private struct BrainCompareRow: View {
 
     private func spoken(_ value: Int?) -> String { value.map { "\(BrainStats.number($0)) degrés M" } ?? "pas encore joué" }
 }
+
+#endif

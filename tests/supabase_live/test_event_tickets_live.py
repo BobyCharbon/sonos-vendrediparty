@@ -174,7 +174,8 @@ def test_friends_payment_declared_then_confirmed_with_switchable_notifications(p
         assert refused['paid'] is False and refused['pay_pending'] is False
         assert "n'a pas reçu ton paiement" in notes(b, eid, 'ticket_pay_confirmed')[-1]['body']
 
-        assert b.rpc('declare_ticket_payment', e=eid, declared=True).json()['pay_pending'] is True
+        again = b.rpc('declare_ticket_payment', e=eid, declared=True)
+        assert again.status_code == 200 and again.json().get('pay_pending') is True, again.text
         assert len(notes(admin, eid, 'ticket_pay_declared')) == 2  # nouvelle déclaration : nouvelle notification
         ok = admin.rpc('confirm_ticket_payment', e=eid, member=b.uid, received=True).json()
         assert ok['paid'] is True and ok['pay_pending'] is False

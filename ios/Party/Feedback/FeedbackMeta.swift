@@ -1,3 +1,6 @@
+// Boîte « Retours » native de l'hôte (outil admin) : compilée dans la BETA seulement ; l'hôte a la Boîte de réception de la page (02.12) ; absente du binaire de l'App Store et de la BETA TestFlight (décision du 16.12, 2.5.19).
+#if BETA
+
 import Foundation
 
 /// Statuts, zones, plateformes, efforts et vues des retours : envoyés par le serveur (`meta` de
@@ -163,3 +166,5 @@ struct FeedbackMeta: Decodable, Equatable {
                 View(key: "all", label: "Tout", statuses: [])],
         mine: ["new", "questions", "verify"], maxTags: 8)
 }
+
+#endif

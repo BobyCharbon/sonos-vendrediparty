@@ -1,6 +1,55 @@
 import AVFoundation
 import SwiftUI
 
+/// Appels à AVAudioSession hors du fil principal (ils peuvent bloquer plusieurs centaines de ms : « Hang Risk »).
+/// File série : activer, puis rendre la session se font toujours dans l'ordre des gestes.
+enum AudioSessionQueue {
+    private static let queue = DispatchQueue(label: "party.audio-session", qos: .userInitiated)
+
+    static func run(_ work: @escaping @Sendable () -> Void) { queue.async(execute: work) }
+
+    static func perform<T: Sendable>(_ work: @escaping @Sendable () -> T) async -> T {
+        await withCheckedContinuation { done in queue.async { done.resume(returning: work()) } }
+    }
+
+    /// Comme perform, mais rendu au plus tard après `seconds` : nil si la file est encore prise (micro bloqué : recette
+    /// de nuit du 28.11, prepareToRecord resté plus de 3 min). Un résultat arrivé après le délai passe à `late`, sur la
+    /// file, pour être nettoyé dans l'ordre des gestes.
+    static func perform<T: Sendable>(within seconds: Double, _ work: @escaping @Sendable () -> T,
+                                     late: @escaping @Sendable (T) -> Void = { _ in }) async -> T? {
+        let once = Once()
+        return await withCheckedContinuation { (done: CheckedContinuation<T?, Never>) in
+            queue.async {
+                let value = work()
+                if once.claim() { done.resume(returning: value) } else { late(value) }
+            }
+            DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + seconds) {
+                if once.claim() { done.resume(returning: nil) }
+            }
+        }
+    }
+
+    /// Reprise unique : le travail ou le délai, le premier des deux.
+    private final class Once: @unchecked Sendable {
+        private let lock = NSLock()
+        private var claimed = false
+        func claim() -> Bool {
+            lock.lock()
+            defer { lock.unlock() }
+            if claimed { return false }
+            claimed = true
+            return true
+        }
+    }
+}
+
+/// L'enregistreur passe de la file audio au fil principal (AVAudioRecorder n'est pas Sendable : un seul fil s'en sert à
+/// la fois, la file pour l'ouvrir, puis le fil principal).
+final class RecorderBox: @unchecked Sendable {
+    let recorder: AVAudioRecorder?
+    init(_ recorder: AVAudioRecorder?) { self.recorder = recorder }
+}
+
 /// Messages vocaux des Discussions : appui long sur le micro pour enregistrer, relâcher pour envoyer, glisser vers la
 /// gauche pour annuler. L'enregistrement passe TOUJOURS par le micro du téléphone, jamais par un appareil Bluetooth
 /// (AirPods, voiture) : c'est le plus rapide à démarrer et le son le plus net (demande de l'admin, 30.10).
@@ -8,7 +57,9 @@ import SwiftUI
 final class VoiceRecorder: ObservableObject {
     /// En dessous, un appui trop court : rien n'est envoyé (évite les vocaux vides par erreur).
     static let minimumSeconds: TimeInterval = 0.6
-    static let maximumSeconds: TimeInterval = 600
+    nonisolated static let maximumSeconds: TimeInterval = 600
+    /// Au-delà, le micro est déclaré en panne : message à l'écran, la session est rendue dès que la file se libère.
+    nonisolated static let startTimeout: Double = 4
 
     @Published private(set) var recording = false
     @Published private(set) var elapsed: TimeInterval = 0
@@ -20,6 +71,9 @@ final class VoiceRecorder: ObservableObject {
     /// Faux dès qu'on demande l'arrêt : un démarrage encore en cours (micro lent à s'ouvrir) s'annule au lieu de
     /// lancer un enregistrement que plus personne n'attend (avis ea8cc508a706 : un second vocal partait tout seul).
     private var wanted = false
+    /// Change à chaque appui et à chaque arrêt : un démarrage resté en attente (session audio ouverte hors du fil
+    /// principal) qui reprend après un nouvel appui s'efface au lieu de lancer un second enregistrement.
+    private var generation = 0
 
     /// AAC mono 44,1 kHz, qualité moyenne (débit choisi par l'encodeur : imposer un débit fait échouer la préparation
     /// sur certains appareils) : léger, lu partout (iPhone, Android, navigateurs).
@@ -45,53 +99,82 @@ final class VoiceRecorder: ObservableObject {
     func start() async {
         guard !recording else { return }
         wanted = true
+        generation += 1
+        let mine = generation
         problem = nil
-        let session = AVAudioSession.sharedInstance()
-        if session.recordPermission != .granted {
-            let allowed = await withCheckedContinuation { done in session.requestRecordPermission { done.resume(returning: $0) } }
+        // Avec délai : derrière un micro bloqué, la file ne répond plus (le nouvel appui ne doit pas geler non plus).
+        guard let granted = await AudioSessionQueue.perform(within: Self.startTimeout, {
+            AVAudioSession.sharedInstance().recordPermission == .granted
+        }) else {
+            if !recording { problem = "Le micro n'a pas pu démarrer. Réessaie." }
+            return
+        }
+        if !granted {
+            let allowed = await withCheckedContinuation { done in
+                AVAudioSession.sharedInstance().requestRecordPermission { done.resume(returning: $0) }
+            }
             guard allowed else {
                 problem = "Autorise le micro pour Party dans Réglages › Party."
                 return
             }
             return  // première autorisation : l'utilisateur relâche le bouton pendant la question ; il réappuie
         }
-        do {
-            let file = FileManager.default.temporaryDirectory.appendingPathComponent("vocal-\(UUID().uuidString).m4a")
-            var recorder: AVAudioRecorder?
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("vocal-\(UUID().uuidString).m4a")
+        // Session, création, préparation et démarrage de l'enregistreur hors du fil principal, dans la file de la session
+        // (ordre des gestes gardé) : prepareToRecord a gelé l'app plus de 3 min sur le fil principal (recette du 28.11).
+        let opened = await AudioSessionQueue.perform(within: Self.startTimeout, {
+            var made: AVAudioRecorder?
             // Deux essais : la session audio peut être encore prise (lecture d'un vocal, autre app) au premier.
-            for attempt in 0..<2 where recorder == nil {
-                if attempt > 0 { try? await Task.sleep(for: .milliseconds(150)) }
-                try? Self.useBuiltInMicrophone(session)
-                if let r = try? AVAudioRecorder(url: file, settings: Self.settings), r.prepareToRecord(),
-                   r.record(forDuration: Self.maximumSeconds) { recorder = r }
+            for attempt in 0..<2 where made == nil {
+                if attempt > 0 { Thread.sleep(forTimeInterval: 0.15) }
+                try? VoiceRecorder.useBuiltInMicrophone()
+                if let r = try? AVAudioRecorder(url: file, settings: VoiceRecorder.settings), r.prepareToRecord(),
+                   r.record(forDuration: VoiceRecorder.maximumSeconds) { made = r }
             }
-            guard let recorder else { throw CocoaError(.fileWriteUnknown) }
-            guard wanted else {  // arrêt demandé pendant l'ouverture du micro
-                recorder.stop()
-                try? FileManager.default.removeItem(at: recorder.url)
+            if made == nil {  // micro pas démarré : la session est rendue (la musique reprend)
                 try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-                return
             }
-            self.recorder = recorder
-            started = Date()
-            elapsed = 0
-            recording = true
-            Haptics.press()
-            timer = Task { [weak self] in
-                while !Task.isCancelled {
-                    try? await Task.sleep(for: .milliseconds(100))
-                    guard let self else { return }
-                    self.elapsed = Date().timeIntervalSince(self.started)
-                }
+            return RecorderBox(made)
+        }, late: { box in
+            // Prêt après le délai : plus personne ne l'attend (message déjà affiché) ; rien ne s'enregistre.
+            box.recorder?.stop()
+            try? FileManager.default.removeItem(at: file)
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        })
+        guard let opened, let recorder = opened.recorder else {
+            if !recording { problem = "Le micro n'a pas pu démarrer. Réessaie." }
+            return
+        }
+        guard wanted, generation == mine, !recording else {  // arrêt (ou nouvel appui) pendant l'ouverture du micro
+            // Session rendue seulement si plus personne ne veut le micro (un nouvel appui garde la sienne).
+            let release = !wanted && !recording
+            let box = opened
+            AudioSessionQueue.run {
+                box.recorder?.stop()
+                try? FileManager.default.removeItem(at: file)
+                if release { try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
             }
-        } catch {
-            problem = "Le micro n'a pas pu démarrer. Réessaie."
+            return
+        }
+        self.recorder = recorder
+        started = Date()
+        elapsed = 0
+        recording = true
+        problem = nil  // un appui précédent en panne ne laisse pas son message sous un enregistrement en cours
+        Haptics.press()
+        timer = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(100))
+                guard let self else { return }
+                self.elapsed = Date().timeIntervalSince(self.started)
+            }
         }
     }
 
     /// send : le fichier et sa durée ; sinon (annulé, trop court) rien et le fichier est effacé.
     func stop(send: Bool) -> (URL, TimeInterval)? {
         wanted = false
+        generation += 1
         timer?.cancel()
         timer = nil
         guard recording, let recorder else { return nil }
@@ -99,7 +182,7 @@ final class VoiceRecorder: ObservableObject {
         recorder.stop()
         self.recorder = nil
         recording = false
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        AudioSessionQueue.run { try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
         guard send, seconds >= Self.minimumSeconds else {
             try? FileManager.default.removeItem(at: recorder.url)
             Haptics.warning()  // vocal annulé (glissé à gauche) ou trop court : il n'est pas envoyé
@@ -153,8 +236,6 @@ final class VoicePlayer: ObservableObject {
     func toggle(id: String, url: URL) {
         if playing == id { return stop() }
         stop(release: false)  // d'un vocal au suivant : la session reste prise (la musique ne repart pas entre les deux)
-        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio)
-        try? AVAudioSession.sharedInstance().setActive(true)
         let player = AVPlayer(url: url)
         // Voix accélérée sans effet « chipmunk » : la hauteur est gardée.
         player.currentItem?.audioTimePitchAlgorithm = .timeDomain
@@ -168,7 +249,17 @@ final class VoicePlayer: ObservableObject {
         ended = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: player.currentItem, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.stop() }
         }
-        player.playImmediately(atRate: speed)
+        // Session ouverte hors du fil principal, puis la lecture démarre ; arrêté entre-temps : rien ne démarre
+        // (la session est rendue par stop(), dans la même file, après cette ouverture).
+        let started = ObjectIdentifier(player)
+        AudioSessionQueue.run { [weak self] in
+            try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio)
+            try? AVAudioSession.sharedInstance().setActive(true)
+            Task { @MainActor [weak self] in
+                guard let self, let current = self.player, ObjectIdentifier(current) == started else { return }
+                current.playImmediately(atRate: self.speed)
+            }
+        }
     }
 
     func stop(release: Bool = true) {
@@ -182,7 +273,7 @@ final class VoicePlayer: ObservableObject {
         playing = nil
         progress = 0
         // Vocal fini ou arrêté : la session audio est rendue, la musique coupée (Spotify…) reprend.
-        if wasPlaying && release { try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
+        if wasPlaying && release { AudioSessionQueue.run { try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) } }
     }
 }
 

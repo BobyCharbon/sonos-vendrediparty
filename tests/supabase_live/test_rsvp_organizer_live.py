@@ -90,4 +90,13 @@ def test_party_reads_with_the_guest_own_token_whether_it_is_marked_present(world
     assert party.attending(token, ids['publique']) == (ga.uid, True)
     assert vip.rpc('set_rsvp_for', event=ids['publique'], member=ga.uid, answer='no').status_code == 204
     assert party.attending(token, ids['publique']) == (ga.uid, False)
-    assert any(e['id'] == ids['publique'] for e in party.upcoming_events(token))
+    # La liste prend les 8 sorties les plus proches (EVENT_CHOICES) : la base de TEST en garde d'autres avant J+30
+    # (recettes) ; une sortie publique de la même sorte, qui commence dans 10 minutes, passe devant elles.
+    soon = create_event(admin, 'Test présences bientôt', public_link=True,
+                        starts_at=(datetime.now(timezone.utc) + timedelta(minutes=10)).isoformat())
+    try:
+        assert admin.rpc('set_rsvp_for', event=soon, member=ga.uid, answer='no').status_code == 204
+        assert party.attending(token, soon) == (ga.uid, False)
+        assert any(e['id'] == soon for e in party.upcoming_events(token))
+    finally:
+        httpx.delete(f'{TEST_URL}/rest/v1/events?id=eq.{soon}', headers=admin.headers, timeout=30)

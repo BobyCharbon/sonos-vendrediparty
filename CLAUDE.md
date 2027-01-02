@@ -355,8 +355,11 @@ la barre web reste dans le DOM, sans place ni visibilité. Un nouvel onglet = un
   qui REGROUPENT les 11 statuts ; jamais de nouvelle clé de statut ni de nouveau champ stocké (la prod garde la liste et
   refuse l'inconnu). « Classé » demande Terminé / Pas retenu (l'auteur est prévenu, confirmation). « ＋ Nouvel avis » :
   texte mis au propre par l'IA (`/api/admin/feedback/ai`, accord une fois, sujet `admin:host`), texte d'origine gardé.
-  App iPhone : l'admin voit la Boîte de la PAGE (native-tabs.js retire « feedback » des écrans natifs pour l'hôte, rien
-  d'allumé dessous, 04.12) ; l'invité garde son écran natif « Ton avis ». Test : `test_music_is_native_for_everyone_and_the_host_keeps_his_tools`. Test : `tests/e2e/test_feedback_tab.py`.
+  App App Store / BETA TestFlight : ni « Ton avis » ni Boîte depuis la 1.0 (16.12, lot D : la Boîte se gère sur le site,
+  `FEEDBACK_IN_APP`) ; la BETA locale garde l'écran natif (l'arrangement du 04.12 ne vaut plus que là). Test : `test_music_is_native_for_everyone_and_the_host_keeps_his_tools`. Test : `tests/e2e/test_feedback_tab.py`.
+- Claude (session, script, workflow « claude-fix ») ne lit, ne résume ni ne traite QUE les avis `claude_ok` (accord IA de
+  l'auteur, `may_send_to_claude`) et ceux de l'admin ou de Claude ; les autres restent à l'admin seul (politique de
+  confidentialité : « Sans accord, ton avis reste chez l'administrateur » ; contrôle Apple du 15.12, 5.1.2(i)).
 - Quand Claude travaille sur un avis : le passer « En cours » (`progress`) dès le début, puis « À vérifier » (`verify`) dès que
   c'est sur le site de test ; jamais laissé « Prêt à faire » pendant le travail (`set_fields(ids, {"status": …}, by="claude")`
   par `main.feedback` du conteneur `vendrediparty-test`).
@@ -373,20 +376,97 @@ la barre web reste dans le DOM, sans place ni visibilité. Un nouvel onglet = un
   Test : `tests/e2e/test_purity_game.py`.
 - Accueil des Jeux (maquette approuvée le 15.11.2026) : carte « Salle de jeux » (Créer une salle / ou rejoindre + code),
   puis « 🧠 Jeux solo » (Méninges). Les jeux à plusieurs ne se lancent que dans la salle : leurs cartes restent dans
-  `#gHome`, sections cachées (`hidden`), car `openRoomSheet` les recopie. Dans un jeu de la salle, « 🎮 Changer de jeu »
-  (`#gRoomSwitch`, animateur seulement) = « Terminer ce jeu et revenir à la salle ». Tests : `test_room_votes_ui.py`,
+  `#gHome`, sections cachées (`hidden`), car `openRoomSheet` les recopie. Dans un jeu de la salle, changer de jeu = ☰ ›
+  « Terminer ce jeu et revenir à la salle » (animateur seulement) ; plus de bouton en bas du jeu (demande du 29.12). Tests : `test_room_votes_ui.py`,
   helper `show_game_cards` pour les tests d'une partie seule.
 - Tout prénom ou texte saisi par un joueur passe par `esc()` avant d'entrer dans du HTML, attributs compris
   (test : `tests/e2e/test_names_escaped.py`).
 - Tout texte libre d'un jeu montré aux autres (prénom ajouté par l'animateur, roue, réponse écrite, règle, devinette)
   passe aussi le filtre commun : `games.shown_text` (« name » refuse, « answer » masque une insulte) ; en base, prénom,
   nom, nom de lien d'invitation et nom du lieu sont filtrés (migration 20261114123000). Test : `tests/test_compliance_1411_contenu.py`.
+- Président « Cascade » (choisi par l'admin le 30.12, après 3 maquettes, 2 tours de relecture) : table « stade » basse,
+  adversaires sur l'arc du haut, main en rangées chevauchées ; à mon tour TOUT tient sans défiler (375x667 à 670x950, 3 à 6
+  joueurs) ; pas de barre grisée hors tour. « Passer en avance » (prahead, privé, part sous le verrou, « Pas de X » sous un
+  « … ou rien », tombe au pli ramassé, coché en VERT, jamais doré) ; préparer ses cartes hors tour et la paire hors tour sont
+  gardés (demande de l'admin) ; ce que chacun a fait (seats[].did) ; temps de réflexion doux (turn_secs) ; classement en
+  direct quand j'ai fini. Sécurité : jamais de place reprise par prénom pendant la manche (president dans
+  SECRET_SEAT_GAMES) ; mélange par secrets.SystemRandom. Tests : tests/e2e/test_president_ecran.py, test_president_final.py,
+  tests/test_president_securite.py.
 - Pyramide (avis 4c55c231a4d2) : après la distribution, phase « look » : chacun voit SES cartes (et l'animateur celles
   des joueurs sans téléphone) au moins `PYR_LOOK_SECONDS` (30 s), puis l'animateur lance la pyramide (`plook`). Dans l'app
   iPhone, la page ne dessine pas ces cartes : `PartyNative.secret.update` → panneau natif `SecretCardsView`, qu'une
   capture ou un enregistrement d'écran rend noir (ScreenshotProof). Navigateur : impossible de bloquer une capture.
   Tests : `tests/test_games.py`, `tests/e2e/test_pyramid_memorise.py`, `SecretCardsTests`, `SecretCardsUITests`
   (TEST_RUNNER_PARTY_SECRET_SHOT=/chemin.png : vraie capture du système, contrôlée noire).
+
+## Version 1.0 de l'app App Store (16.12) — fait foi sur les sections plus bas
+- Manifeste `docs/app-store/manifeste-v1.md` (décision de l'admin du 16.12 : « le strict minimum, toute la partie
+  événement »). DEDANS : Événements complets, billets QR + Cartes, Discussions (messages directs, demandes, groupes,
+  événement), Pot commun (et lecture des reçus par l'IA), « Créer avec l'IA », Signaler / Bloquer, Réglages. DEHORS (absent
+  du binaire distribué, refusé par le serveur pour l'app ; le site et Android gardent TOUT) : Jeux (tous), Musique,
+  extension Partager, « Mes amis dans Party » (contacts du téléphone), « Ton avis », Boîte « Retours » de l'hôte, Apple TV,
+  Zicou, Agenda, Pronos, confettis, Souvenirs, éditeur de couverture, « Modifier avec l'IA », bar.
+- Porte fermée du serveur : `store_app.GAMES_IN_APP` / `MUSIC_IN_APP` / `CONTACTS_IN_APP` / `FEEDBACK_IN_APP` (False) :
+  routes, fichiers `/static` et `/static-store`, flux, notifications APNs refusés à l'app (404 « Introuvable », jamais de
+  renvoi au site) ; `/api/features` dit `games` / `music` false pour l'app. Code dormant gardé : ses tests rouvrent la porte
+  (`store_doors_open`, `store_feedback_open`). Natif : Jeux, Musique, Partager, Contacts, « Ton avis » sous `#if BETA`
+  (BETA locale seulement ; BETA TestFlight et App Store sans) ; double verrou `WebModel.cutTabs` / `TabBarState` : même
+  décrits par la page, ni bouton ni écran ; `?tab=games|music|pet|feedback`, `?game=`, `?pin=`, QR, notification →
+  Événements, sans impasse. PartyWidgets et PartyShare ne sont embarquées par aucune app : le workflow TestFlight ne signe
+  rien dans PlugIns et échoue si une extension revient.
+- Textes légaux de l'app = variante `storeApp` du site par COUPES (privacy.tsx et terms.ts : `STORE_DROP_TITLES`,
+  `STORE_DROP_PARAGRAPHS`, `STORE_CUTS` ; version des CGU inchangée), recopiée MOT POUR MOT dans `PrivacyView.appSections`
+  / `TermsView.appSections` ; le texte complet du site (`sections`) n'est compilé que dans la BETA locale. Paragraphe neuf :
+  dans BLOCKS / ALL_SECTIONS (site et app) ; fonction DEHORS : une coupe de plus. Accord IA version 5 : texte de l'app
+  (« Créer avec l'IA » et tickets du Pot commun, portée « app »), le site garde le sien.
+- Filtre commun des menaces (migration 20261216110000 : menaces, incitation au suicide, propositions sexuelles, vente de
+  drogue, partout). Numéros invités (20261216120000 groupes, 20261223100000 événements) : le numéro d'une personne sans
+  compte n'est gardé que pour lui montrer l'invitation, jamais envoyé ni révélé ; effacé à l'inscription, avec le groupe /
+  l'événement / le compte de qui invite, dans l'heure quand l'invitation n'est plus en attente, au plus tard 90 jours (dès
+  le lendemain d'un événement daté) ; dit dans la politique (web et app). Clavier : un champ touché sous le futur clavier
+  remonte au-dessus (PartyApp.swift `homeBarInset`, ios-app.js) ; jamais `ignoresSafeArea(.keyboard)` sur la racine.
+- Dossier Apple (notes, guide PDF `tools/guide/`, fiche, App Privacy, âge, checklist § 0) : rien de DEHORS sauf pour dire
+  qu'il n'y est pas ; chaque libellé cité existe dans le code en mode App Store ; partie A ≤ 3 950 (octets UTF-8 + retours à
+  la ligne : App Store Connect compte 4 000 OCTETS) ; App Privacy = les 14 types de PrivacyInfo.xcprivacy (23.12 : Contacts =
+  numéros tapés pour inviter une personne sans compte + graphe social, jamais le carnet d'adresses ; Product Interaction en
+  App Functionality + Analytics : la base note l'origine d'une inscription par un lien d'invitation). Tests :
+  `test_store_sans_jeux_ni_musique.py`, `test_store_sans_partage_amis_avis.py`, `test_ios_v1_minimale.py`,
+  `test_dossier_apple_v1.py`, `StoreLockTests`.
+- Binaire distribué (lot G, 23.12) : « Modifier avec l'IA » sous `#if BETA`. Une clé de `PartyNative` n'existe que là où
+  sa fonction est compilée (`trialKeys` : BETA || E2E_HOOKS ; `betaKeys` : BETA), jamais `null` dans l'app App Store. Une
+  adresse `?tab=events` n'y garde que `WebModel.eventsParams` (tab, event, ticket, chat, activity, path) : tout nouveau
+  paramètre d'une page de l'app doit y être ajouté. Un interrupteur de notification, un drapeau de /api/features ou un type
+  de signalement d'une fonction absente prend la même garde que la fonction. Aucun mot d'alcool ni de jeu dans un texte
+  compilé (`WORDS` de test_ios_v1_minimale), ni émoji de boisson (🍻 🍷 🍺 🥃 🍸 🍹 🥂 🍾 : `NewChatGroupView.emojis` en a 16
+  sous BETA, 14 sinon ; le serveur montre 🎉), ni « bêta » visible ; la devinette du Pot commun n'emploie que des mots du
+  serveur. Contrôle : `strings` et `nm` sur le dSYM de l'archive.
+- Tour 2 du contrôle de la 1.0 (23.12) : Réglages natifs sans « Amis » (referral_join, aussi dans `storeAppSkips` et
+  `STORE_HIDDEN_KINDS`) ni « Bêta-testeur » hors BETA ; Administration pour admin / groupAdmin seulement ; Pot commun sans
+  en-tête « Autres apps » (gardé sous BETA || E2E_HOOKS). En-tête de la liste : « + Proposer » en toutes lettres à toute
+  largeur dans l'app (mot des notes de revue ; revue possible sur iPad en mode compatible). CGU et politique lisibles sans
+  JavaScript (`<noscript>` posé par le serveur : `SUPPORT_EMAIL`, `<PARTY_PUBLIC_URL>/support`). Le job tvos de
+  ios-testflight.yml ne tourne qu'à la demande « test » : jamais d'Apple TV dans la fiche de la 1.0. Un retour arrière qui
+  resserre `content_reports_target_kind_check` refuse s'il reste un signalement du type retiré, jamais d'effacement.
+  Suppression du compte (politique, web = iPhone) : messages directs, de groupe et d'événement effacés (cascade +
+  `chat_files_of_account`) ; ce qui reste pour les autres y est listé.
+- App iPhone sur iPad (mode compatible, iPadOS 26+) : la pastille des boutons de fenêtre (● ● ●) couvre le coin haut
+  gauche ; `frameInsets` (app/static/events-shell.js) donne au module 40 pt de plus en haut quand le User-Agent dit
+  « iPad » ET « PartyApp-iOS/ » (relevé sur le simulateur), jamais sur iPhone ni sur le web. Test :
+  `tests/test_ipad_window_buttons_browser.py` ; recette simulateur du 23.12 (retour « ‹ Événements » aux 4 endroits).
+
+## App App Store : jeux et page servie (contrôle Apple du 26.11)
+- Depuis la 1.0 (16.12) : aucun jeu dans l'app (`GAMES_IN_APP` false, 404) ; ce qui suit vaut pour le code dormant et le
+  jour où les jeux reviendront dans une mise à jour revue.
+- Page et scripts des jeux pour PartyStore servis par `/static-store/` (`app/store_static.py`) : les blocs `<store-cut>` et les
+  commentaires sont retirés, les lignes `// <store>` remplacent leur voisine. Tout nouveau texte de boisson dans un JS / CSS de la
+  page DOIT être coupé pour l'app, sinon `tests/test_store_static.py` échoue (DRINK_RE sur tout ce qui est servi). Zicou jamais servi.
+- Case « J'ai 18 ans ou plus et j'accepte les conditions d'utilisation » sous « Comment tu t'appelles ? » (app App Store, invité
+  sans compte ; une fois par appareil, `vp_games_terms`) ; le serveur refuse tout texte lu par la table sans elle (`check_game_terms`,
+  403 `games_terms`, qui rouvre la case). « Plus tard » ramène à l'accueil des jeux. Tests : `tests/e2e/test_games_terms_store.py`.
+- Mot du Fantôme (L'Intrus) jamais montré ; Le Reflet dit « estimation / devine », jamais « pari ».
+- Cloche Activité et push (send-push) : texte neutre dans l'app App Store quand DRINK_RE correspond.
+- Pot commun (décision de l'admin du 26.11) : « Présent » ajoute d'office au pot de l'événement ; « Pas présent » NE retire PAS
+  (on quitte dans Réglages › Pot commun) ; fiche, politique et notes le disent.
 
 ## Annonces aux groupes (décision du 06.11.2026, migration 20261106220000)
 - Un événement public ne prévient jamais personne. Un événement de groupe (groupe choisi ou Membres Vendredi Party) ne
@@ -446,7 +526,7 @@ l'admin. Toujours :
 
 ## Revue Apple du 16.11.2026 (bar et Discussions ouverts en prod) — à garder
 - Dossier de soumission : `docs/app-store/` (notes, tutoriel, fiche, checklist) ; `ios/appstore/review-notes.txt` = partie A
-  (≤ 4 000 caractères, `tests/test_ios_app.py`). Données de démo en prod : « Soirée démo Vendredi Party » (Apple-test
+  (octets UTF-8 + retours à la ligne ≤ 3 950 depuis le 23.12, `tests/test_dossier_apple_v1.py`). Données de démo en prod : « Soirée démo Vendredi Party » (Apple-test
   co-organisateur, bar ouvert) et groupe « Démo Apple » (`supabase/prod/2026-11-16-demo-apple-bar-discussions-*.sql`).
 - Bloquer (`set_direct_block`) masque aussitôt les messages de la personne (événement, groupes web `GroupChat.tsx` et natif
   `group_chats.py`) ET la signale aux modérateurs (une fois). Bar : ni tabac ni drogue (`bar_item_allowed`) ; bar PAYANT
@@ -455,8 +535,8 @@ l'admin. Toujours :
   Tests : `tests/test_compliance_1611.py`, `tests/supabase_live/test_conformite_app_store_live.py`.
 
 ## Refus Apple 1.4.3 (25.11) — à garder
-- Règle : JAMAIS de jeu à boire ni de gorgées dans l'app App Store (« PartyStore » dans l'User-Agent ; en prod, aussi tout appel
-  natif `X-Party-Native: ios`, la BETA ne parlant qu'au site de test). Ni boisson, ivresse, drogue, emoji 🍻🍺🥃🍸🍹🍷, mode Hot / Mix, ni bar.
+- Règle : JAMAIS de jeu à boire ni de gorgées dans l'app App Store (« PartyStore » dans l'User-Agent, et tout appel natif
+  `X-Party-Native: ios`, site de test compris : la BETA est la copie de l'app App Store). Ni boisson, ivresse, drogue, emoji 🍻🍺🥃🍸🍹🍷, mode Hot / Mix, ni bar.
 - Décision de l'admin du 25.11 : pour la 1.0.0, TOUS les jeux à boire par leur origine, leur mécanique ou leurs textes sont
   BLOQUÉS dans l'app (`HIDDEN_GAMES` : Casino, Blackjack, Beer pong, Biskit, Purify Test, Pyramide, Je n'ai jamais, Qui de
   nous ?, Roulette), ainsi que toute option de gorgées : PAS de « ⭐ Mode points » qui les remplacerait (`options.sips` forcé à 0
@@ -469,18 +549,17 @@ l'admin. Toujours :
   textes écrits par les joueurs refusés s'ils parlent de boisson (`check_text`) ; salle où l'app est entrée : rien de caché.
   Page : `STORE`, `STORE_HIDDEN`, `storeScrubCards`, `candy()` (ne fait plus que retirer les phrases de boisson et renommer
   « Trou du cul » en « Dernier » ; sa conversion en points ne vaut que si `STORE_POINTS`). Catégorie vide : jamais de titre.
-- ONGLET MUSIQUE caché dans l'app App Store (index.html `STORE_APP` : bouton `hidden`, donc absent de la barre native,
-  native-tabs.js). On rejoint une soirée par Jeux › Code : 4 chiffres = un jeu, 6 chiffres = la soirée Musique
-  (`joinMusicByCode`, puis `showTab('music')` = écran natif sans onglet) ou le QR `?pin=`. Musique ne s'ouvre qu'après la
-  soirée rejointe (`musicJoined`, sinon Jeux : action rapide « Ajouter un titre » du build 216, notification). Nouveaux codes
-  Musique à 6 chiffres (`regenerate_pin`, web compris), un ancien code à 4 chiffres reste valable sur le web.
+- ONGLET MUSIQUE de l'app App Store et de la BETA TestFlight : plus du tout depuis la 1.0 (16.12) : ni onglet, ni code à
+  6 chiffres, ni écran natif, ni Activité en direct (`MUSIC_IN_APP` false, `#if BETA`). L'onglet « pendant la soirée
+  rejointe » du 27.11 (`joinMusicByCode`, `setMusicIn` décidé par `/api/state`, `PartyMusic.check`) ne vit plus que dans le
+  code dormant et la BETA locale ; il ne reviendra que par une mise à jour revue. Le web garde son onglet.
 - Autres traces cachées dans l'app : « ✨ IA » de la fiche, étiquettes `#bar`, notifications `bar_*` de l'Activité, page du
   bar, sections Pronos / bar des CGU et bar / Purify de la confidentialité (`storeApp`, web ; `AppConfig.isStoreApp`, iOS au
   prochain build), emoji 🍻 du Pot commun (🥤 pour tous), fiche d'un événement public « à boisson » ouverte par un lien.
 - Notes de revue : décrire ce qui est retiré (jamais « en points »), dire que le site est à part. Build natif suivant : Info.plist
   sans action rapide Musique, texte caméra sans le bar, stats sans Purify, CGU / confidentialité filtrées, tvOS
   `StoreGames.hidden` = `HIDDEN_GAMES`.
-- Invités : dans l'app App Store, les jeux sont illimités sans compte (`games_free`, main.py) ; le web garde son plafond.
+- Invités : jeux illimités sans compte dans l'app (`games_free`, main.py ; code dormant depuis la 1.0) ; le web garde son plafond.
 - Événement PUBLIC dont le titre, la description, le lieu ou les mini-sondages parlent d'alcool : absent de la liste et de la
   recherche de l'app App Store, sauf pour ses invités, participants et organisateurs (`web/events/src/lib/storeEvents.ts`).
   Bar : `data-bar="off"` et `/api/features` bar=false ; `send-push` n'envoie aucune notification `bar_*` à l'app App Store.
@@ -498,7 +577,7 @@ l'admin. Toujours :
 - Tour 3 (25.11) : « Mes stats de jeu » de l'app sans Purify Test (bouton retiré, `statsTab = "brain"`) et `/api/purity/*`
   en 404 pour l'app (`no_purity_in_store`) ; un « Signaler » de jeu prévient aussi l'admin (`notify_admin`, type « Retours »,
   Apple 1.2) ; pass Wallet avec « Contact » au dos (éditeur, support@, `<PARTY_PUBLIC_URL>/support` ; Apple 1.5) ; extension
-  « Partager › Party » de l'app App Store : seulement « Créer l'événement » (`ShareModel.isStoreApp`, nouveau build) ;
+  « Partager › Party » : plus embarquée depuis la 1.0 (16.12 ; `ShareModel.isStoreApp` gardé pour la BETA locale) ;
   L'Intrus sans « iPhone / Android » (2.3.10) ; exemple de l'IA des tickets sans « vin » ; carte du Divan « lendemain d'une
   fête » exclue. CGU version 2026-11-25 (`20261125100000`, prod : `supabase/prod/2026-11-25-cgu-apply.sql` AVEC le
   déploiement) ; surnom de l'admin sans U+F8FF (logo Apple) ni 🇨🇭 : `supabase/prod/2026-11-25-surnom-sans-logo-apply.sql`.
@@ -525,16 +604,39 @@ l'admin. Toujours :
   Heineken, chicha, narguilé, vapoter, puff, Jäger, pils, IPA) : toute nouvelle liste de mots va dans LES DEUX fichiers
   (test `test_the_filter_catches_everyday_party_drink_and_tobacco_words`). Page publique de l'Agenda : responsable =
   l'éditeur établi en France (jamais « Vendredi Party (Suisse) »). Guide : index des jeux avec lien universel (4.7.4),
-  publication directe dans « Démo Apple » (public / sur invitation : validation). Partie A ≤ 4 000 caractères.
+  publication directe dans « Démo Apple » (public / sur invitation : validation). Partie A : voir « Version 1.0 ».
 - Tour 7 (25.11) : un fichier de retour arrière de `supabase/prod/` ne recopie JAMAIS le texte d'un message ou d'une
   notification (dépôt GitHub PUBLIC ; historique de fix-143 réécrit pour retirer les 27 notifications) ; le fichier du
   surnom corrige aussi les 3 noms `tc_members` (Pot commun d'Apple-test). Pot commun filtré : nom du pot, noms des membres,
   titres et notes des dépenses (`private.moderate_tc_text`, migration 20261125110000, prod
-  `2026-11-25-pot-commun-filtre-apply.sql`). Accord IA version 3 (`CONSENT_VERSION`, `consentVersion` iOS) : « publié sur
-  GitHub, où tout le monde peut le lire » ; tout changement de ce qui est envoyé ou de qui le lit = version +1. Fiche :
-  « ET AUSSI » cite l'extension Partager › Party et l'Activité en direct de la Musique (4.4).
+  `2026-11-25-pot-commun-filtre-apply.sql`). Accord IA version 5 depuis le 16.12 (`CONSENT_VERSION`, `AIConsent.version`) : texte du site (« Ton avis », « publié
+  sur GitHub, où tout le monde peut le lire », « Modifier avec l'IA ») et texte de l'app (« Créer avec l'IA » et tickets du
+  Pot commun seulement, portée « app ») ; tout changement de ce qui est envoyé ou de qui le lit = version +1. Fiche de la
+  1.0 : ni extension, ni Musique, ni jeux.
+- Aucune RÉPONSE écrite de joueur dans les jeux de l'app (décision de l'admin du 28.11, question 1 choix b ; plus de jeux dans
+  la 1.0 du 16.12 : règles gardées pour le code dormant et leur retour dans une mise à jour revue) :
+  réponses à choisir (Fantôme de L'Intrus : 6 mots, `white_choices`, numéro envoyé, au Fantôme seul) ; jeux à texte écrit
+  cachés (`TEXT_GAMES` = Tu me connais ?, Le Masque, dans `HIDDEN_GAMES`) ; dilemmes de la banque seulement ; classement
+  Méninges des autres en « Joueur N » (`brain.store_board`) ; classement général du Quiz de l'app aussi, depuis le
+  15.12 (`quiz.leaderboard(store, me)` : les autres en « Joueur N », celui qui regarde garde son nom ; le web inchangé). Aucun champ de réponse libre dans `/static-store/` (lignes
+  `<!-- store-cut -->`). Tout nouveau champ de réponse de jeu = une liste ou des choix.
+  PRÉNOMS des jeux (décision de l'admin du 30.11 ; jeux hors de l'app 1.0 : code dormant) : la liste de 50 prénoms du
+  28.11 est abandonnée, retour au fonctionnement d'avant : compte Party connecté = le surnom du compte (`useIdentity`, aucune question ; seule la case des 18 ans des
+  jeux reste à cocher, le champ prénom est caché) ; invité = prénom TAPÉ, filtré (`name_refusal` : refusé → 400 à l'entrée,
+  « + Ajouter », prénom changé, Musique), « 🚩 Signaler ce prénom », « Joueur N » seulement pour un prénom refusé par
+  l'app (prénom du web, `store_app.scrub_names`) ou signalé (`alias_reported`). Musique native : champ texte (MusicView).
+  `/api/games/names` reste seulement pour les builds iOS qui ont la feuille de prénoms du 28.11. Ni photo ni fiche de
+  compte dans la vue de jeu de l'app (`full_view`, gardé, à revoir par l'admin). Case des CGU des jeux AVANT le champ prénom
+  (jamais sous la barre d'onglets) ; nom entier dans ☰ › Participants (`.g-pname`). Tests : `tests/test_store_sans_texte.py`
+  (sentinelle dans chaque champ NON prénom, app ET web ; prénoms du 30.11), `tests/test_store_sans_texte_recette.py`,
+  `tests/e2e/test_store_noms_recette.py`, `tests/test_name_report.py`.
 - Tout nouveau jeu, option ou texte : se demander s'il passe dans PartyStore. Tests : `tests/test_store_app.py`,
-  `tests/e2e/test_store_app_no_drinks.py`. Le web, la BETA et Android gardent tout.
+  `tests/e2e/test_store_app_no_drinks.py`. Le web et Android gardent tout.
+- **La BETA iPhone (TestFlight) = copie EXACTE de l'app envoyée à Apple** (décision de l'admin du 27.11 : « il faut que la bêta
+  soit une version 100 % correcte pour Apple ») : `AppConfig.isStoreApp` vaut vrai pour les deux apps (« PartyStore », mêmes
+  coupures), seuls `isBetaBundle` (site et base de TEST), le nom et l'icône diffèrent ; ios-testflight.yml la compile SANS
+  « BETA » (`PARTY_SWIFT_CONDITIONS=` vide). Zicou, Agenda, Pronos, Souvenirs ne s'essaient plus dans la BETA : site de test
+  (navigateur) ou recettes E2E_HOOKS seulement. Test : `test_store_app_never_opens_the_test_site_nor_any_supabase_project…`.
 
 ## Zicou : bêta seulement (décision de l'admin, 04.11.2026)
 - Zicou est ÉTEINT hors site de test par `compagnon_enabled()` (`app/features.py` : `COMPAGNON_ENABLED`
@@ -582,6 +684,30 @@ l'admin. Toujours :
   `tests/supabase_live/test_discussions_vitesse_browser_live.py` ; tests `tests/test_chats_send_browser.py`,
   `ChatsSendTests` (iOS), `test_group_chats_native.py` (jointure, préchargement, déjà enregistré).
 
+## Contrôle Apple du 16.12 (partie Événements) — à garder
+- Résultats d'un mini-sondage : quiconque voit l'événement (`can_see_event`), Guest et Guest+ compris (comptes de démo),
+  règle « résultats après le vote » intacte ; jamais `is_active()` seul (`private.poll_result_rows`, migration
+  20261216100000). Nom d'un organisateur montré à d'autres : `private.shows_name`, sinon le surnom, jamais le prénom
+  d'office (carte « Rejoindre aussi le groupe »). Tout texte libre d'un événement, adresse et précision du prix
+  (`payment_info`) comprises, passe le filtre commun, seulement quand il CHANGE. Test : `test_evenements_finitions_live.py`.
+- Une fonction absente de l'app App Store a ses préfixes de notification à la fois dans `storeAppSkips`
+  (send-push/apns.ts) et dans `STORE_HIDDEN_KINDS` (cloche) : bar_, pet_, prono_, booking_, souvenir. Les fonctions Edge
+  ne suivent pas develop toutes seules : redéployer send-push / send-web-push sur TEST quand elles changent.
+- Feuille Inviter : le lien « Plusieurs » se prépare à l'OUVERTURE (jamais créé au toucher : Safari et l'app refusent
+  le partage après une attente du réseau) ; « Une personne » : premier toucher = « Lien prêt : touche encore ».
+- Sans le droit `polls.create`, l'IA ne propose ni ne crée de mini-sondage. Dans l'app App Store, l'IA ne pose aucune
+  étiquette ni couverture « à boisson » (DRINK_RE).
+- Fiche : la couverture d'un événement s'AFFICHE dans l'app (posée par l'assistant, gardée sur notre serveur) ; seul
+  l'éditeur de couverture est absent, et les notes de revue le disent ainsi.
+- Écran natif ouvert avant la page (notification touchée app fermée) : jamais « Connecte-toi » pendant que la page
+  charge la session ; `ChatsStore` relit le jeton (10 s au plus, « Chargement… »). Tests : `NotificationColdStartUITests`,
+  `ChatsColdStartTests`.
+- Recettes XCUITest : seuls les numéros de `ios/PartyUITests/TestPhones.swift` (code fixe de la base de TEST) ;
+  0790000005 et 0790000008 n'en ont pas (vrai SMS). Recette réelle (serveur local, base de TEST) : module construit par
+  `sh tests/bots/build_events.sh`, jamais web/events/dist (il vise la prod, exprès, pour les tests simulés).
+- Avant de pousser un changement de web/events : `npm run typecheck` et `npm run lint` (la CI de l'image les exige ;
+  la suite pytest ne lance pas eslint).
+
 ## Tests
 `python -m pytest -q --ignore=tests/e2e` avant tout commit.
 
@@ -624,6 +750,19 @@ réglage de prod :
   `RecetteGroupesNatifsUITests` (Release + serveur local + base de TEST).
 - Tests : `tests/test_groups_browser.py`, `tests/supabase_live/test_groupes_graphisme_live.py`,
   `test_groupes_graphisme_browser_live.py`, `GroupLookTests`.
+- Réglages du groupe pour son admin (demande du 23.11, migration 20261123110000, maquette « Réglages du groupe ») : rôles
+  Admin du groupe (créateur) / Co-admin (`group_admins` : comme l'admin SAUF supprimer et transmettre) / Organisateur
+  (`group_organizers`) / Membre (`set_group_role`) ; « Qui peut… » une colonne par droit `member_groups.who_*` (invite,
+  events, announce, write, pin, edit, remove ; 'admins' | 'staff' | 'members', `set_group_right`), défauts = comportement
+  d'avant (`members_invite` / `everyone_tag` gardés en accord par `guard_group_rights`) ; la BASE fait respecter chaque
+  droit (`private.group_may` : may_invite_group, guard_event_group, guard_group_message, politique d'écriture de
+  group_messages, pin_group_message, `update_group_look` / `set_group_photo`, politique « retirer du groupe » →
+  `may_remove_member`). « Accepter chaque nouveau membre » (`join_approval`, éteint) : le lien du groupe (ou l'invitation
+  d'un simple membre) crée une demande (`private.group_join_requests`, `decide_group_join`). `transfer_group` : l'ancien
+  créateur reste co-admin. Écrans : `group_admin_panel` (web settings.tsx + right.tsx, lib/groupRights.ts ; iPhone
+  GroupSettingsView + GroupRights.swift) ; base d'avant : l'ancien écran (repli). Un événement PUBLIC passe toujours par
+  l'équipe ; jamais Membres Vendredi Party ; les admins du site gardent l'accès. Tests : `test_reglages_groupe_admin_live.py`,
+  `test_groups_browser.py`, `test_group_pages.py`, `GroupRightsTests`, recette `RecetteReglagesGroupeUITests`.
 - Ajouter quelqu'un (avis f0e9bf158133, 22.11, migration 20261122134000) : JAMAIS de liste des membres de Party, seulement
   « numéro exact ou nom » (`group_people_search` : numéro complet, ou 3 lettres d'un nom / prénom / surnom → 5 au plus ;
   surnom, photo, initiale du nom, jamais le numéro ; ni blocages, ni profils incomplets, ni comptes non actifs, ni membres,
@@ -705,14 +844,23 @@ réglage de prod :
 - Écrans web (module Événements, `/agenda`, direction A validée) : semaine en jours empilés (par défaut, puis la dernière
   vue), jour avec trous « Libre · 1 h + Ajouter », mois ; `item` (titre, jour, heures ; « Plus d'options » ; « Juste pour
   moi ») ; `calendars` (« Voir ici » / « Partager », agendas .ics) ; `share` (tout décoché, groupe par groupe, le bouton
-  compte les groupes) ; `free` (« Le mieux » dès 3 qui partagent, Disponible / Occupé en mots + rayures, « Les autres
-  membres » grisés SANS texte ; « Organiser » → `/event/new?group&title&start&end`, « Faire voter » → `&poll=<iso,…>`) ;
+  compte les groupes) ; `free` = maquette A du 23.11 : calendrier des mois jour par jour dans l'ordre (dès la semaine
+  d'aujourd'hui, « auj. »), chaque case « n/N » et d'autant plus verte que plus de monde est libre, meilleur jour encadré néon
+  + carte « ★ Le mieux », résumé « X soirs où au moins ~60 % sont libres » ; toucher un jour = feuille (Disponible / Occupé
+  en mots + rayures, Organiser / Faire voter) ; vote = 2–3 jours cochés ; le soir 18 h – 23 h, la journée 8 h – 17 h
+  (`MODES`) ; « Les autres membres » grisés SANS texte ; « Organiser » → `/event/new?group&title&start&end`, « Faire voter » → `&poll=<iso,…>`) ;
   `links` (6B avant chaque lien, modèles, plages, champs Non / Facultatif / Obligatoire, aperçu) ; `requests` (Accepter,
   Refuser, Signaler → `agenda_booking_report` via ReportSheet `send`, Bloquer, Couper). Code : `lib/agenda.ts` (heure de
   Suisse, `rankDays`, `personState`, pont `nativeAgenda()` facultatif), `components/agenda/`. Entrées : « 📅 Agenda » de
   l'en-tête d'Événements et Réglages › Autres apps › Agenda (web : Settings.tsx), pastille `useAgendaBadge` (signal
   `user:<id>`). Web : plages des agendas .ics cochés → `agenda_set_busy('web')` (jamais de titre). Tests :
   `tests/test_agenda_browser.py` (base simulée), `tests/supabase_live/test_agenda_web_browser_live.py` (recette réelle).
+- Tutoriel et assistant (23.11, `components/agenda/Tutorial.tsx`) : 5 cartes à CHAQUE arrivée sur l'Agenda tant que
+  « Ne plus me le rappeler » n'est pas touché (`prefs.tutorial_off`, jsonb, sans migration) ; ✕ / Passer = pour cette fois ;
+  « ❓ Revoir le tutoriel » en bas de l'accueil. `welcome_seen` (ancienne carte « Bienvenue ») ne cache plus rien. Assistant
+  « Configurer mon agenda en 3 étapes » = les écrans existants avec `?setup=1` (Calendriers, Partager : tout décoché) puis
+  `/agenda/setup` ; carte checklist sur l'accueil tant que relié + partagé ne sont pas faits (✕ = `prefs.setup_off`).
+  Tests : `test_the_tutorial_opens_on_arrival_*`, `test_the_setup_wizard_leads_through_the_three_steps`.
 - Avant la prod : privacy.tsx (section publique des demandes), CGU, App Privacy (e-mail), phrase EventKit, notes de revue.
 
 ## Agenda et Pronos gardés en test (décision de l'admin du 19.11)
@@ -865,3 +1013,125 @@ réglage de prod :
   edit_others / remove_others. Sous le seuil Co-admin : ni admin du site, ni tous les groupes. Tout seuil de rang se
   compare par clé (`role_rank('coadmin')`), jamais par nombre.
 - Tests : `tests/supabase_live/test_modifier_moderer_live.py`, `tests/test_modifier_moderer_browser.py`.
+
+## Souvenirs (avis 74d36b93e7bd, 24.11, migration 20261124090000) — socle base + serveur + écrans web ; écrans iPhone à suivre
+- Option par événement `events.souvenirs_enabled` (éteinte par défaut, jamais allumée par l'IA : hors du schéma de
+  ai_events.py / ai_event_edit.py) et `souvenirs_keep` (« Garder les photos après la story », ALLUMÉ par défaut) ; réglés
+  par l'organisation seule (`souvenir_settings`, garde `souvenirs_guard`), FIGÉS dès la 1re photo (`souvenirs_locked`).
+- Prise de vue : Présent (jamais en liste d'attente : migration 20261124140000), Peut-être et organisation (`private.souvenir_circle`), profil complet, CGU ; du début à la fin + 2 h
+  (sans fin : début + 12 h), avant le dévoilement ; 3 photos par personne (plusieurs jours : 3 en tout), jamais revues,
+  annulables 5 s (`souvenir_cancel`, 8 s en base). Envoi par le serveur seulement : `POST /api/account/souvenirs/photo`
+  (app/souvenirs.py, 25 Mo au plus par photo, AUCUN plafond par soirée), puis `souvenir_take`. Seul le serveur crée une
+  photo : ticket à usage unique (`souvenir_upload_ticket(e, p_key)`, 2 min, table `private.souvenir_tickets`) avec SA clé —
+  variable `SOUVENIRS_SECRET` = secret `souvenirs_server_key` du coffre de la base (à renseigner dans les piles prod et test,
+  sinon « L'appareil photo n'est pas encore prêt », 503) ; `souvenir_take` le consomme. Ne jamais mettre
+  `souvenir_upload_ticket`, `souvenir_readable` ni `souvenir_trash_*` dans `RELAY`. La règle de dépôt du compartiment
+  storage (`souvenir_may_upload`, ticket exigé) reste, mais plus rien n'y écrit.
+- FICHIERS SUR LE DISQUE DU SERVEUR (décision de l'admin du 24.11, migration 20261124150000 ; plan Free de Supabase : 1 Go,
+  5 Go de sortie par mois) : `DATA_DIR/souvenirs/<événement>/<auteur>/` — `<id>.orig.jpg` = l'ORIGINAL, jamais réencodé
+  (seuls GPS, numéros de série, propriétaire et MakerNote quittent l'EXIF ; date, orientation et réglages restent ; octets
+  de l'image, du SOS à la fin, identiques : `strip_jpeg`) ; `<id>.screen.jpg` = version écran 2048 px JPEG 85 (story, grilles,
+  relecture) ; au bout de `SOUVENIRS_ORIGINAL_DAYS` (7 par défaut) la tâche du serveur remplace l'original par `<id>.jpg`
+  (2560 px, JPEG 90, date gardée), qui reste 13 mois. PNG / WebP : un JPEG 95 neuf. Moins de 1 Go libre : 503.
+  « ⭐ Garder », « Enregistrer » et le téléchargement donnent l'original (`original` du relais) pendant les 7 jours.
+- Lecture : le relais demande à la base, avec le jeton de la personne, ce qu'elle peut voir (`souvenir_readable(paths)` →
+  `souvenir_may_read`), puis chaque photo reçoit `url` (écran) et `original` = liens RELATIFS signés par le serveur (HMAC
+  dérivé de DATA_DIR/secret, 10 à 15 min, stables 5 min) `GET /api/souvenirs/file/<jeton>?v=screen|original[&download=nom]`
+  (`Cache-Control: private`, ETag, 304). Modération : `POST /api/account/souvenirs/links` (reports.tsx `souvenirLinks`,
+  moderation_api `souvenir_links`), la copie porte toujours `bucket: souvenirs`. Jamais de lien signé Supabase Storage.
+- Effacement : toute ligne effacée met son chemin dans `private.souvenir_trash` ; le SERVEUR la vide toutes les 5 min
+  (`souvenir_trash_take` / `souvenir_trash_done`, sa clé ; `Souvenirs.chores` : corbeille + originaux de 7 jours) et efface
+  les 3 fichiers ; la base n'y touche plus (`souvenir_files_gc_now` : anciens objets du compartiment seulement). Copie de nuit
+  vers le NAS, miroir `rsync --delete` (deploy/souvenirs-nas.md / .sh, cron de l'hôte, à appliquer par l'admin) ; Admin ›
+  Réglages › Serveur : « 📸 Souvenirs : N photos · X Mo sur le serveur · dernière copie NAS : … » (`/api/admin/souvenirs`,
+  `souvenirs/.derniere-copie-nas`). 150000 à réappliquer après toute réapplication de 090000.
+  Corps : `BIG_BODY` (main.py) autorise 25 Mo sur la seule route photo (12 Mo ailleurs).
+  Tests : `tests/test_souvenirs.py` (EXIF, pixels à l'octet, 2048, 2560 après 7 jours, lien expiré / falsifié, droit refusé,
+  corbeille), `test_souvenirs_live.py` (bloc « disque »).
+- L'organisation (créateur, co-organisateurs, `events.manage_all`) voit TOUJOURS les photos avant le dévoilement, sans
+  réglage (`souvenir_review`), et en retire (`souvenir_remove`) : l'avis « 📸 Souvenirs actif » aux invités doit le dire.
+- Dévoilement : fin + 24 h (pg_cron `souvenirs-tick`) ou « Dévoiler maintenant » (`souvenir_reveal_now`, JAMAIS avant la fin) ;
+  notification `souvenirs_revealed` au cercle, une fois (interrupteur `notification_prefs.souvenirs`). Story de 24 h
+  (`souvenir_story`) : toutes les photos au cercle ; « ⭐ Garder dans mes souvenirs » (`souvenir_keep` / `souvenir_unkeep`,
+  table `souvenir_keeps` = une RÉFÉRENCE, jamais une copie) seulement si `souvenirs_keep`. Mes photos y sont d'office.
+- Après la story : `souvenir_mine` = mes photos (`origin` « taken ») + gardées (« kept »), ordre chronologique, 13 mois.
+  `souvenirs_keep` éteint : rien ne reste, `souvenir_keep` refusé, lignes et fichiers effacés à la fin des 24 h.
+  Plus de partage par l'auteur ni d'onglet « Partagées » ; plus de « Je suis sur cette photo » (décisions du 24.11).
+- Une photo gardée disparaît des souvenirs des autres si l'auteur la supprime (`souvenir_delete`), si l'organisation la
+  retire, si elle est signalée / masquée, ou en cas de blocage (dans les deux sens, partout : story, souvenirs, compteur).
+- Signaler (`report_content` type `souvenir`, motif `my_image` « Je suis sur la photo et je ne veux pas qu'elle soit
+  montrée » en plus des habituels) : masquée AUSSITÔT pour tous ; modérateurs prévenus (`report_new`) ET organisation
+  (`souvenir_reported`, interrupteur `souvenirs` dans Réglages › Notifications, may_receive_push, blocage) ; l'organisation la retire ou la remet (`souvenir_restore`) ; la modération
+  de Party a le dernier mot (« Masquer » efface, « Classer » remet). Décision de l'admin (24.11) : le signalement va à
+  l'organisation, qui décide ; elle VOIT donc la photo masquée par un signalement (`souvenir_may_read` : `hidden_at` +
+  `souvenir_staff` ; lien signé dans `reported` de `souvenir_review`), les autres non ; retirée par la modération ou
+  supprimée : plus rien. Test : `test_the_organization_sees_a_reported_photo_to_decide_never_one_removed_by_moderation`.
+- Toute ligne effacée (auteur, organisation, modération, compte, événement, story sans « garder », 13 mois) met son fichier
+  dans `private.souvenir_trash`, vidée par le serveur (disque, puis NAS la nuit). Temps réel : `event_changed` sur `souvenir_photos`. Compteur : `souvenir_counter` (le NOMBRE
+  seulement, jamais qui ni quoi). Bulles : `souvenir_stories`, `souvenir_mark_seen` (`souvenir_seen`).
+- Bon sens (24.11, migration 20261124130000, à réappliquer après toute réapplication de 090000 / 120000) : nouvelle ligne
+  d'événement (récurrents) = verrou et dévoilement à zéro pour tous les rôles ; `souvenir_restore` refuse sa propre photo et
+  un signalement `my_image` ouvert (modération seule ; `can_restore` dans `reported`) ; événement non publié : ni dévoilement
+  ni notification ni story ; date déplacée : dévoilement posé avant la nouvelle fin retiré, notification réarmée ; 5 photos
+  masquées au plus par signaleur et par soirée (au-delà : modération seule) ; story refusée à qui a dit Présent lui-même après
+  la fin (`private.souvenir_late`, `souvenir_viewer`), sauf s'il a pris une photo. Tests : `test_souvenirs_live.py` (bloc « bon sens »).
+  Écran : `can_restore` faux → pas de « Remettre », « La modération décide » ; un refus de `souvenir_restore` s'affiche tel quel
+  puis la liste est relue. Événement annulé : la fiche garde « Mes souvenirs » (sans appareil ni story) s'il reste des photos.
+- Avant la prod : CGU, privacy.tsx (13 mois, EXIF retirés), notes de revue + démo déjà dévoilée, NSCameraUsageDescription,
+  anti-capture iPhone de la story (comme `SecretCardsView`), story réservée à l'app iPhone.
+- Écrans web (maquette souvenirs-v2, module Événements, `components/souvenirs/`, `lib/souvenirs.ts`) : tout par le relais
+  `POST /api/account/souvenirs/rpc` (liens signés) ; carte de la fiche `SouvenirsCard` (avis avant le dévoilement, appareil
+  jetable, « 📸 Prendre une photo · N restantes » = `<input capture>` → `/api/account/souvenirs/photo`, « Annuler » 5 s SANS
+  aperçu, compteur, compte à rebours, carte du dévoilement, « 👀 Relire les photos (N) » + « Dévoiler maintenant », signal
+  `event:<id>`) ; `StoryViewer` (seulement si `keep` ; sinon « se regarde dans l'app iPhone »), `MySouvenirs` (Toutes / Prises par
+  moi / Gardées, lien `download=`), `ReviewSheet` (signalées en tête avec le motif, Retirer / Remettre ; mes photos absentes) ;
+  réglages `SouvenirsSettings` dans le formulaire (avertissement orange, figés) ; liens `?souvenirs=1|review` (events-shell.js,
+  ouverts une fois). App iPhone : `PartyNative.souvenirs.camera / story / save` (pont-ios.md), retour par
+  `window.PartySouvenirs.changed(id)` (index.html le passe au cadre). Modération : la copie porte `bucket: souvenirs`
+  (reports.tsx, moderation_api.py). Didacticiel `SouvenirsTutorial` (modèle de l'Agenda) : 5 cartes (+ 2 pour l'organisation,
+  variante sans enregistrement), d'office UNE seule fois par appareil (localStorage `party-souvenirs-tutorial-off`, posé
+  dès qu'il s'ouvre ; avis « bon sens » du 24.11), jamais d'office par un lien `?souvenirs=` ; ensuite « ❔ Comment ça
+  marche » sur la carte et dans les réglages. Texte visible du réglage `souvenirs_keep` : « Garder les photos après la
+  story » (jamais « Autoriser l'enregistrement »). Envoi web : le fichier TEL QUEL (jamais réduit dans le navigateur),
+  délai de 60 s, « ↻ Réessayer » renvoie la même photo. « Mes souvenirs » reste visible hors du cercle (passé « Pas
+  présent ») s'il reste des photos ; « 👀 Relire » caché après la story (lien d'un signalement seul).
+  Bandeau « 📸 Les souvenirs sont arrivés » en haut de la discussion de l'événement pendant la story (`souvenir_counter`,
+  aucune migration) : web `SouvenirsChatBanner` (GroupChat mode event → fiche `?souvenirs=1` ou story native), iPhone
+  `SouvenirChatBanner` (ConversationView, `openStory`). Test : `test_the_event_chat_shows_the_arrived_souvenirs_and_opens_the_story`.
+  iPhone : le bandeau est un VStack (un Group vide ne lançait jamais son `.task` : bandeau jamais affiché, recette du 24.11) ;
+  échec de lecture → nouvel essai 5 s. Story native ouverte par une notification : la fiche derrière reçoit `?souvenirs=native`
+  (WebModel, events-shell.js) : ni story web ni didacticiel d'office par-dessus.
+- Tests : `tests/test_souvenirs.py`, `tests/supabase_live/test_souvenirs_live.py`, `tests/test_souvenirs_browser.py`,
+  `tests/supabase_live/test_souvenirs_browser_live.py` (recette réelle).
+- App iPhone (24.11, contrat pont-ios.md) : `PartyNative.souvenirs.camera(id)` (appareil NATIF AVFoundation, jamais la
+  Photothèque ni d'aperçu, « N poses », « Annuler » 5 s, refus full / closed / profile_required, terms_required → CGU puis
+  nouvel essai), `.story(id)` (story native : photo + auteur dans ScreenshotProof comme SecretCardsView, ⭐ Garder, ⋯ Signaler
+  motif my_image en tête / Bloquer `set_direct_block`, `souvenir_mark_seen`), `.save(url)` (Photos, ajout seulement, le fichier
+  tel quel avec sa date ; liens `/api/souvenirs/file/` du serveur de l'app seulement, relatifs rattachés à AppConfig.baseURL) ; à la fermeture : `window.PartySouvenirs.changed(id)` (page et cadre).
+  Appareil : pleine résolution (`maxPhotoDimensions` le plus grand), `.quality`, JPEG 0,95, fichier du capteur envoyé tel
+  quel (au-delà de 24 Mo seulement : 0,9). Story : photos déjà vues gardées par photo (`SouvenirImageCache`, mémoire +
+  Caches/souvenirs, 3 jours). Code : `ios/Party/Souvenirs/`. Bulles en haut des Discussions (`souvenir_stories` : story néon, labo gris + cadenas + compte
+  à rebours, migration 20261124120000). Toucher : `souvenirs_revealed` → `?souvenirs=1` (story native), `souvenir_reported`
+  → `?souvenirs=review` (fiche) ; send-push et send-web-push. Réglages › Notifications › Souvenirs. Recette simulateur :
+  `PARTY_E2E_SOUVENIR_CAMERA=1` (image de test, DEBUG / E2E_HOOKS seulement), `ios/PartyUITests/RecetteSouvenirsUITests.swift`.
+  Tests : `SouvenirsTests`, `tests/test_souvenirs_ios.py`.
+
+## Couverture d'événement (demande de l'admin du 25.11, migration 20261125120000)
+- « 🖼️ Changer la couverture » (fiche et formulaire Modifier ; mêmes droits que Modifier : créateur, co-organisateurs,
+  `events.manage_all`, `events.edit_others` hors brouillon) → `CoverSheet` : 📷 Ma photo (recadrage 16:9, `PhotoCropper`
+  `aspect`), 🔎 Proposées (Pexels si `PEXELS_API_KEY`, sinon Openverse cc0 / pdm / by), 🌐 Officielle (Claude + recherche web
+  d'Anthropic trouve la page de l'organisateur / salle / billetterie, puis son og:image ; jamais moteur de recherche, réseau
+  social ni banque d'images), 🎨 Affiche Party, Retirer. JAMAIS d'image générée par un modèle d'image.
+- Serveur seul (`app/event_covers.py`, `/api/account/event-cover/*`) : toute image téléchargée (link_reader, adresses
+  publiques) puis réencodée par `Covers.keep` (EXIF / GPS retirés) ; vignettes en `data:` ; l'app choisit par `pick`
+  (30 min, la personne et l'événement), jamais par une adresse. CGU exigées (`my_terms` → 403 terms_required). Écriture
+  avec le jeton de la personne (RLS + garde de statut : un créateur sans `edit_own_published` repasse en validation).
+  4 recherches / minute, 40 / jour par personne. Crédit `events.cover_credit` / `cover_credit_url` sous la couverture.
+- Sans boisson : requêtes, titres et textes alternatifs filtrés (`DRINK_RE`) puis tri par Claude (vision) quand l'IA est
+  permise (droit `ai.use` + accord) ; sinon requêtes tirées de mots connus, jamais le texte de la personne. Image officielle :
+  IA exigée ; dans l'app App Store (« PartyStore »), refusée pour un événement ou une page à boisson.
+- Didacticiel : bulle « Nouveau » une fois par appareil (localStorage `party-cover-tip-off`). Temps réel : `event_changed`.
+- Avant la prod : clé Pexels dans les piles (sinon Openverse), politique de confidentialité (Pexels / Openverse reçoivent des
+  mots-clés, Anthropic le titre / texte / lieu et la recherche web), migration en prod.
+- Tests : `tests/test_event_covers.py`, `tests/test_event_cover_browser.py`, recette `tests/supabase_live/test_couverture_browser_live.py`,
+  `ios/PartyUITests/RecetteCouvertureUITests.swift`.

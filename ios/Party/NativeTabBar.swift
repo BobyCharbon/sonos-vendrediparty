@@ -10,6 +10,8 @@ struct NativeTabBar: UIViewRepresentable {
     /// Hauteur d'une barre d'onglets iOS, barre d'accueil en plus.
     static let height: CGFloat = 49
 
+    // Jeux, Musique et Zicou : BETA seulement (décision du 16.12) ; ailleurs l'app ne les montre jamais (WebModel.cutTabs).
+    #if BETA
     private static let symbols = [
         "music": "music.note",
         "games": "gamecontroller",
@@ -22,23 +24,45 @@ struct NativeTabBar: UIViewRepresentable {
     ]
     /// Symbole de l'onglet choisi, quand il diffère (sinon le même, teinté).
     private static let selectedSymbols = ["pet": "circle.hexagongrid.fill"]
-    private static let fallbackSymbol = "circle"
     private static let soonBadge = "Bientôt"
+    #else
+    private static let symbols = [
+        "events": "calendar",
+        "chats": "bubble.left.and.bubble.right",
+        "feedback": "bubble.left",
+        "account": "person.crop.circle",
+    ]
+    private static let selectedSymbols: [String: String] = [:]
+    #endif
+    private static let fallbackSymbol = "circle"
     /// Délai laissé à la page pour confirmer l'onglet touché avant de revenir à l'onglet affiché.
     private static let confirmDelay: TimeInterval = 0.4
 
     static func item(for tab: TabBarState.Tab, tag: Int) -> UITabBarItem {
         let item = UITabBarItem(title: tab.label, image: UIImage(systemName: symbols[tab.id] ?? fallbackSymbol), tag: tag)
         if let selected = selectedSymbols[tab.id] { item.selectedImage = UIImage(systemName: selected) }
+        label(item, tab.label)
         return item
+    }
+
+    /// VoiceOver lit le libellé français de l'onglet, jamais le nom anglais du symbole (« Game controller », 26.11).
+    private static func label(_ item: UITabBarItem, _ text: String) {
+        item.accessibilityLabel = text
+        item.image?.accessibilityLabel = text
+        item.selectedImage?.accessibilityLabel = text
     }
 
     /// Libellés et pastilles à jour (barre du bas et barre verticale de l'iPhone Duo).
     static func refresh(_ items: [UITabBarItem], with tabs: [TabBarState.Tab]) {
         for (item, tab) in zip(items, tabs) {
             item.title = tab.label
+            label(item, tab.label)
+            #if BETA
             item.badgeValue = tab.soon ? soonBadge : tab.badge
             item.badgeColor = tab.soon ? .systemGray : nil
+            #else
+            item.badgeValue = tab.badge  // plus de « Bientôt » (fin du 04.11)
+            #endif
         }
     }
 

@@ -67,7 +67,14 @@ def test_normalization_keeps_the_length_so_masks_line_up():
 
 def test_the_migration_holds_exactly_the_python_patterns():
     sql = MIGRATION.read_text()
-    assert moderation.sql_values() in sql  # recopier `python -m app.moderation --sql` après un changement de la liste
+    # La DERNIÈRE migration qui réécrit la liste (et son fichier prod) porte exactement les motifs du module : recopier
+    # `python -m app.moderation --sql` dans une nouvelle migration après un changement de la liste.
+    root = MIGRATION.parents[1]
+    latest = [f for f in sorted((root / "migrations").glob("*.sql"))
+              if "insert into private.moderation_patterns" in f.read_text()][-1]
+    assert moderation.sql_values() in latest.read_text()
+    applies = [f for f in sorted((root / "prod").glob("*-apply.sql")) if "insert into private.moderation_patterns" in f.read_text()]
+    assert moderation.sql_values() in applies[-1].read_text()
     # Même normalisation des deux côtés (translate de la base = tables du module).
     froms = re.search(r"translate\(lower\(coalesce\(t, ''\)\),\s*'([^']*)',\s*'([^']*)'\)", sql)
     assert froms.group(1) == moderation.ACCENTS_FROM + moderation.LEET_FROM
@@ -175,3 +182,19 @@ def test_queue_signs_photos_and_hiding_a_profile_photo_removes_the_file():
     assert ("DELETE", "/storage/v1/object/profile-photos", {"prefixes": [f"{LEA}/a.jpg"]}) in seen
     assert client.post("/api/account/moderation/act", json={"token": "t", "report_id": REPORT, "action": "suspend",
                                                             "days": 400}).status_code == 422
+
+
+def test_queue_signs_the_receipt_of_a_reported_expense_and_a_group_name_can_be_reported():
+    """Contrôle du 26.11, tour 2 : le ticket d'une dépense signalée (bucket tc-receipts) est signé pour le modérateur ;
+    le nom d'un groupe se signale (type 'group')."""
+    queue = [{"id": REPORT, "kind": "tc_expense", "target_id": LEA, "reason": "shocking", "comment": None,
+              "snapshot": {"text": "Courses", "photo_path": f"{LEA}/ticket.jpg", "bucket": "tc-receipts",
+                           "place": "Pot commun · Ski"}, "status": "open", "created_at": "2026-11-26T10:00:00Z",
+              "reporter": {"id": "x", "name": "Tom"}, "target_user": {"id": LEA, "name": "Léa", "status": "active"},
+              "same_target": 1, "user_reports": 1, "sanctions": []}]
+    client, seen = relay(queue=queue)
+    item = client.post("/api/account/moderation/queue", json={"token": "t"}).json()["reports"][0]
+    assert item["photo"].endswith(f"/tc-receipts/{LEA}/ticket.jpg?t=1")
+    r = client.post("/api/account/moderation/report", json={"token": "t", "kind": "group", "target": REPORT,
+                                                            "reason": "harassment"})
+    assert r.status_code == 200 and seen[-1][2]["p_kind"] == "group"

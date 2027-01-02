@@ -147,8 +147,15 @@ def write(g: dict, gid: str, text, rng=random):
     except (ContentRefused, ValueError) as e:
         raise MasqueError(str(e)) from None
     S["answers"][gid] = text
-    if all(p["id"] in S["answers"] for p in g["players"]):
+    if _everyone_wrote(g):
         show(g, rng)
+
+
+def _everyone_wrote(g: dict) -> bool:
+    """Tous les présents ont écrit (un absent, « Je me lève », n'est pas attendu), et il y a assez de réponses."""
+    S = state(g)
+    present = [p for p in g["players"] if not p.get("away")]
+    return bool(present) and len(S["answers"]) >= MIN_PLAYERS and all(p["id"] in S["answers"] for p in present)
 
 
 def swap(g: dict, rng=random):
@@ -185,9 +192,18 @@ def _mine(S: dict, gid: str) -> int | None:
 def _everyone_sent(g: dict) -> bool:
     """Tous ceux qui étaient là quand les réponses sont apparues (et encore là) ont envoyé leurs choix."""
     S = state(g)
-    here = {p["id"] for p in g["players"]}
+    here = {p["id"] for p in g["players"] if not p.get("away")}
     expected = [x for x in S.get("guessers") or here if x in here]
     return bool(expected) and all(S["sent"].get(x) for x in expected)
+
+
+def settle_away(g: dict, away: set):
+    """Absents : l'écriture et la devinette avancent quand tous les présents ont fini."""
+    S = state(g)
+    if g["phase"] == "write" and _everyone_wrote(g):
+        show(g)
+    elif g["phase"] == "guess" and any(S["sent"].values()) and _everyone_sent(g):
+        reveal(g)
 
 
 def guess(g: dict, gid: str, picks, unmask=None):

@@ -187,6 +187,16 @@ def test_admin_inbox_creates_with_the_ai_sorts_by_stage_and_discusses(browser, s
         expect(admin.locator(".fbx-tip")).to_have_count(0)
         boss.page.evaluate("FeedbackAdmin.load()")
 
+        # L'avis de Léa (pas d'accord IA) : la Boîte ne propose ni envoi, ni prompt, ni demande d'étude à Claude
+        # (contrôle Apple du 14.12, politique de confidentialité : sans accord, l'avis reste chez l'administrateur).
+        lea = admin_open(boss.page, "Un mode équipe au Quiz")
+        lea.locator('.fbx-seg4 [data-fbstage="study"]').tap()
+        expect(lea).to_contain_text("n'a pas accepté l'IA")
+        expect(lea.locator("[data-fbclaude], [data-fbprompt], [data-fbstudy]")).to_have_count(0)
+        lea.locator('.fbx-seg4 [data-fbstage="inbox"]').tap()  # remis « À trier » pour la suite
+        expect(lea.locator('.fbx-seg4 [data-fbstage="inbox"]')).to_have_attribute("aria-pressed", "true")
+        boss.page.locator("#fbAdmin [data-fbclose]").tap()
+
         # ＋ Nouvel avis : l'IA (Claude simulé dans le navigateur) met le texte au propre après l'accord.
         draft = {"kind": "bug", "area": "games", "game": "", "title": "L'écran de fin du Quiz est illisible",
                  "description": "Les scores se chevauchent à la fin du Quiz.", "steps": [], "expected": "", "actual": "",

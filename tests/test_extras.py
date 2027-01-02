@@ -99,6 +99,27 @@ def test_admin_notified_of_new_message(admin, push):  # noqa: F811
     main.store.remove_push(SUB["endpoint"])
 
 
+def test_a_message_to_the_host_and_its_reply_pass_the_common_filter(admin, push):  # noqa: F811
+    """Contrôle Apple du 28.11 (1.2) : « Un mot à l'hôte » et la réponse de l'hôte passent le filtre commun
+    (moderation, type « message », comme les Discussions) : insulte masquée (notification comprise), contenu sexuel,
+    haineux… refusé."""
+    assert admin.post("/api/admin/push/subscribe", json={"subscription": SUB}).status_code == 200
+    guest = guest_client("guest-filtre-1", "Tom")
+    r = guest.post("/api/message", json={"guest_id": "guest-filtre-1", "guest_name": "Tom", "text": "envoie des nudes"})
+    assert r.status_code == 400 and not any(m["text"] == "envoie des nudes" for m in main.store.session.messages)
+    r = guest.post("/api/message", json={"guest_id": "guest-filtre-1", "guest_name": "Tom", "text": "t'es un connard"})
+    assert r.status_code == 200
+    msg = admin.get("/api/admin/state").json()["messages"][0]
+    assert "connard" not in msg["text"] and "•" in msg["text"]
+    assert "connard" not in push.sent[-1][1]["body"]
+    r = admin.post("/api/admin/messages/reply", json={"id": msg["id"], "text": "p0rn0 ce soir"})
+    assert r.status_code == 400
+    admin.post("/api/admin/messages/reply", json={"id": msg["id"], "text": "va te faire enculer"})
+    reply = guest.get("/api/state?guest_id=guest-filtre-1").json()["messages"][0]["reply"]
+    assert "enculer" not in reply and "•" in reply
+    main.store.remove_push(SUB["endpoint"])
+
+
 def test_admin_can_undo_a_removal(admin):  # noqa: F811
     res = admin.post("/api/admin/queue", json={"pos": 7, "key": "b" * 22, "action": "remove"}).json()
     assert res["undo"]

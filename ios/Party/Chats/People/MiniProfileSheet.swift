@@ -17,6 +17,7 @@ struct MiniProfileSheet: View {
     @State private var error: String?
     @State private var writing = false
     @State private var problem: String?
+    @State private var needsTerms = false
     @State private var askTerms = false
     @State private var showCard = false
     @State private var confirmBlock = false
@@ -39,16 +40,20 @@ struct MiniProfileSheet: View {
         .preferredColorScheme(.dark)
         .task { await load() }
         .sheet(isPresented: $askTerms) {
-            if let people { TermsAcceptSheet(store: people.moderation) { accepted in if accepted { write() } } }
+            if let people { TermsAcceptSheet(store: people.moderation, title: "Avant d'écrire") { accepted in
+                if accepted { afterTerms() } else { problem = TermsLater.message("écrire", button: "Envoyer un message") }
+            } }
         }
         .sheet(isPresented: $showCard) {
             if let people { MemberCardView(store: people.privacy, memberID: userID).environment(\.writeDirect, nil) }
         }
         .sheet(item: $reporting) { target in if let people { ReportSheet(store: people.moderation, target: target) } }
-        .confirmationDialog("Bloquer \(shownName) ?", isPresented: $confirmBlock, titleVisibility: .visible) {
+        // Comme le web (MiniProfileSheet.tsx, 16.12) : le nom entier, et les modérateurs prévenus (set_direct_block signale
+        // d'office la personne bloquée).
+        .confirmationDialog("Bloquer \(blockName) ?", isPresented: $confirmBlock, titleVisibility: .visible) {
             Button("Bloquer", role: .destructive) { Task { await setBlocked(true) } }
         } message: {
-            Text("Elle ne pourra plus t'écrire, te citer ni t'inviter ; elle n'en est pas prévenue.")
+            Text("\(blockName) ne pourra plus t'écrire, te citer ni t'inviter ; \(blockName) n'en est pas prévenu·e. Les modérateurs sont prévenus.")
         }
         .accessibilityIdentifier("mini-profile")
     }
@@ -63,6 +68,9 @@ struct MiniProfileSheet: View {
         let shown = contacts.label(for: mini.id, pseudo: mini.person.short).primary
         return shown.isEmpty ? "cette personne" : shown
     }
+
+    /// Confirmation de « Bloquer » : le nom entier du titre de la fiche (jamais un surnom coupé).
+    private var blockName: String { mini.map { title($0) } ?? shownName }
 
     /// Titre : le nom de mon répertoire s'il existe, sinon son nom complet (ou son surnom).
     private func title(_ m: MemberMini) -> String {
@@ -157,7 +165,9 @@ struct MiniProfileSheet: View {
     private func subtitle(_ m: MemberMini) -> String? {
         var parts: [String] = []
         if let nick = m.nickname, !nick.isEmpty, nick != title(m) { parts.append(nick) }
+        #if BETA
         if contacts.names[m.id] != nil { parts.append("dans tes contacts") }
+        #endif
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
@@ -166,8 +176,11 @@ struct MiniProfileSheet: View {
         VStack(spacing: 8) {
             HStack(spacing: 10) {
                 if writeDirect != nil && !m.restricted {
-                    PeoplePinkButton(title: "Envoyer un message", systemImage: "bubble.left", busy: writing) { write() }
-                        .disabled(!m.canWrite || m.blocked)
+                    PeoplePinkButton(title: "Envoyer un message", systemImage: "bubble.left", busy: writing) {
+                        // CGU pas encore acceptées : la base répond « none » ; le bouton ouvre les conditions en grand.
+                        if needsTerms { Haptics.tap(); askTerms = true } else { write() }
+                    }
+                        .disabled((!m.canWrite && !needsTerms) || m.blocked)
                         .accessibilityIdentifier("mini-profile-write")
                 }
                 PeopleGhostButton(title: "Fiche", systemImage: "person") { showCard = true }
@@ -185,8 +198,9 @@ struct MiniProfileSheet: View {
 
     /// Bouton désactivé : la raison (jamais « elle t'a bloqué »).
     private func disabledReason(_ m: MemberMini) -> String? {
+        if m.blocked { return "Tu as bloqué \(shownName) : elle ne peut plus t'écrire, te citer ni t'inviter. Débloque-la pour lui écrire." }
         guard writeDirect != nil, !m.restricted else { return nil }
-        if m.blocked { return "Tu as bloqué cette personne : débloque-la pour lui écrire." }
+        if needsTerms { return TermsLater.message("écrire", button: "Envoyer un message") }
         if !m.canWrite { return "Tu ne peux pas lui écrire pour l'instant." }
         return nil
     }
@@ -282,9 +296,22 @@ struct MiniProfileSheet: View {
         guard let people else { error = "Les profils ne sont pas disponibles pour l'instant."; return }
         do {
             let m = try await people.mini(userID)
+            if m.link == "none" && !m.restricted {
+                needsTerms = !(await people.moderation.termsAccepted())
+            } else {
+                needsTerms = false
+            }
             Motion.animate(Motion.smooth) { mini = m }
         } catch {
             self.error = PeopleStore.message(error)
+        }
+    }
+
+    /// Conditions acceptées : on relit le lien (la base ne disait « none » qu'à cause d'elles), puis on écrit.
+    private func afterTerms() {
+        Task {
+            await load()
+            if let m = mini, m.canWrite, !m.blocked { write() }
         }
     }
 
@@ -306,10 +333,25 @@ struct MiniProfileSheet: View {
 
     private func setBlocked(_ on: Bool) async {
         guard let people else { return }
+        people.moderation.error = nil
         await people.moderation.setBlocked(userID, on)
+        if let failure = people.moderation.error {
+            problem = failure  // refus ou réseau : on le dit, l'écran ne prétend rien
+            return
+        }
+        problem = nil
+        // L'écran change aussitôt (« Débloquer », raison), sans attendre la relecture (recette du 26.11 : rien ne bougeait).
+        Motion.animate(Motion.smooth) { mini?.blocked = on }
         if on { Haptics.success() }
+        NotificationCenter.default.post(name: .partyBlockChanged, object: userID)  // la liste des Discussions se relit
         await load()
+        if mini?.blocked != on { mini?.blocked = on }  // relecture en retard : le geste fait foi
     }
+}
+
+extension Notification.Name {
+    /// Blocage posé ou levé depuis un mini-profil : la liste des Discussions se relit (conversation masquée aussitôt).
+    static let partyBlockChanged = Notification.Name("PartyBlockChanged")
 }
 
 private extension String {

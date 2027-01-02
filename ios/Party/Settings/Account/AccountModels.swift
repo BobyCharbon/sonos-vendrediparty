@@ -113,6 +113,8 @@ struct AnnouncementPage: Decodable, Equatable {
     let more: Bool
 }
 
+// Mes stats de jeu : BETA seulement (Jeux hors du binaire de l'App Store et de la BETA TestFlight, décision du 16.12).
+#if BETA
 /// Stats Purify Test du compte (POST /api/purity/me), pour son seul titulaire.
 struct PurityStats: Decodable, Equatable {
     struct Category: Decodable, Equatable, Identifiable {
@@ -144,7 +146,9 @@ struct PurityStats: Decodable, Equatable {
     /// Du plus « impur » au plus sage, comme la page.
     var ranked: [Category] { categories.sorted { $0.pct != $1.pct ? $0.pct > $1.pct : $0.label < $1.label } }
 
-    /// Même barème que purity.js (PU_GRADES).
+    #if BETA
+    /// Même barème que purity.js (PU_GRADES). BETA seulement, comme son seul écran (GameStatsView) : le binaire
+    /// de l'App Store ne contient pas ces titres (contrôle Apple, 1.4.3).
     static func grade(_ score: Int) -> String {
         let grades: [(Int, String)] = [
             (0, "😇 Sainte-Nitouche certifiée"), (5, "👼 Enfant de chœur"), (12, "🧸 Bisounours en liberté"),
@@ -154,7 +158,9 @@ struct PurityStats: Decodable, Equatable {
         ]
         return grades.first { score <= $0.0 }?.1 ?? grades[grades.count - 1].1
     }
+    #endif
 }
+#endif
 
 /// Catégories et tags (POST /api/account/group-admin/taxonomy).
 struct Taxonomy: Decodable, Equatable {
@@ -219,9 +225,12 @@ extension PartyAPI {
         try await postDecoding("/api/account/group-admin/announce", body: ["token": token, "title": title, "body": text])
     }
 
+    #if BETA
+    /// Purify Test (BETA seulement, comme son écran) : la route n'est pas dans le binaire de l'App Store.
     func purityStats(token: String) async throws -> PurityStats {
         try await postDecoding("/api/purity/me", body: ["token": token])
     }
+    #endif
 
     func taxonomy(token: String) async throws -> Taxonomy {
         try await postDecoding("/api/account/group-admin/taxonomy", body: ["token": token])

@@ -80,7 +80,7 @@ def test_the_ai_edit_says_why_the_base_refused_the_change(tmp_path, monkeypatch)
 
 
 class TermsAssistant:
-    def save_draft(self, token, draft, place):
+    def save_draft(self, token, draft, place, store=False):
         raise TermsRequired("Accepte les conditions d'utilisation de Party pour publier (Réglages › Confidentialité).")
 
     create = save_draft

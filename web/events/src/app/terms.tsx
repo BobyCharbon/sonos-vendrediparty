@@ -4,7 +4,9 @@ import { Linking } from 'react-native';
 
 import { Button, Screen, Section, T, Title } from '@/components/ui';
 import { SUPPORT_EMAIL } from '@/lib/contact';
+import { insideInstalledApp } from '@/lib/installPrompt';
 import { moderationInfo, type PublicInfo } from '@/lib/moderation';
+import { insidePartyFrame } from '@/lib/partyShell';
 import { TERMS_SECTIONS, TERMS_UPDATED } from '@/lib/terms';
 
 /** Conditions d'utilisation de Party (Apple 1.2, Google UGC) : lisibles par tous, même sans compte ; acceptées par
@@ -27,7 +29,10 @@ export default function Terms() {
         <Button small variant="secondary" label={`Écrire à ${contact}`} onPress={() => void Linking.openURL(`mailto:${contact}`)} />
         <Button small variant="ghost" label="Politique de confidentialité" onPress={() => router.push('/privacy')} />
       </Section>
-      <Button label="Revenir à l’application" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
+      {/* Page ouverte seule dans Safari (lien de l'App Store) : aucune application où revenir, l'assistance à la place. */}
+      {insidePartyFrame() || insideInstalledApp()
+        ? <Button label="Revenir à l’application" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
+        : <Button variant="secondary" label="Assistance" href="/support" />}
     </Screen>
   );
 }

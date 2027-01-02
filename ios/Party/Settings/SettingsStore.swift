@@ -24,25 +24,34 @@ final class SettingsStore: ObservableObject {
     @Published private(set) var permission = "default"
     /// nil : code de la soirée pas encore saisi (le serveur refuse) ou hors ligne.
     @Published private(set) var guest: GuestNotifyState?
+    #if BETA
     /// nil : pas l'hôte.
     @Published private(set) var host: AdminNotifyState?
+    #endif
     /// Cet iPhone reçoit les notifications du COMPTE (événements, discussions…), même sans code de soirée (retour de
     /// l'admin du 19.11 : l'interrupteur du haut restait grisé en prod). Coupé seulement par l'interrupteur ; allumé sinon.
     @Published private(set) var accountOnDevice = UserDefaults.standard.object(forKey: SettingsStore.accountOnDeviceKey) as? Bool ?? true
     static let accountOnDeviceKey = "party.accountPushOnDevice"
+    #if BETA
     /// Réglages › Compagnon : bandeaux « +5 🪙 pour Zicou » ; nil : pas de compte relié aux jeux (ou hors ligne).
     @Published private(set) var zicouReactions: Bool?
-    /// Compagnon (Zicou) en bêta : ses réglages n'apparaissent que si le serveur l'a allumé (site de test).
+    /// Compagnon (Zicou) en bêta : ses réglages n'apparaissent que si le serveur l'a allumé (site de test). BETA seulement.
     @Published private(set) var compagnon = false
+    #endif
     /// Discussions ouvertes sur ce site (/api/features.discussions) : sinon leurs réglages de notification sont cachés.
     @Published private(set) var discussions = false
+    #if BETA || E2E_HOOKS
     /// Bar de la soirée allumé sur ce site (/api/features.bar) : sinon ses réglages de notification sont cachés.
     @Published private(set) var bar = false
     /// Agenda et Pronos allumés sur ce site (/api/features, 19.11 : site de test seulement) : sinon ni ligne ni réglage.
+    /// BETA et recettes seulement : absents du binaire de l'App Store et de la BETA TestFlight, comme leurs écrans.
     @Published private(set) var agendaOn = false
     @Published private(set) var pronosOn = false
+    #endif
     @Published private(set) var events: EventsPhase = .signedOut
+    #if BETA
     @Published private(set) var liveActivities = LiveActivitySetting.isEnabled
+    #endif
     /// Mon profil ; nil tant qu'il n'est pas lu (ou pas connecté).
     @Published private(set) var profile: MemberProfile?
     @Published private(set) var profileError: String?
@@ -55,17 +64,22 @@ final class SettingsStore: ObservableObject {
 
     private let api: PartyAPI
     private weak var web: WebStorage?
+    #if BETA
     private let isHost: () -> Bool
     /// L'interrupteur de l'écran Musique suit le type « titre qui passe ».
     private let trackChanged: (Bool, Bool) -> Void
+    #endif
 
     /// Réglages › Groupes (même session de compte).
     private(set) lazy var groups = GroupsStore(api: api, web: web)
     private(set) lazy var tricount = TricountStore(api: api, web: web)
     /// Réglages › Autres apps › Agenda : pastille des demandes de rendez-vous, calendriers de l'iPhone (PartyNative.agenda).
+    /// Agenda et Pronos : BETA seulement, absents du binaire de l'App Store (contrôle Apple du 26.11).
+    #if BETA || E2E_HOOKS
     private(set) lazy var agenda = AgendaStore(api: api, web: web)
     /// Réglages › Autres apps › Pronos (17.11) : pastille « à jouer / à dévoiler » et écrans natifs.
     private(set) lazy var pronos = PronosStore(api: api, web: web)
+    #endif
     private(set) lazy var aiEvent: AIEventStore = {
         let store = AIEventStore(api: api, web: web)
         store.moderation = moderation  // CGU exigées : feuille « Avant de publier » puis nouvel essai
@@ -85,6 +99,7 @@ final class SettingsStore: ObservableObject {
     /// Réglages › Confidentialité › Discussions (18.11) : demandes de message, confirmations de lecture.
     private(set) lazy var chatPrefs = ChatPrefsStore(api: api, web: web)
 
+    #if BETA
     init(api: PartyAPI, web: WebStorage, isHost: @escaping () -> Bool, trackChanged: @escaping (Bool, Bool) -> Void) {
         self.api = api
         self.web = web
@@ -93,6 +108,15 @@ final class SettingsStore: ObservableObject {
     }
 
     var hostMode: Bool { host != nil }
+    #else
+    // Hôte de la soirée (Musique, parties, avis reçus) et « Ton titre arrive » : BETA seulement (décision du 16.12).
+    init(api: PartyAPI, web: WebStorage) {
+        self.api = api
+        self.web = web
+    }
+
+    var hostMode: Bool { false }
+    #endif
     var deviceSubscribed: Bool {
         permission == "granted" && (guest?.subscribed == true || (account != nil && accountOnDevice))
     }
@@ -132,7 +156,9 @@ final class SettingsStore: ObservableObject {
     func loadNotifications() async {
         await refreshAccount()
         permission = await PushRegistrar.shared.status()
+        #if BETA
         liveActivities = LiveActivitySetting.isEnabled
+        #endif
         async let party: Void = loadParty()
         async let member: Void = loadEvents()
         _ = await (party, member)
@@ -154,26 +180,38 @@ final class SettingsStore: ObservableObject {
         await savedEndpoint().flatMap { $0.hasPrefix("apns:") ? String($0.dropFirst(5)) : nil }
     }
 
-    private func loadParty() async {
-        let features = try? await api.features()
+    /// Drapeaux du serveur (/api/features), lus dès l'ouverture des Réglages : sans eux, « Autres apps › Agenda » ne
+    /// s'affichait qu'après un passage par Notifications (recette du 23.11).
+    func loadFeatures() async {
+        guard let features = try? await api.features() else { return }
         // App App Store (refus 1.4.3, 2.5.19) : Zicou, bar, Agenda et Pronos restent éteints quoi que dise le serveur ;
         // seule une version décrite à Apple pourra les rallumer.
-        #if E2E_HOOKS
-        let store = false  // recettes Release (Pronos, Agenda) : jamais dans le build de l'App Store
-        #else
-        let store = AppConfig.isStoreApp
+        #if BETA || E2E_HOOKS
+        let store = AppConfig.storeLocked  // recettes Release (E2E_HOOKS) : Pronos, Agenda gardés
         #endif
-        compagnon = !store && (features?.compagnon ?? false)
-        discussions = features?.discussions ?? false
-        bar = !store && (features?.bar ?? false)
-        agendaOn = !store && (features?.agenda ?? false)
-        pronosOn = !store && (features?.pronos ?? false)
+        #if BETA
+        compagnon = !store && features.compagnon  // Zicou : BETA seulement
+        #endif
+        discussions = features.discussions
+        #if BETA || E2E_HOOKS
+        bar = !store && features.bar
+        agendaOn = !store && features.agenda
+        pronosOn = !store && features.pronos
+        #endif
+    }
+
+    private func loadParty() async {
+        await loadFeatures()
         if let me = await web?.guestIdentity() {
             guest = try? await api.notifyPrefs(guestID: me.id)
+            #if BETA
             zicouReactions = compagnon && me.id.hasPrefix("acct-")
                 ? (try? await api.zicouReactions(guestID: me.id))?.enabled : nil
+            #endif
         }
+        #if BETA
         host = isHost() ? try? await api.adminNotifyPrefs() : nil
+        #endif
     }
 
     private func loadEvents() async {
@@ -273,7 +311,9 @@ final class SettingsStore: ObservableObject {
             }
             if let me { guest = try await api.notifyPrefs(guestID: me.id) }
             permission = await PushRegistrar.shared.status()
+            #if BETA
             trackChanged(guest?.prefs["track"] ?? true, deviceSubscribed)
+            #endif
         }
     }
 
@@ -282,6 +322,7 @@ final class SettingsStore: ObservableObject {
         UserDefaults.standard.set(on, forKey: Self.accountOnDeviceKey)
     }
 
+    #if BETA
     func setLiveActivities(_ on: Bool) {
         LiveActivitySetting.isEnabled = on
         liveActivities = on
@@ -289,6 +330,7 @@ final class SettingsStore: ObservableObject {
         notice = Notice(text: on ? "Le décompte de ton titre s'affichera dans la Dynamic Island"
                                  : "Plus de décompte dans la Dynamic Island", isError: false)
     }
+    #endif
 
     /// Bandeau « Active les notifications » d'un événement (avis c77d117ab172, 13.11) : la demande d'iOS, puis cet iPhone
     /// abonné (soirée et événements du compte) ; refusées avant : les Réglages d'iOS s'ouvrent (seul endroit pour les rallumer).
@@ -314,10 +356,13 @@ final class SettingsStore: ObservableObject {
         await save(kind) {
             if on && !deviceSubscribed { try await subscribeDevice(me) }
             guest = try await api.setNotify(guestID: me.id, kind: kind, on: on)
+            #if BETA
             if kind == "track" { trackChanged(on, deviceSubscribed) }
+            #endif
         }
     }
 
+    #if BETA
     /// Réactions de Zicou (serveur Party, app/pet_reactions.py) : jamais une notification, seulement un bandeau.
     func setZicouReactions(_ on: Bool) async {
         guard let me = await web?.guestIdentity(), me.id.hasPrefix("acct-") else { return }
@@ -325,7 +370,9 @@ final class SettingsStore: ObservableObject {
             zicouReactions = try await api.zicouReactions(guestID: me.id, on: on).enabled
         }
     }
+    #endif
 
+    #if BETA
     func setHost(_ kind: String, _ on: Bool) async {
         await save("host." + kind) {
             if on {
@@ -336,6 +383,7 @@ final class SettingsStore: ObservableObject {
             host = try await api.setAdminNotify(kind: kind, on: on)
         }
     }
+    #endif
 
     // MARK: Événements (compte)
 
@@ -394,7 +442,9 @@ final class SettingsStore: ObservableObject {
         let device = try await PushRegistrar.shared.device()
         try await api.subscribePush(guestID: me.id, device: device, keepPrefs: true)
         web?.writeLocal(PushRegistrar.pageKey, String(data: try JSONSerialization.data(withJSONObject: device), encoding: .utf8))
+        #if BETA
         if isHost() { try? await api.subscribeAdminPush(device: device) }
+        #endif
         permission = await PushRegistrar.shared.status()
     }
 
@@ -409,7 +459,11 @@ final class SettingsStore: ObservableObject {
         do {
             try await work()
         } catch PartyAPIError.needsCode {
+            #if BETA
             notice = Notice(text: AppConfig.isStoreApp ? "Entre d'abord le code de la soirée (champ Code de l'onglet Jeux)" : "Entre d'abord le code de la soirée (onglet Musique)", isError: true)
+            #else
+            notice = Notice(text: "Connecte-toi d'abord avec ton numéro, puis réessaie.", isError: true)
+            #endif
         } catch {
             notice = Notice(text: error.localizedDescription, isError: true)
         }
@@ -445,24 +499,28 @@ final class SettingsStore: ObservableObject {
         case ("group_invites", let v as Bool): p.groupInvites = v
         case ("group_joins", let v as Bool): p.groupJoins = v
         case ("group_added", let v as Bool): p.groupAdded = v
-        case ("booking_requests", let v as Bool): p.bookingRequests = v
-        case ("pronos", let v as Bool): p.pronos = v
         case ("ticket_pay_declared", let v as Bool): p.ticketPayDeclared = v
         case ("ticket_pay_confirmed", let v as Bool): p.ticketPayConfirmed = v
         case ("ticket_issued", let v as Bool): p.ticketIssued = v
+        case ("direct_messages", let v as Bool): p.directMessages = v
+        case ("message_requests", let v as Bool): p.messageRequests = v
+        #if BETA || E2E_HOOKS
+        case ("booking_requests", let v as Bool): p.bookingRequests = v
+        case ("pronos", let v as Bool): p.pronos = v
         case ("bar_served", let v as Bool): p.barServed = v
         case ("bar_changed", let v as Bool): p.barChanged = v
         case ("bar_refund_confirmed", let v as Bool): p.barRefundConfirmed = v
         case ("bar_refund_declared", let v as Bool): p.barRefundDeclared = v
-        case ("referral_joins", let v as Bool): p.referralJoins = v
+        #endif
+        #if BETA
         case ("contact_joins", let v as Bool): p.contactJoins = v
-        case ("direct_messages", let v as Bool): p.directMessages = v
-        case ("message_requests", let v as Bool): p.messageRequests = v
+        case ("referral_joins", let v as Bool): p.referralJoins = v
         case ("pet_daily", let v as Bool): p.petDaily = v
         case ("pet_alerts", let v as Bool): p.petAlerts = v
         case ("pet_gifts", let v as Bool): p.petGifts = v
         case ("pet_streaks", let v as Bool): p.petStreaks = v
         case ("pet_bar", let v as Bool): p.petBar = v
+        #endif
         case ("moderation_reports", let v as Bool): p.moderationReports = v
         case ("moderation_notices", let v as Bool): p.moderationNotices = v
         case ("member_signups", let v as Bool): p.memberSignups = v

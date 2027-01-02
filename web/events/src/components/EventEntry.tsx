@@ -103,11 +103,11 @@ export function EventEntry({ eventId, initialToken }: { eventId: string; initial
       <Stack.Screen options={{ title: 'Entrée' }} />
       <Screen>
         <View style={{ gap: 4 }}>
-          <Title size={26}>{canScan ? 'Scanner les billets' : 'Paiements à l’entrée'}</Title>
+          <Title size={26}>{canScan && ticketsOn ? 'Scanner les billets' : canScan ? 'Entrée' : 'Paiements à l’entrée'}</Title>
           {data ? <T muted size={14}>{data.event.title}</T> : null}
         </View>
 
-        {canScan ? <ScanControls paused={!!verdict || busy} onScanned={scan} /> : null}
+        {canScan && ticketsOn ? <ScanControls paused={!!verdict || busy} onScanned={scan} /> : null}
         {verdict ? <ScanVerdict verdict={verdict} onPaid={(p, paid) => act(setPaid(eventId, p.user_id, paid, p))}
           onConfirm={(p, received) => act(confirmPayment(eventId, p.user_id, received, p))}
           onIssue={(p) => act(issueTicket(eventId, p.user_id, true)).then(() => {

@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 
 import { Button, ErrorText, Field, Screen, Section, T } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
+import { storeApp } from '@/lib/features';
 import { supabase } from '@/lib/supabase';
 
 export default function AccountSettings() {
@@ -35,7 +36,7 @@ export default function AccountSettings() {
       router.replace('/sign-in');
     } catch (error) {
       const message = error instanceof Error ? error.message : '';
-      setError(message || 'Ton compte n’a pas pu être supprimé. Vérifie ta connexion et réessaie.');
+      setError(message || 'La suppression de ton compte n’a pas abouti. Réessaie plus tard ou écris à support@vendrediparty.ch.');
     } finally {
       submitting.current = false;
       setBusy(false);
@@ -45,8 +46,9 @@ export default function AccountSettings() {
   return (
     <Screen edges={[]}>
       <Section title="Supprimer mon compte">
-        <T>Cette action est définitive. Ton profil, tes messages, tes votes, tes réponses, tes préférences, tes stats de jeux et tes accords pour l’IA seront supprimés.</T>
-        <T>Les événements que tu as créés et leurs discussions seront également supprimés pour le groupe.</T>
+        {/* App App Store : aucun jeu (version 1.0), donc pas de « stats de jeux » ; tout part quand même (app/account_data.py). */}
+        <T>Cette action est définitive. Ton profil, tes messages, tes votes, tes réponses, tes préférences{storeApp ? '' : ', tes stats de jeux'} et tes accords pour l’IA seront supprimés.</T>
+        <T>Les événements que tu as créés et leurs discussions seront également supprimés, pour tout le monde.</T>
         {profile?.role === 'admin' ? <T muted>Si tu es le dernier administrateur, désigne d’abord un autre administrateur dans la gestion des membres.</T> : null}
         <Field label="Écris SUPPRIMER pour confirmer" value={confirmation} onChangeText={setConfirmation} autoCapitalize="characters" autoCorrect={false} editable={!busy} maxLength={9} />
         <ErrorText error={error} />

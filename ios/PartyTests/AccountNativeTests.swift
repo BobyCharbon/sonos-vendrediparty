@@ -31,10 +31,13 @@ struct AccountNativeTests {
         #expect(back?["weak_password"] is NSNull)
     }
 
+    #if BETA  // Mes stats de jeu, hôte de la soirée, boîte Retours de l'hôte : BETA seulement (décision du 16.12)
     @Test("Purify : barème de la page, catégories de la plus impure à la plus sage")
     func purityStats() throws {
+        #if BETA  // barème compilé dans la BETA locale seulement (jamais dans le binaire de l'App Store)
         #expect(PurityStats.grade(0).hasSuffix("Sainte-Nitouche certifiée") && PurityStats.grade(100).hasSuffix("Le Diable en personne"))
         #expect(PurityStats.grade(36).hasSuffix("Bon vivant·e"))
+        #endif
         let stats: PurityStats = try decode(#"{"plays": 2, "best": 40, "last": 30, "last_at": 1800000000, "categories": [{"id": "a", "label": "Amour", "emoji": "💘", "yes": 1, "total": 4, "pct": 25}, {"id": "b", "label": "Boisson", "emoji": "🍻", "yes": 3, "total": 4, "pct": 75}]}"#)
         #expect(stats.ranked.map(\.id) == ["b", "a"])
         let none: PurityStats = try decode(#"{"plays": 0}"#)
@@ -86,6 +89,7 @@ struct AccountNativeTests {
         let board: BrainBoard = try decode(#"{"board": [], "rank": null, "players": 0, "percentile": null, "target": null}"#)
         #expect(board.rank == nil && board.board.isEmpty)
     }
+    #endif
 
     @Test("Utilisateurs : filtres et tris comme le module web")
     func userList() throws {
@@ -109,6 +113,7 @@ struct AccountNativeTests {
         #expect(ids(UserList.arrange(unnamed.people, search: "", filter: .all, sort: .name, descending: false, now: now)) == ["z", "y", "x"])
     }
 
+    #if BETA
     @Test("Invités et messages : décodés avec l'état d'hôte ; bannis d'avant à part")
     func hostPeople() throws {
         let state: AdminState = try decode("""
@@ -135,6 +140,7 @@ struct AccountNativeTests {
         #expect(page.entries.map(\.text) == ["Boby a bloqué Tom (10 min)", "Boby a renommé Tom → « Thomas »",
                                              "Boby s'est connecté à l'admin (compte)", "Boby a bloqué Max (sans limite)"])
     }
+    #endif
 
     @Test("Catégories et tags : couleur suivante dans la palette du site")
     func taxonomy() throws {
@@ -143,6 +149,7 @@ struct AccountNativeTests {
         #expect(GroupTaxonomyView.next("#FF7A59") == "#D4F24A")
     }
 
+    #if BETA
     @Test("Retours reçus : vues, compteurs, d'où vient le retour ; un serveur sans « meta » utilise le secours")
     func feedbackAdmin() throws {
         let p: AdminFeedback = try decode("""
@@ -156,7 +163,7 @@ struct AccountNativeTests {
          "kinds": {"bug": "🐞 Bug", "idea": "💡 Idée", "other": "💬 Autre"}, "claude_ready": true, "games": {"undercover": "Undercover"}}
         """)
         #expect(p.meta == .fallback)
-        #expect(p.shown(view: "mine").map(\.id) == ["a", "c"] && p.shown(view: "claude").map(\.id) == ["b"])
+        #expect(p.shown(view: "mine").map(\.id) == ["a", "c"] && p.shown(view: "doing").map(\.id) == ["b"])
         #expect(p.shown(view: "finished").map(\.id) == ["d"] && p.count(view: "all") == 4)
         #expect(p.pending == 2)
         #expect(p.meta(p.items[0]).hasPrefix("🐞 Bug · Léa · ") && p.meta(p.items[0]).hasSuffix("jeu : Undercover · 🧪 site de test"))
@@ -220,7 +227,9 @@ struct AccountNativeTests {
         let created = FeedbackDraft().fields(p.meta, creating: true)
         #expect(created["area"] == nil && created["reply"] == nil && (created["status"] as? String) == "new")
     }
+    #endif
 
+    #if BETA  // « Ton avis » : BETA seulement (sorti de l'app le 16.12)
     @Test("Ton avis : 30 caractères au moins, le compteur dit combien il en manque")
     func feedbackMinimum() {
         #expect(FeedbackRules.minimumLength == 30)
@@ -229,6 +238,7 @@ struct AccountNativeTests {
         #expect(FeedbackRules.counter(30) == "30 / 1000")
         #expect(FeedbackRules.counter(3, minimum: FeedbackRules.adminMinimumLength) == "3 / 1000 · encore 2 caractères minimum")
     }
+    #endif
 
     @Test("Guest+ : au niveau de Guest ; « Ton avis » suit le droit « Écrire un avis » du compte")
     func guestPlus() throws {

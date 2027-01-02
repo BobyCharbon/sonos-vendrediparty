@@ -44,6 +44,9 @@ export type EventRow = {
   title: string;
   description: string;
   cover_url: string | null;
+  /** Crédit de la couverture (« Photo : Nom / Pexels », « Visuel : domaine ») et sa source (migration 20261125120000). */
+  cover_credit?: string | null;
+  cover_credit_url?: string | null;
   category_id: string | null;
   created_by: string;
   status: EventStatus;
@@ -85,6 +88,11 @@ export type EventRow = {
   guest_group?: string | null;
   /** Billets QR (migration 20261104233000 ; absente avant : éteinte) : l'organisateur l'active et remet les billets. */
   tickets_enabled?: boolean;
+  /** Souvenirs (migration 20261124090000 ; absente avant : éteint). Réglés par l'organisation, figés dès la 1re photo. */
+  souvenirs_enabled?: boolean;
+  /** « Garder les photos après la story » : allumé par défaut ; éteint, rien ne reste après la story de 24 h. */
+  souvenirs_keep?: boolean;
+  souvenirs_locked?: boolean;
   forum_enabled: boolean;
   notify_on_publish: boolean;
   /** « Prévenir le groupe » (06.11) : demande d'annonce au groupe, validée par son admin (migration 20261106220000). */
@@ -205,6 +213,7 @@ export type NotificationPrefs = {
   booking_requests?: boolean;
   /** Pronos (17.11) : nouveau prono, résultat, résultat à donner. */
   pronos?: boolean;
+  souvenirs?: boolean;
   /** Annonces et @tout des groupes de Discussions (absent avant la migration : reçues). */
   group_broadcasts?: boolean;
   /** Billets payants (migration 20261103130000 ; absent avant : reçues) : quelqu'un dit avoir payé ma place / mon paiement confirmé. */

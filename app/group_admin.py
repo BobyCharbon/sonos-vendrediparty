@@ -56,7 +56,7 @@ def readable(r: httpx.Response, fallback: str) -> str:
         if key in message:
             return text
     # Phrases de la base précédées d'une clé (« content_refused: Message non envoyé… ») : la phrase seule.
-    return re.sub(r"^(forbidden|blocked|content_refused|terms_required|terms_version|rate_limited|not_found|self|reason|days): ",
+    return re.sub(r"^(forbidden|blocked|content_refused|terms_required|terms_version|rate_limited|not_found|self|reason|days|request_pending|limit|edit_window|locked|pin_limit): ",
                   "", message) or fallback
 
 
@@ -106,7 +106,9 @@ def describe(e: dict, labels: dict | None = None) -> str:
         return f"{who} : {target} {_status(d.get('from'))} → {_status(d.get('to'))}"
     if action == "member.beta":
         on = d.get("enabled")
-        return f"{who} a {'ajouté' if on else 'retiré'} {target} {'aux' if on else 'des'} bêta-testeurs"
+        # Seul le journal natif (app iPhone) lit cette phrase : jamais « bêta » dans l'app App Store (réglage mort depuis
+        # le 04.11 ; contrôle de clôture du 23.12). Le site garde sa phrase (journal.tsx).
+        return f"{who} a {'donné' if on else 'retiré'} l’accès anticipé aux Événements à {target}"
     if action == "group.add":
         return f"{who} a ajouté {target} au groupe « {d.get('group') or '?'} »"
     if action == "group.remove":

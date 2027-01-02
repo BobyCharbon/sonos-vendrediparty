@@ -36,7 +36,9 @@ extension AIEvent {
 
     static let fullNotice = "\(maxShots) images au plus : retires-en une pour en ajouter une autre."
     static let unreadableNotice = "Cette image n'a pas pu être lue : essaie une capture d'écran."
+    #if BETA
     static let editingNotice = "Les images servent à créer un événement : pour le modifier, dis ou écris ce qui change."
+    #endif
 }
 
 /// Image reçue par le bouton « Coller » ou un glisser-déposer : n'importe quel format d'image que UIKit sait lire.

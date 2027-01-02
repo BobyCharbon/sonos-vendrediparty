@@ -5,22 +5,23 @@ import { Pressable, View } from 'react-native';
 import { useAuth, useMe } from '@/lib/auth';
 import { fetchTaxonomy, useQuery } from '@/lib/data';
 import { dateProblem, placesProblem, plusOnesProblem, priceProblem } from '@/lib/eventChecks';
+import { EventCover } from './CoverSheet';
 import { useLeaveGuard } from './LeaveGuard';
 import { parseLocalDateTime, toLocalInput } from '@/lib/format';
 import { NO_REPEAT, REPEAT_CHOICES, repeatLabel, repeatOf, untilDate, type Repeat, type Series } from '@/lib/recurrence';
 import { friendlyError } from '@/lib/errors';
 import { dbMessage } from '@/lib/moderation';
-import { useTermsGate } from './TermsSheet';
+import { termsLater, useTermsGate } from './TermsSheet';
 import { enter, pressTransition, useChangedSinceMount } from '@/lib/motion';
 import { check, must, supabase } from '@/lib/supabase';
 import { colors, radius } from '@/lib/theme';
 import type { DateMode, EventRow, MemberGroup, PaymentMode, Poll, PollOption, Reminder } from '@/lib/types';
 import { UNLIMITED_PLUS_ONES, VIP_GROUP_KEY } from '@/lib/types';
 
-import { Button, Cascade, Chip, ErrorText, Field, HeaderBack, Input, Reveal, Rows, s, Screen, Section, Segmented, T, ToggleRow } from './ui';
+import { Button, Cascade, Chip, ConfirmButton, ErrorText, Field, HeaderBack, Input, Reveal, Rows, s, Screen, Section, Segmented, T, ToggleRow } from './ui';
 import { afterPublish } from './InviteStep';
 import { PUBLIC_REVIEW } from './VisibilityChoice';
-import { invitesV2On } from '@/lib/features';
+import { coversOn, invitesV2On, souvenirsOn } from '@/lib/features';
 import { AudiencePicker, audienceError, saveAudience, audienceFromEvent, audienceToEvent, DEFAULT_AUDIENCE, mayUseVip, type AudienceValue, type Person } from './AudiencePicker';
 import { DateTimeField } from './DateTimeField';
 import { PlaceSearch } from './PlaceSearch';
@@ -28,6 +29,7 @@ import { SaveAsTemplate, TemplateList } from './TemplatePicker';
 import { applyTemplate, templateData } from '@/lib/templates';
 import { notifyWallet } from '@/lib/wallet';
 import { AnnounceToggle } from './AnnounceToggle';
+import { SouvenirsSettings } from './souvenirs/SouvenirsSettings';
 
 type PollDraft = {
   id?: string;
@@ -76,6 +78,12 @@ type Draft = {
   carpool_enabled: boolean;
   /** Billets QR : éteints par défaut ; l'organisateur remet ensuite chaque billet (migration 20261104233000). */
   tickets_enabled: boolean;
+  /** Souvenirs (24.11) : éteints par défaut, jamais allumés par l'IA ; « Garder les photos après la story » allumé par défaut.
+   * souvenirs_was : état enregistré (on n'écrit les colonnes que si l'option est ou était allumée) ; figés dès la 1re photo. */
+  souvenirs_enabled: boolean;
+  souvenirs_keep: boolean;
+  souvenirs_was: boolean;
+  souvenirs_locked: boolean;
   forum_enabled: boolean;
   notify_on_publish: boolean;
   /** « Prévenir le groupe » : éteint par défaut ; un simple membre du groupe fait une demande à l'admin du groupe. */
@@ -122,6 +130,10 @@ const emptyDraft: Draft = {
   pot_enabled: false,
   carpool_enabled: false,
   tickets_enabled: false,
+  souvenirs_enabled: false,
+  souvenirs_keep: true,
+  souvenirs_was: false,
+  souvenirs_locked: false,
   forum_enabled: true,
   notify_on_publish: true,
   announce_group: false,
@@ -135,6 +147,9 @@ const ALL_REMINDERS: Reminder[] = ['7d', '1d', '2h', '0h'];
 
 /** Simple : l’essentiel pour lancer l’événement ; avancé : toutes les options. Le dernier choix est retenu. */
 type FormMode = 'simple' | 'advanced';
+// Au-delà, « Publier » rend la main (la base peut encore finir : le même brouillon est repris, jamais un second).
+const PUBLISH_LIMIT_MS = 20000;
+const SLOW_PUBLISH = 'La publication prend du temps : ton événement est peut-être déjà enregistré (publié ou en attente de validation), regarde dans tes événements avant de réessayer.';
 const modeKey = 'party-event-form-mode';
 function readMode(): FormMode {
   try { return localStorage.getItem(modeKey) === 'advanced' ? 'advanced' : 'simple'; } catch { return 'simple'; }
@@ -191,6 +206,9 @@ async function bringBelowPromised(bring: Draft['bring']): Promise<string | null>
   return null;
 }
 
+// Couverture éteinte (prod, app App Store) : ses colonnes n'existent pas encore en prod, jamais lues (sinon « Modifier » plante).
+const FORM_EVENT_COLS = (coversOn ? 'status, created_by, cover_url, cover_credit, cover_credit_url' : 'status, created_by') as 'status, created_by, cover_url, cover_credit, cover_credit_url';
+
 async function loadDraft(eventId: string): Promise<Draft> {
   const res = await supabase
     .from('events')
@@ -246,6 +264,10 @@ async function loadDraft(eventId: string): Promise<Draft> {
     pot_enabled: e.pot_enabled ?? false,
     carpool_enabled: e.carpool_enabled ?? false,
     tickets_enabled: e.tickets_enabled ?? false,
+    souvenirs_enabled: e.souvenirs_enabled ?? false,
+    souvenirs_keep: e.souvenirs_keep ?? true,
+    souvenirs_was: e.souvenirs_enabled ?? false,
+    souvenirs_locked: e.souvenirs_locked ?? false,
     forum_enabled: e.forum_enabled,
     notify_on_publish: e.notify_on_publish,
     announce_group: !!e.announce_group,
@@ -275,6 +297,11 @@ function prefilled(p?: EventPrefill): Draft {
   return { ...d, starts_at: toLocalInput(p.starts), ends_at: toLocalInput(p.ends) };
 }
 
+/** Titre manquant : le formulaire remonte au champ Titre (contrôle du 16.12). */
+const TITLE_MISSING = 'L’essentiel : il manque un titre';
+/** L'erreur nomme la section en cause (« Quand : la fin doit être après le début »), jamais seulement en bas du formulaire. */
+const inSection = (section: string, message: string) => `${section} : ${message.charAt(0).toLowerCase()}${message.slice(1)}`;
+
 /** group : « Créer un événement pour le groupe » (page du groupe, 17.11) : ce groupe déjà coché, sans prévenir le groupe.
  * prefill : « Organiser le sam. 28 » / « Faire voter le groupe » de l'Agenda (titre, date ou dates du sondage). */
 export function EventForm({ eventId, group, prefill }: { eventId?: string; group?: string; prefill?: EventPrefill }) {
@@ -283,6 +310,7 @@ export function EventForm({ eventId, group, prefill }: { eventId?: string; group
   const terms = useTermsGate();
   const { can } = useAuth();
   const isAdmin = can('events.publish_direct');  // publie sans passer par la validation
+  const siteAdmin = can('events.manage_all');  // co-organisateurs : choisit parmi tous les comptes qui peuvent modifier
   const canRepeat = can('events.recurring');  // Admin, Co-admin, Organisateur (Rôles et droits)
   const [draft, setDraft] = useState<Draft | null>(() => (eventId ? null : prefilled(prefill)));
   // Ce qui était là à l'ouverture : la base de « changements non enregistrés » et du « début changé ».
@@ -290,6 +318,8 @@ export function EventForm({ eventId, group, prefill }: { eventId?: string; group
   const savedEventId = useRef(eventId);
   const groupPreset = useRef(!eventId && !!group);
   const saving = useRef(false);
+  // Publication en route (base lente) : un nouveau toucher l'attend, jamais une seconde publication.
+  const inflight = useRef<Promise<void> | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [newTag, setNewTag] = useState('');
@@ -300,24 +330,34 @@ export function EventForm({ eventId, group, prefill }: { eventId?: string; group
   const orphanDraft = useRef<string | null>(null);
   // Enregistré : on part (après le rendu qui lève la garde « Abandonner les changements ? »).
   const [doneAt, setDoneAt] = useState<string | null>(null);
-  useEffect(() => { if (doneAt) router.replace(doneAt as never); }, [doneAt]);
+  const [titleMissing, setTitleMissing] = useState(false);
+  const titleRef = useRef<View>(null);
+  useEffect(() => {
+    if (!doneAt) return;
+    if (eventId && router.canGoBack()) router.back();
+    else router.replace(doneAt as never);
+  }, [doneAt, eventId]);
   const dirty = !!draft && !!initial && JSON.stringify(draft) !== JSON.stringify(initial);
   const leaveSheet = useLeaveGuard(
     (dirty || !!orphan) && !doneAt,
     orphan ? 'Le brouillon commencé est supprimé.' : null,
-    orphan ? async () => { check(await supabase.from('events').delete().eq('id', orphan)); } : undefined,
+    // Seulement s'il est resté brouillon : une publication lente arrivée entre-temps n'est jamais effacée.
+    orphan ? async () => { check(await supabase.from('events').delete().eq('id', orphan).eq('status', 'draft')); } : undefined,
   );
   const cancel = () => (router.canGoBack() ? router.back() : router.replace((eventId ? `/event/${eventId}` : '/') as never));
 
   const { data: ctx, error: contextError, reload: reloadCtx } = useQuery(async () => {
-    const [taxonomy, members, groups, settings, current, editorRoles] = await Promise.all([
+    const [taxonomy, members, groups, settings, current, editorRoles, linked] = await Promise.all([
       fetchTaxonomy(),
       supabase.from('profiles').select('id, display_name, role').eq('status', 'active').order('display_name'),
       supabase.from('member_groups').select('id, name, created_by, system_key, events_need_approval, member_group_members(user_id)').order('name'),
       supabase.from('group_settings').select('require_approval').single(),
-      eventId ? supabase.from('events').select('status, created_by').eq('id', eventId).single() : Promise.resolve(null),
+      eventId ? supabase.from('events').select(FORM_EVENT_COLS).eq('id', eventId).single() : Promise.resolve(null),
       // Co-organisateurs : seulement des rôles qui peuvent modifier un événement publié (sinon ni Modifier ni Annuler).
       supabase.from('role_permissions').select('role').in('perm', ['events.edit_own_published', 'events.manage_all']),
+      // Recette du 27.11 : un Guest tout neuf se voyait proposer les comptes de l'équipe. Seulement les personnes avec qui
+      // on a un lien (groupes en commun, événements en commun : migration 20261127100000) ; un admin du site garde tout.
+      siteAdmin ? Promise.resolve(null) : supabase.rpc('co_organizer_suggestions'),
     ]);
     if (eventId && !draft) {
       const loaded = await loadDraft(eventId);
@@ -347,7 +387,11 @@ export function EventForm({ eventId, group, prefill }: { eventId?: string; group
       settings: must(settings) as { require_approval: boolean },
       status: current ? (must(current) as { status: EventRow['status'] }).status : null,
       createdBy: current ? (must(current) as { created_by?: string | null }).created_by ?? null : null,
+      cover: current && coversOn ? (must(current) as Pick<EventRow, 'cover_url' | 'cover_credit' | 'cover_credit_url'>) : null,
       editors: new Set((must(editorRoles) as { role: string }[]).map((r) => r.role)),
+      // null : tout le monde (admin du site) ; base sans la fonction ou erreur : personne (jamais toute l'équipe).
+      linked: linked === null ? null
+        : new Set(!linked.error && Array.isArray(linked.data) ? (linked.data as { id: string }[]).map((p) => p.id) : []),
     };
   }, [eventId]);
 
@@ -386,38 +430,40 @@ export function EventForm({ eventId, group, prefill }: { eventId?: string; group
   }
 
   function validate(): { row: Record<string, unknown>; slots: { id?: string; iso: string }[] } | string {
-    if (!d.title.trim()) return 'Il manque un titre';
+    if (!d.title.trim()) return TITLE_MISSING;
+    const when = (message: string) => inSection('Quand', message);
+    const place = (message: string) => inSection(advanced ? 'Lieu et prix' : 'Où', message);
+    const who = (message: string) => inSection(advanced ? 'Participants' : 'Qui', message);
     const errors: string[] = [];
-    const date = (v: string, label: string, required = false): string | null => {
+    const date = (v: string, label: string, required = false, section = when): string | null => {
       if (!v.trim()) {
-        if (required) errors.push(`${label} : obligatoire`);
+        if (required) errors.push(section(`${label} obligatoire`));
         return null;
       }
       const iso = parseLocalDateTime(v);
-      if (!iso) errors.push(`${label} : format attendu JJ.MM.AAAA HH:MM`);
+      if (!iso) errors.push(section(`${label} : format attendu JJ.MM.AAAA HH:MM`));
       return iso;
     };
     const starts = d.date_mode === 'fixed' ? date(d.starts_at, 'Début', true) : null;
     const ends = d.date_mode === 'fixed' ? date(d.ends_at, 'Fin') : null;
     const deadline = d.date_mode === 'poll' ? date(d.poll_deadline, 'Fin du vote') : null;
-    const rsvpDeadline = date(d.rsvp_deadline, 'Date limite de réponse');
+    const rsvpDeadline = date(d.rsvp_deadline, 'Date limite de réponse', false, who);
     if (errors.length) return errors[0]!;
-    if (starts && ends && ends <= starts) return 'La fin doit être après le début';
-    if (starts && ends && ends < starts) return 'La fin est avant le début';
+    if (starts && ends && ends <= starts) return when('La fin doit être après le début');
     if (d.date_mode === 'fixed' && d.repeat.frequency !== 'none' && d.repeat.until.trim()) {
       const until = untilDate(d.repeat.until);
-      if (!until) return 'Répétition : date de fin attendue JJ.MM.AAAA';
-      if (starts && until < starts.slice(0, 10)) return 'La répétition doit finir après la première date';
+      if (!until) return when('Répétition : date de fin attendue JJ.MM.AAAA');
+      if (starts && until < starts.slice(0, 10)) return when('La répétition doit finir après la première date');
     }
 
     const slots: { id?: string; iso: string }[] = [];
     if (d.date_mode === 'poll') {
       for (const sl of d.slots.filter((x) => x.text.trim())) {
         const iso = parseLocalDateTime(sl.text);
-        if (!iso) return `Créneau « ${sl.text} » : format attendu JJ.MM.AAAA HH:MM`;
+        if (!iso) return when(`Créneau « ${sl.text} » : format attendu JJ.MM.AAAA HH:MM`);
         slots.push({ id: sl.id, iso });
       }
-      if (slots.length < 2 && !d.members_can_propose_dates) return 'Propose au moins deux créneaux';
+      if (slots.length < 2 && !d.members_can_propose_dates) return when('Propose au moins deux créneaux');
     }
     // Dates incohérentes (brouillon comme publication) : début passé, date limite après le début, vote après les créneaux.
     const datesWrong = dateProblem({
@@ -425,12 +471,15 @@ export function EventForm({ eventId, group, prefill }: { eventId?: string; group
       slots: slots.map((sl) => ({ iso: sl.iso, isNew: !sl.id })),
       startsChanged: !eventId || d.starts_at !== initial?.starts_at,
     });
-    if (datesWrong) return datesWrong;
+    if (datesWrong) return when(datesWrong);
     const num = (v: string) => (v.trim() ? Number(v.replace(',', '.')) : null);
     // Jamais corrigé en silence : la phrase dit ce qui ne va pas (accompagnants, prix, places).
-    const amountWrong = placesProblem(d.max_participants) ?? priceProblem(d.price_chf)
-      ?? (d.allow_plus_ones ? plusOnesProblem(d.max_plus_ones, UNLIMITED_PLUS_ONES - 1) : null);
-    if (amountWrong) return amountWrong;
+    const placesWrong = placesProblem(d.max_participants);
+    if (placesWrong) return who(placesWrong);
+    const priceWrong = priceProblem(d.price_chf);
+    if (priceWrong) return place(priceWrong);
+    const plusOnesWrong = d.allow_plus_ones ? plusOnesProblem(d.max_plus_ones, UNLIMITED_PLUS_ONES - 1) : null;
+    if (plusOnesWrong) return who(plusOnesWrong);
     const max = num(d.max_participants);
     const price = num(d.price_chf);
     const plusMax = d.max_plus_ones.trim();
@@ -438,28 +487,28 @@ export function EventForm({ eventId, group, prefill }: { eventId?: string; group
     if (d.location_url.trim()) {
       try {
         const url = new URL(d.location_url.trim());
-        if (!['https:', 'http:'].includes(url.protocol)) return 'Le lien doit commencer par https:// ou http://';
+        if (!['https:', 'http:'].includes(url.protocol)) return place('Le lien doit commencer par https:// ou http://');
       } catch {
-        return 'Le lien doit être une adresse complète (ex. https://…)';
+        return place('Le lien doit être une adresse complète (ex. https://…)');
       }
     }
     // Paiement (maquette du 15.11) : « en ligne » exige un lien ; tout lien de paiement est une adresse https complète.
     const paid = (price ?? 0) > 0;
     const payLink = paid && d.payment_mode !== 'on_site' ? d.payment_url.trim() : '';
-    if (paid && d.payment_mode === 'online' && !payLink) return 'Paiement en ligne : ajoute le lien (billetterie, Revolut…)';
+    if (paid && d.payment_mode === 'online' && !payLink) return place('Paiement en ligne : ajoute le lien (billetterie, Revolut…)');
     if (payLink) {
       try {
-        if (new URL(payLink).protocol !== 'https:') return 'Le lien de paiement doit commencer par https://';
-        if (/\s/.test(payLink)) return 'Le lien de paiement ne doit pas contenir d’espace';
+        if (new URL(payLink).protocol !== 'https:') return place('Le lien de paiement doit commencer par https://');
+        if (/\s/.test(payLink)) return place('Le lien de paiement ne doit pas contenir d’espace');
       } catch {
-        return 'Le lien de paiement doit être une adresse complète (ex. https://revolut.me/…)';
+        return place('Le lien de paiement doit être une adresse complète (ex. https://revolut.me/…)');
       }
     }
     const audienceProblem = audienceError(d.who);
-    if (audienceProblem) return audienceProblem;
+    if (audienceProblem) return who(audienceProblem);
     for (const p of d.polls) {
-      if (!p.question.trim()) return 'Un sondage n’a pas de question';
-      if (p.options.filter((o) => o.label.trim()).length < 2 && !p.members_can_add_options) return `« ${p.question} » : au moins deux options`;
+      if (!p.question.trim()) return inSection('Mini-sondages', 'Un sondage n’a pas de question');
+      if (p.options.filter((o) => o.label.trim()).length < 2 && !p.members_can_add_options) return inSection('Mini-sondages', `« ${p.question} » : au moins deux options`);
     }
 
     return {
@@ -495,6 +544,8 @@ export function EventForm({ eventId, group, prefill }: { eventId?: string; group
         pot_enabled: d.pot_enabled,
         carpool_enabled: d.carpool_enabled,
         tickets_enabled: d.tickets_enabled,
+        // Réglés par l'organisation (garde souvenirs_guard) ; jamais écrits tant qu'on n'y a pas touché (base d'avant).
+        ...(souvenirsOn && (d.souvenirs_enabled || d.souvenirs_was) ? { souvenirs_enabled: d.souvenirs_enabled, souvenirs_keep: d.souvenirs_keep } : {}),
         forum_enabled: d.forum_enabled,
         // Public : jamais d'annonce (la base l'impose aussi, migration 20261106200000).
         notify_on_publish: d.who.audience === 'public' ? false : d.notify_on_publish,
@@ -587,11 +638,31 @@ export function EventForm({ eventId, group, prefill }: { eventId?: string; group
     saving.current = true;
     setError(null);
     try {
-      const v = validate();
-      if (typeof v === 'string') return setError(v);
-      if (!savedEventId.current && !terms.accepted && !(await terms.ensure())) return;
+      let run = inflight.current;
+      if (!run) {
+        const v = validate();
+        if (v === TITLE_MISSING) {
+          // Le titre est tout en haut : on y remonte, l'erreur sous le champ (et rappelée près du bouton).
+          setTitleMissing(true);
+          (titleRef.current as unknown as { scrollIntoView?: (o: object) => void } | null)?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+        }
+        if (typeof v === 'string') return setError(v);
+        if (!savedEventId.current && !terms.accepted && !(await terms.ensure())) return setError(termsLater('publier ton événement'));
+        run = save(v, asDraft).finally(() => { inflight.current = null; });
+        inflight.current = run;
+      }
       setBusy(true);
-      await save(v, asDraft);
+      // Base lente (recette iPhone du 28.11 : « Publier » tournait sans fin) : au bout de 20 s, on rend la main et on le dit.
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const late = await Promise.race([
+        run.then(() => false),
+        new Promise<boolean>((done) => { timer = setTimeout(() => done(true), PUBLISH_LIMIT_MS); }),
+      ]);
+      clearTimeout(timer);
+      if (late) {
+        setOrphan(orphanDraft.current);
+        setError(SLOW_PUBLISH);
+      }
     } finally {
       saving.current = false;
       setBusy(false);
@@ -659,16 +730,22 @@ export function EventForm({ eventId, group, prefill }: { eventId?: string; group
     }
   }
 
-  const memberChips = (key: 'organizers') => (
-    <View style={s.wrap}>
-      {ctx.members
-        // Co-organisateurs : comptes qui peuvent modifier (déjà choisis : gardés visibles pour pouvoir les retirer).
-        .filter((m) => m.id !== me.id && (ctx.editors.has(m.role ?? '') || d[key].includes(m.id)))
-        .map((m) => (
+  const memberChips = (key: 'organizers') => {
+    // Co-organisateurs : comptes qui peuvent modifier, parmi les personnes avec qui on a un lien (déjà choisis : gardés
+    // visibles pour pouvoir les retirer).
+    const people = ctx.members.filter((m) => m.id !== me.id
+      && ((ctx.editors.has(m.role ?? '') && (!ctx.linked || ctx.linked.has(m.id))) || d[key].includes(m.id)));
+    if (!people.length) {
+      return <T muted size={13}>Personne à proposer pour l’instant : les co-organisateurs se choisissent parmi les membres de tes groupes et de tes soirées qui ont le droit d’organiser.</T>;
+    }
+    return (
+      <View style={s.wrap}>
+        {people.map((m) => (
           <Chip key={m.id} label={m.display_name} selected={d[key].includes(m.id)} onPress={() => toggleIn(key, m.id)} />
         ))}
-    </View>
-  );
+      </View>
+    );
+  };
 
   // Publier n'a lieu que pour un nouvel événement, un brouillon ou un refusé (needsSubmit) : ailleurs (publié, en
   // attente de validation, annulé), le bouton enregistre seulement et le dit.
@@ -723,7 +800,15 @@ export function EventForm({ eventId, group, prefill }: { eventId?: string; group
       ) : null}
 
       <Section title="L’essentiel">
-        <Field label="Titre" value={d.title} onChangeText={(title) => set({ title })} maxLength={120} placeholder="Karting, soirée raclette…" />
+        {/* Couverture (25.11) : changée tout de suite par le serveur, jamais par l'enregistrement du formulaire. */}
+        {eventId && ctx.cover && coversOn ? (
+          <EventCover eventId={eventId} url={ctx.cover.cover_url} credit={ctx.cover.cover_credit} creditUrl={ctx.cover.cover_credit_url}
+            canEdit onChanged={reloadCtx} />
+        ) : null}
+        <View ref={titleRef} style={{ gap: 4 }}>
+          <Field label="Titre" value={d.title} onChangeText={(title) => { set({ title }); if (title.trim()) setTitleMissing(false); }} maxLength={120} placeholder="Karting, soirée raclette…" />
+          {titleMissing ? <ErrorText error="Il manque un titre." /> : null}
+        </View>
         <Field label="Description" value={d.description} onChangeText={(description) => set({ description })} multiline />
         <T muted size={13} weight="medium">Catégorie</T>
         <View style={s.wrap}>
@@ -739,7 +824,7 @@ export function EventForm({ eventId, group, prefill }: { eventId?: string; group
         </View>
         {advanced ? (
           <>
-            <T muted size={13} weight="medium">Tags</T>
+            <T muted size={13} weight="medium">Étiquettes</T>
             <View style={s.wrap}>
               {ctx.tags.map((t) => (
                 <Chip key={t.id} label={`#${t.name}`} color={t.color} selected={d.tag_ids.includes(t.id)} onPress={() => toggleIn('tag_ids', t.id)} />
@@ -747,7 +832,7 @@ export function EventForm({ eventId, group, prefill }: { eventId?: string; group
             </View>
             {can('taxonomy.manage') ? (
               <View style={s.row}>
-                <Input placeholder="Nouveau tag" value={newTag} onChangeText={setNewTag} style={{ flex: 1 }} onSubmitEditing={createTag} />
+                <Input placeholder="Nouvelle étiquette" value={newTag} onChangeText={setNewTag} style={{ flex: 1 }} onSubmitEditing={createTag} />
                 <Button small variant="secondary" label="Créer" onPress={createTag} disabled={!newTag.trim()} />
               </View>
             ) : null}
@@ -766,7 +851,7 @@ export function EventForm({ eventId, group, prefill }: { eventId?: string; group
         {d.date_mode === 'fixed' ? (
           <>
             <DateTimeField label="Début" value={d.starts_at} onChangeText={(starts_at) => set({ starts_at })} />
-            <DateTimeField label="Fin (optionnel)" optional min={d.starts_at} value={d.ends_at} onChangeText={(ends_at) => set({ ends_at })} />
+            <DateTimeField label="Fin (facultatif)" optional min={d.starts_at} value={d.ends_at} onChangeText={(ends_at) => set({ ends_at })} />
             {/* Événements récurrents : droit events.recurring (Admin, Co-admin, Organisateur ; précision du 16.11). */}
             {canRepeat ? (<>
             <T muted size={13} weight="medium">Répéter</T>
@@ -795,18 +880,23 @@ export function EventForm({ eventId, group, prefill }: { eventId?: string; group
           <>
             <T muted size={12}>Chacun vote Oui / Si besoin / Non sur chaque créneau.</T>
             {d.slots.map((sl, i) => (
-              <Reveal key={sl.id ?? `new-${i}`} kind={slotsGrew ? 'rise' : null} style={[s.row, { alignItems: 'flex-end' }]}>
-                <View style={{ flex: 1 }}>
+              <Reveal key={sl.id ?? `new-${i}`} kind={slotsGrew ? 'rise' : null} style={[s.row, { alignItems: 'flex-end', flexWrap: 'wrap' }]}>
+                {/* La question « Retirer et ses votes » passe dessous au lieu d'écraser le champ (recette de nuit du 28.11). */}
+                <View style={{ flexGrow: 1, flexBasis: 220 }}>
                   <DateTimeField label={`Créneau ${i + 1}`} value={sl.text} onChangeText={(text) => set({ slots: d.slots.map((x, j) => (j === i ? { ...x, text } : x)) })} />
                 </View>
-                <Button small variant="secondary" label="✕" accessibilityLabel={`Retirer le créneau ${i + 1}`}
-                  onPress={() => set({ slots: d.slots.filter((_, j) => j !== i) })} />
+                {/* Créneau enregistré : l'enregistrement efface aussi ses votes, on confirme (comme les sondages, contrôle du 27.11). */}
+                {sl.id
+                  ? <ConfirmButton small label="✕" confirmLabel="Retirer et ses votes" accessibilityLabel={`Retirer le créneau ${i + 1}`}
+                      onConfirm={() => set({ slots: d.slots.filter((_, j) => j !== i) })} />
+                  : <Button small variant="secondary" label="✕" accessibilityLabel={`Retirer le créneau ${i + 1}`}
+                      onPress={() => set({ slots: d.slots.filter((_, j) => j !== i) })} />}
               </Reveal>
             ))}
             <Button small variant="ghost" label="+ Ajouter un créneau" onPress={() => set({ slots: [...d.slots, { text: '' }] })} />
-            <DateTimeField label="Fin du vote (optionnel)" optional value={d.poll_deadline} onChangeText={(poll_deadline) => set({ poll_deadline })} />
+            <DateTimeField label="Fin du vote (facultatif)" optional value={d.poll_deadline} onChangeText={(poll_deadline) => set({ poll_deadline })} />
             <Rows>
-              <ToggleRow label="Les membres peuvent proposer des dates" value={d.members_can_propose_dates} onChange={(v) => set({ members_can_propose_dates: v })} />
+              <ToggleRow label="Les invités peuvent proposer des dates" value={d.members_can_propose_dates} onChange={(v) => set({ members_can_propose_dates: v })} />
               <ToggleRow
                 label="Fixer la date automatiquement"
                 hint="À la fin du vote, la date avec le plus de Oui est retenue"
@@ -847,7 +937,8 @@ export function EventForm({ eventId, group, prefill }: { eventId?: string; group
           <>
             <Button small variant="ghost" label="Gérer les groupes ›" onPress={() => router.push('/groups')} />
             <Field
-              label="Nombre de places (vide = illimité)"
+              label="Nombre de places"
+              hint="Laisse vide pour illimité."
               keyboardType="number-pad"
               value={d.max_participants}
               onChangeText={(max_participants) => set({ max_participants })}
@@ -861,17 +952,18 @@ export function EventForm({ eventId, group, prefill }: { eventId?: string; group
               <ToggleRow label="Liste des participants visible" value={d.show_participants} onChange={(v) => set({ show_participants: v })} />
             </Rows>
             {d.allow_plus_ones ? (
-              <Field label="Accompagnants max par personne (vide = illimité)" keyboardType="number-pad" value={d.max_plus_ones} onChangeText={(max_plus_ones) => set({ max_plus_ones })} />
+              <Field label="Accompagnants max par personne" hint="Laisse vide pour illimité." keyboardType="number-pad" value={d.max_plus_ones} onChangeText={(max_plus_ones) => set({ max_plus_ones })} />
             ) : null}
-            <DateTimeField label="Date limite de réponse (optionnel)" optional value={d.rsvp_deadline} onChangeText={(rsvp_deadline) => set({ rsvp_deadline })} />
+            <DateTimeField label="Date limite de réponse (facultatif)" optional value={d.rsvp_deadline} onChangeText={(rsvp_deadline) => set({ rsvp_deadline })} />
             <T muted size={13} weight="medium">Co-organisateurs</T>
             {memberChips('organizers')}
           </>
         ) : null}
         <Rows>
-          <ToggleRow label="Pot commun" hint="Les présents le trouvent dans Réglages › Pot commun pour partager les dépenses" value={d.pot_enabled} onChange={(v) => set({ pot_enabled: v })} />
+          <ToggleRow label="Pot commun" hint="Qui répond Présent y entre tout seul (la fiche le lui dit) et voit les noms des autres membres ; les moyens de paiement seulement de qui les montre ; tout est dans Réglages › Pot commun" value={d.pot_enabled} onChange={(v) => set({ pot_enabled: v })} />
           <ToggleRow label="Covoiturage" hint="Les participants proposent leurs places ou en cherchent une, ville de départ en option" value={d.carpool_enabled} onChange={(v) => set({ carpool_enabled: v })} />
         </Rows>
+        {souvenirsOn ? <SouvenirsSettings enabled={d.souvenirs_enabled} keep={d.souvenirs_keep} locked={d.souvenirs_locked} onChange={set} /> : null}
       </Section>
 
       {advanced ? (
@@ -891,7 +983,9 @@ export function EventForm({ eventId, group, prefill }: { eventId?: string; group
                       maxLength={120}
                       style={{ flex: 1 }}
                     />
-                    <Button small variant="ghost" label="Retirer" onPress={() => setPoll(i, { options: p.options.filter((_, k) => k !== j) })} />
+                    {p.id
+                      ? <ConfirmButton small label="Retirer" confirmLabel="Retirer et ses votes" onConfirm={() => setPoll(i, { options: p.options.filter((_, k) => k !== j) })} />
+                      : <Button small variant="ghost" label="Retirer" onPress={() => setPoll(i, { options: p.options.filter((_, k) => k !== j) })} />}
                   </Reveal>
                 ))}
                 {p.id ? <T muted size={13}>Les votes des options conservées restent enregistrés. Retirer une option supprime ses votes.</T> : null}
@@ -902,7 +996,9 @@ export function EventForm({ eventId, group, prefill }: { eventId?: string; group
                   <Chip label="Options libres" selected={p.members_can_add_options} onPress={() => setPoll(i, { members_can_add_options: !p.members_can_add_options })} />
                   <Chip label="Résultats après vote" selected={p.results_after_vote} onPress={() => setPoll(i, { results_after_vote: !p.results_after_vote })} />
                 </View>
-                <Button small variant="danger" label="Retirer ce sondage" onPress={() => set({ polls: d.polls.filter((_, j) => j !== i) })} />
+                {p.id
+                  ? <ConfirmButton small label="Retirer ce sondage" confirmLabel="Retirer le sondage et ses votes" onConfirm={() => set({ polls: d.polls.filter((_, j) => j !== i) })} />
+                  : <Button small variant="danger" label="Retirer ce sondage" onPress={() => set({ polls: d.polls.filter((_, j) => j !== i) })} />}
               </Reveal>
             ))}
             {/* Sans « Créer des sondages » (polls.create), la base refuse : le bouton n'est pas proposé. */}
@@ -947,12 +1043,12 @@ export function EventForm({ eventId, group, prefill }: { eventId?: string; group
 
           <Section title="Discussion et annonce">
             <Rows>
-              <ToggleRow label="Forum de l’événement" value={d.forum_enabled} onChange={(v) => set({ forum_enabled: v })} />
+              <ToggleRow label="Discussion de l’événement" value={d.forum_enabled} onChange={(v) => set({ forum_enabled: v })} />
               {d.who.audience === 'public' || !(d.who.invitees.length || d.who.phones.length) ? null : (
                 <ToggleRow label="Prévenir les personnes invitées une à une" value={d.notify_on_publish} onChange={(v) => set({ notify_on_publish: v })} />
               )}
             </Rows>
-            <T muted size={13}>Les rappels avant l’événement, chacun les choisit dans ses Réglages → Notifications.</T>
+            <T muted size={13}>Les rappels avant l’événement, chacun les choisit dans ses Réglages › Notifications.</T>
           </Section>
         </View>
       ) : (
@@ -965,7 +1061,7 @@ export function EventForm({ eventId, group, prefill }: { eventId?: string; group
         >
           <View style={{ flex: 1, gap: 2 }}>
             <T weight="semibold">Plus d’options</T>
-            <T muted size={13}>Places, prix, sondage de dates, qui amène quoi…</T>
+            <T muted size={13}>Passe en mode Avancé : places, prix, sondage de dates, qui amène quoi… s’ajoutent au formulaire.</T>
             {hiddenActive.length ? <T size={13} color={colors.accent}>Actifs : {hiddenActive.join(', ')}</T> : null}
           </View>
           <View style={{ width: 8, height: 8, borderRightWidth: 2, borderTopWidth: 2, borderColor: colors.muted, transform: [{ rotate: '45deg' }] }} />
@@ -978,7 +1074,7 @@ export function EventForm({ eventId, group, prefill }: { eventId?: string; group
             {widened ? 'Élargi au public ou aux Membres Vendredi Party, l’événement repasse par la validation. ' : ''}
             {revalidate ? 'Une fois enregistrée, ta modification repasse en validation : l’événement reste invisible jusqu’à l’accord. ' : ''}
             {d.who.audience === 'public' ? PUBLIC_REVIEW
-              : 'Un admin doit valider ta proposition. Il pourra modifier n’importe quel champ avant de la publier. Réservé à tes groupes, il est publié sans validation.'}
+              : 'L’équipe de Vendredi Party doit valider ta proposition ; elle peut en modifier chaque champ avant de la publier. Un événement réservé à un ou plusieurs de tes groupes est publié sans cette validation.'}
           </T>
         </View>
       ) : null}
@@ -1007,7 +1103,7 @@ export function EventForm({ eventId, group, prefill }: { eventId?: string; group
 
 const PAY_MODES: { key: PaymentMode; icon: string; label: string; hint: string }[] = [
   // Espaces insécables dans les guillemets : jamais un « seul en fin de ligne.
-  { key: 'organizer', icon: '🙋', label: 'On me paie', hint: 'Revolut, Twint, virement. Chacun note « J’ai payé », tu confirmes chaque paiement reçu.' },
+  { key: 'organizer', icon: '🙋', label: 'On me paie', hint: 'Revolut, Twint, virement. Chacun note « J’ai payé », tu confirmes chaque paiement reçu. Tes moyens de paiement (Réglages › Pot commun) seront montrés aux personnes qui viennent.' },
   { key: 'online', icon: '🔗', label: 'Paiement en ligne', hint: 'Billetterie ou site de paiement : chacun paie sur le site, rien à confirmer dans Party.' },
   { key: 'on_site', icon: '📍', label: 'Sur place', hint: 'Le jour J. Rien à suivre dans Party.' },
 ];

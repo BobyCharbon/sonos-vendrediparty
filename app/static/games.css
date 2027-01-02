@@ -98,3 +98,61 @@ b[data-bump] { display: inline-block; }
 
 /* Avis 36c47b3d1f82 : nom d'un joueur avec un compte, dans les résultats : il ouvre sa fiche profil. */
 .g-who { cursor: pointer; text-decoration: underline dotted; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+
+/* Conditions d'utilisation des jeux (app App Store, contrôle du 26.11) : case sous « Comment tu t'appelles ? », grande et
+   lisible ; le lien ouvre les conditions dans un panneau, sur place (la partie n'est jamais quittée). */
+.g-terms { display: flex; align-items: flex-start; gap: 12px; margin: 16px 0 0; padding: 14px 16px; border-radius: 16px;
+  background: rgba(255, 255, 255, .06); box-shadow: inset 0 0 0 1px var(--hairline, rgba(255, 255, 255, .12)); font-size: .95rem; line-height: 1.4;
+  cursor: pointer; transition: box-shadow .2s, background .2s; }
+.g-terms input { flex: none; width: 26px; height: 26px; margin: 1px 0 0; accent-color: var(--accent); cursor: pointer; }
+.g-terms.warn { background: rgba(255, 79, 154, .12); box-shadow: inset 0 0 0 2px var(--accent); }
+.g-terms-link { display: inline; min-height: 0; padding: 0; border: 0; background: none; color: var(--accent-2); font: inherit; font-weight: 700;
+  text-decoration: underline; text-underline-offset: 3px; box-shadow: none; }
+.g-terms-note { margin: 10px 4px 0; color: var(--muted); font-size: .85rem; }
+.g-terms-later { width: 100%; margin-top: 12px; }
+.g-terms-note + #gNameForm { margin-top: 14px; }  /* case avant le champ du prénom (recette du 28.11) */
+/* App App Store, « Plus tard » : Méninges seul (renderSoloHome). */
+.g-solo-back { display: none; width: 100%; margin: 0 0 16px; }
+#gHome.g-solo .g-solo-back { display: block; }
+#gHome.g-solo > :not(.g-solo-back):not(.g-cat[data-cat=brain]) { display: none !important; }
+.g-terms-sheet { height: min(88vh, 900px); }
+.g-terms-frame { flex: 1; width: 100%; min-height: 0; border: 0; border-radius: 14px; background: #fff; }
+/* ☰ › Participants : le prénom entier (« Joueur 12 », jamais « Joueur … ») ; les étiquettes passent dessous, les boutons
+   à la ligne s'il le faut (recette iPhone du 28.11). */
+#gDrawerPlayers .track { flex-wrap: wrap; }
+#gDrawerPlayers .track .meta { min-width: 7.5em; }
+#gDrawerPlayers .track .title { white-space: normal; }
+#gDrawerPlayers .g-pname { white-space: nowrap; }
+#gDrawerPlayers .icon-btns { margin-left: auto; }
+#gDrawerPlayers .icon-btns button { padding: 8px; }
+
+/* 🤖 Bots (app/bots) : avatar, étiquette, bouton d'ajout, feuille du bot et didacticiel. */
+.qs-av-bot { background: hsl(var(--h) 35% 38%); color: hsl(var(--h) 30% 94%); display: inline-grid; place-items: center; } /* trait clair : lisible sur toutes les teintes */
+.qs-av-bot svg { width: 60%; height: 60%; }
+.tag-bot { font-size: .72rem; padding: 2px 8px; margin-left: 4px; vertical-align: middle; background: rgba(140, 200, 255, .26); color: #e3f1ff; }
+.g-pill-bot { animation: py-in .35s ease both; }
+.g-bot-add { margin-top: 12px; display: grid; gap: 6px; }
+.g-bot-btn { width: 100%; min-height: 44px; transition: transform .12s ease; }
+.g-bot-btn:active { transform: scale(.97); }
+.g-bot-note { text-wrap: balance; }
+.g-bot-sheet #botTitle { text-wrap: balance; }
+.g-bot-k { font-size: .8rem; opacity: .7; margin: 10px 0 4px; }
+.g-bot-levels { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; padding: 3px; border-radius: 12px; background: rgba(255,255,255,.08); margin-bottom: 10px; }
+.g-bot-levels button { min-height: 40px; border-radius: 9px; background: transparent; border: 0; color: inherit; }
+.g-bot-levels button.on { background: rgba(255,255,255,.32); font-weight: 700; box-shadow: 0 1px 3px rgba(0,0,0,.35); }
+.g-kick-opt.g-bot-armed { background: rgba(255, 80, 80, .18); color: #ffb3b3; } /* retrait armé : ton destructif */
+.g-bot-how { background: none; border: 0; box-shadow: none; color: inherit; opacity: .75; text-decoration: underline; margin-top: 6px; min-height: 44px; }
+.g-bot-tuto { text-align: center; position: relative; }
+.g-bot-tuto-x { position: absolute; top: 10px; right: 10px; z-index: 1; background: none; border: 0; box-shadow: none; color: inherit; font-size: 1.1rem; min-width: 44px; min-height: 44px; }
+.g-bot-tuto h2 { font-size: 1.3rem; font-weight: 800; margin: 4px 0 8px; text-wrap: balance; }
+.g-bot-tuto p { text-wrap: pretty; }
+.g-bot-tuto-in { animation: g-bot-fade .28s ease both; }
+@keyframes g-bot-fade { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .g-bot-tuto-in { animation: none; } }
+.g-bot-tuto-art { width: 72px; height: 72px; margin: 4px auto 6px; animation: g-bot-bob 2.4s ease-in-out infinite; }
+.g-bot-tuto-dots { display: flex; justify-content: center; gap: 6px; margin: 12px 0; }
+.g-bot-tuto-dots i { width: 7px; height: 7px; border-radius: 50%; background: rgba(255,255,255,.25); }
+.g-bot-tuto-dots i.on { background: currentColor; }
+.g-bot-tuto .row { gap: 8px; } .g-bot-tuto .row button { flex: 1; min-height: 44px; }
+@keyframes g-bot-bob { 50% { transform: translateY(-5px) rotate(-3deg); } }
+@media (prefers-reduced-motion: reduce) { .g-bot-tuto-art, .g-pill-bot { animation: none; } .g-bot-btn:active { transform: none; } }

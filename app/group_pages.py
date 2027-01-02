@@ -8,11 +8,13 @@ gardes group_look_guard / group_photo_guard, filtre des noms, CGU, Membres Vendr
 jamais de photo). Une réponse vide d'une écriture (règle RLS qui ne laisse rien passer) devient « forbidden »."""
 import re
 import time
+import unicodedata
 import uuid
 from urllib.parse import quote
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Callable
 
+from . import store_app
 from .accounts import AccountError
 from .group_admin import OK, GroupAdmin
 
@@ -46,6 +48,11 @@ def group_id(args: dict, key: str = "grp") -> str:
     if not UUID_RE.match(value):
         raise refused("invalid", "Groupe inconnu.", 400)
     return value.lower()
+
+
+def missing_function(e: "Refused") -> bool:
+    """Fonction absente de la base (migration du 23.11 pas encore appliquée) : PostgREST PGRST202 (404)."""
+    return e.status == 404 or (isinstance(e.body, dict) and e.body.get("code") == "PGRST202")
 
 
 def clean_name(value: Any) -> str:
@@ -93,7 +100,9 @@ class GroupPages:
         except (Refused, AccountError):
             return default
 
-    def call(self, fn: str, args: dict, token: str) -> Any:
+    def call(self, fn: str, args: dict, token: str, store: bool = False) -> Any:
+        if fn == "group_page":
+            return self.page(token, args, store)
         return getattr(self, LOCAL[fn])(token, args)
 
     # ── Lectures ──
@@ -118,7 +127,7 @@ class GroupPages:
                   for g in got["all"] if g.get("id") not in mine]
         return {"groups": groups, "invitations": got["invitations"] or [], "others": others}
 
-    def page(self, token: str, args: dict) -> dict:
+    def page(self, token: str, args: dict, store: bool = False) -> dict:
         """Page du groupe et ses réglages : le groupe, mes droits, ses membres, ses événements visibles (group_events puis
         chat_event_cards : seulement ceux que je peux voir), mon numéro montré ou non dans ce groupe."""
         grp = group_id(args)
@@ -145,7 +154,9 @@ class GroupPages:
         member = uid in ids
         # Mêmes droits que les pages web : gérer = créateur ou Admin du site (jamais Membres Vendredi Party) ;
         # règles des événements = qui gère, ou Co-admin et plus pour Membres Vendredi Party (set_group_event_rules).
-        manage = not system and (creator == uid or bool(access.get("full")))
+        overview = next((o for o in got["overview"] or [] if o.get("id") == grp), {})
+        # Gérer (23.11) : créateur, co-admins du groupe, Admin du site → la base (my_groups_overview.manage) ; sinon comme avant.
+        manage = not system and bool(overview.get("manage", creator == uid or bool(access.get("full"))))
         # Surnoms et photos (group_chat_people : un Guest ne lit pas le profil d'un admin) ; sinon la table profiles.
         people = {p["id"]: p for p in got["people"] or [] if p.get("id") in ids}
         missing = [i for i in ids if i not in people]
@@ -156,10 +167,11 @@ class GroupPages:
         members = member_order([{"id": i, "name": (people.get(i) or {}).get("display_name") or "Membre du groupe",
                                  "avatar_url": (people.get(i) or {}).get("avatar_url"), "creator": i == creator, "me": i == uid}
                                 for i in ids], creator)
-        overview = next((o for o in got["overview"] or [] if o.get("id") == grp), {})
         listed = [e for e in got["events"] or [] if isinstance(e, dict) and e.get("id")][:EVENT_CARDS_MAX]
         cards = self._quiet(lambda: self._rpc(token, "chat_event_cards", {"ids": [e["id"] for e in listed]}), []) if listed else []
         by_id = {c["id"]: c for c in cards or [] if isinstance(c, dict) and c.get("id")}
+        if store and by_id:
+            by_id = self._store_cards(token, uid, by_id)
         upcoming = [by_id[e["id"]] for e in listed if e.get("upcoming") and e["id"] in by_id]
         past = [by_id[e["id"]] for e in listed if not e.get("upcoming") and e["id"] in by_id]
         creator_name = (people.get(creator) or {}).get("display_name") if creator else None
@@ -172,12 +184,44 @@ class GroupPages:
             "me": uid, "member": member, "manage": manage, "creator": creator == uid,
             # Inviter (« Tous les membres peuvent inviter », 22.11) : la base décide (my_groups_overview.invite).
             "can_invite": bool(overview.get("invite", manage)) and not system,
-            "can_create_event": member and "events.create" in perms,
+            # « Créer un événement pour le groupe » : son droit dans le groupe aussi (23.11, my_groups_overview.events).
+            "can_create_event": member and "events.create" in perms and bool(overview.get("events", True)),
             "can_set_rules": manage or (system and bool(access.get("site_admin"))),
             "phone_shared": grp in set((got["privacy"] or {}).get("phone_groups") or []),
             "unread": int(overview.get("unread") or 0),
             "members": members, "upcoming": upcoming, "past": past,
         }
+
+    def _store_cards(self, token: str, uid: str, by_id: dict) -> dict:
+        """App App Store (refus Apple 1.4.3) : comme la liste du web (web/events/src/lib/storeEvents.ts), un événement
+        PUBLIC « à boisson » (titre, description, lieu, mini-sondages, « qui amène quoi ») n'est montré qu'à ses invités,
+        participants et organisateurs. Lecture impossible : on ne garde que les cartes sans boisson (jamais de fuite)."""
+        ids = ",".join(by_id)
+        rows = self._quiet(lambda: self._rows(
+            "/rest/v1/events?select=id,visibility,title,description,location_name,location_address,payment_info,chat_description,created_by,"
+            f"event_organizers(user_id),event_invites(user_id),event_groups(group_id),polls(question,poll_options(label)),bring_items(label)&id=in.({ids})", token), [])
+        info = {r["id"]: r for r in rows if isinstance(r, dict) and r.get("id")}
+        # Membres Vendredi Party (lisible par ses seuls membres) : ses événements comptent comme publics (contrôle Apple tour 7).
+        vip = self._quiet(lambda: self._rows("/rest/v1/member_groups?select=id&system_key=eq.vip", token), [])
+        vip_id = vip[0].get("id") if vip and isinstance(vip[0], dict) else None
+
+        def hidden(card: dict) -> bool:
+            e = info.get(card["id"])
+            if card.get("mine") or (e and (e.get("created_by") == uid
+                                           or any(o.get("user_id") == uid for o in (e.get("event_organizers") or []) + (e.get("event_invites") or [])))):
+                return False
+            if e and e.get("visibility") != "all" and not any(g.get("group_id") == vip_id for g in e.get("event_groups") or []):
+                return False
+            texts = [card.get("title"), card.get("place")]
+            if e:
+                texts += [e.get("title"), e.get("description"), e.get("location_name"), e.get("location_address"),
+                          e.get("payment_info"), e.get("chat_description")]  # comme storeEvents.ts (16.12)
+                texts += [t for p in e.get("polls") or [] for t in [p.get("question")] + [o.get("label") for o in p.get("poll_options") or []]]
+                texts += [b.get("label") for b in e.get("bring_items") or []]
+            # Texte ramené en NFC : « apéro » en lettres décomposées passait le filtre (contrôle Apple tour 7).
+            return any(store_app.drinky(unicodedata.normalize("NFC", t)) for t in texts if t)
+
+        return {k: c for k, c in by_id.items() if not hidden(c)}
 
     # ── Écritures (mêmes requêtes que le web, session du membre) ──
 
@@ -206,13 +250,35 @@ class GroupPages:
         return {"group": created}
 
     def update(self, token: str, args: dict) -> dict:
-        """Modifier le groupe : nom, emoji, couleur (son créateur ou un Admin du site ; jamais Membres Vendredi Party)."""
+        """Modifier le groupe : nom, emoji, couleur (« Modifier le nom, l'emoji et la photo », 23.11 : update_group_look, la
+        base vérifie le droit ; base d'avant : la table, son créateur ou un Admin du site). Jamais Membres Vendredi Party."""
         grp = group_id(args)
-        rows = self._req("PATCH", f"/rest/v1/member_groups?id=eq.{grp}", token, json=self._look(args),
+        look = self._look(args)
+        try:
+            self._rpc(token, "update_group_look", {"grp": grp, "group_name": look["name"], "group_emoji": look["emoji"],
+                                                   "group_color": look["color"]})
+            return {"ok": True}
+        except Refused as e:
+            if not missing_function(e):
+                raise
+        rows = self._req("PATCH", f"/rest/v1/member_groups?id=eq.{grp}", token, json=look,
                          headers={"Prefer": "return=representation"})
         if not rows:
             raise refused("forbidden", "Seul le créateur du groupe change son nom, son emoji, sa couleur et sa photo.")
         return {"ok": True}
+
+    def _set_photo_path(self, token: str, grp: str, path: str | None) -> None:
+        """Photo posée sur le groupe : set_group_photo (droit « Modifier… », 23.11) ; base d'avant : la table."""
+        try:
+            self._rpc(token, "set_group_photo", {"grp": grp, "path": path})
+            return
+        except Refused as e:
+            if not missing_function(e):
+                raise
+        rows = self._req("PATCH", f"/rest/v1/member_groups?id=eq.{grp}", token, json={"photo_path": path},
+                         headers={"Prefer": "return=representation"})
+        if not rows:
+            raise refused("forbidden", "Seul le créateur du groupe change sa photo.")
 
     def remove_member(self, token: str, args: dict) -> dict:
         grp, who = group_id(args), group_id(args, "member")
@@ -255,10 +321,7 @@ class GroupPages:
     def remove_photo(self, token: str, args: dict) -> dict:
         grp = group_id(args)
         old = self._photo_of(token, grp)
-        rows = self._req("PATCH", f"/rest/v1/member_groups?id=eq.{grp}", token, json={"photo_path": None},
-                         headers={"Prefer": "return=representation"})
-        if not rows:
-            raise refused("forbidden", "Seul le créateur du groupe change sa photo.")
+        self._set_photo_path(token, grp, None)
         self._drop_file(token, old)
         return {"photo": None}
 
@@ -283,10 +346,7 @@ class GroupPages:
                 raise refused("forbidden", "Seul le créateur du groupe change sa photo.") from None
             raise refused("error", "La photo n'a pas pu être envoyée. Vérifie ta connexion puis réessaie.", 400) from None
         try:
-            rows = self._req("PATCH", f"/rest/v1/member_groups?id=eq.{grp}", token, json={"photo_path": path},
-                             headers={"Prefer": "return=representation"})
-            if not rows:
-                raise refused("forbidden", "Seul le créateur du groupe change sa photo.")
+            self._set_photo_path(token, grp, path)
         except Refused:
             self._drop_file(token, path)
             raise

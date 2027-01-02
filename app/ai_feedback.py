@@ -15,6 +15,7 @@ import threading
 import time
 from pathlib import Path
 
+from . import store_app
 from .assistant import MODEL, cost_usd
 from .feedback import AREAS, KINDS
 
@@ -26,7 +27,11 @@ MAX_TOKENS = 2000
 FEATURE = "feedback"  # nom de l'appel dans le journal ai_usage
 # 2 (04.11) : un seul accord pour toute l'IA de Party (avis, assistant des événements avec captures, photos et liens,
 # scan des tickets) ; l'accord donné pour les seuls avis est redemandé une fois.
-CONSENT_VERSION = 3  # 3 (25.11) : GitHub public dit en clair ; à augmenter si ce qui est envoyé change : l'accord est redemandé
+CONSENT_VERSION = 5  # 3 (25.11) : GitHub public dit en clair ; 4 (27.11) : « Modifier avec l’IA » cité ; 5 (16.12) : texte propre à l'app App Store (ni avis, ni GitHub, ni « Modifier avec l’IA », sortis de l'app) ; à augmenter si ce qui est envoyé change : l'accord est redemandé
+# Portée de l'accord (16.12) : l'app App Store montre un texte plus court (« Créer avec l'IA » et tickets du Pot commun
+# seulement). Un accord donné dans l'app (APP_SCOPE) vaut pour ces usages, jamais pour ce que seul le texte du site
+# décrit (IA des avis, avis confié à Claude par GitHub, « Modifier avec l'IA ») : le site redemande alors avec son texte.
+APP_SCOPE = "app"
 MAX_CONSENTS = 5000
 ACCEPTED, DECLINED = "accepted", "declined"
 
@@ -75,13 +80,28 @@ def _games(games: dict) -> dict:
     return {**games, **EXTRA_GAMES}
 
 
-def schema(games: dict) -> dict:
+# App App Store (contrôle Apple du 26.11) : Zicou n'y existe pas, l'IA ne propose jamais la zone « 🐾 Zicou ».
+# Version 1.0 (16.12) : ni Jeux, ni Musique, ni écran de la soirée (Apple TV) dans l'app : ni leurs zones ni les jeux.
+STORE_HIDDEN_AREAS = ("pet",)
+
+
+def areas_for(store: bool = False) -> list[str]:
+    hidden = STORE_HIDDEN_AREAS + (() if store_app.GAMES_IN_APP else ("games",)) \
+        + (() if store_app.MUSIC_IN_APP else ("music", "tv"))
+    return [a for a in AREAS if not (store and a in hidden)]
+
+
+def _games_for(games: dict, store: bool = False) -> dict:
+    return {} if store and not store_app.GAMES_IN_APP else _games(games)
+
+
+def schema(games: dict, store: bool = False) -> dict:
     text = {"type": "string"}
     properties = {
         "status": {"type": "string", "enum": ["ready", "needs_info"]}, "question": text,
         "kind": {"type": "string", "enum": list(KINDS)},
-        "area": {"type": "string", "enum": list(AREAS)},
-        "game": {"type": "string", "enum": [*_games(games), ""]},
+        "area": {"type": "string", "enum": areas_for(store)},
+        "game": {"type": "string", "enum": [*_games_for(games, store), ""]},
         "title": text, "description": text,
         "steps": {"type": "array", "items": text}, "expected": text, "actual": text,
         "need": text, "proposal": text,
@@ -104,14 +124,14 @@ def device_label(context: dict) -> str:
     return " · ".join(p for p in parts if p)
 
 
-def clean_draft(raw: dict, games: dict, context: dict | None = None) -> dict:
+def clean_draft(raw: dict, games: dict, context: dict | None = None, store: bool = False) -> dict:
     """Avis structuré (venu de l'IA, ou renvoyé par l'app à l'envoi) → champs sûrs : listes fermées, longueurs bornées,
     champs du bug ou de l'idée seulement selon le type. ValueError si l'essentiel manque."""
     if not isinstance(raw, dict):
         raise ValueError("Avis reformulé illisible")
     kind = raw.get("kind") if raw.get("kind") in KINDS else "other"
-    area = raw.get("area") if raw.get("area") in AREAS else "general"
-    game = raw.get("game") if raw.get("game") in _games(games) else ""
+    area = raw.get("area") if raw.get("area") in areas_for(store) else "general"
+    game = raw.get("game") if raw.get("game") in _games_for(games, store) else ""
     if game:
         area = "games" if area == "general" else area
     title, description = _text(raw, "title", 80), _text(raw, "description", 700)
@@ -157,21 +177,28 @@ class ConsentBox:
         except (OSError, ValueError):
             self.items = {}
 
-    def state(self, subject: str) -> str:
+    def state(self, subject: str, full: bool = False) -> str:
+        """full : l'usage n'est décrit que par le texte du site (avis, GitHub, modification) ; un accord donné dans l'app
+        (portée APP_SCOPE) n'y vaut pas, on redemande. Un refus ou un retrait vaut partout."""
         entry = self.items.get(subject) or {}
         if entry.get("state") == ACCEPTED and entry.get("version") != CONSENT_VERSION:
             return ""  # texte d'accord changé : on redemande
+        if full and entry.get("state") == ACCEPTED and entry.get("scope") == APP_SCOPE:
+            return ""  # accordé avec le texte de l'app seulement
         return entry.get("state", "")
 
-    def accepted_at(self, subject: str) -> float | None:
+    def accepted_at(self, subject: str, full: bool = False) -> float | None:
         """Date (secondes) de l'accord en cours ; None sans accord valable (jamais donné, refusé, retiré, ancien texte)."""
-        if self.state(subject) != ACCEPTED:
+        if self.state(subject, full) != ACCEPTED:
             return None
         return (self.items.get(subject) or {}).get("at")
 
-    def set(self, subject: str, accepted: bool) -> str:
+    def set(self, subject: str, accepted: bool, scope: str = "") -> str:
+        """scope APP_SCOPE : accord donné avec le texte de l'app ; il ne remplace jamais un accord du site en cours."""
         with self.lock:
             entry = {"state": ACCEPTED if accepted else DECLINED, "at": time.time(), "version": CONSENT_VERSION}
+            if accepted and scope == APP_SCOPE and self.state(subject, full=True) != ACCEPTED:
+                entry["scope"] = APP_SCOPE
             items = {**self.items, subject: entry}
             if len(items) > MAX_CONSENTS:  # les plus anciens partent (rien n'est jamais envoyé sans accord)
                 items = dict(sorted(items.items(), key=lambda kv: kv[1].get("at", 0))[-MAX_CONSENTS:])
@@ -213,7 +240,8 @@ class FeedbackWriter:
         return DAILY_LIMIT if host else max(0, DAILY_LIMIT - self.used_today(subject, time.time()))
 
     def status(self, subject: str, host: bool = False) -> dict:
-        return {"configured": self.ai.client_factory is not None, "consent": self.consents.state(subject),
+        # IA des avis : décrite seulement par le texte du site (l'app n'a plus « Ton avis ») : accord du site exigé.
+        return {"configured": self.ai.client_factory is not None, "consent": self.consents.state(subject, full=True),
                 "remaining": self.remaining(subject, host), "daily_limit": DAILY_LIMIT,
                 "max_turn": MAX_TURN, "max_turns": MAX_TURNS}
 
@@ -227,10 +255,11 @@ class FeedbackWriter:
         if not host and self.used_today(subject, now) >= DAILY_LIMIT:
             raise Unavailable(OVER_DAILY)
 
-    def rewrite(self, subject: str, name: str, turns: list[str], context: dict, host: bool = False) -> dict:
+    def rewrite(self, subject: str, name: str, turns: list[str], context: dict, host: bool = False,
+                store: bool = False) -> dict:
         """Ce que la personne a dit (description, puis réponses ou corrections) → avis structuré, ou une question.
         PermissionError sans accord (aucun appel) ; ValueError pour un texte vide ou trop long ; Unavailable sinon."""
-        if self.consents.state(subject) != ACCEPTED:
+        if self.consents.state(subject, full=True) != ACCEPTED:
             raise PermissionError("Accepte d'abord que ton texte soit envoyé à l'IA, ou écris ton avis sans elle.")
         turns = [" ".join(str(t).split()) for t in turns if str(t).strip()]
         if not turns or len(turns) > MAX_TURNS:
@@ -238,9 +267,9 @@ class FeedbackWriter:
         if any(len(t) > MAX_TURN for t in turns):
             raise ValueError(f"{MAX_TURN} caractères au maximum par message.")
         self._check(subject, host)
-        games = _games(self.games)
+        games = _games_for(self.games, store)
         context = context or {}
-        system = SYSTEM.format(areas=", ".join(AREAS), games=", ".join(games),
+        system = SYSTEM.format(areas=", ".join(areas_for(store)), games=", ".join(games),
                                tab=str(context.get("tab") or "inconnu")[:20],
                                game=games.get(str(context.get("game") or ""), "aucun"))
         content = f"<avis>\n{turns[0]}\n</avis>"
@@ -250,7 +279,7 @@ class FeedbackWriter:
         try:
             response = self.ai._client_or_error().messages.create(
                 model=MODEL, max_tokens=MAX_TOKENS, system=system,
-                output_config={"effort": "low", "format": {"type": "json_schema", "schema": schema(self.games)}},
+                output_config={"effort": "low", "format": {"type": "json_schema", "schema": schema(self.games, store)}},
                 messages=[{"role": "user", "content": content}])
         except Exception as e:  # réseau ou API : l'avis s'écrit sans l'IA, le détail va dans le journal du serveur
             self.ai.warn("Reformulation d'un avis impossible", e)
@@ -260,7 +289,7 @@ class FeedbackWriter:
             raise Unavailable(NOT_UNDERSTOOD)
         try:
             raw = json.loads(next(b.text for b in response.content if getattr(b, "type", "") == "text"))
-            draft = clean_draft(raw, self.games, context)
+            draft = clean_draft(raw, self.games, context, store)
         except (StopIteration, ValueError):
             raise Unavailable(NOT_UNDERSTOOD) from None
         question = _text(raw, "question", 160) if raw.get("status") == "needs_info" else ""

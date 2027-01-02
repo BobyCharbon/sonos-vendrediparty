@@ -3,8 +3,9 @@ import { useState } from 'react';
 import { Modal, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { ast, Badge, Divider, Group, Label, Note, TopBar } from '@/components/agenda/Bits';
+import { SetupBar } from '@/components/agenda/Tutorial';
 import { GroupTile } from '@/components/GroupBits';
-import { Button, ErrorText, Field, Screen, Segmented, T, Toast } from '@/components/ui';
+import { ConfirmButton, Button, ErrorText, Field, Screen, Segmented, T, Toast } from '@/components/ui';
 import {
   agoText, CAL_COLOR_NAMES, CAL_COLORS, calColor, dateDots, errorText, fetchIcs, nativeAgenda, rpc, savePrefs, useAgendaBadge,
   type Calendar, type Links, type NativeAccess, type NativeCalendar, type Prefs, type Sharing,
@@ -24,7 +25,8 @@ type Tab = 'see' | 'share';
  */
 export default function CalendarsScreen() {
   const me = useMe();
-  const p = useLocalSearchParams<{ tab?: string; iphone?: string; add?: string; done?: string }>();
+  const p = useLocalSearchParams<{ tab?: string; iphone?: string; add?: string; done?: string; setup?: string }>();
+  const setup = p.setup === '1';
   const [tab, setTab] = useState<Tab>(p.tab === 'share' || p.done ? 'share' : 'see');
   const pending = useAgendaBadge(me.id);
   const { data, error, reload } = useQuery(async () => {
@@ -45,6 +47,11 @@ export default function CalendarsScreen() {
     <Screen>
       <TopBar back="Agenda" fallback="/agenda" title="Calendriers"
         right={<Pressable accessibilityRole="button" onPress={() => router.navigate('/agenda')} style={st.ok}><Text style={st.okText}>OK</Text></Pressable>} />
+      {setup ? (
+        <SetupBar step={1} next hint={nativeAgenda()
+          ? 'Touche « Relier » sous « Sur ton iPhone » : Party saura quand tu es pris. Rien n’est envoyé.'
+          : 'Colle le lien de ton agenda Google, iCloud ou Outlook : « Où trouver ce lien ? », plus bas, t’explique comment. Rien n’est envoyé. Pas d’agenda à relier ? Passe cette étape.'} />
+      ) : null}
       <Segmented<Tab> value={tab} onChange={setTab} options={[{ key: 'see', label: '👁️ Voir ici' }, { key: 'share', label: '📤 Partager' }]} />
       <ErrorText error={error} />
       {data && tab === 'see' ? <SeeHere data={data} reload={reload} openIphone={p.iphone === '1'} openAdd={p.add === '1'} /> : null}
@@ -269,7 +276,7 @@ function IcsEditor({ cal, onDone }: { cal: Calendar; onDone: () => void }) {
       <ColorChips value={color} onChange={setColor} />
       <ErrorText error={error} />
       <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Button small variant="danger" label="Supprimer" style={{ flex: 1 }} onPress={() => void remove()} />
+        <ConfirmButton small label="Supprimer" confirmLabel="Supprimer ce calendrier" style={{ flex: 1 }} onConfirm={() => remove()} />
         <Button small label="Enregistrer" style={{ flex: 1 }} onPress={() => void save()} />
       </View>
     </View>
@@ -291,7 +298,7 @@ function ShareTab({ sharing, links, pending, reload, justDone }: { sharing: Shar
   }
   return (
     <View style={{ gap: 12 }} testID="share-tab">
-      <Note icon="↥" color={colors.accentSoft}>Ce que d’autres voient : seulement <Text style={{ ...font.bold }}>Disponible</Text> ou <Text style={{ ...font.bold }}>Occupé</Text>. Jamais le titre, le lieu ni avec qui.</Note>
+      <Note icon="📤" color={colors.accentSoft}>Ce que d’autres voient : seulement <Text style={{ ...font.bold }}>Disponible</Text> ou <Text style={{ ...font.bold }}>Occupé</Text>. Jamais le titre, le lieu ni avec qui.</Note>
       {justDone && shared.length ? (
         <View style={[ast.okCard, enter('pop')]} testID="share-done">
           <T size={16} weight="bold">✓ C’est fait.</T>

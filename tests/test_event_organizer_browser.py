@@ -122,9 +122,11 @@ class FakeBase:
         return self.reply(route, [self.event] if self.event else [])  # la liste
 
 
-def launch(browser, origin, event=None, width=390):
+def launch(browser, origin, event=None, width=390, clock=False):
     context = browser.new_context(viewport={'width': width, 'height': 844})
     page = context.new_page()
+    if clock:
+        page.clock.install()  # le temps passe normalement, mais le test peut l'avancer (fast_forward)
     errors: list[str] = []
     page.on('pageerror', lambda e: errors.append(str(e)))
     mock_services(page, people=[{'id': LEA, 'display_name': 'Léa'}])
@@ -189,6 +191,48 @@ def test_simple_form_publishes_with_the_usual_defaults(browser, events_origin):
         context.close()
 
 
+def test_a_slow_publish_gives_up_after_20_seconds_and_a_new_try_never_publishes_twice(browser, events_origin):
+    """Recette iPhone du 28.11 (D1) : base lente, « Publier » tournait sans fin. Au bout de 20 s, un message clair ;
+    un nouveau toucher reprend la même publication (un seul événement créé, un seul passage de statut)."""
+    context, page, frame, base, errors = launch(browser, events_origin, clock=True)
+    held = []
+    plain = base.handle
+
+    def slow(route):
+        body = route.request.post_data or ''
+        if route.request.method == 'PATCH' and '/rest/v1/events' in route.request.url and '"status"' in body and not held:
+            held.append(route)  # la base ne répond pas (encore)
+            return None
+        return plain(route)
+    page.unroute(REST + '**')
+    page.route(REST + '**', slow)
+    try:
+        open_form(frame, 'Simple')
+        field(frame, 'Titre').fill('Base lente')
+        fill_date(frame, 'Début', '2030-12-12', '19:00')
+        frame.get_by_role('button', name='Publier', exact=True).click()
+        for _ in range(50):
+            if held:
+                break
+            page.wait_for_timeout(100)
+        assert held, 'la publication devait rester en route'
+        page.clock.fast_forward('00:21')
+        pw.expect(frame.get_by_text('La publication prend du temps', exact=False)).to_be_visible(timeout=5000)
+        pw.expect(frame.get_by_text('regarde dans tes événements avant de réessayer', exact=False)).to_be_visible()
+        # Nouvel essai pendant que la première publication est encore en route : il l'attend, rien de neuf n'est écrit.
+        frame.get_by_role('button', name='Publier', exact=True).click()
+        page.wait_for_timeout(500)
+        assert len(base.wrote('POST', 'events')) == 1
+        plain(held[0])  # la base répond enfin
+        pw.expect(frame.get_by_role('button', name='Modifier', exact=True)).to_be_visible(timeout=10000)
+        assert len(base.wrote('POST', 'events')) == 1
+        assert [b for _, b in base.wrote('PATCH', 'events') if 'status' in b] == [{'status': 'published'}]
+        assert base.event['status'] == 'published'
+        assert not errors, errors
+    finally:
+        context.close()
+
+
 def test_advanced_form_sends_every_option(browser, events_origin):
     context, page, frame, base, errors = launch(browser, events_origin)
     try:
@@ -198,7 +242,7 @@ def test_advanced_form_sends_every_option(browser, events_origin):
         frame.get_by_role('button', name='Soirée', exact=True).click()
         frame.get_by_role('button', name='#karting', exact=True).click()
         fill_date(frame, 'Début', '2030-12-20', '18:30')
-        fill_date(frame, 'Fin (optionnel)', '2030-12-20', '23:00')
+        fill_date(frame, 'Fin (facultatif)', '2030-12-20', '23:00')
         field(frame, 'Lieu').fill('Chalet')
         field(frame, 'Adresse').fill('Route du Col 3')
         field(frame, 'Lien (site, carte…)').fill('https://chalet.example')
@@ -212,12 +256,12 @@ def test_advanced_form_sends_every_option(browser, events_origin):
         frame.get_by_role('switch', name='Paiement ouvert', exact=True).click()
         pw.expect(frame.get_by_text('Paiement bientôt possible', exact=False).first).to_be_visible()
         frame.get_by_role('switch', name='Billets QR', exact=True).click()
-        pw.expect(frame.get_by_role('button', name='✓ Publique + lien', exact=True)).to_be_visible()  # public par défaut
-        field(frame, 'Nombre de places (vide = illimité)').fill('12')
+        pw.expect(frame.get_by_role('button', name='✓ Public + lien', exact=True)).to_be_visible()  # public par défaut
+        field(frame, 'Nombre de places').fill('12')
         frame.get_by_role('switch', name='Liste d’attente', exact=True).click()
         frame.get_by_role('switch', name='Réponse « Peut-être » autorisée', exact=True).click()
-        field(frame, 'Accompagnants max par personne (vide = illimité)').fill('2')
-        fill_date(frame, 'Date limite de réponse (optionnel)', '2030-12-15', '12:00')
+        field(frame, 'Accompagnants max par personne').fill('2')
+        fill_date(frame, 'Date limite de réponse (facultatif)', '2030-12-15', '12:00')
         frame.get_by_role('button', name='Léa', exact=True).click()  # co-organisatrice
         frame.get_by_role('switch', name='Pot commun', exact=True).click()
         frame.get_by_role('button', name='+ Ajouter un sondage', exact=True).click()
@@ -228,18 +272,18 @@ def test_advanced_form_sends_every_option(browser, events_origin):
         frame.get_by_role('button', name='+ Ajouter un objet', exact=True).click()
         frame.get_by_placeholder('Fromage, pain…').fill('Pain')
         frame.get_by_placeholder('Qté', exact=True).fill('3')
-        frame.get_by_role('switch', name='Forum de l’événement', exact=True).click()
+        frame.get_by_role('switch', name='Discussion de l’événement', exact=True).click()
         # Public : pas de réglage « Prévenir le groupe » (un public ne prévient jamais personne, décision du 06.11).
         pw.expect(frame.get_by_role('switch', name='Prévenir le groupe à la publication', exact=True)).to_have_count(0)
         shot(page, 'formulaire-avance')
         frame.get_by_role('button', name='Publier', exact=True).click()
-        pw.expect(frame.get_by_text('Paiement en ligne : ajoute le lien (billetterie, Revolut…)', exact=True).first).to_be_visible()
+        pw.expect(frame.get_by_text('Lieu et prix : paiement en ligne : ajoute le lien (billetterie, Revolut…)', exact=True).first).to_be_visible()
         field(frame, 'Lien de paiement').fill('http://billetterie.example')
         frame.get_by_role('button', name='Publier', exact=True).click()
-        pw.expect(frame.get_by_text('Le lien de paiement doit commencer par https://', exact=True).first).to_be_visible()
+        pw.expect(frame.get_by_text('Lieu et prix : le lien de paiement doit commencer par https://', exact=True).first).to_be_visible()
         field(frame, 'Lien de paiement').fill('https://billetterie.example/ra clette')  # recette du 15.11 : la phrase dit l'espace
         frame.get_by_role('button', name='Publier', exact=True).click()
-        pw.expect(frame.get_by_text('Le lien de paiement ne doit pas contenir d’espace', exact=True).first).to_be_visible()
+        pw.expect(frame.get_by_text('Lieu et prix : le lien de paiement ne doit pas contenir d’espace', exact=True).first).to_be_visible()
         field(frame, 'Lien de paiement').fill('https://billetterie.example/raclette')
         frame.get_by_role('button', name='Publier', exact=True).click()
         pw.expect(frame.get_by_role('button', name='Modifier', exact=True)).to_be_visible(timeout=10000)
@@ -279,7 +323,7 @@ def test_date_poll_and_draft_then_publish_from_the_draft(browser, events_origin)
         frame.get_by_role('button', name='+ Ajouter un créneau', exact=True).click()
         fill_date(frame, 'Créneau 3', '2030-12-07', '21:00')
         frame.get_by_role('switch', name='Fixer la date automatiquement', exact=True).click()
-        fill_date(frame, 'Fin du vote (optionnel)', '2030-12-01', '12:00')
+        fill_date(frame, 'Fin du vote (facultatif)', '2030-12-01', '12:00')
         frame.get_by_role('button', name='Enregistrer en brouillon', exact=True).click()
         pw.expect(frame.get_by_text('Brouillon', exact=True)).to_be_visible(timeout=10000)
         (_, row), = base.wrote('POST', 'events')
@@ -311,7 +355,7 @@ def test_invite_only_event_saves_people_and_phone_numbers(browser, events_origin
         frame.get_by_role('button', name='Sur invitation', exact=True).click()
         pw.expect(frame.get_by_role('button', name='👥 Vendredi Party · 2', exact=True)).to_be_visible()
         frame.get_by_role('button', name='Publier', exact=True).click()
-        pw.expect(frame.get_by_text('Choisis qui inviter : le groupe Vendredi Party, un groupe ou des personnes', exact=True)).to_be_visible()
+        pw.expect(frame.get_by_text('Qui : choisis qui inviter : le groupe Vendredi Party, un groupe ou des personnes', exact=True)).to_be_visible()
         assert not base.wrote('POST', 'events')
         field(frame, 'Chercher une personne à inviter').fill('lé')
         frame.get_by_role('button', name='+ Léa', exact=True).click()
@@ -337,26 +381,27 @@ def test_form_refuses_bad_values_before_writing(browser, events_origin):
         open_form(frame, 'Avancé')
         publish = frame.get_by_role('button', name='Publier', exact=True)
         publish.click()
-        pw.expect(frame.get_by_text('Il manque un titre', exact=True)).to_be_visible()
+        pw.expect(frame.get_by_text('L’essentiel : il manque un titre', exact=True)).to_be_visible()
+        pw.expect(frame.get_by_text('Il manque un titre.', exact=True)).to_be_visible()  # sous le champ Titre (16.12)
         field(frame, 'Titre').fill('Test erreurs')
         publish.click()
-        pw.expect(frame.get_by_text('Début : obligatoire', exact=True)).to_be_visible()
+        pw.expect(frame.get_by_text('Quand : début obligatoire', exact=True)).to_be_visible()
         fill_date(frame, 'Début', '2030-12-12', '20:00')
-        fill_date(frame, 'Fin (optionnel)', '2030-12-12', '19:00')
+        fill_date(frame, 'Fin (facultatif)', '2030-12-12', '19:00')
         publish.click()
-        pw.expect(frame.get_by_text('La fin doit être après le début', exact=True)).to_be_visible()
-        frame.get_by_role('button', name='Effacer : Fin (optionnel)', exact=True).click()
-        field(frame, 'Nombre de places (vide = illimité)').fill('0')
+        pw.expect(frame.get_by_text('Quand : la fin doit être après le début', exact=True)).to_be_visible()
+        frame.get_by_role('button', name='Effacer : Fin (facultatif)', exact=True).click()
+        field(frame, 'Nombre de places').fill('0')
         publish.click()
-        pw.expect(frame.get_by_text('Nombre de places invalide', exact=True)).to_be_visible()
-        field(frame, 'Nombre de places (vide = illimité)').fill('')
+        pw.expect(frame.get_by_text('Participants : nombre de places invalide', exact=True)).to_be_visible()
+        field(frame, 'Nombre de places').fill('')
         field(frame, 'Prix / pers. (CHF)').fill('-3')
         publish.click()
-        pw.expect(frame.get_by_text('Le prix doit être un montant positif ou zéro', exact=True)).to_be_visible()
+        pw.expect(frame.get_by_text('Lieu et prix : le prix doit être un montant positif ou zéro', exact=True)).to_be_visible()
         field(frame, 'Prix / pers. (CHF)').fill('')
         field(frame, 'Lien (site, carte…)').fill('javascript:alert(1)')
         publish.click()
-        pw.expect(frame.get_by_text('Le lien doit commencer par https:// ou http://', exact=True)).to_be_visible()
+        pw.expect(frame.get_by_text('Lieu et prix : le lien doit commencer par https:// ou http://', exact=True)).to_be_visible()
         assert not base.wrote('POST', 'events')
         assert not errors
     finally:
@@ -418,6 +463,18 @@ def test_editing_a_fixed_date_keeps_the_poll_dates_and_their_votes(browser, even
         if frame.get_by_role('tab', name='Avancé', exact=True).count():
             frame.get_by_role('tab', name='Avancé', exact=True).click()
         frame.get_by_role('tab', name='Date à définir', exact=True).click()
+        pw.expect(frame.get_by_label('Créneau 2 : jour', exact=True)).to_be_visible()
+        # ✕ d'un créneau enregistré (27.11) : confirmation, ses votes partiraient à l'enregistrement ; « Garder » le laisse.
+        frame.get_by_role('button', name='Retirer le créneau 2', exact=True).click()
+        pw.expect(frame.get_by_role('button', name='Retirer et ses votes', exact=True)).to_be_visible()
+        # Recette de nuit (28.11) : la question ne doit pas écraser le champ du créneau ni se poser dessus.
+        day = frame.get_by_label('Créneau 2 : jour', exact=True).bounding_box()
+        keep = frame.get_by_role('button', name='Garder', exact=True).bounding_box()
+        assert day['width'] > 120, day
+        overlap = not (keep['x'] >= day['x'] + day['width'] or keep['x'] + keep['width'] <= day['x']
+                       or keep['y'] >= day['y'] + day['height'] or keep['y'] + keep['height'] <= day['y'])
+        assert not overlap, (day, keep)
+        frame.get_by_role('button', name='Garder', exact=True).click()
         pw.expect(frame.get_by_label('Créneau 2 : jour', exact=True)).to_be_visible()
         frame.get_by_role('button', name='Enregistrer', exact=True).click()
         page.wait_for_timeout(800)
@@ -672,7 +729,7 @@ def test_without_the_right_there_is_no_repeat_choice(browser, events_origin):
     try:
         open_form(frame, 'Simple')
         fill_date(frame, 'Début', '2030-12-12', '19:00')
-        pw.expect(frame.get_by_text('Fin (optionnel)', exact=True)).to_be_visible()
+        pw.expect(frame.get_by_text('Fin (facultatif)', exact=True)).to_be_visible()
         assert frame.get_by_text('Répéter', exact=True).count() == 0
         assert frame.get_by_role('button', name='Chaque semaine', exact=True).count() == 0
         assert not errors

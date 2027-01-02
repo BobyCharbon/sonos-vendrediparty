@@ -1,5 +1,8 @@
 import SwiftUI
 
+// Écran Musique : compilé dans la BETA seulement ; absent du binaire de l'App Store et de la BETA TestFlight (décision du
+// 16.12, 2.5.19). Palette et le style des cartes, plus bas, servent à toute l'app : compilés partout.
+#if BETA
 /// Onglet Musique natif (invités) : rejoindre, titre en cours, recherche, file, messages à l'hôte.
 /// Même contenu et mêmes règles que la page web (app/static/index.html, section data-view="music").
 struct MusicView: View {
@@ -14,7 +17,11 @@ struct MusicView: View {
     @State private var message = ""
     @State private var scanning = false
     @State private var signingIn = false
+    /// Règle de l'admin : tout retrait demande une confirmation.
+    @State private var removing: QueueItem?
+    @State private var leaving = false
     @FocusState private var searchFocused: Bool
+    @FocusState private var messageFocused: Bool
 
     var body: some View {
         ScrollView {
@@ -50,12 +57,28 @@ struct MusicView: View {
         } message: {
             Text("Il s'affiche à côté de tes titres dans la file.")
         }
+        .confirmationDialog(removing.map { "Retirer « \($0.title) » de la file ?" } ?? "",
+                            isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
+                            titleVisibility: .visible, presenting: removing) { item in
+            Button("Retirer", role: .destructive) { Task { await store.remove(item) } }
+            Button("Annuler", role: .cancel) {}
+        }
+        .confirmationDialog("Quitter la soirée Musique ?", isPresented: $leaving, titleVisibility: .visible) {
+            Button("Quitter la soirée", role: .destructive) { Task { await store.leave() } }
+            Button("Annuler", role: .cancel) {}
+        } message: {
+            Text("L'onglet Musique disparaît. Pour revenir, entre à nouveau le code de l'hôte dans Jeux.")
+        }
         .sheet(isPresented: $scanning) {
             QRScannerSheet { text in Task { await store.handleScanned(text) } }
         }
         .sheet(isPresented: $signingIn, onDismiss: { Task { await store.reload() } }) {
             if let signIn {
-                NavigationStack { SignInView(store: signIn) }
+                NavigationStack {
+                    SignInView(store: signIn)
+                        // Jamais coincé dans la connexion : « Annuler » visible, en plus du glisser vers le bas.
+                        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Annuler") { signingIn = false } } }
+                }
                     .presentationDragIndicator(.visible)
             }
         }
@@ -146,6 +169,16 @@ struct MusicView: View {
         upcoming(state)
         messages(state)
         if !state.played.isEmpty { played(state).motionTransition() }
+        // L'onglet Musique de l'app n'existe que pendant la soirée ; l'invité la quitte ici (décision du 27.11).
+        if manage == nil {
+            Button(role: .destructive) { Haptics.tap(); leaving = true } label: {
+                Label("Quitter la soirée", systemImage: "rectangle.portrait.and.arrow.right")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.bordered)
+            .accessibilityHint("L'onglet Musique disparaît ; il faudra le code de l'hôte pour revenir")
+            .accessibilityIdentifier("musicLeave")
+        }
     }
 
     // MARK: Recherche
@@ -220,7 +253,7 @@ struct MusicView: View {
             TrackRow(title: item.title, subtitle: [item.artist, who, when].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "),
                      art: item.art, highlighted: item.isMine, store: store) {
                 if item.isMine && state.queueEditable {
-                    Button(role: .destructive) { Haptics.tap(); Task { await store.remove(item) } } label: {
+                    Button(role: .destructive) { Haptics.tap(); removing = item } label: {
                         Image(systemName: "minus.circle.fill").font(.title2)
                     }
                     .accessibilityLabel("Retirer « \(item.title) » de la file")
@@ -248,8 +281,10 @@ struct MusicView: View {
         }
         HStack {
             TextField("Ton message", text: $message, axis: .vertical).lineLimit(1...4)
+                .focused($messageFocused)
             Button("Envoyer") {
                 Haptics.tap()
+                messageFocused = false  // clavier fermé : « Quitter la soirée » et la barre d'onglets restent visibles (recette du 28.11)
                 Task { if await store.send(message: message) { message = "" } }
             }
             .buttonStyle(.borderedProminent)
@@ -273,6 +308,7 @@ struct MusicView: View {
         NoticeBanner(notice: store.notice.map { NoticeBanner.Notice(text: $0.text, isError: $0.isError) }) { store.notice = nil }
     }
 }
+#endif
 
 // MARK: - Éléments
 
@@ -293,6 +329,7 @@ extension View {
     func card(_ fill: Color = Palette.card) -> some View { modifier(CardStyle(fill: fill)) }
 }
 
+#if BETA
 private struct SectionTitle: View {
     let text: String
     var body: some View { Text(text).font(.title3.weight(.bold)).padding(.top, 4) }
@@ -439,3 +476,4 @@ private struct Artwork: View {
     }
 
 }
+#endif

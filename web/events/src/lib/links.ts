@@ -69,6 +69,13 @@ export function safeHref(raw: string | null | undefined): string | null {
   return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.href : withScheme;
 }
 
+/** « Itinéraire » d'un lieu : son lien (sûr), sinon la recherche Plans de son ADRESSE ; jamais d'un nom seul (« Chez Boby »
+ * ouvrait Plans sur un commerce au hasard, contrôle Apple du 16.12) : sans adresse ni lien, pas d'itinéraire. */
+export function mapsHref(url: string | null | undefined, address: string | null | undefined): string | null {
+  const where = (address ?? '').trim();
+  return safeHref(url) ?? (where ? `https://maps.apple.com/?q=${encodeURIComponent(where)}` : null);
+}
+
 function hrefFor(kind: LinkKind, text: string): string | null {
   if (kind === 'email') return safeHref(`mailto:${text}`);
   if (kind === 'phone') {

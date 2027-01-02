@@ -1,3 +1,6 @@
+// Jeux, Musique et Zicou : compilés dans la BETA seulement (décision du 16.12) ; ces tests aussi.
+#if BETA
+
 import Foundation
 import Testing
 @testable import Party
@@ -143,3 +146,5 @@ struct BrainQATests {
         #expect(BrainCompareSection.ratio(1000) == 0.5 && BrainCompareSection.ratio(Int.max) == 1)
     }
 }
+
+#endif
