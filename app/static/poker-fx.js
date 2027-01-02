@@ -355,7 +355,7 @@ window.PokerFx = (() => {
   }
 
   // ── Une séquence par entrée ────────────────────────────────────────────────────────────────────────────────
-  const sfx = (k) => { try { window.GameAudio?.sfx?.(k); } catch {} };
+  const sfx = (kind, level) => { try { GameAudio.sfx(kind, level); } catch {} };
   const redraw = () => {
     fixed = null;
     window.Poker?.draw(v);
@@ -367,8 +367,10 @@ window.PokerFx = (() => {
     const matchPre = pre && e.seat === pre.seat && ["call", "bet", "raise"].includes(e.k);
     if (speed > 50) { apply(e); draw(); return; }
     switch (e.k) {
+      case "rebuy": case "level":
+        sfx(e.k === "level" ? "level" : "raise"); apply(e); draw(); return;
       case "post": {
-        sfx("chips");
+        sfx("blind");
         await flyPile(e.amount, anchor("stack", e.seat), anchor("bet", e.seat), ms(300), { arc: 8 });
         apply(e); draw(); return wait(ms(120));
       }
@@ -395,7 +397,7 @@ window.PokerFx = (() => {
         if (old.length) { old.forEach((c) => c.classList.add("pk-gone")); await wait(ms(300)); }
         apply(e); draw(); return;
       }
-      case "check": sfx("toc"); apply(e); draw(); return wait(ms(220));
+      case "check": sfx("check"); apply(e); draw(); return wait(ms(220));
       case "fold": case "muck": {
         sfx("slide");
         const n = Math.min(4, v.seats[e.seat]?.cards || 0);
@@ -403,7 +405,7 @@ window.PokerFx = (() => {
         apply(e); draw(); return wait(ms(80));
       }
       case "discard": {  // Pineapple : une carte de chacun part face cachée vers le rebut, toutes ensemble (400 ms)
-        sfx("slide");
+        sfx("discard");
         const who = (e.seats || []).filter((i) => v.seats[i]);
         who.forEach((i) => { if (i !== me && v.seats[i].cards > 2) v.seats[i].cards = 2; });
         redraw();
@@ -411,14 +413,14 @@ window.PokerFx = (() => {
         apply(e); draw(); return;
       }
       case "call": case "bet": case "raise": {
-        sfx("chips");
+        if (!matchPre) sfx(e.allin ? "allin" : e.k);
         if (matchPre) { const p = pre; pre = null; apply(e); draw(); flying = flying.filter((x) => x !== p.pile); paint(); return wait(ms(250)); }
         if (e.allin) { await wait(ms(80)); }
         await flyPile(e.amount, anchor("stack", e.seat), anchor("bet", e.seat), ms(e.allin ? 420 : 320), { arc: e.allin ? 14 : 10 });
         apply(e); draw(); return wait(ms(e.allin ? 180 : 80));
       }
       case "collect": {
-        sfx("chips");
+        sfx("collect");
         const from = v.seats.map((s, i) => (s.bet > 0 ? [i, s.bet] : null)).filter(Boolean), pot = anchor("pot");
         from.forEach(([i]) => hideKey("b" + i));
         hideKey("pots");
@@ -438,7 +440,7 @@ window.PokerFx = (() => {
         return wait(ms(gap - lab));
       }
       case "uncalled": {
-        sfx("chips"); hideKey("b" + e.seat); paint();
+        sfx("call"); hideKey("b" + e.seat); paint();
         await flyPile(e.amount, anchor("bet", e.seat), anchor("stack", e.seat), ms(300), { fade: true });
         hide.clear(); apply(e); draw(); return;
       }
@@ -470,7 +472,7 @@ window.PokerFx = (() => {
       await wait(ms(100));
     } else if (slow) {
       await move(gs[0], slots[0], ms(380), EASE.slow);
-      sfx("swell");  // souffle grave à peine audible (bruitage de game-audio.js ; muet tant qu'il n'y est pas)
+      sfx("swell");
       await tween(ms(420), (t) => { gs[0].lift = 5 * t; }, EASE.glide);
       await turn(gs[0], ms(720), EASE.slow, 0, 5);
       shownUpTo(0);
@@ -567,7 +569,10 @@ window.PokerFx = (() => {
     v.say = whyText((r?.pots || []).find((p) => p.id === 0)?.why, cat);
     draw();
     // Même la carte haute et la paire, sans palier réservé, brillent pendant le verdict.
-    if (ws.some(w => w.cat != null)) window.CardVictory?.play(table, cat, 1 / ms(1));
+    if (ws.some(w => w.cat != null)) {
+      sfx("victory", cat);
+      window.CardVictory?.play(table, cat, 1 / ms(1));
+    }
     await wait(ms(S(TEMPO.verdict)));
     await tier(cat, ws.find((w) => w.cat === cat) || ws[0], ms);
   }
@@ -621,7 +626,7 @@ window.PokerFx = (() => {
     const split = info.some((x) => x.ws.length > 1);
     const landed = (ws) => { if (seated() && hapticHand !== v.hand_no && ws.some((w) => w.seat === me)) { hapticHand = v.hand_no; try { haptic(18); } catch {} } };
     const fly = async (potIds, parts, k) => {
-      sfx("chips");
+      sfx("payout");
       const idx = Math.max(0, (v.pots || []).findIndex((x) => potIds.includes(x.id)));
       const from = anchor("pot", 0, idx);
       potIds.forEach((id) => hideKey("p" + id));
@@ -689,6 +694,7 @@ window.PokerFx = (() => {
   const nameOf = (i) => gone[i] || game?.poker?.seats?.[i]?.name || v?.seats?.[i]?.name || "?";
   // Élimination : une seule fois par main, tous ensemble. « Léa sort 4e du tournoi. » ; partie libre : « … n'a plus de jetons. »
   async function busts(batch, sp) {
+    if (seated() && batch.some(e => e.seat === bottom())) sfx("bust");
     const me = seated() ? bottom() : null, nm = (i) => (i === me ? "toi" : nameOf(i));
     const list = (xs) => { const n = xs.map(nm); const t = n.length > 1 ? n.slice(0, -1).join(", ") + " et " + n[n.length - 1] : n[0] || ""; return cap(t); };
     const ord = (n, pl) => (n === 1 ? (pl ? "1ers" : "1er") : `${n}e${pl ? "s" : ""}`);
@@ -788,7 +794,7 @@ window.PokerFx = (() => {
     p.pile = { key: "pre", amount: added, x: a.x, y: a.y, lift: 0, alpha: 1 };
     tween(300, (t) => { p.pile.x = a.x + (b.x - a.x) * t; p.pile.y = a.y + (b.y - a.y) * t; p.pile.lift = Math.sin(Math.PI * t) * 10; });
     pre = p;
-    sfx("chips");
+    sfx(k);
     return p;
   }
   function unPlay(p) {

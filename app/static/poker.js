@@ -703,6 +703,7 @@ window.Poker = (() => {
     const p = g.poker, me = p.me || {};
     const mineTurn = myTurn(p, me), lobby = g.phase === "lobby";
     lagShown = sceneLag(p);
+    if (mineTurn) GameAudio.sfx("ready");
     if (mineTurn && lastTurnSeen !== p.token) { live(`À toi de jouer${me.to_call ? `, ${me.to_call} à suivre` : ""}`); $r(".pk-hole")?.classList.remove("pk-lit"); void root.offsetWidth; $r(".pk-hole")?.classList.add("pk-lit"); }
     lastTurnSeen = mineTurn ? p.token : "";
     $r(".pk-note").hidden = !lobby;
@@ -880,6 +881,9 @@ window.Poker = (() => {
       return controls();
     }
     const t = g.poker.turn, ring = root.querySelector(".pk-turn .pk-ring"), th = root.querySelector(".pk-turn [data-think]");
+    if (t && !g.paused && !lagShown && g.poker.me?.my_turn && (t.limit || t.clock)) {
+      GameAudio.tick(g.poker.token, secsOf(t));
+    }
     if (ring) ring.style.setProperty("--think", thinkPct(t).toFixed(1));
     if (th && t) set(th, thinkText(t));
     root.querySelectorAll("[data-left]").forEach((el) => set(el, String(Math.max(0, Math.ceil((+el.dataset.left - performance.now()) / 1000)))));

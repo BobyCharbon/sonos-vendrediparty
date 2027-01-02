@@ -1146,6 +1146,7 @@ function goGamesTab() {
 function syncGameChrome() {
   const g = myGame ? game : null;
   const full = !!g && pyrFull && gamesTabShown();
+  GameAudio.display(full);
   document.body.classList.toggle("pyr-full", full);
   if (full && !document.body.classList.contains("g-leave")) window.Nav?.open({ key: "game", kind: "sheet", el: $("gamePlay"), surface: $("gamePlay"), handle: "#gTop",
     selfAnimated: true, close: minimizeGame });
@@ -3445,7 +3446,7 @@ function renderDrawer(g) {
     : `<button type="button" class="secondary g-exit g-away-btn" data-gact="away">☕ Je me lève <small>ta place t'attend, le jeu passe pour toi</small></button>`) : "";
   const pkMenu = g.poker ? Poker.drawer(g) : ""; // <store-cut/>
   // <store> const pkMenu = "";
-  patch.gDrawerPlayers = `${seat}${pkMenu}<h2>Participants (${g.players.length})</h2>
+  patch.gDrawerPlayers = `${seat}${GameAudio.musicButton()}${pkMenu}<h2>Participants (${g.players.length})</h2>
     <div class="list">${g.players.map((p, i) => `<div class="track ${p.online === false && p.pid !== g.me?.pid ? "g-away" : ""}">${p.account ? `<span ${profileAttrs(g, p)}>${avatar(p, "qs-av-sm")}</span>` : avatar(p, "qs-av-sm")}<div class="meta"><div class="title"><span class="g-pname">${p.account ? `<span ${profileAttrs(g, p)}>${esc(p.name)}</span>` : esc(p.name)}</span>${p.host ? " 🎲" : ""}${p.pid === g.me?.pid ? " (toi)" : ""}${presenceTag(p.pid === g.me?.pid ? { ...p, online: true } : p)}${playerTag(g, p)}${p.pending ? " ⏳" : ""}${tallyBadge(p)}</div></div>
       <div class="icon-btns">
         ${g.away_ok && lead && p.pid !== g.me?.pid && !p.manual && !p.bot ? `<button class="secondary" data-gact="${p.away ? "back" : "away"}" data-target="${esc(p.pid)}" data-name="${esc(p.name)}"

@@ -188,7 +188,6 @@ window.Blackjack = (() => {
       if (!fresh && wins(h) && g.bj.finished_age < 3) {
         window.CardVictory?.play(root.querySelector(".bj-table"), window.CardVictory.blackjack(h));
       }
-      GameAudio.play(wins(h) ? "win" : h.result === "push" ? "reveal" : "lose");
       if (!reduced()) {
         haptic(wins(h) ? [80,60,80] : 50);
         if (wins(h)) stage?.warm(950);
