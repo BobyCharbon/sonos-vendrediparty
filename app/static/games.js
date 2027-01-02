@@ -1370,7 +1370,7 @@ function morphNode(x, y) {
   for (const { name, value } of [...y.attributes]) if (x.getAttribute(name) !== value && !(field && name === "value")) x.setAttribute(name, value);
   if (!field) morphKids(x, y);
 }
-const STEP_FADE = ["undercover", "whoof", "never", "blackjack", "roulette", "divan", "tmc", "casino"];  // étapes en fondu // <store-cut/>
+const STEP_FADE = ["undercover", "whoof", "never", "roulette", "divan", "tmc", "casino"];  // étapes en fondu // <store-cut/>
 // <store> const STEP_FADE = ["undercover", "divan", "tmc"];
 const QUESTION_TYPES = ["whoof", "never"];  // jeux à questions (« Qui de nous ? », « Je n'ai jamais ») // <store-cut/>
 // <store> const QUESTION_TYPES = [];
@@ -1429,6 +1429,7 @@ function renderGame(g) {
   if (g?.type !== "heist" || !pyrFull || g.kicked || g.excluded) Heist.stop();
   if (g?.type !== "island" || !pyrFull || g.kicked || g.excluded) Island.stop();
   if (g?.type !== "poker" || !pyrFull || g.kicked || g.excluded || !gamesTabShown()) Poker.stop(); // <store-cut/>
+  if (g?.type !== "blackjack" || !pyrFull || g.kicked || g.excluded || !gamesTabShown()) Blackjack.stop(); // <store-cut/>
   game = g;
   window.ZicouHome?.gameSeen?.(g);   // invité sans compte : « Adopte ton Zicou » une fois, après sa 1re partie // <store-cut/>
   window.GuestGate?.gameSeen(g);     // invité sans compte : « Garde tes scores », puis compte requis (guest-gate.js)
@@ -1446,7 +1447,7 @@ function renderGame(g) {
   // Didacticiel de « Je me lève » : une seule fois par appareil, au premier jeu qui le prend ; au Président, jamais
   // sur la main à la distribution ni à son tour (retours du 29.12), seulement en attendant, après le premier pli.
   let tipLater = false;  // jeu où le conseil couvrirait toujours quelque chose d'utile : il reste dans ☰
-  tipLater = g.type === "poker"; // <store-cut/>
+  tipLater = g.type === "poker" || isBJ(g); // <store-cut/>
   const pr = g.type === "president" && g.president;
   if (g.away_ok && g.me && !g.me.away && g.phase !== "lobby" && g.type !== "room" && !myTurnKey(g) && !tipLater && (!pr || (!pr.my_turn && pr.trick > 1))) {
     try { if (!localStorage.getItem("vp-away-tip")) { localStorage.setItem("vp-away-tip", "1"); toast("☕ Besoin de t'absenter ? ☰ › « Je me lève » : ta place t'attend, le jeu passe pour toi."); } } catch {}
@@ -1477,7 +1478,7 @@ function renderGame(g) {
   } else if (g.type === "casino") { // <store-cut/>
     body = casinoStatusHtml(g); // <store-cut/>
   } else if (isBJ(g)) { // <store-cut/>
-    body = bjTableHtml(g); // <store-cut/>
+    // Le plateau persistant est monté ci-dessous. // <store-cut/>
   // <store-cut> jeu caché dans l'app App Store
   } else if (g.type === "roulette") {
     body = g.is_host
@@ -1550,6 +1551,8 @@ function renderGame(g) {
     Island.mount(g);
   } else if (g.type === "poker") { // <store-cut/>
     if (gamesTabShown()) Poker.mount(g); // aucune scène ni minuterie quand l'onglet Jeux est caché // <store-cut/>
+  } else if (isBJ(g)) { // <store-cut/>
+    if (gamesTabShown()) Blackjack.mount(g); // <store-cut/>
   } else if (g.type === "neon") {
     Neon.mount(g);
   } else if (g.type === "quiz") {
@@ -1596,7 +1599,6 @@ function renderGame(g) {
   if (input && !input._vp) { input._vp = 1; input.value = guessDraft; input.addEventListener("input", () => { guessDraft = input.value; }); }
   renderRoulette(g); // <store-cut/>
   renderHud(g);
-  bjOutcomeFx(g); // <store-cut/>
   renderGameHost(g);
   bumpCounters(g.id);
   const joinCode = g.room || g.code;  // dans une salle : on invite à rejoindre la salle (puis le jeu suit)
@@ -1683,30 +1685,6 @@ function resultsHtml(g) {
 // <store-cut> jeu caché dans l'app App Store
 // 🎆 Animation de fin de main, seulement sur l'écran du joueur concerné.
 let fxSeen = "";
-function bjOutcomeFx(g) {
-  if (!isBJ(g) || !g.me) return;
-  const h = g.bj.seats.find((x) => x.pid === g.me.pid)?.hand;
-  const key = g.id + ":" + g.round;
-  if (!h || fxSeen === key) return;
-  // Sauté (plus de 21) : le joueur sait déjà qu'il a perdu, on l'affiche tout de suite (une seule fois par main).
-  if (g.phase === "play" && h.status === "bust") {
-    fxSeen = key;
-    return playFx("bust", drinks(g) ? `🍻 Bois ${sipWord(h.bet)}` : `-${h.bet} jetons`);
-  }
-  if (g.phase !== "results" || !h.result) return;
-  fxSeen = key;
-  // Page en arrière-plan, ou main terminée depuis longtemps (page rechargée) : pas d'animation en différé.
-  if (document.hidden || (g.bj.finished_age ?? 0) > 12) return;
-  const kind = h.status === "bust" ? "bust" : h.result;
-  const sub = drinks(g)
-    ? { win: `🎉 Distribue ${sipWord(h.sips)}`, blackjack: `🃏 Distribue ${sipWord(h.sips)}`, push: "Personne ne boit",
-        lose: `🍻 Bois ${sipWord(-h.sips)}`, bust: `🍻 Bois ${sipWord(-h.sips)}` }[kind]
-    : { win: `+${h.delta} jetons`, blackjack: `+${h.delta} jetons`, push: "Mise rendue", lose: `${h.delta} jetons`, bust: `${h.delta} jetons` }[kind];
-  // Main tout juste finie (blackjack du croupier dès la donne…) : on laisse d'abord les cartes se retourner.
-  const wait = Math.max(0, FX_AFTER_DEAL - (g.bj.finished_age ?? 0) * 1000);
-  setTimeout(() => { if (game?.id === g.id && game.round === g.round) playFx(kind, sub); }, wait);
-}
-const FX_AFTER_DEAL = 700;  // ms
 function playFx(kind, sub) {
   GameAudio.play(["win", "blackjack", "jackpot"].includes(kind) ? "win" : ["lose", "bust"].includes(kind) ? "lose" : "reveal"); // <store-cut/>
   // <store>   GameAudio.play(["win", "jackpot"].includes(kind) ? "win" : ["lose", "bust"].includes(kind) ? "lose" : "reveal");
@@ -1805,59 +1783,12 @@ function bjResultText(g, h) {
   return { lose: `Perdu (${h.delta})`, win: `Gagné (+${h.delta})`, blackjack: `Blackjack ! (+${h.delta})`, push: "Égalité (mise rendue)" }[h.result];
 }
 const betLabel = (g, n) => drinks(g) ? `🍻 ${sipWord(n)}` : `${n}`;
-let bjTurnSeen = "";
-function bjTableHtml(g) {
-  const t = g.bj, me = g.me, mine = t.seats.find((x) => x.pid === me?.pid), h = mine?.hand;
-  const turnName = t.seats.find((x) => x.pid === t.turn)?.name;
-  const dealer = t.dealer.length ? `<div class="bj-dealer"><div class="artist">Croupier ${t.dealer_total != null ? `· <b>${t.dealer_total}</b>` : t.dealer_up != null ? `· ${t.dealer_up} + ?` : ""}</div>
-    <div class="bj-cards">${t.dealer.map((c) => cardHtml(c)).join("")}</div></div>` : "";
-  let status = "", zone = "";
-  if (g.phase === "lobby") status = g.is_host ? "Ouvre la table quand tout le monde est assis." : "La table va ouvrir…";
-  else if (g.phase === "bet") status = "Faites vos jeux !";
-  else if (g.phase === "play") status = t.my_turn ? "À toi de jouer !" : `Au tour de ${esc(turnName || "…")}`;
-  else if (g.phase === "results") status = "Résultats de la main";
-  if (!me) {
-    zone = `<button data-gact="join" style="width:100%;margin-top:12px">S'asseoir à la table</button>`;
-  } else if (g.phase === "bet") {
-    const amounts = drinks(g) ? Array.from({ length: t.max_bet }, (_, i) => i + 1)
-      : [5, 10, 25, 50].filter((a) => a <= mine.chips).concat(mine.chips >= t.min_bet ? [mine.chips] : []);
-    zone = `<div class="artist">${drinks(g) ? "Perdu : tu bois ta mise · gagné : tu distribues le double · blackjack : le triple"
-        : `Tes jetons : <b>${mine.chips}</b>${mine.rebuys ? ` · rechargé ${mine.rebuys}×` : ""}`}</div>
-      <div class="artist" style="margin-top:6px">${h ? `Mise : <b>${betLabel(g, h.bet)}</b> ✓ — en attente des autres (tu peux changer)` : "Ta mise :"}</div>
-      <div class="chips" style="margin-top:8px">${[...new Set(amounts)].map((a) => `<button class="${h?.bet === a ? "" : "secondary"}" data-gact="bet" data-amount="${a}">${drinks(g) ? `🍻 ${a}` : a === mine.chips && a > 50 ? `Tapis (${a})` : a}</button>`).join("")}</div>
-      ${!drinks(g) && mine.chips < t.min_bet ? `<button data-gact="rebuy" style="width:100%;margin-top:8px">Recharger ${t.start_chips} jetons</button>` : ""}`;
-  } else if (h && h.cards.length) {
-    zone = `<div class="bj-me"><div class="artist">Ta main · <b>${h.total}</b> · mise ${betLabel(g, h.bet)}${h.doubled ? " (doublée)" : ""}</div>
-      <div class="bj-cards big">${h.cards.map((c) => cardHtml(c)).join("")}</div>
-      ${h.status === "bust" && g.phase === "play" ? `<div class="title">Plus de 21 !</div>` : ""}
-      ${h.status === "blackjack" && g.phase === "play" ? `<div class="title">Blackjack ! 🃏</div>` : ""}
-      ${g.phase === "results" ? `<div class="bj-result ${h.result}">${bjResultText(g, h)}</div>` : ""}</div>
-      ${t.my_turn ? `<div class="bj-actions"><button data-gact="hit">Carte</button><button class="secondary" data-gact="stand">Rester</button>
-        ${h.cards.length === 2 && (drinks(g) || mine.chips >= h.bet) ? `<button class="secondary" data-gact="double">Doubler</button>` : ""}</div>` : ""}`;
-  } else if (g.phase === "play" || g.phase === "results") {
-    zone = `<div class="artist" style="margin-top:10px">Tu joues à la prochaine main.</div>`;
-  }
-  // Tout le monde voit la main du joueur en cours, carte par carte.
-  const current = t.seats.find((x) => x.pid === t.turn);
-  const spot = g.phase === "play" && current && !t.my_turn && current.hand
-    ? `<div class="bj-spot"><div class="artist">🎯 Au tour de <b>${esc(current.name)}</b> · mise ${betLabel(g, current.hand.bet)}</div>
-        <div class="bj-cards big">${current.hand.cards.map((c) => cardHtml(c)).join("")}<span class="bj-total">${current.hand.total}</span></div></div>` : "";
-  return `<div class="title">${status}</div>${dealer}${spot}${zone}${bjLogHtml(t)}`;
-}
-let bjLogSeen = 0;
-function bjLogHtml(t) {
-  const log = (t.log || []).slice(-3).reverse();
-  if (!log.length) return "";
-  const fresh = log[0].n > bjLogSeen;
-  bjLogSeen = Math.max(bjLogSeen, log[0].n);
-  return `<div class="bj-log">${log.map((e, i) => `<div class="${i === 0 ? "last" : ""} ${i === 0 && fresh ? "fresh" : ""}"><b>${esc(e.name)}</b> ${esc(e.text)}</div>`).join("")}</div>`;
-}
 function renderBJHost(g, btn) {
   const t = g.bj, bets = t.seats.filter((x) => x.hand).length, turnName = t.seats.find((x) => x.pid === t.turn)?.name;
   const controls = !g.is_host ? "" : {
     lobby: btn("start", "▶︎ Ouvrir la table", "grow", g.players.length ? "" : "disabled"),
     bet: btn("deal", `🃏 Distribuer (${bets}/${g.players.filter((p) => !p.away).length} mises)`, "grow", bets ? "" : "disabled"),
-    play: turnName ? btn("skip", `⏭ Passer le tour de ${esc(turnName)}`, "secondary grow") : "",
+    play: turnName && !t.my_turn ? btn("skip", `⏭ Passer le tour de ${esc(turnName)}`, "secondary grow") : "",
     results: btn("next", "▶︎ Main suivante", "grow"),
   }[g.phase] || "";
   patch.gameHost = `

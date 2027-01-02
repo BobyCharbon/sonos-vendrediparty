@@ -58,16 +58,16 @@ export async function createScene(canvas, table, felt, opts = {}) {
   const keyLight = new THREE.PointLight(0x58ffca, 0);
   scene.add(keyLight);
   function focus() {
-    const wins = table.querySelectorAll(".pk-seat.pk-win");
-    const me = table.parentElement.querySelector(".pk-who");
-    const won = wins.length || me.classList.contains("pk-win");
-    const local = me.classList.contains(won ? "pk-win" : "pk-turn");
-    const seat = won ? wins[0] : table.querySelector(".pk-seat.pk-turn");
+    const wins = table.querySelectorAll(opts.winners || ".pk-seat.pk-win");
+    const me = table.parentElement.querySelector(opts.player || ".pk-who");
+    const won = wins.length || me?.classList.contains("pk-win");
+    const local = me?.classList.contains(won ? "pk-win" : "pk-turn");
+    const seat = won ? wins[0] : table.querySelector(opts.active || ".pk-seat.pk-turn");
     if (!local && !seat) { keyLight.intensity = 0; return; }
-    const split = wins.length + Number(me.classList.contains("pk-win")) > 1;
+    const split = wins.length + Number(!!me?.classList.contains("pk-win")) > 1;
     const t = table.getBoundingClientRect(), f = felt.getBoundingClientRect();
     const x = f.left - t.left + f.width / 2, y = f.top - t.top + f.height / 2;
-    const a = seat?.querySelector(".pk-av").getBoundingClientRect();
+    const a = seat?.querySelector(opts.anchor || ".pk-av").getBoundingClientRect();
     const target = split ? toWorld(x, y) : local ? toWorld(x, y + f.height * .38)
       : toWorld(x * .24 + (a.left - t.left + a.width / 2) * .76, y * .24 + (a.top - t.top + a.height / 2) * .76);
     const h = Math.max(.25, wpp * Math.min(f.width, f.height) * .24);
@@ -213,7 +213,7 @@ export async function createScene(canvas, table, felt, opts = {}) {
   function toScreen(v) { const p = v.clone().project(camera); return { x: (p.x + 1) / 2 * W, y: (1 - p.y) / 2 * H }; }
   // Contour d'une pilule (rectangle aux bouts ronds) en pixels → points du plan (forme Three.js : x, -z).
   function pill(r, inset) {
-    const x0 = r.x + inset, y0 = r.y + inset, w = r.w - 2 * inset, h = r.h - 2 * inset, rad = Math.min(h, w) / 2, pts = [];
+    const x0 = r.x + inset, y0 = r.y + inset, w = r.w - 2 * inset, h = r.h - 2 * inset, rad = Math.min(Math.min(h, w) / 2, (opts.cornerRadius || Infinity) - inset), pts = [];
     const steps = Math.max(24, Math.ceil(Math.sqrt(rad * renderer.getPixelRatio()) * 1.8));
     const arc = (cx, cy, a0, a1) => { for (let k = 0; k <= steps; k++) { const a = a0 + (a1 - a0) * (k / steps); pts.push([cx + rad * Math.cos(a), cy + rad * Math.sin(a)]); } };
     arc(x0 + w - rad, y0 + h - rad, 0, Math.PI / 2);
