@@ -20,8 +20,6 @@
   const DOWN_AFTER = 2;
   const FIRST_MEMO_MS = 1200;
   const MEMO_MS = 1000;
-  const LEAVE_MS = 420;
-  const PRESS_MS = 160;
   const MAX_TRIES = 12;
   const WIN_START = 2800;        // délai de réponse au niveau 1
   const WIN_FLOOR = 650;         // limite humaine visée
@@ -123,7 +121,10 @@
 .${P}no{background:#e5484d}
 .${P}yes{background:#30a46c}
 .${P}btn:disabled{opacity:.4;cursor:default}
-.${P}press{transform:scale(.95);filter:brightness(1.12)}
+.${P}press{animation:${P}tap 250ms ease}
+@keyframes ${P}tap{36%,64%{transform:scale(.95);filter:brightness(1.12)}}
+.${P}rm .${P}press{animation-name:${P}tapQuiet}
+@keyframes ${P}tapQuiet{36%,64%{filter:brightness(1.12)}}
 /* Écran bas (téléphone en paysage, ~300 px de jeu) : tout tient, la carte suit la hauteur disponible. */
 @media (max-height:520px){.${P}wrap{min-height:0;gap:6px;padding:4px 12px 8px}
   .${P}prompt{min-height:0;font-size:15px}.${P}stage{min-height:0;container-type:size}
@@ -198,7 +199,9 @@
     function leave(el) {
       el.classList.add(P + 'out');
       el.removeAttribute('data-k');
-      later(() => el.remove(), LEAVE_MS);
+      // Garder uniquement la durée de sortie de cette carte, plus deux images de marge.
+      const duration = rm ? 120 : parseFloat(el.style.getPropertyValue('--d'));
+      later(() => el.remove(), duration + 34);
     }
 
     function randomPattern(cfg) {
@@ -277,8 +280,9 @@
       const ok = yes === (patKey(curPat) === patKey(prevPat));
       card.classList.add(P + (ok ? 'ok' : 'ko'));
       const btn = btns[yes ? 1 : 0];
+      btn.classList.remove(P + 'press');
+      void btn.offsetWidth;
       btn.classList.add(P + 'press');
-      later(() => btn.classList.remove(P + 'press'), PRESS_MS);
       if (ok) ctx.hit({ rt }); else ctx.miss({ rt });
       adapt(ok);
       if (phase !== 'over') nextAsk();
