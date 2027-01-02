@@ -149,7 +149,7 @@ window.Poker = (() => {
     const t = root.querySelector(".pk-table"), felt = root.querySelector(".pk-felt");
     const W = t.clientWidth, H = t.clientHeight, side = W >= 600 ? 30 : 14, fw = W - 2 * side;
     // Écran haut : le tapis prend la hauteur libre (jusqu'à 1,3 × sa largeur) au lieu de laisser une bande vide au-dessus.
-    const top = 24, fh = Math.max(120, Math.min(H - top, Math.max(HEIGHT_K(g.poker.table.size), g.poker.table.size >= 7 ? 1.6 : 1.3) * fw));  // 7 à 9 places : sièges moins serrés
+    const top = W >= 2400 ? 56 : W >= 1000 ? 34 : 24, fh = Math.max(120, Math.min(H - top, Math.max(HEIGHT_K(g.poker.table.size), g.poker.table.size >= 7 ? 1.6 : 1.3) * fw));  // 7 à 9 places : sièges moins serrés
     const y = Math.max(top, H - fh);
     felt.style.top = y + "px"; felt.style.height = fh + "px";
     t.style.setProperty("--felt-y", y + "px"); t.style.setProperty("--felt-h", fh + "px");
@@ -178,7 +178,7 @@ window.Poker = (() => {
     const seatsL = root.querySelector(".pk-seats"), betsL = root.querySelector(".pk-bets");
     if (lastSize !== n || lastBottom !== bottomSeat(p)) {
       lastSize = n; lastBottom = bottomSeat(p);
-      seatsL.innerHTML = sl.map((s) => `<div class="pk-seat pk-${sideOf(s.x, s.y, crowd)[0]}" data-seat="${s.seat}" style="left:${s.x}%;top:${s.y}%"></div>`).join("");
+      seatsL.innerHTML = sl.map((s) => `<div class="pk-seat pk-${sideOf(s.x, s.y, crowd)[0]}" data-seat="${s.seat}" style="--seat-hue:${(s.seat * 137 + 164) % 360};left:${s.x}%;top:${s.y}%"></div>`).join("");
       // Mise sur un anneau intérieur, dans l'axe du siège : devant son joueur, jamais sur la mise du voisin. À 7 places et
       // plus, les places du milieu des côtés sont à hauteur du tableau : leur mise passe au-dessus de leur avatar, ses
       // jetons à côté d'elle (data-side), jamais vers le tableau.
@@ -189,7 +189,7 @@ window.Poker = (() => {
       seatEls = [...seatsL.children]; betEls = [...betsL.children];
       layout();
     }
-    const turnSeat = p.turn?.seat, sd = !!v.win?.length && !!v.five?.length;
+    const turnSeat = v.win?.length || v.hand_no !== p.hand_no ? null : p.turn?.seat, sd = !!v.win?.length && !!v.five?.length;
     seatEls.forEach((el) => {
       const i = +el.dataset.seat, s = v.seats[i] || { empty: true }, live = p.seats[i] || {};
       if (el._empty && !s.empty) el._takenAt = performance.now();  // place prise sous les yeux (voir « who »)
@@ -218,14 +218,18 @@ window.Poker = (() => {
     set($r(".pk-line"), lineHtml(v), "html");
     drawMe(v);
     fitBets();
+    // Dès la dernière carte retournée, rendre les commandes sans attendre le prochain tick.
+    if (lagShown && !sceneLag(p)) tick();
+    else updateBanner(p);
   }
   // Une mise et sa pile (posée côté centre, ancre « bet » de poker-fx) ne couvrent jamais le tableau ni le pot : si
   // elles les touchent, elles reculent vers leur joueur.
   function fitBets() {
     const f = $r(".pk-felt").getBoundingClientRect(), cy = f.top + f.height / 2;
     const zones = [".pk-board", ".pk-pot"].map((q) => $r(q).getBoundingClientRect()).filter((z) => z.width > 0);
-    betEls.forEach((el) => {
-      el.style.translate = "";
+    // Une seule passe de mesure, sans réintercaler de mutations entre deux sièges.
+    for (const el of betEls) el.style.translate = "";
+    const offsets = betEls.map((el) => {
       // Largeur fixe (celle d'un « GB 100 ») : le décalage ne change pas quand le montant s'écrit, la pile en vol atterrit où elle reste.
       const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, w = Math.max(r.width, 72), h = Math.max(r.height, 20);
       const up = y < cy, pile = el.dataset.side ? 0 : 36;
@@ -234,8 +238,9 @@ window.Poker = (() => {
         const top = y - h / 2 + dy - (up ? 0 : pile), bot = y + h / 2 + dy + (up ? pile : 0);
         if (x + w / 2 > z.left && x - w / 2 < z.right && bot > z.top && top < z.bottom) dy += up ? z.top - bot : z.bottom - top;
       }
-      if (dy) el.style.translate = `0 ${Math.round(dy)}px`;
+      return Math.round(dy);
     });
+    offsets.forEach((dy, i) => { if (dy) betEls[i].style.translate = `0 ${dy}px`; });
   }
   function set(el, val, how) {
     if (!el) return;
@@ -377,7 +382,7 @@ window.Poker = (() => {
     const p = g.poker, b = bottomSeat(p), s = v.seats[b] || {}, me = p.me || {}, mine = me.seat != null;
     const who = $r(".pk-who");
     who.classList.toggle("pk-spec", !mine);
-    who.classList.toggle("pk-turn", !!me.my_turn);
+    who.classList.toggle("pk-turn", mine ? myTurn(p, me) : p.to_act === b && !v.win?.length);
     who.classList.toggle("pk-lead", !!v.lead?.includes(b));
     who.classList.toggle("pk-win", !!v.win?.includes(b));
     set(who.querySelector(".pk-nm"), mine ? `Toi · ${s.name || ""}` : s.empty ? "Spectateur" : s.name || "");
@@ -420,7 +425,7 @@ window.Poker = (() => {
 
   // Bilan d'après la pile DESSINÉE (le pot qui glisse encore n'est pas compté avant d'arriver).
   const netText = (n) => `${n >= 0 ? "+" : ""}${fmt(n)} depuis ton arrivée`;
-  // Décompte recalculé à chaque tick ; seulement une fois le pot ramassé à l'écran, et seulement dans le bandeau.
+  // Décompte recalculé à chaque tick ; seulement une fois le pot ramassé à l'écran, et sans remplacer le résultat.
   const nextIn = (p) => (p.next_in != null && p.street === "between" && !window.PokerFx?.busy ? Math.max(0, Math.ceil(p.next_in - (performance.now() - got) / 1000)) : null);
   // La scène rejoue les coups avec du retard : tant que les cartes du serveur ne sont pas retournées à l'écran (ou que
   // le pot n'est pas donné), ni « À toi de jouer » ni « Main terminée ». Plafond : 4 s pendant les rues ; à l'abattage,
@@ -439,13 +444,53 @@ window.Poker = (() => {
     return performance.now() - lagSince < cap;
   }
   const myTurn = (p, me) => !!me.my_turn && !sceneLag(p);
+  // Le serveur peut avoir fini la main avant la river à l'écran. Seule la scène
+  // peut dévoiler les gagnants, d'abord pot par pot, puis pour toute la main.
+  function payouts(v) {
+    const totals = new Map();
+    for (const pot of v.results?.pots || []) {
+      for (const w of pot.winners || []) totals.set(w.seat, (totals.get(w.seat) || 0) + w.amount);
+    }
+    return totals;
+  }
+  function updateBanner(p) {
+    const el = $r(".pk-banner"), me = p.me || {}, v = view;
+    const winners = v?.win || [];
+    const result = winners.length > 0;
+    el.classList.toggle("pk-result", result);
+    el.classList.toggle("pk-mine", !result && myTurn(p, me));
+    el.classList.toggle("pk-watching", !result && !me.my_turn && p.to_act != null);
+    if (!result) {
+      if (p.to_act != null && !me.my_turn && el.dataset.actor !== String(p.to_act)) live(`Au tour de ${nameAt(p.to_act)}`);
+      if (el.dataset.actor !== String(p.to_act)) el.dataset.actor = String(p.to_act);
+      set(el, bannerHtml(p, me), "html");
+      return;
+    }
+    delete el.dataset.actor;
+    const totals = payouts(v), i = winners[0], mine = i === me.seat;
+    if (winners.length > 1) {
+      const shared = !v.results || v.results.pots.every(pot => pot.winners.length === winners.length);
+      const names = winners.map(j => j === me.seat ? "Toi" : wonBy(j)).join(" · ");
+      set(el, `<b>♛ ${shared ? "Pot partagé" : "Pots attribués"}</b><span>${esc(names)}</span>`, "html");
+      return;
+    }
+    const prize = totals.has(i) ? `<strong>${fmt(totals.get(i))} jetons</strong>` : "";
+    set(el, `<b>♛</b><span>${mine ? "Tu" : esc(wonBy(i))}</span><b>${mine ? "gagnes" : "gagne"}</b>${prize}`, "html");
+  }
   function bannerHtml(p, me) {
     if (me.my_turn && sceneLag(p)) return `<span>Les cartes arrivent…</span>`;
-    if (me.my_turn) return `<span class="pk-bell" aria-hidden="true">🔔</span><span>À toi de jouer <small>· ${me.to_call ? `${fmt(me.to_call)} à suivre` : "rien à suivre"}</small></span>`;
+    if (me.my_turn) {
+      const left = secsOf(p.turn);
+      return `<span class="pk-bell" aria-hidden="true">🔔</span><span>À toi de jouer <small>· ${me.to_call ? `${fmt(me.to_call)} à suivre` : "Parole"}</small></span>${left != null ? `<b class="pk-seconds">${left} s</b>` : ""}`;
+    }
     if (g.phase === "lobby") return `<span>${g.is_host ? "Choisis ta table, puis lance-la" : "Salle d'attente · touche une place"}</span>`;
     if (g.phase === "end") return `<span>Partie terminée</span>`;
     if (p.street === "discard") return `<span>Chacun jette une carte</span>`;
-    if (p.to_act != null) return `<span>${esc(nameAt(p.to_act))} réfléchit…</span>`;
+    if (p.to_act != null) {
+      const left = secsOf(p.turn);
+      return `<b>Au tour de</b><span>${esc(nameAt(p.to_act))}</span>${left != null ? `<small>${left} s</small>` : ""}`;
+    }
+    if (p.street === "between" && sceneLag(p)) return "<span>Fin de la main…</span>";
     const n = nextIn(p);
     return n ? `<span>Prochaine main dans ${n} s</span>` : p.street === "between" && p.notice ? `<span>${esc(p.notice)}</span>` : `<span>Main ${p.hand_no || ""}</span>`;
   }
@@ -600,12 +645,9 @@ window.Poker = (() => {
   // ── Commandes (suivent le serveur tout de suite) ─────────────────────────────────────────────────────────
   function controls() {
     if (!root || !g?.poker) return;
-    const p = g.poker, me = p.me || {}, banner = $r(".pk-banner");
+    const p = g.poker, me = p.me || {};
     const mineTurn = myTurn(p, me), lobby = g.phase === "lobby";
     lagShown = sceneLag(p);
-    banner.classList.toggle("pk-mine", mineTurn);
-    set(banner, bannerHtml(p, me), "html");
-    banner.setAttribute("aria-hidden", "true");
     if (mineTurn && lastTurnSeen !== p.token) { live(`À toi de jouer${me.to_call ? `, ${me.to_call} à suivre` : ""}`); $r(".pk-hole")?.classList.remove("pk-lit"); void root.offsetWidth; $r(".pk-hole")?.classList.add("pk-lit"); }
     lastTurnSeen = mineTurn ? p.token : "";
     $r(".pk-note").hidden = !lobby;
@@ -716,7 +758,8 @@ window.Poker = (() => {
       else if (me.can_wait) extra.push(btn("", "wait", "Liste d'attente"));
       else if (me.waitlist_rank) extra.push(btn("", "wait", "Quitter la liste d'attente", "", 'data-off="1"'));
     }
-    // Rien à faire : une ligne discrète (sans fond, jamais un faux bouton) ; le décompte est déjà dans le bandeau.
+    // Laisser le verdict en haut, afficher le décompte dans la ligne libre.
+    if (!extra.length && p.street === "between") return [r1, state("", "pk-quiet pk-next-in"), "idle"];
     return [r1, extra.slice(0, 3).join("") || state(s?.folded ? "Tu regardes la fin de la main" : p.street === "discard" ? "Les autres jettent une carte" : "", "pk-quiet"), "idle"];
   }
   // Raccourcis de mise avec leur index d'ORIGINE dans me.presets (le toucher lit me.presets[i]).
@@ -741,7 +784,17 @@ window.Poker = (() => {
   function statusLine(p, me, s) {
     if (g.me?.away) return "☕ Tu es levé·e : ta place t'attend";
     if (p.turn?.clock && p.to_act != null) return `${esc(nameAt(p.to_act))} : ${secsOf(p.turn)} s pour jouer`;
-    if (p.street === "between") return sceneLag(p) ? "La main se termine…" : "Main terminée";
+    if (p.street === "between") {
+      if (sceneLag(p)) return "La main se termine…";
+      const r = view?.results;
+      if (!r?.pots?.length) return "Main terminée";
+      const totals = payouts(view);
+      if (totals.size === 1) {
+        const w = r.pots[0].winners[0];
+        return r.uncontested ? "Tous les autres joueurs se sont couchés" : esc(w.label || "Main terminée");
+      }
+      return [...totals].map(([i, n]) => `<span class="pk-share"><span>${i === me.seat ? "Toi" : esc(wonBy(i))}</span> <b>${fmt(n)}</b></span>`).join("");
+    }
     if (s.status === "wait_bb") return "Tu joues quand la grosse blinde arrive sur toi";
     if (s.status === "wait_button") return "Tu joues après le passage du bouton";
     if (s.folded) return "Couché · tu regardes la fin de la main";
@@ -783,7 +836,9 @@ window.Poker = (() => {
       const e = elapsed(t), step = e >= 60.5 ? 2 : e >= 30.5 ? 1 : 0, key = `${g.poker.token}:${step}`;
       if (step && key !== wakeKey) { wakeKey = key; refreshGame(); }
     }
-    set($r(".pk-banner"), bannerHtml(g.poker, g.poker.me || {}), "html");
+    updateBanner(g.poker);
+    const next = $r(".pk-next-in"), seconds = nextIn(g.poker);
+    if (next) set(next, seconds ? `Prochaine main dans ${seconds} s` : "");
     if (confirm && confirm.until <= performance.now()) { confirm = null; controls(); }
     // Fin de partie : le classement attend que la scène ait fini (river retournée, pots donnés), 20 s au plus.
     if (g.phase === "end" && g.poker.ranking && sheetOpen !== "rank") {

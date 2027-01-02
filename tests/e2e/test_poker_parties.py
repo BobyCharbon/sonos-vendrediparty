@@ -541,18 +541,27 @@ def test_a_board_straight_for_both_says_for_everyone_once_and_the_next_hand_come
         g.launch()
         g.play(calm, hand_over(1), timeout=60)
         made, nxt, later = set(), 0, 0
+        split_seen = False
         end = time.monotonic() + 25
         while time.monotonic() < end and g.p(lea).get("hand_no") == 1:
             for p in (lea, hugo):
                 made.add(p.page.evaluate("() => document.querySelector('.pk-made')?.firstElementChild?.textContent || ''"))
             row = lea.page.evaluate("() => [...document.querySelectorAll('.pk-actions [data-pk=\"next\"]')].filter((b) => b.offsetParent).length")
             nxt += row
-            later += lea.page.get_by_text("Prochaine main dans").locator("visible=true").count()
+            if lea.page.get_by_text("Prochaine main dans").locator("visible=true").count():
+                later += 1
+                split_seen |= lea.page.evaluate("""() => {
+                  const banner = document.querySelector('.pk-banner.pk-result')?.textContent || '';
+                  return ['Pot partagé', 'Hugo', 'Toi'].every(t => banner.includes(t)) &&
+                    document.querySelectorAll('.pk-win').length === 2 &&
+                    document.querySelectorAll('.pk-share b').length === 2;
+                }""")
             time.sleep(0.25)
         assert g.p(lea).get("hand_no") == 2, "la main suivante part toute seule"
         assert any("à tous" in m for m in made), made
         assert all(m.count("à tous") <= 1 for m in made), made
         assert nxt == 0, "« Donne suivante » montrée après un abattage (le serveur la refuserait)"
+        assert split_seen, "Les deux gagnants et leurs parts restent visibles pendant le décompte"
         assert later, "« Prochaine main dans N s » jamais affiché"
         plaques = [x["v"][0] for p in (lea, hugo) for x in g.events(p) if x["k"] == "plaque"]
         assert not any("contre" in x for x in plaques), plaques

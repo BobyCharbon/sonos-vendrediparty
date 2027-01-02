@@ -16,7 +16,17 @@ export async function createScene(canvas, table, felt, opts = {}) {
   renderer.setClearColor(0x000000, 0);
   renderer.shadowMap.enabled = true;  // vraies ombres douces : rebord sur le tapis, piles, cartes (rendu à la demande)
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  const budget = renderBudget(renderer, 1.5);
+  // Densité native jusqu'à 3× sur iPhone, 2× sur un bureau 1920 × 1080.
+  // Plafond UHD en nombre de pixels, indépendant du format et du sens de l'écran.
+  let budget, lastDensity = 0;
+  function resolution(w, h) {
+    const cap = Math.min(3, Math.sqrt(3840 * 2160 / (w * h)), renderer.capabilities.maxTextureSize / Math.max(w, h));
+    const density = Math.min(devicePixelRatio || 1, cap);
+    if (density !== lastDensity) {
+      lastDensity = density;
+      budget = renderBudget(renderer, density);
+    }
+  }
   const scene = new THREE.Scene();
   const disposables = [];
   const keep = (x) => (disposables.push(x), x);
@@ -43,6 +53,30 @@ export async function createScene(canvas, table, felt, opts = {}) {
   lamp.shadow.bias = -0.0004; lamp.shadow.normalBias = 0.015; lamp.shadow.radius = 5;
   scene.add(lamp, lamp.target, new THREE.HemisphereLight(0x9fd6bf, 0x2a160c, 0.35));
 
+  // Un projecteur au-dessus du joueur actif, puis du gagnant. Pour un partage
+  // on éclaire le centre, sans privilégier une place.
+  const keyLight = new THREE.PointLight(0x58ffca, 0);
+  scene.add(keyLight);
+  function focus() {
+    const wins = table.querySelectorAll(".pk-seat.pk-win");
+    const me = table.parentElement.querySelector(".pk-who");
+    const won = wins.length || me.classList.contains("pk-win");
+    const local = me.classList.contains(won ? "pk-win" : "pk-turn");
+    const seat = won ? wins[0] : table.querySelector(".pk-seat.pk-turn");
+    if (!local && !seat) { keyLight.intensity = 0; return; }
+    const split = wins.length + Number(me.classList.contains("pk-win")) > 1;
+    const t = table.getBoundingClientRect(), f = felt.getBoundingClientRect();
+    const x = f.left - t.left + f.width / 2, y = f.top - t.top + f.height / 2;
+    const a = seat?.querySelector(".pk-av").getBoundingClientRect();
+    const target = split ? toWorld(x, y) : local ? toWorld(x, y + f.height * .38)
+      : toWorld(x * .24 + (a.left - t.left + a.width / 2) * .76, y * .24 + (a.top - t.top + a.height / 2) * .76);
+    const h = Math.max(.25, wpp * Math.min(f.width, f.height) * .24);
+    keyLight.position.set(target.x, h, target.z);
+    keyLight.distance = 2.25 * h;
+    keyLight.intensity = 2.4 * h * h;
+    keyLight.color.set(won || local ? 0xffc457 : 0x58ffca);
+  }
+
   const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
   camera.position.set(0, 10.2, 7.8);
   camera.lookAt(0, 0, 0.4);
@@ -53,25 +87,35 @@ export async function createScene(canvas, table, felt, opts = {}) {
   };
 
   // ── Matières peintes dans la page (0 ko à télécharger) ──
-  const feltTex = canvasTex(1024, 512, (g, w, h) => {
-    g.fillStyle = "#155a45"; g.fillRect(0, 0, w, h);
+  const feltTex = canvasTex(1024, 1024, (g, w, h) => {
+    g.fillStyle = "#0d5046"; g.fillRect(0, 0, w, h);
     const img = g.getImageData(0, 0, w, h), d = img.data;
     for (let i = 0; i < d.length; i += 4) { const n = (Math.random() - 0.5) * 16; d[i] += n; d[i + 1] += n; d[i + 2] += n; }
     g.putImageData(img, 0, 0);
     const pool = g.createRadialGradient(w * 0.5, h * 0.44, 10, w / 2, h / 2, w * 0.56);
-    pool.addColorStop(0, "rgba(64,170,128,.55)"); pool.addColorStop(0.5, "rgba(0,0,0,0)"); pool.addColorStop(1, "rgba(5,24,18,.75)");
+    pool.addColorStop(0, "rgba(47,158,134,.48)"); pool.addColorStop(0.5, "rgba(0,0,0,0)"); pool.addColorStop(1, "rgba(5,24,18,.75)");
     g.fillStyle = pool; g.fillRect(0, 0, w, h);
-    g.strokeStyle = "rgba(243,216,140,.38)"; g.lineWidth = 3; g.beginPath(); g.roundRect(64, 48, w - 128, h - 96, (h - 96) / 2); g.stroke();
+    // Un fin jacquard dans le tissu. Les filets du tapis suivent le contour projeté,
+    // plutôt que le rectangle de la texture, déformé sur les téléphones en portrait.
+    g.strokeStyle = "rgba(146,228,191,.055)";
+    g.beginPath();
+    for (let x = -h; x < w + h; x += 38) {
+      g.moveTo(x, 0); g.lineTo(x + h, h);
+      g.moveTo(x, 0); g.lineTo(x - h, h);
+    }
+    g.stroke();
   });
-  const feltMat = keep(new THREE.MeshStandardMaterial({ map: feltTex, roughness: 1, metalness: 0 }));
+
   const repeat = (t, x, y) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(x, y); return t; };
   const grain = repeat(canvasTex(256, 256, (g, w, h) => {
     g.fillStyle = "#808080"; g.fillRect(0, 0, w, h);
     for (let i = 0; i < 2600; i++) { const v = 100 + Math.random() * 60 | 0; g.fillStyle = `rgba(${v},${v},${v},.55)`; g.beginPath(); g.arc(Math.random() * w, Math.random() * h, 0.6 + Math.random() * 1.6, 0, 7); g.fill(); }
   }, false), 3, 3);
+  // La trame répétée garde un grain fin même sur une table de 3840 pixels.
+  const feltMat = keep(new THREE.MeshStandardMaterial({ map: feltTex, bumpMap: grain, bumpScale: .055, roughness: .93 }));
   const leatherTex = repeat(canvasTex(256, 256, (g, w, h) => {
-    g.fillStyle = "#3d2017"; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 900; i++) { g.fillStyle = Math.random() < 0.5 ? "rgba(0,0,0,.12)" : "rgba(120,60,40,.10)"; g.beginPath(); g.arc(Math.random() * w, Math.random() * h, 2 + Math.random() * 6, 0, 7); g.fill(); }
+    g.fillStyle = "#211e21"; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 900; i++) { g.fillStyle = Math.random() < 0.5 ? "rgba(0,0,0,.12)" : "rgba(120,96,72,.09)"; g.beginPath(); g.arc(Math.random() * w, Math.random() * h, 2 + Math.random() * 6, 0, 7); g.fill(); }
   }), 3, 3);
   const leather = keep(new THREE.MeshStandardMaterial({ map: leatherTex, bumpMap: grain, bumpScale: 0.6, roughness: 0.42, metalness: 0, envMapIntensity: 1.6 }));
   const woodTex = repeat(canvasTex(512, 64, (g, w, h) => {
@@ -81,6 +125,9 @@ export async function createScene(canvas, table, felt, opts = {}) {
       g.beginPath(); g.moveTo(0, y); for (let x = 0; x <= w; x += 32) g.lineTo(x, y + Math.sin(x / 60 + i) * 3); g.stroke(); }
   }), 4, 4);
   const wood = keep(new THREE.MeshPhysicalMaterial({ map: woodTex, roughness: 0.38, metalness: 0, clearcoat: 0.8, clearcoatRoughness: 0.18 }));
+  const thread = keep(new THREE.LineDashedMaterial({ color:0xdebc81, transparent:true, opacity:.72 }));
+  const brass = keep(new THREE.MeshStandardMaterial({ color: 0xf2c77a, metalness: .55, roughness: .32 }));
+  const inlay = keep(new THREE.MeshBasicMaterial({ color: 0xe7d28d, transparent: true, opacity: .46 }));
   const shadowTex = canvasTex(128, 128, (g, w) => {
     const r = g.createRadialGradient(w / 2, w / 2, 3, w / 2, w / 2, w / 2);
     r.addColorStop(0, "rgba(0,0,0,.6)"); r.addColorStop(0.55, "rgba(0,0,0,.26)"); r.addColorStop(1, "rgba(0,0,0,0)");
@@ -104,6 +151,8 @@ export async function createScene(canvas, table, felt, opts = {}) {
       g.beginPath(); g.arc(c, c, c * 0.62, 0, 7); g.fillStyle = "rgba(0,0,0,.18)"; g.fill();
       g.beginPath(); g.arc(c, c, c * 0.56, 0, 7); g.fillStyle = spot; g.fill();
       g.beginPath(); g.arc(c, c, c * 0.48, 0, 7); g.fillStyle = base; g.fill();
+      g.font = "bold 84px Georgia, serif"; g.textAlign = "center"; g.fillStyle = k === "ivory" ? "#73552d" : spot;
+      g.fillText("♠", c, c + 27);
       g.strokeStyle = "rgba(255,255,255,.25)"; g.lineWidth = 3; g.beginPath(); g.arc(c, c, c * 0.4, 0, 7); g.stroke();
     });
     const mSide = keep(new THREE.MeshStandardMaterial({ map: sideT, roughness: 0.38 })), mTop = keep(new THREE.MeshStandardMaterial({ map: topT, roughness: 0.32 }));
@@ -165,7 +214,8 @@ export async function createScene(canvas, table, felt, opts = {}) {
   // Contour d'une pilule (rectangle aux bouts ronds) en pixels → points du plan (forme Three.js : x, -z).
   function pill(r, inset) {
     const x0 = r.x + inset, y0 = r.y + inset, w = r.w - 2 * inset, h = r.h - 2 * inset, rad = Math.min(h, w) / 2, pts = [];
-    const arc = (cx, cy, a0, a1) => { for (let k = 0; k <= 14; k++) { const a = a0 + (a1 - a0) * (k / 14); pts.push([cx + rad * Math.cos(a), cy + rad * Math.sin(a)]); } };
+    const steps = Math.max(24, Math.ceil(Math.sqrt(rad * renderer.getPixelRatio()) * 1.8));
+    const arc = (cx, cy, a0, a1) => { for (let k = 0; k <= steps; k++) { const a = a0 + (a1 - a0) * (k / steps); pts.push([cx + rad * Math.cos(a), cy + rad * Math.sin(a)]); } };
     arc(x0 + w - rad, y0 + h - rad, 0, Math.PI / 2);
     arc(x0 + rad, y0 + h - rad, Math.PI / 2, Math.PI);
     arc(x0 + rad, y0 + rad, Math.PI, Math.PI * 1.5);
@@ -174,6 +224,7 @@ export async function createScene(canvas, table, felt, opts = {}) {
   }
   function layout() {
     W = Math.max(1, table.clientWidth); H = Math.max(1, table.clientHeight);
+    resolution(W, H);
     renderer.setSize(W, H, false);
     camera.aspect = W / H; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
     const t = table.getBoundingClientRect(), f = felt.getBoundingClientRect();
@@ -183,24 +234,40 @@ export async function createScene(canvas, table, felt, opts = {}) {
     tableMeshes.forEach((m) => { scene.remove(m); m.geometry.dispose(); });
     const shape = (pts) => new THREE.Shape(pts);
     const ring = (o, i) => { const sh = shape(pill(r, o)); sh.holes.push(new THREE.Path(pill(r, i))); return sh; };
-    const inner = pill(r, 21);
+    const rail = Math.min(2.4, Math.max(1, Math.min(r.w, r.h) / 490));
+    grain.repeat.set(Math.max(2, W / 125), Math.max(2, H / 125));
+    const inner = pill(r, 18 * rail);
     const feltG = new THREE.ShapeGeometry(shape(inner)); feltG.rotateX(-Math.PI / 2); remapUVxz(feltG);
     // liseré de bois verni, à peine en relief, entre le tapis et le coussin
-    const woodG = new THREE.ExtrudeGeometry(ring(12, 21.5), { depth: 1.6 * wpp, bevelEnabled: true, bevelThickness: 0.8 * wpp, bevelSize: 0.6 * wpp, bevelSegments: 2, curveSegments: 4 });
+    const woodG = new THREE.ExtrudeGeometry(ring(2 * rail, 21.5 * rail), { depth: 1.6 * wpp, bevelEnabled: true, bevelThickness: 0.8 * wpp, bevelSize: 0.6 * wpp, bevelSegments: 2, curveSegments: 4 });
     woodG.rotateX(-Math.PI / 2);
     // coussin de cuir : haut, bombé (biseau arrondi), il déborde du plateau comme une vraie table
-    const b = 6 * wpp;
-    const railG = new THREE.ExtrudeGeometry(ring(-5, 5), { depth: 7 * wpp, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 6, curveSegments: 5 });
+    const b = 5 * wpp * rail;
+    const railG = new THREE.ExtrudeGeometry(ring(-4 * rail, 7 * rail), { depth: 5 * wpp * rail, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 6, curveSegments: 5 });
     railG.rotateX(-Math.PI / 2);
     const feltM = new THREE.Mesh(feltG, feltMat), woodM = new THREE.Mesh(woodG, wood), railM = new THREE.Mesh(railG, leather);
     feltM.receiveShadow = woodM.receiveShadow = true; railM.castShadow = woodM.castShadow = true;
-    tableMeshes = [feltM, woodM, railM];
+    const trim = (outer, width, height, material) => {
+      const mesh = new THREE.Mesh(new THREE.ShapeGeometry(ring(outer, outer + width)), material);
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.position.y = height * wpp;
+      return mesh;
+    };
+    const seam = pill(r, 2 * rail).map(pt => new THREE.Vector3(pt.x, 10.1 * wpp * rail, -pt.y));
+    seam.push(seam[0]);
+    thread.dashSize = 3.2 * wpp * rail;
+    thread.gapSize = 2.1 * wpp * rail;
+    const stitches = new THREE.Line(new THREE.BufferGeometry().setFromPoints(seam), thread);
+    stitches.computeLineDistances();
+    tableMeshes = [feltM, woodM, railM, stitches, trim(19.8 * rail, 2 * rail, 2.6, brass),
+      trim(30 * rail, 1.1 * rail, .1, inlay), trim(33 * rail, .45 * rail, .1, inlay)];
     // ombres calées sur la table (boîte de la lampe)
     const box = new THREE.Box3().setFromObject(railM), cx = (box.min.x + box.max.x) / 2, cz = (box.min.z + box.max.z) / 2;
     const half = Math.max(box.max.x - box.min.x, box.max.z - box.min.z) * 0.62, sc2 = lamp.shadow.camera;
     lamp.target.position.set(cx, 0, cz); lamp.position.set(cx + 1.4, 9, cz + 3.2);
     Object.assign(sc2, { left: -half, right: half, top: half, bottom: -half, near: 1, far: 20 }); sc2.updateProjectionMatrix();
     tableMeshes.forEach((m) => scene.add(m));
+    focus();
     render();
   }
 
@@ -219,7 +286,8 @@ export async function createScene(canvas, table, felt, opts = {}) {
         const mesh = chipMesh[col]; if (mesh.count >= MAX) return;
         const jx = Math.sin(si * 7 + c * 3.1) * 0.06 * R, jz = Math.cos(si * 5 + c * 2.3) * 0.06 * R;
         const lag = lift * (c / Math.max(1, n)) * 0.3;  // la pile s'étire un peu en glissant : on sent la poussée
-        q.setFromAxisAngle(up, si * 1.3 + c * 0.7);
+        // En vol, les jetons du haut tournent un peu plus que ceux du bas.
+        q.setFromAxisAngle(up, si * 1.3 + c * .7 + (pile.lift || 0) * (.045 + .005 * c));
         m4.compose(pv.set(w.x + jx, Hc / 2 + c * Hc + lift + lag, w.z + jz), q, sc.set(R, Hc * 0.96, R));
         mesh.setMatrixAt(mesh.count++, m4);
       });
@@ -235,30 +303,54 @@ export async function createScene(canvas, table, felt, opts = {}) {
     flying.forEach((c, i) => {
       const h = cardAt(i), w = toWorld(c.x, c.y), s = (cw * c.scale) * wpp;
       h.visible = c.alpha > 0.02;
-      h.position.set(w.x, 0.02 + (c.lift || 0) * wpp, w.z);
+      // Soulever le centre de la demi-largeur projetée pendant le retournement.
+      // Sans cette correction, le bord inférieur traverse la feutrine à mi-course.
+      const rise = .5 * s * Math.sin(Math.PI * c.flip);
+      const lift = (c.lift || 0) * wpp + rise;
+      h.position.set(w.x, .02 + lift, w.z);
+      h.rotation.x = Math.min(.17, (c.lift || 0) * .014);
       h.rotation.y = -(c.rot || 0) * Math.PI / 180;
       h.scale.setScalar(s);
       h.userData.face.material = c.face ? faceMat(c.face) : backMat;
       h.userData.flip.rotation.y = Math.PI * (1 - (c.face ? c.flip : 0));
-      const sh = h.userData.sh; sh.visible = h.visible; sh.position.set(w.x, 0.003, w.z + 0.05 * s); sh.scale.set(s * 1.6, 1, s * 2);
+      const sh = h.userData.sh; sh.visible = h.visible; sh.position.set(w.x - .14 * lift, .003, w.z - .3 * lift);
+      sh.rotation.y = h.rotation.y;
+      sh.scale.set(s * (1.6 - .85 * Math.sin(Math.PI * c.flip)), 1, s * 2);
     });
     render();
   }
   function render() { budget(performance.now()); renderer.render(scene, camera); }
+  let warmTimer;
   function warm(ms) {
+    clearTimeout(warmTimer);
     lamp.color.set(0xffe2b0); lamp.intensity = 2.6; render();
-    setTimeout(() => { lamp.color.set(0xfff1d6); lamp.intensity = 2.3; render(); }, ms);
+    warmTimer = setTimeout(() => { lamp.color.set(0xfff1d6); lamp.intensity = 2.3; render(); }, ms);
   }
 
   canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); opts.lost?.(); });
   layout();
   // Appareil lent : 12 images d'essai ; médiane > 24 ms → repli 2D (la 3D n'est que l'habillage).
   const times = [];
-  for (let i = 0; i < 12; i++) { const t0 = performance.now(); renderer.render(scene, camera); renderer.getContext().finish?.(); times.push(performance.now() - t0); }
+  // Ne pas bloquer les touchers pendant les douze mesures GPU.
+  for (let i = 0; i < 12; i++) {
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    if (!canvas.isConnected || renderer.getContext().isContextLost()) { dispose(); return null; }
+    const t0 = performance.now();
+    renderer.render(scene, camera);
+    renderer.getContext().finish?.();
+    times.push(performance.now() - t0);
+  }
   times.sort((a, b) => a - b);
-  if (times[6] > 24) { dispose(); return null; }
-  if (times[6] > 20) renderer.setPixelRatio(1);
+  // Mesurer à nouveau à densité réduite avant de renoncer à la 3D.
+  if (times[6] > 20 && renderer.getPixelRatio() > 1) {
+    budget = renderBudget(renderer, 1);
+    const start = performance.now();
+    renderer.render(scene, camera);
+    renderer.getContext().finish?.();
+    if (performance.now() - start > 40) { dispose(); return null; }
+  } else if (times[6] > 24) { dispose(); return null; }
   function dispose() {
+    clearTimeout(warmTimer);
     tableMeshes.forEach((m) => m.geometry.dispose());
     Object.values(chipMesh).forEach((m) => m.dispose());
     shadows.dispose();
@@ -268,7 +360,7 @@ export async function createScene(canvas, table, felt, opts = {}) {
   // Contrôle du calage (tests) : un point du plateau, projeté sur la table puis reprojeté à l'écran.
   const probe = (x, y) => toScreen(toWorld(x, y));
   const info = () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, dpr: renderer.getPixelRatio() });
-  return { draw, layout, warm, dispose, probe, info };
+  return { draw, layout, focus, warm, dispose, probe, info };
 }
 
 function remapUV(geo, hw, hh) {

@@ -510,3 +510,94 @@ body:not(.pk-full) #rulesBody [data-pk="tuto"] { display: none; }
 @keyframes pk-gone-fade { to { opacity: 0; } }
 @keyframes pk-fade { from { opacity: 0; } }
 @keyframes pk-fade-pop { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
+
+/* Table de nuit : menthe pour le joueur actif, ambre pour mon tour, or pour les gains. */
+body.pk-full #gamePlay {
+  background: radial-gradient(ellipse at 50% 38%, #153f39, #081917 54%, #060e11 88%);
+}
+.pk-canvas[hidden] { display:none; }
+.pk-banner.pk-watching, .pk-banner.pk-result {
+  background:linear-gradient(110deg,#113e38,#092722);
+  box-shadow:inset 0 0 0 1px #59ebc75c;
+  color:#edfff9; font-size:1rem;
+}
+.pk-banner.pk-result {
+  background:linear-gradient(112deg,#533a15,#2d200f 65%,#4c3416);
+  box-shadow:inset 0 0 0 1px #ffd787ad,0 5px 20px #e0a12722;
+  color:#fff9e6;
+}
+.pk-banner b { color:#82f4d5; font-size:.8rem; }
+.pk-banner.pk-result b, .pk-banner strong { color:#ffdd85; }
+.pk-banner.pk-watching small, .pk-banner .pk-seconds { padding:2px 6px; border-radius:8px; background:#0004; font-size:.76rem; }
+.pk-banner .pk-seconds { color:#291807; background:#fff6; }
+.pk-banner.pk-result b { font-size:.94rem; }
+.pk-banner.pk-result b:first-child { font-size:1.16rem; }
+.pk-banner > :not(span) { flex-shrink:0; }
+.pk-seat:not(.pk-empty,.pk-away) .pk-av {
+  color:white; text-shadow:0 1px 3px #0006;
+  background:linear-gradient(145deg,hsl(var(--seat-hue) 46% 46%),hsl(var(--seat-hue) 55% 22%));
+  border:1px solid #fff5;
+}
+.pk-seat .pk-nm { background:#041616ed; }
+.pk-seat.pk-turn .pk-av { box-shadow:0 0 0 3px #133e33,0 0 20px 6px #46ffca88; }
+.pk-turn .pk-ring { background:conic-gradient(#81ffda calc(var(--think,100)*1%),#327b69 0); }
+.pk-seat.pk-turn .pk-nm, .pk-seat .pk-did.k-think {
+  background:#87ffdb; color:#042d24; font-weight:850;
+}
+.pk-seat.pk-turn .pk-nm::before { content:"▸ "; }
+.pk-seat.pk-win .pk-nm, .pk-who.pk-win .pk-nm {
+  background:linear-gradient(120deg,#ffebae,#ffc559); color:#2b1a00; font-weight:850;
+  box-shadow:0 0 12px #ecb23c88;
+}
+.pk-win .pk-nm::before { content:"♛ "; }
+.pk-seat.pk-win .pk-nm { padding-inline:3px; }
+.pk-who:not(.pk-win,.pk-turn) .pk-nm { background:#203531; color:var(--ink); }
+.pk-pot:not(:empty) { background:#051e1bf2; box-shadow:inset 0 0 0 1px #e9c57677,0 3px 8px #0003; }
+.pk-share { display:flex; min-width:0; gap:4px; }
+.pk-share span { overflow:hidden; text-overflow:ellipsis; }
+.pk-share b { color:var(--gold); }
+.pk-state:has(.pk-share) { gap:10px; font-size:.8rem; }
+.pk-state:has(.pk-share:nth-child(4)) { justify-content:flex-start; overflow-x:auto; }
+.pk-state:has(.pk-share:nth-child(4)) .pk-share { flex:none; }
+.pk-root button.pk-call:not(.pk-confirm) { background:linear-gradient(#effff8,#a8ebd3); color:#082c20; }
+.pk-root button:is(.pk-call,.pk-raise):not(:disabled) { box-shadow:inset 0 -3px 0 #0002,0 4px 10px #0003; }
+.pk-root button.pk-pre:not(.pk-on) { background:#11201e; }
+@media (prefers-reduced-motion:no-preference) {
+  .pk-banner.pk-result { animation:pk-verdict-in .36s ease-out; }
+  .pk-seat.pk-turn .pk-av, .pk-seat.pk-win .pk-av { animation:pk-focus-in .42s ease-out; }
+  .pk-root button.pk-b:active { transform:translateY(2px) scale(.97); }
+  @keyframes pk-verdict-in { from { opacity:.45; transform:translateY(-4px); } }
+  @keyframes pk-focus-in { from { filter:brightness(1.7); } }
+}
+
+/* Marquage du drap, à l'écart de la ligne des mises et des cartes. */
+.pk-felt::after {
+  content:""; position:absolute; pointer-events:none; z-index:-1; left:50%; top:20%;
+  width:min(38%,calc(var(--felt-h) * .32)); aspect-ratio:3.6;
+  transform:translate(-50%,-50%); opacity:.52;
+  background:center / contain no-repeat url("/static/poker-crest.svg");
+}
+.pk-felt { isolation:isolate; }
+.pk-root:not(.pk-3d) .pk-felt {
+  border-color:#241e1b; background:radial-gradient(ellipse at 50% 40%,#237963,#0b5144 56%,#052d29);
+  box-shadow:inset 0 0 0 2px #c79d58,inset 0 10px 30px #0006,0 0 0 2px #83623d,0 6px 0 3px #100f10;
+}
+@media (min-width:1000px) and (min-height:760px) {
+  .pk-root .pk-banner, .pk-me, .pk-actions { width:min(100%,960px); align-self:center; }
+  .pk-root .pk-banner { height:48px; font-size:1.2rem; }
+  .pk-root, .pk-root.pk-crowd { --sw:132px; --av:60px; --cw:68px; --mycw:92px; }
+  .pk-seat .pk-nm, .pk-seat .pk-st, .pk-line, .pk-made span { font-size:1rem; }
+  .pk-seat .pk-did, .pk-advice, .pk-bet { font-size:.88rem; }
+  .pk-pot { font-size:1.15rem; }
+  .pk-felt::after { top:22%; }
+  .pk-board { gap:8px; }
+}
+@media (min-width:2400px) and (min-height:1450px) {
+  .pk-root, .pk-root.pk-crowd { --sw:200px; --av:100px; --cw:120px; --mycw:150px; }
+  .pk-root .pk-banner, .pk-me, .pk-actions { width:min(100%,1550px); }
+  .pk-root .pk-banner { height:76px; }
+  .pk-actions { grid-template-rows:74px 96px; }
+  .pk-root button.pk-b, .pk-root .pk-banner, .pk-root .pk-nm, .pk-root .pk-st, .pk-line, .pk-pot { font-size:1.65rem; }
+  .pk-banner b, .pk-banner small, .pk-seat .pk-did, .pk-advice, .pk-bet, .pk-root button.pk-b small,
+  .pk-root button.pk-aheadlink, .pk-state, .pk-made span { font-size:1.25rem; }
+}
