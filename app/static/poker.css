@@ -90,6 +90,7 @@ body.pk-full #gamePlay > #game { flex: 1 1 auto; min-height: 0; max-width: none;
   font: 800 calc(var(--av) * .42)/1 "Bricolage Grotesque", system-ui, sans-serif; color: #2b1a00; background: #f6ecd2;
   box-shadow: 0 0 0 2px rgba(0, 0, 0, .55), 0 4px 10px rgba(0, 0, 0, .5); transition: opacity .3s ease, transform .3s ease, filter .3s ease; cursor: pointer; }
 .pk-root button.pk-av { min-width: 0; min-height: 0; margin: 0; }
+.pk-bot-i { display: grid; place-items: center; width: 60%; height: 60%; } .pk-bot-i svg { width: 100%; height: 100%; } /* 🤖 bot assis */
 .pk-av::before { content: ""; position: absolute; inset: calc((44px - var(--av)) / -2); border-radius: 50%; } /* 44 px de toucher */
 .pk-backs { position: absolute; right: -11px; bottom: -3px; display: flex; pointer-events: none; }
 .pk-seat.pk-r .pk-backs { right: auto; left: -11px; }
@@ -163,9 +164,12 @@ body.pk-full #gamePlay > #game { flex: 1 1 auto; min-height: 0; max-width: none;
 /* Jetons du repli 2D (en 3D, la scène les dessine : la pastille ne porte que le nombre). */
 .pk-chips2d { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
 .pk-felt { z-index: 2; } .pk-root:not(.pk-3d) .pk-chips2d { z-index: 3; }
-.pk-pile { position: absolute; left: 0; top: 0; width: 22px; height: 22px; will-change: transform; transition: none; }
-.pk-pile i { position: absolute; left: 0; width: 22px; height: 22px; border-radius: 50%; background: repeating-conic-gradient(var(--c) 0 30deg, var(--s) 30deg 45deg);
-  box-shadow: inset 0 0 0 3.5px var(--c), inset 0 0 0 5px var(--s), 0 2px 0 var(--e), 0 3px 4px rgba(0, 0, 0, .45); }
+.pk-pile { position:absolute; left:0; top:0; width:28px; height:28px; will-change:transform; transition:none; filter:drop-shadow(1px 3px 2px #020613aa); }
+.pk-pile i, .pk-chip-guide i { display:grid; place-items:center; position:absolute; left:0; width:28px; height:25px; border-radius:50%;
+  background:linear-gradient(145deg,#fff3,transparent 50%,#0004),radial-gradient(closest-side,#101021 48%,var(--c) 50% 59%,#ffda80 60% 65%,#281525 66% 70%,transparent 71%),
+    repeating-conic-gradient(var(--c) 0deg 34deg,var(--s) 34deg 45deg,var(--c) 45deg 49deg,var(--s) 49deg 60deg);
+  box-shadow:inset 0 1px 1px #fff8,0 2px var(--e),0 3px #100812; }
+.pk-pile i::after, .pk-chip-guide i::after { content:"♠"; font:700 12px/1 Georgia,serif; font-style:normal; color:#ffe19d; }
 .pk-fly { position: absolute; left: 0; top: 0; z-index: 6; pointer-events: none; will-change: transform; backface-visibility: hidden;
   transition: none; }  /* posé à chaque image par poker-fx : jamais de transition (style.css en ajoute une à tout en mouvement réduit) */
 
@@ -262,6 +266,10 @@ body.pk-full #gamePlay > #game { flex: 1 1 auto; min-height: 0; max-width: none;
 .pk-sheet-panel p { margin: 0 0 10px; color: var(--soft); font-size: .88rem; line-height: 1.4; text-wrap: pretty; }
 .pk-sheet-x { position: absolute; top: 10px; right: 10px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .08); color: var(--ink); font-size: 1rem; z-index: 2; }
 .pk-sheet .pk-b { width: 100%; margin-top: 8px; min-height: 48px; }
+/* Feuille d'une place libre : or pour le choix attendu, bot en second, Annuler discret (relecture du 02.01). */
+.pk-sheet button.pk-b.pk-go { background: linear-gradient(135deg, #ffe9a8, #ffd27a 60%, #f0b44f); color: #2b1a00; box-shadow: none; }
+.pk-sheet button.pk-b.pk-soft { background: rgba(255, 255, 255, .1); color: var(--ink); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .16); }
+.pk-sheet button.pk-b.pk-quiet { background: transparent; color: var(--soft); box-shadow: none; }
 /* Focus posé par le code à l'ouverture : aucun anneau (rose de l'app) tant qu'on ne navigue pas au clavier ; au clavier, l'or. */
 .pk-sheet .pk-sheet-x:focus:not(:focus-visible) { outline: none; box-shadow: none; }
 .pk-sheet .pk-sheet-x:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; box-shadow: none; }
@@ -513,7 +521,7 @@ body:not(.pk-full) #rulesBody [data-pk="tuto"] { display: none; }
 
 /* Table de nuit : menthe pour le joueur actif, ambre pour mon tour, or pour les gains. */
 body.pk-full #gamePlay {
-  background: radial-gradient(ellipse at 50% 38%, #153f39, #081917 54%, #060e11 88%);
+  background: radial-gradient(ellipse at 50% 38%,var(--pk-light,#153f39),var(--pk-room,#081917) 54%,#060e11 88%);
 }
 .pk-canvas[hidden] { display:none; }
 .pk-banner.pk-watching, .pk-banner.pk-result {
@@ -601,3 +609,47 @@ body.pk-full #gamePlay {
   .pk-banner b, .pk-banner small, .pk-seat .pk-did, .pk-advice, .pk-bet, .pk-root button.pk-b small,
   .pk-root button.pk-aheadlink, .pk-state, .pk-made span { font-size:1.25rem; }
 }
+
+/* Le décor est propre à ce navigateur. Les signaux de jeu conservent leurs couleurs. */
+.pk-root[data-decor] .pk-felt::after { display:none; }
+.pk-brand {
+  position:absolute; z-index:-1; pointer-events:none; left:50%; top:18%; transform:translate(-50%,-50%);
+  display:grid; justify-items:center; gap:2px; color:var(--rim); opacity:.76;
+  font:700 clamp(9px,calc(var(--cw) * .27),17px)/1.1 Georgia,serif; text-transform:uppercase;
+  letter-spacing:.13em; white-space:nowrap; text-shadow:0 1px 3px #0009;
+}
+.pk-brand svg { height:clamp(15px,calc(var(--felt-h) * .055),45px); }
+.pk-root:is([data-decor="party"],[data-decor="vegas"]) .pk-brand {
+  font-family:system-ui,sans-serif; font-weight:900; font-style:italic; letter-spacing:.06em;
+  text-shadow:0 0 10px var(--rim); color:#fff; opacity:.9;
+}
+.pk-root:is([data-decor="party"],[data-decor="vegas"]) .pk-brand svg {filter:drop-shadow(0 0 4px var(--rim))}
+.pk-root[data-decor]:not(.pk-3d) .pk-felt {
+  border-color:var(--rail);
+  background:repeating-linear-gradient(45deg,#fff1 0 1px,transparent 1px 24px),
+    radial-gradient(ellipse at 50% 42%,var(--glint),var(--cloth) 53%,var(--shade));
+  box-shadow:inset 0 0 0 2px var(--rim),inset 0 5px 25px #0009,0 0 0 3px #151319,0 0 0 4px var(--rim),0 6px 12px #000a;
+}
+.pk-root:is([data-decor="party"],[data-decor="vegas"]) .pk-felt {
+  box-shadow:inset 0 0 0 2px var(--rim),inset 0 0 12px var(--rim),0 0 14px var(--rim);
+}
+.pk-decors { display:grid; gap:8px; padding:6px 0; }
+.pk-sheet .pk-decor {
+  display:grid; grid-template-columns:25% 1fr 22px; align-items:center; gap:12px;
+  min-height:72px; border:1px solid #ffffff24; border-radius:16px; width:100%;
+  color:#fff; background:linear-gradient(112deg,var(--cloth),var(--shade) 76%);
+  padding:8px 12px; text-align:left; font-size:1rem;
+}
+.pk-decor small { display:block; font-size:.8rem; color:#ffffffd9; margin-top:3px; font-weight:500; }
+.pk-decor[aria-pressed=true] { border-color:var(--rim); box-shadow:inset 0 0 0 1px var(--rim); }
+.pk-decor i { color:var(--rim); font-style:normal; font-size:1.3rem; }
+.pk-sample { display:grid; place-items:center; height:44px; border:4px solid var(--rail); border-radius:50px;
+  background:radial-gradient(ellipse,var(--cloth),var(--shade)); color:var(--rim);
+  box-shadow:0 0 0 2px #121117,0 4px 7px #0009,inset 0 0 0 1px var(--rim); }
+.pk-sample svg { width:32px; height:26px; }
+@media (max-height:680px) { .pk-decor small { display:none; } .pk-sheet .pk-decor { min-height:58px; } }
+
+.pk-sheet .pk-chip-guide { display:grid; grid-template-columns:repeat(4,1fr); gap:12px 4px; margin:0 0 8px; }
+.pk-chip-guide span { display:flex; align-items:center; gap:5px; font-size:.84rem; font-variant-numeric:tabular-nums; }
+.pk-chip-guide i { position:relative; flex:none; }
+.pk-sheet[data-kind="decor"] h4 { margin:12px 0; color:#ffecbe; }

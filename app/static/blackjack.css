@@ -48,9 +48,9 @@ body.bj-full .toast { top: calc(env(safe-area-inset-top) + 52px); bottom: auto; 
 .bj-mark img.bj-qr { margin-top:5px; background:white; padding:4px; border-radius:8px; opacity:1; width:min(19cqh,26cqw,115px); }
 .bj-mark:has(.bj-qr) img:first-child { display:none; }
 .bj-stack { position:absolute; top:105%; width:26px; height:26px; border-radius:50%; }
-.bj-root:not(.bj-3d) .bj-stack { background:repeating-conic-gradient(#fce4b8 0 16deg,#b9273c 16deg 60deg); border:1px solid #801c2e;
-  box-shadow:0 2px #77182b,0 3px #e78757,0 5px #751b2c,0 8px 7px #0009; }
-.bj-root:not(.bj-3d) .bj-stack::after { content:""; position:absolute; inset:3px; border:1px solid #ffd78b; border-radius:50%; background:#bc273e; }
+.bj-root:not(.bj-3d) .bj-stack { background:repeating-conic-gradient(#fce4b8 0 16deg,var(--chip) 16deg 60deg); border:1px solid #151019;
+  box-shadow:0 2px var(--chip),0 3px #16111f,0 5px var(--chip),0 8px 7px #0009; }
+.bj-root:not(.bj-3d) .bj-stack::after { content:"♠"; display:grid; place-items:center; position:absolute; inset:4px; font:13px Georgia,serif; color:#ffdf92; border:1px solid #ffd78b; border-radius:50%; background:#101021; }
 .bj-dealer, .bj-seat, .bj-side { display:flex; flex-direction:column; align-items:center; }
 .bj-root .bj-dealer { top:3%; gap:7px; margin:0; --w:min(14cqw,14cqh,86px); }
 .bj-mine { bottom:2%; gap:4px; --w:min(17cqw,15cqh,104px); }

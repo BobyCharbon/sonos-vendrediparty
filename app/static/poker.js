@@ -85,6 +85,48 @@ window.Poker = (() => {
     for (let i = an.length - 1; i >= bn.length; i--) a.removeChild(an[i]);
   }
 
+  // Chaque joueur garde son décor sur cet appareil, indépendamment du format choisi par l'animateur.
+  const decorKey = "vp-poker-decor";
+  const decors = [
+    { id:"monte", name:"Monte-Carlo", note:"Feutre émeraude · acajou", base:"#0b5144", light:"#32a788", dark:"#041e1b", rail:"#793915", trim:"#f9d387",
+      art:'<path d="M22 30C9 22 17 10 25 6c8 5 15 16 3 24l-3-3-3 3Zm3-6-4 10h8zM15 33Q4 29 6 14m29 19q11-4 9-19M10 26l-7-2m6-3 4-6m27 11 7-2m-6-3-4-6"/>' },
+    { id:"vegas", name:"Las Vegas", note:"Bleu électrique · chrome", base:"#0d3988", light:"#2887ee", dark:"#030f32", rail:"#47608d", trim:"#62dcff", neon:true,
+      art:'<path d="M2 32h46M6 32V20h7v12m3 0V15l5 4v13m4 0V13l-4-6h8l-4 6m6 19V20h6v12m2 0V13h5v19M25 7V2"/>' },
+    { id:"diamond", name:"Black Diamond", note:"Carbone · or brossé", base:"#242429", light:"#54535b", dark:"#050509", rail:"#1e1e25", trim:"#ffcf6e",
+      art:'<path d="m5 14 8-9h24l8 9-20 21zM5 14h40M13 5l4 9 8-9 8 9 4-9M17 14l8 21 8-21"/>' },
+    { id:"royal", name:"Royal Lounge", note:"Velours bordeaux · laiton", base:"#680d29", light:"#bf3458", dark:"#230517", rail:"#872039", trim:"#ffda89",
+      art:'<path d="M9 29 4 9l12 10 9-15 9 15L46 9l-5 20ZM10 34h30M22 22l3-4 3 4-3 4z"/>' },
+    { id:"party", name:"Vendredi Party", note:"Prune · néon rose", base:"#67105c", light:"#c72fa0", dark:"#200727", rail:"#682287", trim:"#ff6bcc", neon:true,
+      art:'<circle cx="25" cy="19" r="15"/><ellipse cx="25" cy="19" rx="7" ry="15"/><path d="M10 19h30M12 12h26M12 26h26M5 2v10M0 7h10m35 18v10m-5-5h10"/>' }
+  ];
+  let decor = decors[0];
+  try { decor = decors.find(d => d.id === localStorage.getItem(decorKey)) || decor; } catch {}
+  const palette = d => `--cloth:${d.base};--glint:${d.light};--shade:${d.dark};--rail:${d.rail};--rim:${d.trim}`;
+  const emblem = d => `<svg aria-hidden="true" viewBox="0 0 50 38" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">${d.art}</svg>`;
+  function setDecor(d) {
+    decor = d;
+    root.dataset.decor = d.id;
+    root.querySelector(".pk-brand").innerHTML = emblem(d) + `<span>${d.name}</span>`;
+    root.style.cssText = palette(d);
+    const play = root.closest("#gamePlay");
+    play?.style.setProperty("--pk-room", d.dark);
+    play?.style.setProperty("--pk-light", d.base);
+    window.PokerFx?.setDecor(d);
+  }
+  function chipGuide() {
+    return `<div class="pk-chip-guide" aria-label="Valeur des jetons">${[...PokerFx.denominations].reverse().map(([n,k]) => {
+      const [base,spot,edge] = PokerFx.colors[k];
+      return `<span><i aria-hidden="true" style="--c:${base};--s:${spot};--e:${edge}"></i>${fmt(n)}</span>`;
+    }).join("")}</div>`;
+  }
+  function decorHtml() {
+    return `<h3>Décor de la table</h3><p class="pk-sub">Ton choix reste sur cet appareil.</p>
+      <div class="pk-decors">${decors.map(d => `<button type="button" class="pk-decor" style="${palette(d)}" data-pk="decor-pick" data-id="${d.id}" aria-pressed="${d === decor}">
+        <span class="pk-sample" aria-hidden="true">${emblem(d)}</span>
+        <span><b>${d.name}</b><small>${d.note}</small></span><i aria-hidden="true">${d === decor ? "✓" : ""}</i>
+      </button>`).join("")}</div><h4>Valeur des jetons</h4>${chipGuide()}`;
+  }
+
   function mount(gm) {
     if (!root?.isConnected || code !== gm.code) {
       stop();
@@ -96,7 +138,7 @@ window.Poker = (() => {
         <div class="pk-banner" aria-hidden="true"><span></span></div>
         <div class="pk-table">
           <div class="pk-lamp" aria-hidden="true"></div>
-          <div class="pk-felt"><div class="pk-layer pk-bets"></div><div class="pk-layer pk-seats"></div>
+          <div class="pk-felt"><div class="pk-brand" aria-hidden="true"></div><div class="pk-layer pk-bets"></div><div class="pk-layer pk-seats"></div>
             <div class="pk-center"><div class="pk-pot pk-num"></div><div class="pk-board"></div><div class="pk-line"></div></div></div>
           <div class="pk-chips2d" aria-hidden="true"></div>
           <div class="pk-royal" aria-hidden="true"></div><div class="pk-plaque" aria-hidden="true"></div>
@@ -111,7 +153,8 @@ window.Poker = (() => {
       root = el.querySelector(".pk-root");
       rows = ["", ""]; seatEls = []; betEls = []; lastSize = 0; lastBottom = -1; raise = null; confirm = null; sheetOpen = ""; pick = null; thrown = null; tuto = null;
       new ResizeObserver(() => layout()).observe(root.querySelector(".pk-table"));
-      window.PokerFx?.start(root, gm);
+      setDecor(decor);
+      window.PokerFx?.start(root, gm, decor);
       timer = setInterval(tick, 250);
     }
     accept(gm);
@@ -119,6 +162,9 @@ window.Poker = (() => {
   function stop() {
     clearInterval(timer); timer = 0;
     window.PokerFx?.stop();
+    const play = root?.closest("#gamePlay");
+    play?.style.removeProperty("--pk-room");
+    play?.style.removeProperty("--pk-light");
     document.body.classList.remove("pk-full");
     root = null; code = ""; g = null; view = null;
   }
@@ -133,6 +179,7 @@ window.Poker = (() => {
     if (me.ahead_dropped) flash(me.ahead_dropped);
     if (me.ahead_done && window.PokerFx?.once("ad:" + me.ahead_done.n)) pop("✓ Joué pour toi, comme prévu");
     // Le didacticiel ne reste jamais ouvert à mon tour : il reprendra au prochain moment calme.
+    if (sheetOpen === "decor" && me.my_turn && !prevTurn) closeSheet();
     if (sheetOpen === "tuto" && me.my_turn) { tutoResume = tuto.deck.slice(tuto.i); closeSheet(); }
     window.PokerFx ? window.PokerFx.accept(g) : draw(g.poker);
     controls();
@@ -251,7 +298,7 @@ window.Poker = (() => {
     const p = g.poker;
     if (s.empty) {
       // Place proposée à la liste d'attente (30 s) : gardée pour elle, jamais un ＋ que le serveur refuserait.
-      const can = !s.offered && (p.me?.can_sit || (p.me?.seat != null && (p.street === "between" || p.street === "idle")));
+      const can = !s.offered && (p.me?.can_sit || (p.me?.seat != null && (p.street === "between" || p.street === "idle")) || botSeat());
       return `<button type="button" class="pk-av" data-pk="sit" data-seat="${i}" ${can ? "" : "disabled"} aria-label="${s.offered ? "Place gardée pour la liste d'attente" : `Place libre${can ? " : s'asseoir" : ""}`}">${s.offered ? "⏳" : "＋"}${p.button === i ? `<span class="pk-dealer pk-dead">D</span>` : ""}</button><span class="pk-nm">${s.offered ? "Gardée" : can ? "S'asseoir" : "Libre"}</span>`;
     }
     const v = view, name = s.name || "?", initial = esc([...name][0]?.toUpperCase() || "?");
@@ -275,7 +322,8 @@ window.Poker = (() => {
     const cs = s.shown?.length ? (p.table.variant === "plo" && s.five ? s.shown.filter((c) => s.five.includes(card(c).id)) : s.shown) : [];
     const shown = cs.length ? `<span class="pk-shown">${cs.map((c) => { const [fx, st] = fxOf(c); return cardHtml(c, `${s.flip ? "pk-in" : ""} ${v5(c) ? "pk-five" : ""} ${fx}`, st); }).join("")}</span>` : "";
     const lead = v.lead?.includes(i) ? `<span class="pk-leadtag">En tête</span>` : "";
-    return `<button type="button" class="pk-av" data-pk="who" data-seat="${i}" aria-label="${esc(name)}, ${fmt(s.stack)} jetons${did ? ", " + esc(k === "think" ? "réfléchit" : did) : ""}${lead ? ", en tête" : ""}">${initial}${think}${backs}${dealer}${shown}${lead}</button>${skip}
+    const bot = g.players.some((q) => q.bot && q.pid === s.pid);  // 🤖 tête de robot à la place de l'initiale
+    return `<button type="button" class="pk-av${bot ? " pk-av-bot" : ""}" data-pk="who" data-seat="${i}" aria-label="${esc(name)}${bot ? ", bot" : ""}, ${fmt(s.stack)} jetons${did ? ", " + esc(k === "think" ? "réfléchit" : did) : ""}${lead ? ", en tête" : ""}">${bot ? `<span class="pk-bot-i" aria-hidden="true">${BOT_ICON}</span>` : initial}${think}${backs}${dealer}${shown}${lead}</button>${skip}
       <span class="pk-nm">${esc(name)}</span><span class="pk-st pk-num">${fmt(s.stack)}</span><span class="pk-did k-${k}" ${k === "think" ? "data-think" : ""}>${k === "think" ? "" : nb(esc(did))}</span>`;
   }
   const secsOf = (t) => {
@@ -637,6 +685,7 @@ window.Poker = (() => {
         <span class="pk-pct">${off ? `${CAP[P.s.format]} joueurs au plus à cette table : vous êtes ${seated} assis.` : custom ? "Tes propres réglages." : P.txt}</span>${on ? `<span class="pk-nums">${digits(t)}</span>` : ""}</span></button>${errFor("table:" + (P?.id || ""))}`;
     };
     return `<h3 id="pkShT">Choisis ta table</h3><p class="pk-sub">Tu pourras changer le temps et les aides en cours de partie.</p>
+      <button type="button" class="pk-linkb" data-pk="decor"><b>Décor</b><span>${decor.name} ›</span></button>
       <div class="pk-presets" role="radiogroup" aria-labelledby="pkShT">${PRESETS.map((P) => cardOf(P, cur === P, false)).join("")}${cur ? "" : cardOf(null, true, true)}</div>
       ${cur && modified ? `<button type="button" class="pk-linkb" data-pk="table" data-id="${cur.id}">Rétablir « ${cur.name} »</button>` : ""}
       <button type="button" class="pk-linkb pk-perso" data-pk="perso"><b>Personnaliser</b><span>Jeu, jetons, rythme, aides <span aria-hidden="true">›</span></span></button>${legal}`;
@@ -884,6 +933,17 @@ window.Poker = (() => {
     if (b.closest("#gDrawer")) closeDrawer?.();  // sa feuille s'ouvre sur la table, jamais sous le menu
     const a = b.dataset.pk, p = g?.poker, me = p?.me || {};
     if (!p) return;
+    if (a === "decor") return openSheet("decor", sheetOpen === "tables" ? "tables" : "");
+    if (a === "decor-pick") {
+      const d = decors.find(item => item.id === b.dataset.id);
+      if (!d) return;
+      const back = b.closest(".pk-sheet").dataset.arg;
+      setDecor(d);
+      try { localStorage.setItem(decorKey,d.id); } catch {}
+      closeSheet();
+      if (back === "tables" && g.phase === "lobby") openSheet("tables");
+      return;
+    }
     if (a === "aheadopen") { aheadOpen = true; controls(); return; }
     // Un raccourci ou ✕ du réglage ouvert n'envoie rien : jamais retenu par son armement (« Relancer » puis « Tapis » part).
     const armed = performance.now() >= armUntil || (raise && ["preset", "raisex"].includes(a) && performance.now() >= turnArm);
@@ -945,13 +1005,17 @@ window.Poker = (() => {
     if (a === "sitoffer") return act("pksit", { amount: me.offer.seat, target: p.table.entry || "post" });
     if (a === "sit") {
       const i = +b.dataset.seat;
-      if (g.phase === "lobby") return act(me.seat != null ? "pkmove" : "pksit", { amount: i });
+      // Animateur qui peut ajouter un bot (assis ou non) : la feuille propose aussi « Asseoir un bot ici » ; sinon on
+      // s'assoit d'un toucher, comme avant.
+      if (g.phase === "lobby" && !botSeat()) return act(me.seat != null ? "pkmove" : "pksit", { amount: i });
       return openSheet("sit", i);
     }
     if (a === "who") {
       const i = +b.dataset.seat;
       // Libre quand le doigt s'est posé, ou prise il y a moins d'une seconde : jamais la fiche de celui qui vient de s'asseoir.
       if (downOn === `sit:${i}` || performance.now() - (b.closest(".pk-seat")?._takenAt || 0) < 900) return flash("Cette place vient d'être prise");
+      const pl = g.players.find(q => q.pid === p.seats[i]?.pid);
+      if (pl?.bot && g.is_host) return openBotSheet(pl.pid);
       if (i !== me.seat) openSheet("who", i); return;
     }
     if (a === "skip") return openSheet("skip", +b.dataset.seat);
@@ -1080,23 +1144,29 @@ window.Poker = (() => {
     if (g?.is_host && g.phase === "lobby" && !seen(TK.tip)) { mark(TK.tip); openSheet("tables"); }
   }
 
+  // 🤖 L'animateur peut asseoir un bot sur une place libre (addbot + amount = la place ; bouton [data-botadd] de games.js).
+  function botSeat() { return !!(g.is_host && g.bots_ok && g.players.filter((q) => q.bot).length < (g.bots_max || 5)); }
   // ── Feuilles maison ──────────────────────────────────────────────────────────────────────────────────────
   function openSheet(kind, arg) {
     const p = g.poker, me = p.me || {}, sh = document.querySelector(".pk-sheet");
     if (!sh) return;
     let h = "", cls = "";
     const x = `<button type="button" class="pk-sheet-x" data-pk="x" aria-label="Fermer">✕</button>`;
-    if (kind === "sit") {
+    if (kind === "decor") { h = decorHtml(); }
+    else if (kind === "sit") {
       const j = p.seats[arg]?.joins || { post: "next", wait: 0 };
       const txt = j.post === "bb" ? `La grosse blinde arrive sur cette place dans ${j.wait} donne${j.wait > 1 ? "s" : ""} : tu attends gratuitement.`
         : j.post === "button" ? "Tu attends le passage du bouton, puis tu joues."
         : "Tu joues dès la prochaine donne en posant une grosse blinde (ou gratuitement si la table reprend).";
-      const move = me.seat != null;
-      h = `<h3>${move ? "Changer de place" : "S'asseoir ici"} ?</h3><p>${txt}</p>${btn("pk-go", "go", move ? "Changer de place" : "M'asseoir", "", `data-go="${move ? "move" : "sit"}" data-seat="${arg}"`)}${btn("", "x", "Annuler")}`;
+      const move = me.seat != null, lobby = g.phase === "lobby";
+      const mine = me.can_sit || (move && (lobby || p.street === "between" || p.street === "idle"));
+      // Un seul choix mis en avant (m'asseoir / changer de place) ; le bot en second, Annuler discret (relecture du 02.01).
+      const bot = botSeat() ? `<button type="button" class="pk-b ${mine ? "pk-soft" : "pk-go"}" data-pk="x" data-botadd data-seat="${arg}" aria-label="Asseoir un bot à cette place">🤖 Asseoir un bot ici</button>` : "";
+      h = `<h3>${bot || !mine ? "Place libre" : (move ? "Changer de place" : "S'asseoir ici") + " ?"}</h3>${mine && !lobby ? `<p>${txt}</p>` : bot && !lobby ? "<p>Un bot assis pendant une main joue dès la donne suivante.</p>" : ""}${mine ? btn("pk-go", "go", move ? "Changer de place" : "M'asseoir ici", "", `data-go="${move ? "move" : "sit"}" data-seat="${arg}"`) : ""}${bot}${btn(bot ? "pk-quiet" : "", "x", "Annuler")}`;
     } else if (kind === "who") {
       const s = p.seats[arg], pl = g.players.find((q) => q.pid === s.pid);
       h = `<h3>${esc(s.name)}</h3><p>${fmt(s.stack)} jetons${s.rebuys ? ` · ${s.rebuys} recharge${s.rebuys > 1 ? "s" : ""}` : ""}</p>
-        ${pl && !pl.name_reported ? `<button type="button" class="pk-b" data-gact="nreport" data-target="${esc(pl.pid)}" data-name="${esc(pl.name)}">🚩 Signaler ce prénom</button>` : ""}${btn("", "x", "Fermer")}`;
+        ${pl && !pl.bot && !pl.name_reported ? `<button type="button" class="pk-b" data-gact="nreport" data-target="${esc(pl.pid)}" data-name="${esc(pl.name)}">🚩 Signaler ce prénom</button>` : ""}${btn("", "x", "Fermer")}`;
     } else if (kind === "skip") {
       const s = p.seats[arg], free = !(p.current_bet > (s?.bet || 0));
       h = s?.online === false ? `<h3>${esc(s.name)} est hors ligne</h3><p>${free ? "Il ou elle fait parole" : "Il ou elle se couche"} tout de suite.</p>${btn("pk-go", "go", "Jouer pour la table", "", 'data-go="skip"')}${btn("", "x", "Attendre")}`
@@ -1160,7 +1230,7 @@ window.Poker = (() => {
     const go = b.dataset.go, p = g.poker;
     const away = !!document.querySelector("[data-skip-away]")?.checked;
     closeSheet();
-    if (go === "sit") return act("pksit", { amount: +b.dataset.seat, target: p.table.entry || "post" });
+    if (go === "sit") return act("pksit", g.phase === "lobby" ? { amount: +b.dataset.seat } : { amount: +b.dataset.seat, target: p.table.entry || "post" });
     if (go === "move") return act("pkmove", { amount: +b.dataset.seat });
     if (go === "skip") return act("pkskip", { target: away ? "away" : "", ...tokenX() });
     if (go === "stand") { closeDrawer?.(); return act("pkstand"); }
@@ -1183,6 +1253,7 @@ window.Poker = (() => {
     return `<div class="pk-drawer" style="display:grid;gap:6px;margin:0 0 10px">
       <button type="button" class="secondary g-exit pk-sumd" data-pk="${gm.is_host && gm.phase === "lobby" ? "tables" : "info"}"><span class="pk-num">${esc(sum)}</span> <small>Cette table ›</small></button>
       ${inHand ? it("standafter", me.stand_after ? "✓ Je me lève après cette main" : "Je me lève après cette main") : ""}
+      ${it("decor", "Décor de la table")}
       ${it("ranks", "Ordre des mains")}${it("tuto", "Revoir le didacticiel")}
       ${seated && between && gm.phase === "play" ? it("move", "Changer de place") : ""}
       ${!seated && (me.can_wait || me.waitlist_rank) ? it("wait", me.waitlist_rank ? `Liste d'attente · ${me.waitlist_rank}e` : "Liste d'attente", "", me.waitlist_rank ? 'data-off="1"' : "") : ""}

@@ -515,18 +515,19 @@ def record(g: dict):
     if not rows:
         return
     mode = Q["settings"]["mode"]
+    humans = sum(not p["id"].startswith("bot:") for p, _ in rows)  # bots (app/bots) : hors du classement général
     with _stats_lock:
         data = _load_stats()
         P = data.setdefault("players", {})
         for rank, (p, s) in enumerate(rows):
-            if not s["n"]:
+            if not s["n"] or p["id"].startswith("bot:"):
                 continue
             st = P.setdefault(_stat_key(p), {"name": p["name"], "pts": 0, "games": 0, "wins": 0, "ok": 0, "n": 0, "best_streak": 0,
                                                 "records": {}, "themes": {}})
             st["name"] = p["name"]
             st["pts"] += s["pts"]
             st["games"] += 1
-            st["wins"] += 1 if rank == 0 and len(rows) > 1 else 0
+            st["wins"] += 1 if rank == 0 and humans > 1 else 0
             st["ok"] += s["ok"]
             st["n"] += s["n"]
             st["best_streak"] = max(st["best_streak"], s["best"])

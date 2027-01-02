@@ -717,3 +717,37 @@ def test_the_ranking_waits_for_the_last_river(phone, server):
     assert L["rank"] > L["b5"] and L["rank"] > L["pots"][-1]["t"], L
     assert not phone.errors, phone.errors
     assert not server.errors()
+
+
+def test_decor_is_local_and_survives_reload(phone, browser, server):
+    """Le décor ne change ni les paramètres de la partie ni l'écran du voisin."""
+    t = Table(server, phone, 3, size=5)
+    page = phone.page
+    phone.join(t.code)
+    page.set_viewport_size(dict(width=375, height=667))
+    root = page.locator(".pk-root")
+    expect(root).to_have_attribute("data-decor", "monte")
+    sent = []
+    page.on("request", lambda r: r.method == "POST" and "/api/games/" in r.url and sent.append(r.url))
+    assert page.evaluate("""() => PokerFx.denominations.map(([value]) => PokerFx.chipsOf(value))""") == [
+        ["gold"], ["orange"], ["black"], ["purple"], ["green"], ["blue"], ["red"], ["ivory"]]
+    assert page.evaluate("PokerFx.chipsOf(185)") == ["blue", "green", "purple", "black"]
+    for name in ("vegas", "royal", "party", "monte", "diamond"):
+        page.locator('[data-gdrawer="open"]:visible').first.click()
+        page.locator('#gDrawer [data-pk="decor"]').click()
+        choices = page.locator('[data-pk="decor-pick"]')
+        expect(choices).to_have_count(5)
+        expect(page.locator(".pk-chip-guide i")).to_have_count(8)
+        expect(page.locator('[data-pk="decor-pick"][aria-pressed=true]')).to_have_count(1)
+        page.locator(f'[data-pk="decor-pick"][data-id="{name}"]').click()
+        expect(root).to_have_attribute("data-decor", name)
+    assert not sent
+    page.reload()
+    expect(root).to_have_attribute("data-decor", "diamond", timeout=10000)
+    guest = quiet(Phone(browser, server, "Noa"))
+    try:
+        guest.join(t.code)
+        expect(guest.page.locator(".pk-root")).to_have_attribute("data-decor", "monte")
+    finally:
+        guest.close()
+    assert not phone.errors

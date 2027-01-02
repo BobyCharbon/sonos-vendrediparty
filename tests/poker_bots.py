@@ -22,7 +22,6 @@ Rien ne lève : `play_game` rend {stats, findings}. Longue série : `python -m t
 """
 import argparse
 import hashlib
-import itertools
 import json
 import random
 import re
@@ -34,6 +33,7 @@ from pathlib import Path
 
 from app import games, poker
 from app import poker_hands as H
+from app.bots.poker import choose as decide, discard_choice, strength  # noqa: F401 — cerveau des bots (app/bots/poker.py)
 from tests.poker_kit import gid, invariants, private_ok
 
 try:  # arbitre indépendant (autre agent) : utilisé seulement s'il est là
@@ -90,84 +90,6 @@ class Sim:
 
     def __call__(self, dt):
         self.t += dt
-
-
-# ───────────────────────────── force d'une main ─────────────────────────────
-def _pre2(a, b):
-    va, vb = sorted((H.value(a), H.value(b)), reverse=True)
-    if va == vb:
-        return .5 + va / 30
-    x = (va + vb) / 28 * .55 + (.06 if a[-1] == b[-1] else 0) + (.04 if va - vb == 1 else 0)
-    return x + (.08 if va == 14 else 0)
-
-
-def strength(hole, board, variant):
-    """0 à 1, d'après mes cartes et le tableau seulement (jamais celles des autres)."""
-    if not hole:
-        return 0.0
-    if len(board) < 3:
-        if variant == "plo":
-            pairs = [_pre2(a, b) for a, b in itertools.combinations(hole, 2)]
-            return min(1.0, sorted(pairs)[-1] * .75 + sorted(pairs)[-2] * .25)
-        return max(_pre2(a, b) for a, b in itertools.combinations(hole, 2))
-    key, five = H.best_omaha(hole, board) if variant == "plo" else H.best_hold(hole, board)
-    cat = key[1]
-    base = {H.HIGH: .1, H.PAIR: .3, H.TWO_PAIR: .58, H.TRIPS: .7, H.STRAIGHT: .8, H.FLUSH: .85, H.FULL: .92,
-            H.QUADS: .97, H.STRAIGHT_FLUSH: 1.0}[cat]
-    if cat == H.PAIR:
-        base += key[2] / 14 * .15
-    if not set(five) & set(hole):
-        base = .12  # la main est toute au tableau
-    return base
-
-
-# ───────────────────────────── décisions ─────────────────────────────
-def decide(prof, me, board, variant, rng, stack):
-    hole = [c["id"] for c in me["hole"]]
-    st = strength(hole, board, variant) + rng.uniform(-.07, .07)
-    tc = me["to_call"]
-    pressure = tc / (stack + tc) if tc else 0.0
-    can_raise, lo, hi, presets = me["can_raise"], me["min_to"], me["max_to"], me["presets"]
-    name = prof["name"]
-
-    def fold_or_check():
-        return ("check", 0) if me["can_check"] else ("fold", 0)
-
-    def raise_to():
-        if rng.random() < prof.get("shove", .05) or not presets:
-            return hi if rng.random() < .7 or lo is None else lo
-        return rng.choice(presets)["to"]
-
-    if name == "petit":
-        if st > prof["push"] - (.1 if pressure < .05 else 0):
-            if can_raise:
-                return "bet", hi
-            return ("call", 0) if tc else ("check", 0)
-        return fold_or_check()
-    if name == "debutant":
-        r = rng.random()
-        if r < .12 and can_raise:
-            return "bet", lo if rng.random() < .8 else hi
-        if r < .55 and tc:
-            return ("call", 0) if pressure < .5 or st > .5 else ("fold", 0)
-        if me["can_check"]:
-            return "check", 0
-        return ("call", 0) if r < .7 else ("fold", 0)
-    if can_raise and (st > prof["raise_"] + pressure * .25 or name == "agressif" and rng.random() < .3):
-        return "bet", raise_to()
-    if not tc:
-        return "check", 0
-    if st > prof["call"] + pressure * .55 or (board == [] and st > prof["play"] and pressure < .12):
-        return "call", 0
-    return fold_or_check()
-
-
-def discard_choice(prof, me, board, rng):
-    hole = [c["id"] for c in me["hole"]]
-    if prof["name"] == "debutant" or rng.random() < .3:
-        return me["discard"]["suggested"]
-    keep = max(itertools.combinations(hole, 2), key=lambda p: strength(list(p), board, "nlhe"))
-    return next(c for c in hole if c not in keep)
 
 
 # ───────────────────────────── réglages ─────────────────────────────

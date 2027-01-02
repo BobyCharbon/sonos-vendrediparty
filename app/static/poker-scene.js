@@ -5,7 +5,6 @@
 import * as THREE from "./vendor/three/three.module.min.js";
 import { renderBudget } from "./render-budget.js";
 
-const COLORS = { gold: ["#d99a2b", "#fff7e0"], black: ["#1f1f25", "#d99a2b"], blue: ["#1d4e89", "#f3efe4"], red: ["#b3263a", "#f3efe4"], ivory: ["#ece6d6", "#b9ae95"] };
 const SUIT = { H: "♥", D: "♦", S: "♠", C: "♣" };
 
 export async function createScene(canvas, table, felt, opts = {}) {
@@ -135,28 +134,61 @@ export async function createScene(canvas, table, felt, opts = {}) {
   }, false);
   const shadowMat = keep(new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }));
 
-  // Jetons : cylindre de 28 côtés (rayon et hauteur 1, mis à l'échelle par instance), tranche à plots, face à anneau ;
-  // une InstancedMesh par couleur (5 appels de dessin pour toutes les piles).
-  const chipGeo = keep(new THREE.CylinderGeometry(1, 1, 1, 28, 1));
+  // Céramique teintée, six inserts et médaillon gravé. Un lot d'instances par couleur.
+  const chipGeo = keep(new THREE.CylinderGeometry(1,1,1,64,1));
   const MAX = 260, chipMesh = {};
-  for (const [k, [base, spot]] of Object.entries(COLORS)) {
-    const sideT = canvasTex(512, 32, (g, w, h) => {
-      g.fillStyle = base; g.fillRect(0, 0, w, h);
-      for (let i = 0; i < 8; i++) { g.fillStyle = spot; g.fillRect(i * w / 8 + 14, 0, w / 16, h); }
-      g.fillStyle = "rgba(255,255,255,.2)"; g.fillRect(0, 2, w, 2); g.fillStyle = "rgba(0,0,0,.28)"; g.fillRect(0, h - 4, w, 4);
+  for (const [k,[base,spot]] of Object.entries(window.PokerFx.colors)) {
+    const sideT = canvasTex(768,64,(g,w,h) => {
+      g.fillStyle = base; g.fillRect(0,0,w,h);
+      for (let i=0;i<6;i++) {
+        g.fillStyle = spot; g.fillRect(i*128+37,0,54,h);
+        g.fillStyle = base; g.fillRect(i*128+59,0,10,h);
+      }
+      const sheen = g.createLinearGradient(0,0,0,h);
+      sheen.addColorStop(0,"#ffffffaa"); sheen.addColorStop(.24,"#ffffff12");
+      sheen.addColorStop(.65,"#00000035"); sheen.addColorStop(1,"#070311da");
+      g.fillStyle=sheen; g.fillRect(0,0,w,h);
     });
-    const topT = canvasTex(256, 256, (g, w) => {
-      const c = w / 2; g.fillStyle = base; g.fillRect(0, 0, w, w);
-      g.fillStyle = spot; for (let i = 0; i < 8; i++) { g.save(); g.translate(c, c); g.rotate(i * Math.PI / 4); g.fillRect(-14, -c + 2, 28, 34); g.restore(); }
-      g.beginPath(); g.arc(c, c, c * 0.62, 0, 7); g.fillStyle = "rgba(0,0,0,.18)"; g.fill();
-      g.beginPath(); g.arc(c, c, c * 0.56, 0, 7); g.fillStyle = spot; g.fill();
-      g.beginPath(); g.arc(c, c, c * 0.48, 0, 7); g.fillStyle = base; g.fill();
-      g.font = "bold 84px Georgia, serif"; g.textAlign = "center"; g.fillStyle = k === "ivory" ? "#73552d" : spot;
-      g.fillText("♠", c, c + 27);
-      g.strokeStyle = "rgba(255,255,255,.25)"; g.lineWidth = 3; g.beginPath(); g.arc(c, c, c * 0.4, 0, 7); g.stroke();
+    const topT = canvasTex(512,512,(g,w) => {
+      const c=w/2;
+      g.translate(c,c);
+      const disk=(r,fill) => {
+        g.beginPath(); g.arc(0,0,r,0,2*Math.PI); g.fillStyle=fill; g.fill();
+      };
+      const metal=g.createLinearGradient(-165,-165,160,160);
+      ["#a85b1a","#ffe198","#fff6d2","#b06c20","#ffe6a1"].forEach((v,i)=>metal.addColorStop(i/4,v));
+      disk(c,base);
+      for(let j=0;j<6;j++) {
+        g.rotate(Math.PI/3);
+        g.fillStyle=spot;
+        g.fillRect(-53,-c,106,82);
+        g.fillStyle=base;
+        g.fillRect(-9,-c,18,66);
+        g.fillStyle=metal;
+        g.fillRect(-9,-c+10,18,45);
+        g.beginPath(); g.arc(107,-186,11,0,Math.PI*2); g.fill();
+      }
+      const bevel=g.createRadialGradient(0,0,226,0,0,c);
+      bevel.addColorStop(0,"#fff0"); bevel.addColorStop(.6,"#fff4"); bevel.addColorStop(1,"#100923c0");
+      disk(c,bevel);
+      disk(181,"#120e24"); disk(170,metal); disk(152,base); disk(133,"#0b0d20");
+      // Pique dessiné à la main pour que le centre reste lisible sur une petite mise.
+      g.fillStyle=metal;
+      g.beginPath(); g.moveTo(0,-100);
+      g.bezierCurveTo(21,-62,85,-33,85,10);
+      g.bezierCurveTo(85,58,39,66,16,34);
+      g.quadraticCurveTo(16,69,55,96);
+      g.lineTo(-55,96); g.quadraticCurveTo(-16,69,-16,34);
+      g.bezierCurveTo(-39,66,-85,58,-85,10);
+      g.bezierCurveTo(-85,-33,-21,-62,0,-100); g.fill();
+      const glint=g.createLinearGradient(-c,-c,c,c);
+      glint.addColorStop(0,"#ffffff7a"); glint.addColorStop(.45,"#ffffff00"); glint.addColorStop(1,"#10052855");
+      disk(c,glint);
     });
-    const mSide = keep(new THREE.MeshStandardMaterial({ map: sideT, roughness: 0.38 })), mTop = keep(new THREE.MeshStandardMaterial({ map: topT, roughness: 0.32 }));
-    const m = new THREE.InstancedMesh(chipGeo, [mSide, mTop, mTop], MAX); m.count = 0; m.frustumCulled = false; m.castShadow = true; scene.add(m); chipMesh[k] = m;
+    const mSide = keep(new THREE.MeshStandardMaterial({map:sideT,roughness:.48}));
+    const mTop = keep(new THREE.MeshStandardMaterial({map:topT,roughness:.55,metalness:.09}));
+    const m = new THREE.InstancedMesh(chipGeo,[mSide,mTop,mTop],MAX);
+    m.count=0; m.frustumCulled=false; m.castShadow=true; scene.add(m); chipMesh[k]=m;
   }
   const shadows = new THREE.InstancedMesh(keep(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)), shadowMat, 64);
   shadows.count = 0; shadows.frustumCulled = false; scene.add(shadows);
@@ -241,6 +273,7 @@ export async function createScene(canvas, table, felt, opts = {}) {
     // liseré de bois verni, à peine en relief, entre le tapis et le coussin
     const woodG = new THREE.ExtrudeGeometry(ring(2 * rail, 21.5 * rail), { depth: 1.6 * wpp, bevelEnabled: true, bevelThickness: 0.8 * wpp, bevelSize: 0.6 * wpp, bevelSegments: 2, curveSegments: 4 });
     woodG.rotateX(-Math.PI / 2);
+    if (opts.decor) remapUVxz(woodG);
     // coussin de cuir : haut, bombé (biseau arrondi), il déborde du plateau comme une vraie table
     const b = 5 * wpp * rail;
     const railG = new THREE.ExtrudeGeometry(ring(-4 * rail, 7 * rail), { depth: 5 * wpp * rail, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 6, curveSegments: 5 });
@@ -278,7 +311,7 @@ export async function createScene(canvas, table, felt, opts = {}) {
     piles = p; flying = cs; cw = cardPx || cw;
     for (const k in chipMesh) chipMesh[k].count = 0;
     shadows.count = 0;
-    const R = 13 * wpp, Hc = 3.5 * wpp;
+    const R = (opts.decor ? Math.min(20, Math.max(14.5, W / 45)) : 13) * wpp, Hc = R * .29;
     piles.forEach((pile, si) => {
       if (pile.alpha <= 0.02) return;
       const w = toWorld(pile.x, pile.y), lift = (pile.lift || 0) * wpp, n = pile.chips.length;
@@ -287,13 +320,13 @@ export async function createScene(canvas, table, felt, opts = {}) {
         const jx = Math.sin(si * 7 + c * 3.1) * 0.06 * R, jz = Math.cos(si * 5 + c * 2.3) * 0.06 * R;
         const lag = lift * (c / Math.max(1, n)) * 0.3;  // la pile s'étire un peu en glissant : on sent la poussée
         // En vol, les jetons du haut tournent un peu plus que ceux du bas.
-        q.setFromAxisAngle(up, si * 1.3 + c * .7 + (pile.lift || 0) * (.045 + .005 * c));
+        q.setFromAxisAngle(up, (c === n-1 ? Math.PI/2 : si * 1.3 + c * .7) + (pile.lift || 0) * (.045 + .005 * c));
         m4.compose(pv.set(w.x + jx, Hc / 2 + c * Hc + lift + lag, w.z + jz), q, sc.set(R, Hc * 0.96, R));
         mesh.setMatrixAt(mesh.count++, m4);
       });
       if (shadows.count < 64) {
         const s = 1 - Math.min(0.35, (pile.lift || 0) / 40);
-        q.identity(); m4.compose(pv.set(w.x, 0.003, w.z), q, sc.set(R * 3.2 * s, 1, R * 3.2 * s));
+        q.identity(); m4.compose(pv.set(w.x+R*.12, 0.003, w.z+R*.23), q, sc.set(R * 3.2 * s, 1, R * 3.2 * s));
         shadows.setMatrixAt(shadows.count++, m4);
       }
     });
@@ -360,7 +393,62 @@ export async function createScene(canvas, table, felt, opts = {}) {
   // Contrôle du calage (tests) : un point du plateau, projeté sur la table puis reprojeté à l'écran.
   const probe = (x, y) => toScreen(toWorld(x, y));
   const info = () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, dpr: renderer.getPixelRatio() });
-  return { draw, layout, focus, warm, dispose, probe, info };
+  // On réutilise les tampons et la scène en cours, même pendant une distribution.
+  function setDecor(d) {
+    if (!d) return;
+    const c = feltTex.image, g = c.getContext("2d"), w = c.width, h = c.height;
+    const pool = g.createRadialGradient(w*.5,h*.43,0,w*.5,h*.5,w*.61);
+    pool.addColorStop(0,d.light); pool.addColorStop(.52,d.base); pool.addColorStop(1,d.dark);
+    g.fillStyle = pool;
+    g.fillRect(0,0,w,h);
+    g.save();
+    g.strokeStyle = d.trim;
+    g.globalAlpha = d.id === "diamond" ? .105 : .055;
+    g.lineWidth = 1.5;
+    g.beginPath();
+    for (let x = -w; x < w*2; x += d.id === "diamond" ? 64 : 40) {
+      if (d.id === "royal") {
+        for (let y = -40; y <= h; y += 80) {
+          g.moveTo(x,y); g.bezierCurveTo(x+52,y+30,x-52,y+50,x,y+80);
+          g.bezierCurveTo(x+52,y+50,x-52,y+30,x,y);
+        }
+      } else if (d.neon) {
+        g.moveTo(w/2,h/2); g.lineTo(x,0);
+        g.moveTo(w/2,h/2); g.lineTo(x,h);
+      } else {
+        g.moveTo(x,0); g.lineTo(x+h,h);
+        g.moveTo(x,0); g.lineTo(x-h,h);
+      }
+    }
+    g.stroke();
+    g.globalAlpha = .15;
+    g.globalCompositeOperation = "overlay";
+    for (let x=0;x<w;x+=256) for (let y=0;y<h;y+=256) g.drawImage(grain.image,x,y);
+    g.restore();
+    feltTex.needsUpdate = true;
+
+    const wc = woodTex.image, wg = wc.getContext("2d");
+    woodTex.repeat.set(1,1);
+    const gloss = wg.createLinearGradient(0,0,d.neon ? 22 : 0,wc.height);
+    gloss.addColorStop(0,d.dark); gloss.addColorStop(.44,d.rail);
+    gloss.addColorStop(.55,d.neon ? "#9ba8cd" : d.rail); gloss.addColorStop(1,d.dark);
+    wg.fillStyle = gloss; wg.fillRect(0,0,wc.width,wc.height);
+    wg.strokeStyle = d.neon ? "#ffffff24" : "#1d070744";
+    for (let i=0;i<42;i++) {
+      const y = Math.random()*wc.height;
+      wg.beginPath(); wg.moveTo(0,y);
+      for (let x=0;x<=wc.width;x+=16) wg.lineTo(x,y+(d.neon ? 0 : Math.sin(x/56+i)*3));
+      wg.stroke();
+    }
+    woodTex.needsUpdate = true;
+    wood.metalness = d.neon ? .68 : .04;
+    leather.color.set(d.id === "royal" ? "#ff7070" : d.id === "monte" ? "#ffbb87" : "#edefff");
+    brass.color.set(d.trim); thread.color.set(d.trim); inlay.color.set(d.trim);
+    brass.emissive.set(d.trim); brass.emissiveIntensity = d.neon ? 1.8 : .09;
+    inlay.opacity = d.neon ? .87 : .54;
+    thread.opacity = d.neon ? .98 : .72;
+  }
+  return { draw, layout, focus, warm, dispose, probe, info, setDecor };
 }
 
 function remapUV(geo, hw, hh) {

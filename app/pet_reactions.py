@@ -55,6 +55,9 @@ def rewardable_game(g: dict) -> bool:
         sips = int(options.get("sips") or 0)
     except (TypeError, ValueError):
         return False   # option illisible : prudence, pas de récompense
+    humans = [p for p in g.get("players") or [] if not str(p.get("id", "")).startswith("bot:")]
+    if len(humans) < len(g.get("players") or []) and len(humans) < 2:
+        return False   # partie avec des bots : au moins 2 humains pour une récompense
     return sips <= 0 and not options.get("alcohol")
 
 

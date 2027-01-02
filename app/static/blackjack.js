@@ -47,7 +47,7 @@ window.Blackjack = (() => {
       const hi = Math.min(x.chips, g.bj.max_bet);
       if (!drinks(g) && hi < g.bj.min_bet) return `<button data-gact="rebuy">Recharger ${g.bj.start_chips} jetons</button>`;
       const bets = drinks(g) ? Array.from({length:g.bj.max_bet}, (_,i) => i+1) : [...new Set([5,10,25,50,hi].filter(n => n <= hi))];
-      return `<div class="bj-bets">${bets.map((n,i) => `<button data-gact="bet" data-amount="${n}" aria-pressed="${n === x.hand?.bet}" aria-label="Miser ${drinks(g) ? sipWord(n) : n + " jetons"}" style="--chip:${["#9a293d","#205eb0","#13765c","#493280","#272530"][i%5]}">${!drinks(g) && n === x.chips ? "<small>Tapis</small>" : ""}${n}</button>`).join("")}</div>`;
+      return `<div class="bj-bets">${bets.map((n,i) => `<button data-gact="bet" data-amount="${n}" aria-pressed="${n === x.hand?.bet}" aria-label="Miser ${drinks(g) ? sipWord(n) : n + " jetons"}" style="--chip:${drinks(g) ? ["#9a293d","#205eb0","#13765c","#493280","#272530"][i%5] : PokerFx.chipColor(n)}">${!drinks(g) && n === x.chips ? "<small>Tapis</small>" : ""}${n}</button>`).join("")}</div>`;
     }
     const h = x.hand;
     if (g.bj.my_turn && h) return `<div class="bj-actions"><button data-gact="hit">Carte</button><button data-gact="stand">Rester</button>
@@ -82,7 +82,7 @@ window.Blackjack = (() => {
         <div class="bj-side">${side(0)}</div><div class="bj-side bj-right">${side(1)}</div>
         <div class="bj-mark"><img src="/static/poker-crest.svg" alt=""><strong>BLACKJACK</strong><small>${drinks(g) ? "Distribue le triple" : "Paie 3 pour 2"}</small>
           ${g.phase === "lobby" ? `<img class="bj-qr" src="/qr/game/${esc(g.room || g.code)}.svg" alt="Scanner pour rejoindre la table">` : ""}
-          ${h ? `<span class="bj-stack" data-amount="${h.bet}" aria-hidden="true"></span>` : ""}</div>
+          ${h ? `<span class="bj-stack" style="--chip:${PokerFx.chipColor(h.bet)}" data-amount="${h.bet}" data-gain="${Math.max(0,h.delta || h.sips || 0)}" aria-hidden="true"></span>` : ""}</div>
         ${mine ? seat(g,mine,true) : ""}
       </div>
       <div class="bj-bank"><span>${g.round ? "Main " + g.round : "Table " + esc(g.room || g.code)}${others.length > 6 ? " · +" + (others.length-6) + " places ↓" : ""}</span><span>${bank}</span></div>
@@ -95,8 +95,7 @@ window.Blackjack = (() => {
     const table = root.querySelector(".bj-table").getBoundingClientRect();
     const piles = Array.from(root.querySelectorAll(".bj-stack")).filter(el => el.offsetWidth).map(el => {
       const r = el.getBoundingClientRect();
-      const colors = ["ivory","red","blue","black","gold"];
-      const chips = colors.slice(0, Math.min(5,1 + Math.floor(Math.log2(+el.dataset.amount))));
+      const chips = PokerFx.chipsOf(+el.dataset.amount).slice(-5);
       return { x:r.left+r.width/2-table.left, y:r.top+r.height*.7-table.top, chips, alpha:1 };
     });
     stage.focus();
@@ -105,7 +104,7 @@ window.Blackjack = (() => {
     // La mise reste en place. La banque pousse les gains depuis le croupier.
     const bet = piles[0], from = root.querySelector(".bj-dealer").getBoundingClientRect();
     const startY = from.bottom - table.top;
-    const chips = win.classList.contains("blackjack") ? [...bet.chips, "gold", "gold"] : bet.chips;
+    const chips = PokerFx.chipsOf(+root.querySelector(".bj-stack").dataset.gain).slice(-5);
     const start = performance.now() + 260;
     if (pay) stage.draw(piles, []);
     function frame(now) {
@@ -131,7 +130,7 @@ window.Blackjack = (() => {
     }
     try {
       if (!canvas.getContext("webgl2", {antialias:true, alpha:true, powerPreference:"high-performance"})) return;
-      const {createScene} = await import("/static/poker-scene.js?v=5");
+      const {createScene} = await import("/static/poker-scene.js?v=8");
       if (el !== root) return;
       const sc = await createScene(canvas, table, el.querySelector(".bj-felt"), {
         lost:fallback, cornerRadius:96, player:".bj-mine", winners:".bj-other.bj-winner", active:".bj-other.bj-active", anchor:".bj-tag"

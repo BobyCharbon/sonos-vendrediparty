@@ -104,7 +104,7 @@ window.President = (() => {
       : p.did ? didHtml(p, last === p.pid) : p.turn ? `<small class="pr-thinking">${think ? `Réfléchit · ${secs} s` : "Réfléchit…"}</small>` : p.role ? `<small>${esc(p.role)}</small>` : "";
     return `<div class="pr-seat ${p.turn ? "pr-turn" : ""} ${p.me ? "pr-is-me" : ""} ${p.passed ? "pr-has-passed" : ""} ${p.place || p.dunce ? "pr-is-out" : ""} ${p.away ? "pr-has-passed" : ""}"
         data-key="seat-${esc(p.pid)}" style="left:${spot.left.toFixed(1)}%;top:${spot.top.toFixed(1)}%">
-      <span class="pr-avatar" aria-hidden="true"${ring}>${p.place === 1 ? "👑" : esc((p.name || "?").replace(/^[^\p{L}\p{N}]+/u, "").slice(0, 1).toUpperCase() || "?")}</span>${skip}
+      <span class="pr-avatar${p.bot && p.place !== 1 ? " pr-avatar-bot" : ""}" aria-hidden="true"${ring}>${p.place === 1 ? "👑" : p.bot ? BOT_ICON : esc((p.name || "?").replace(/^[^\p{L}\p{N}]+/u, "").slice(0, 1).toUpperCase() || "?")}</span>${skip}
       ${think ? `<span class="pr-sr">Réfléchit depuis ${secs} secondes</span>` : ""}
       <span class="pr-seat-name">${esc(p.name)}${p.me ? " · toi" : ""}</span>
       ${p.count && !p.place && !p.dunce ? `<span class="pr-backs" aria-label="${p.count} cartes" title="${p.count} cartes en main">${"<i></i>".repeat(backs)}<b>${p.count}</b></span>` : ""}
@@ -205,13 +205,15 @@ window.President = (() => {
     const secs = thinkSecs(g), slow = !x && !v.my_turn && turn && !turn.place && secs >= THINK_FROM;
     const title = x ? "Les cartes changent de mains" : v.my_turn ? "À toi de jouer" : `Au tour ${de(turn?.name || "…")}`;
     const mine = v.seats.find(p => p.me), d = decision(g);
-    const skip = g.is_host && g.phase === "play" && turn && !v.my_turn && !g.paused ? `<button type="button" class="pr-skip" data-pr="skip" data-name="${esc(turn.name)}"
+    const botOf = (pid) => (g.players || []).find(q => q.pid === pid && q.bot), turnBot = turn && botOf(turn.pid);
+    // Un bot joue tout seul : pas de ⏭ pendant son tour (sauf bot en panne), le serveur le refuse aussi.
+    const skip = g.is_host && g.phase === "play" && turn && !v.my_turn && !g.paused && (!turnBot || turnBot.bot_stuck) ? `<button type="button" class="pr-skip" data-pr="skip" data-name="${esc(turn.name)}"
       data-how="${v.pile?.locked ? `Le jeu dit « Pas ${esc(de(v.pile.label))} » pour ce joueur, qui reste dans le pli.` : v.pile ? "Le jeu passe pour ce joueur, pour ce pli." : "Le joueur suivant ouvre le pli à sa place."}" ${busy ? "disabled" : ""} aria-label="Sauter le tour ${esc(de(turn.name))}" title="Sauter le tour ${esc(de(turn.name))}"><span aria-hidden="true">⏭\u{FE0E}</span></button>` : "";
     const waiting = !!g.me?.waiting;
     const done = !x && g.phase === "play" && !waiting && !!mine && !!(mine.place || mine.dunce || mine.departed);
     const status = waiting ? "Tu prendras place à la prochaine donne." : done ? "" : !g.me ? "Tu regardes la partie. Les mains restent privées." : "";
     const lastPid = v.pile ? v.trail.at(-1)?.pid || "" : "";
-    const seats = v.seats.map(p => seatHtml(p, seatSpot(v.seats, p), p.pid === v.turn ? skip : "", secs, lastPid)).join("");
+    const seats = v.seats.map(p => seatHtml({...p, bot: !!botOf(p.pid)}, seatSpot(v.seats, p), p.pid === v.turn ? skip : "", secs, lastPid)).join("");
     const pending = x?.pending.map(n => n === "toi" ? "de toi" : de(esc(n))).join(", ");
     const table = x ? `<div class="pr-exchange">
       <p>${x.count ? x.sent ? `${x.count > 1 ? (x.automatic ? "Tes meilleures cartes partent" : "Tes cartes partent") : (x.automatic ? "Ta meilleure carte part" : "Ta carte part")} chez <b>${esc(x.to)}</b>.` : `Tu donnes <b>${x.count} carte${x.count > 1 ? "s" : ""}</b> à <b>${esc(x.to)}</b>, qui t'en donne autant.` : "Ta place ne demande aucun échange : tu gardes tes cartes."}</p>

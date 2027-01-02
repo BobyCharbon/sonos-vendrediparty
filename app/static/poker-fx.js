@@ -30,7 +30,16 @@ window.PokerFx = (() => {
     return (x) => { if (x <= 0 || x >= 1) return x; let lo = 0, hi = 1, t = x; for (let i = 0; i < 22; i++) { t = (lo + hi) / 2; if (f(t, x1, x2) < x) lo = t; else hi = t; } return f(t, y1, y2); };
   }
   const EASE = { arrive: bez(.16, 1, .3, 1), glide: bez(.4, 0, .2, 1), slow: bez(.45, 0, .2, 1), land: bez(.34, 1.28, .64, 1) };  // land : un seul petit dépassement, la pile qui se pose
-  const CHIP = [[1000, "gold"], [500, "black"], [100, "blue"], [25, "red"], [5, "ivory"]];
+  // Même valeur, même céramique dans les deux jeux, sur la table et dans le sélecteur.
+  const CHIP = [[1000,"gold"], [500,"orange"], [100,"black"], [50,"purple"],
+    [25,"green"], [10,"blue"], [5,"red"], [1,"ivory"]];
+  const COLORS = {
+    gold: ["#eeb522","#fff8c9","#874106"], orange: ["#f56610","#fff6d5","#962c04"],
+    black: ["#141621","#ffe083","#040410"], purple: ["#8134cb","#ffeaff","#3e0d73"],
+    green: ["#00955f","#e9fff8","#07362c"], blue: ["#1351da","#e7fcff","#092765"],
+    red: ["#db1731","#fff3df","#760c26"], ivory: ["#ffeed1","#29304a","#95805a"]
+  };
+  const chipColor = n => COLORS[CHIP.find(([v]) => n >= v)?.[1] || "ivory"][0];
 
   let root = null, table = null, stage = null, stage2d = null, game = null, v = null, shown = { gid: "", seq: -1 };
   let queue = [], running = false, tweens = new Set(), frame = 0, flying = [], cards = [], hide = new Set(), pre = null, seen = new Set(), token = 0;
@@ -39,19 +48,15 @@ window.PokerFx = (() => {
   // d'une place que le serveur a pu déjà vider, ou redonner, entre-temps. Remis à zéro au début de chaque main jouée.
   let gone = {};
 
-  // Faire la monnaie, plus gros jetons d'abord, puis casser le plus gros tant qu'il y a moins de 4 jetons : une mise a
-  // toujours de l'épaisseur et de la couleur (1 000 = 1 noir + 5 bleus, pas un seul jeton doré). 15 jetons au plus.
-  const VAL = Object.fromEntries(CHIP.map(([v, c]) => [c, v]));
+  // Les grosses valeurs restent visibles sur le dessus. Au-delà de trois piles
+  // de cinq, le montant écrit continue de faire foi, même pour les très gros tapis.
   function chipsOf(amount) {
     const out = [];
-    for (const [val, col] of CHIP) while (amount >= val && out.length < 40) { out.push(col); amount -= val; }
-    if (amount > 0) out.push("ivory");
-    for (let guard = 0; out.length < 4 && guard < 6; guard++) {
-      const big = out.findIndex((c) => c !== "ivory"); if (big < 0) break;
-      const v = VAL[out[big]], [sv, sc] = CHIP[CHIP.findIndex(([x]) => x === v) + 1];
-      out.splice(big, 1, ...Array(v / sv).fill(sc));  // 1000 = 2 × 500, 500 = 5 × 100, 100 = 4 × 25, 25 = 5 × 5
+    for (const [val,col] of CHIP) {
+      while (amount >= val && out.length < 15) { out.push(col); amount -= val; }
+      if (!amount || out.length === 15) break;
     }
-    return out.sort((x, y) => VAL[y] - VAL[x]).slice(0, 15);
+    return out.reverse();
   }
   const clone = (x) => (x == null ? x : JSON.parse(JSON.stringify(x)));
   const cid = (c) => (c && typeof c === "object" ? c.id : c);
@@ -106,12 +111,12 @@ window.PokerFx = (() => {
     // dessus dans la moitié basse (ma mise comprise).
     if (name === "bet") { const r = rect(q(`.pk-bet[data-bet="${i}"]`)), f = mid(rect(q(".pk-felt"))); if (!r) return f;
       const cx = r.x + r.w / 2, cy = r.y + r.h / 2, side = +q(`.pk-bet[data-bet="${i}"]`).dataset.side || 0;
-      if (side) return { x: side < 0 ? r.x - 13 : r.x + r.w + 13, y: cy, dir: side };  // place du milieu d'un côté : à côté
-      return { x: cx, y: f.y - cy > 0 ? r.y + r.h + 13 : r.y - 13, dir: 0 }; }  // jamais en travers, vers le pot
+      if (side) return { x: side < 0 ? r.x - 16 : r.x + r.w + 16, y: cy, dir: side };  // place du milieu d'un côté : à côté
+      return { x: cx, y: f.y - cy > 0 ? r.y + r.h + 16 : r.y - 14, dir: 0 }; }  // jamais en travers, vers le pot
     if (name === "pot") { const r = rect(q(".pk-pot")), b = rect(q(".pk-board")); const w = r?.w > 24 ? r : { x: b.x + b.w / 2 - 30, y: b.y - 26, w: 60, h: 22 };
       // 7 places et plus : le nom d'une main d'un siège de côté arrive jusqu'au pot, la pile se pose AU-DESSUS de la pastille
       if (root.classList.contains("pk-crowd")) return { x: w.x + w.w / 2 - 50 * (j || 0), y: w.y - 14, dir: 0 };
-      return { x: w.x - 14 - 50 * (j || 0), y: w.y + w.h / 2 - 8, dir: -1 }; }  // - 8 : la pile ne mord pas sur le tableau, même quand ses cartes gagnantes se lèvent
+      return { x: w.x - 17 - 50 * (j || 0), y: w.y + w.h / 2 - 8, dir: -1 }; }  // - 8 : la pile ne mord pas sur le tableau, même quand ses cartes gagnantes se lèvent
     if (name === "hole") { if (i === bottom()) return mid(rect(q(".pk-hole")) || rect(q(".pk-who"))); const r = rect(q(`.pk-seat[data-seat="${i}"] .pk-av`)); return r ? { x: r.x + r.w * .85, y: r.y + r.h * .8 } : { x: 0, y: 0 }; }
     if (name === "mine") { const c = q(`.pk-hole .pk-card:nth-child(${i + 1})`); if (c) return mid(rect(c)); const h = mid(rect(q(".pk-hole"))); return { x: h.x - 16 + 32 * i, y: h.y }; }
     if (name === "board") return mid(rect(q(`.pk-board > :nth-child(${i + 1})`)));
@@ -794,7 +799,6 @@ window.PokerFx = (() => {
 
   // ── Rendus ───────────────────────────────────────────────────────────────────────────────────────────────
   // Repli 2D : jetons en disques CSS, cartes « fantômes » DOM ; seuls transform et opacity bougent.
-  const COLORS = { gold: ["#d99a2b", "#fff7e0", "#8a5a12"], black: ["#1f1f25", "#d99a2b", "#000"], blue: ["#1d4e89", "#f3efe4", "#0f2c50"], red: ["#b3263a", "#f3efe4", "#6d1422"], ivory: ["#ece6d6", "#b9ae95", "#9c937c"] };
   function makeStage2d(layer, flyLayer) {
     const els = new Map(), cardEls = [];
     return {
@@ -804,8 +808,8 @@ window.PokerFx = (() => {
           let el = els.get(p.key);
           const sig = p.chips.slice(0, 8).join(",");
           if (!el) { el = document.createElement("div"); el.className = "pk-pile"; layer.append(el); els.set(p.key, el); }
-          if (el._sig !== sig) { el._sig = sig; el.innerHTML = p.chips.slice(0, 8).reverse().map((c, k, a) => { const [a1, a2, a3] = COLORS[c]; return `<i style="--c:${a1};--s:${a2};--e:${a3};top:${-(a.length - 1 - k) * 3}px"></i>`; }).join(""); }
-          el.style.transform = `translate(${p.x - 11}px, ${p.y - 11 - p.lift}px)`; el.style.opacity = p.alpha;
+          if (el._sig !== sig) { el._sig = sig; el.innerHTML = p.chips.slice(0, 8).map((c, k) => { const [a1, a2, a3] = COLORS[c]; return `<i style="--c:${a1};--s:${a2};--e:${a3};top:${-k * 3}px"></i>`; }).join(""); }
+          el.style.transform = `translate(${p.x - 14}px, ${p.y - 14 - p.lift}px)`; el.style.opacity = p.alpha;
           el.classList.toggle("pk-around", !!p.around);  // pile qui contourne le tableau (lu par les tests)
           keep.add(p.key);
         }
@@ -830,16 +834,16 @@ window.PokerFx = (() => {
     if (!webglOk() || new URLSearchParams(location.search).has("pk2d")) return;
     let canvas;
     try {
-      const { createScene } = await import("/static/poker-scene.js?v=4");
+      const { createScene } = await import("/static/poker-scene.js?v=8");
       if (my !== mountId || !root) return;
       canvas = document.createElement("canvas");
       canvas.className = "pk-canvas"; canvas.setAttribute("aria-hidden", "true");
       canvas.hidden = true;
       table.prepend(canvas);
-      const sc = await createScene(canvas, table, root.querySelector(".pk-felt"), { lost: () => { if (my === mountId) fallback(); }, slow: () => fallback() });
+      const sc = await createScene(canvas, table, root.querySelector(".pk-felt"), { decor, lost: () => { if (my === mountId) fallback(); }, slow: () => fallback() });
       if (my !== mountId || !root || !sc) { sc?.dispose(); canvas.remove(); return; }
       canvas.hidden = false;
-      stage = sc; root.classList.add("pk-3d");
+      stage = sc; stage.setDecor(decor); root.classList.add("pk-3d");
       stage.layout();
       fixed = null;
       root.querySelector(".pk-chips2d").hidden = true;
@@ -856,7 +860,13 @@ window.PokerFx = (() => {
   }
   // Un toucher sur la table pendant un palier ou une plaque les termine (jamais les cartes, le verdict ni le pot).
   const onTap = () => { window.CardVictory?.stop(table); if (skipFn) skipFn(); };
-  function start(r, g) {
+  let decor;
+  function setDecor(d) {
+    decor = d;
+    if (stage?.setDecor) { stage.setDecor(d); paint(); }
+  }
+  function start(r, g, d) {
+    decor = d;
     stop();
     root = r; table = r.querySelector(".pk-table"); game = g;
     shown = { gid: "", seq: -1 };
@@ -882,6 +892,6 @@ window.PokerFx = (() => {
   const once = (k) => (seen.has(k) ? false : (seen.add(k), true));
   document.addEventListener("visibilitychange", () => { if (document.hidden) { token++; queue = []; tweens.forEach((t) => t.done()); tweens.clear(); cancelAnimationFrame(frame); frame = 0; skipFn?.(); } });
 
-  return { start, stop, accept, layout, prePlay, unPlay, once, chipsOf, nameOf, whyText, catOf, TEMPO, TENSION, reveal: (n) => (n ? (n * revealEach(n)) / 1000 : 0),
+  return { start, stop, accept, setDecor, layout, prePlay, unPlay, once, chipsOf, chipColor, denominations: CHIP, colors: COLORS, nameOf, whyText, catOf, TEMPO, TENSION, reveal: (n) => (n ? (n * revealEach(n)) / 1000 : 0),
     get view() { return v; }, get busy() { return running || tweens.size > 0 || queue.length > 0; }, _clearCards: () => { cards = []; paint(); } };
 })();
