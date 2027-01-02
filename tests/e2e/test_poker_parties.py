@@ -193,7 +193,11 @@ class Game:
     def sit_all(self, who=None):
         for p in who or self.players:
             p.page.wait_for_timeout(1200)  # la page relit la partie chaque seconde : la place prise juste avant est à jour
-            tap(p, '.pk-seat [data-pk="sit"]:not([disabled])', lambda: self.p(p).get("me", {}).get("seat") is not None)
+            seated = lambda: self.p(p).get("me", {}).get("seat") is not None  # noqa: E731
+            sheet = p.page.locator('.pk-sheet:not([hidden]) [data-go="sit"]')
+            tap(p, '.pk-seat [data-pk="sit"]:not([disabled])', lambda: seated() or sheet.count() > 0)
+            if not seated():  # animateur qui peut ajouter un bot : feuille « M'asseoir ici » / « Asseoir un bot ici »
+                tap(p, '.pk-sheet:not([hidden]) [data-go="sit"]', seated)
 
     def choose(self, card):
         page = self.host.page

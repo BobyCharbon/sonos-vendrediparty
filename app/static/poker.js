@@ -881,8 +881,9 @@ window.Poker = (() => {
     if (a === "sitoffer") return act("pksit", { amount: me.offer.seat, target: p.table.entry || "post" });
     if (a === "sit") {
       const i = +b.dataset.seat;
-      // Animateur déjà assis : la feuille propose aussi « Asseoir un bot ici » (sinon il s'assoit d'un toucher, comme avant).
-      if (g.phase === "lobby" && (me.seat == null || !botSeat())) return act(me.seat != null ? "pkmove" : "pksit", { amount: i });
+      // Animateur qui peut ajouter un bot (assis ou non) : la feuille propose aussi « Asseoir un bot ici » ; sinon on
+      // s'assoit d'un toucher, comme avant.
+      if (g.phase === "lobby" && !botSeat()) return act(me.seat != null ? "pkmove" : "pksit", { amount: i });
       return openSheet("sit", i);
     }
     if (a === "who") {
@@ -1032,8 +1033,9 @@ window.Poker = (() => {
         : "Tu joues dès la prochaine donne en posant une grosse blinde (ou gratuitement si la table reprend).";
       const move = me.seat != null, lobby = g.phase === "lobby";
       const mine = me.can_sit || (move && (lobby || p.street === "between" || p.street === "idle"));
-      const bot = botSeat() ? `<button type="button" class="pk-b" data-pk="x" data-botadd data-seat="${arg}" aria-label="Asseoir un bot à cette place">🤖 Asseoir un bot ici</button>` : "";
-      h = `<h3>${mine ? (move ? "Changer de place" : "S'asseoir ici") + " ?" : "Place libre"}</h3>${mine && !lobby ? `<p>${txt}</p>` : bot && !lobby ? "<p>Un bot assis pendant une main joue dès la donne suivante.</p>" : ""}${mine ? btn("pk-go", "go", move ? "Changer de place" : "M'asseoir ici", "", `data-go="${move ? "move" : "sit"}" data-seat="${arg}"`) : ""}${bot}${btn("", "x", "Annuler")}`;
+      // Un seul choix mis en avant (m'asseoir / changer de place) ; le bot en second, Annuler discret (relecture du 02.01).
+      const bot = botSeat() ? `<button type="button" class="pk-b ${mine ? "pk-soft" : "pk-go"}" data-pk="x" data-botadd data-seat="${arg}" aria-label="Asseoir un bot à cette place">🤖 Asseoir un bot ici</button>` : "";
+      h = `<h3>${bot || !mine ? "Place libre" : (move ? "Changer de place" : "S'asseoir ici") + " ?"}</h3>${mine && !lobby ? `<p>${txt}</p>` : bot && !lobby ? "<p>Un bot assis pendant une main joue dès la donne suivante.</p>" : ""}${mine ? btn("pk-go", "go", move ? "Changer de place" : "M'asseoir ici", "", `data-go="${move ? "move" : "sit"}" data-seat="${arg}"`) : ""}${bot}${btn(bot ? "pk-quiet" : "", "x", "Annuler")}`;
     } else if (kind === "who") {
       const s = p.seats[arg], pl = g.players.find((q) => q.pid === s.pid);
       h = `<h3>${esc(s.name)}</h3><p>${fmt(s.stack)} jetons${s.rebuys ? ` · ${s.rebuys} recharge${s.rebuys > 1 ? "s" : ""}` : ""}</p>

@@ -263,6 +263,10 @@ body.pk-full #gamePlay > #game { flex: 1 1 auto; min-height: 0; max-width: none;
 .pk-sheet-panel p { margin: 0 0 10px; color: var(--soft); font-size: .88rem; line-height: 1.4; text-wrap: pretty; }
 .pk-sheet-x { position: absolute; top: 10px; right: 10px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .08); color: var(--ink); font-size: 1rem; z-index: 2; }
 .pk-sheet .pk-b { width: 100%; margin-top: 8px; min-height: 48px; }
+/* Feuille d'une place libre : or pour le choix attendu, bot en second, Annuler discret (relecture du 02.01). */
+.pk-sheet button.pk-b.pk-go { background: linear-gradient(135deg, #ffe9a8, #ffd27a 60%, #f0b44f); color: #2b1a00; box-shadow: none; }
+.pk-sheet button.pk-b.pk-soft { background: rgba(255, 255, 255, .1); color: var(--ink); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .16); }
+.pk-sheet button.pk-b.pk-quiet { background: transparent; color: var(--soft); box-shadow: none; }
 /* Focus posé par le code à l'ouverture : aucun anneau (rose de l'app) tant qu'on ne navigue pas au clavier ; au clavier, l'or. */
 .pk-sheet .pk-sheet-x:focus:not(:focus-visible) { outline: none; box-shadow: none; }
 .pk-sheet .pk-sheet-x:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; box-shadow: none; }

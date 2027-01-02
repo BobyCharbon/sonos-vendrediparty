@@ -24,6 +24,7 @@ LEVELS = ("facile", "normal", "fort")
 LEVEL_LABELS = {"facile": "Facile", "normal": "Normal", "fort": "Fort"}
 MIN_GAP, GAP, POLL = 1.0, 1.2, 0.5  # après tout changement · entre deux coups de bots · une évaluation au plus
 MAX_WAIT = 30.0
+BOT_FAILS = 3   # refus de suite avant qu'un bot ne joue plus (en panne)
 MEM_MAX = 2048
 THINK = {"evident": (0.8, 1.3), "normal": (1.2, 2.4), "big": (2.0, 3.5)}  # ne dépend jamais du niveau
 # Champs de GameAction qu'un cerveau peut remplir (jamais guest_id, name, who, token, terms, step, names, slots).

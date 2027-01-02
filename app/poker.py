@@ -1769,8 +1769,10 @@ def _finish(g, s):
                 st.update(reentry=None, held=True, out=st["out"] if st.get("out") is not None else s["hand_no"])
         _release(s, everyone=True)
     rows = _ranking(g, s)
-    n = len(rows)
-    s["scores"] = {x: n - place for x, place, _ in rows
+    # Points de la soirée : n et les places se comptent parmi les humains (les bots ne prennent ni ne donnent de points).
+    people = [(x, place) for x, place, _ in rows if not x.startswith("bot:")]
+    n = len(people)
+    s["scores"] = {x: n - sum(q < place for _, q in people) - 1 for x, place in people
                    if _tourney(s) or s["people"][x]["hands"] >= 10}
     s["ranking"] = [{"gid": x, "place": place, "net": net} for x, place, net in rows]
     s["street"], s["due"], s["next_at"], s["finish_at"] = "idle", None, None, None

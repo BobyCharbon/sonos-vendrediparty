@@ -1863,6 +1863,8 @@ def full_view_raw(g: dict, gid: str) -> dict:
             p["name_reported"] = True  # déjà signalé par ce joueur : plus de 🚩
         if real and games.is_bot(real):
             p.update(online=True, bot=True, bot_level=real["bot"]["level"])  # ni présence, ni photo, ni compte, ni homonyme
+            if real["bot"].get("stuck"):
+                p["bot_stuck"] = True  # bot en panne : l'animateur peut sauter son tour ou le retirer
             continue
         if not real or real.get("manual"):
             continue
@@ -3851,8 +3853,13 @@ def game_state(code: str, request: Request, guest_id: str = "", name: str = "", 
 def read_game(code: str, request: Request, guest_id: str, name: str):
     g = get_game(code, request)
     check_store_access(request, g)
+    if games.is_bot(guest_id):
+        guest_id = ""  # personne ne lit au nom d'un bot : ni sa main, ni son prénom, ni sa place d'animateur
+    bots_gone_quiet(g)  # avant le signe de vie de ce téléphone : l'attente des bots a commencé au départ du dernier
     game_presence(request, guest_id, name)
     guest_id = canonical_gid(g, guest_id)
+    if games.is_bot(guest_id):
+        guest_id = ""
     sync_player_name(g, guest_id, name, request)
     if scrub_store_names(g):
         save_games(g["code"], g.get("room") or "", g.get("current") or "")
@@ -4225,6 +4232,8 @@ def perform_game_action(code: str, body: GameAction, request: Request):
     if a not in actions:
         raise HTTPException(400, "Action inconnue")
     fn, *args = actions[a]
+    if a in ("prskip", "skip") and (turn := bot_turn(g)) and not turn["bot"].get("stuck"):
+        raise HTTPException(409, "Un bot joue tout seul : il ne se saute pas.")  # l'animateur ne joue jamais pour un bot
 
     def gid_in(x: dict) -> str:
         """Mon identifiant dans la partie x : au poker, résolu par ses propres alias (un homonyme repris par prénom
@@ -4372,6 +4381,28 @@ def humans_online(g: dict) -> bool:
     return any(games.here(p) and is_online(g, p["id"]) for p in bots.humans(g))
 
 
+def bots_gone_quiet(g: dict):
+    """Personne n'a lu pendant l'absence (pas de télé) : l'attente des bots est antidatée au départ du dernier humain
+    (dernier signe de vie + ONLINE_WINDOW), jamais avant le dernier changement ; au retour, bots_held décale les heures."""
+    if g["type"] == "room" or not bots.in_game(g) or g.get("bots_hold") is not None or humans_online(g):
+        return
+    last = max((last_seen_of(g, p["id"]) for p in bots.humans(g)), default=0)
+    if last:
+        g["bots_hold"] = min(bots.now(), max(last + ONLINE_WINDOW, g.get("updated_at") or 0))
+
+
+def bot_turn(g: dict) -> dict | None:
+    """Le bot dont c'est le tour (Président, Blackjack), sinon None."""
+    if g["type"] == "president":
+        gid = (g.get("president") or {}).get("turn")
+    elif g["type"] == "blackjack" and (bj := g.get("bj")) and bj.get("turn") is not None:
+        gid = bj["seats"][bj["turn"]]
+    else:
+        return None
+    p = games.player(g, gid or "")
+    return p if p and games.is_bot(p) else None
+
+
 def bots_held(g: dict) -> bool:
     """Partie avec des bots et aucun humain en ligne : tout attend (pause implicite, sans save). Au retour d'un humain,
     les heures sont décalées comme après une pause : aucune pendule n'a couru pendant l'attente."""
@@ -4425,11 +4456,13 @@ def bots_tick(g: dict):
         if b is None or not crew or g.get("paused") or g.get("bots_hold"):
             return
         t = bots.now()
-        if t < g.get("bots_seen", 0) + bots.POLL or t < g.get("bots_fail", 0):
+        if t < g.get("bots_seen", 0) + bots.POLL:
             return
         g["bots_seen"] = t  # ni save ni updated_at : les téléphones ne rechargent pas pour rien
         played = False
         for p in crew:
+            if p["bot"].get("stuck") or t < p["bot"].get("fail_at", 0):
+                continue
             try:
                 view = json.loads(json.dumps(games.view(g, p["id"])))  # la vue de SON téléphone, jamais g
                 pc = bots.pace(b, view)
@@ -4440,10 +4473,17 @@ def bots_tick(g: dict):
                     continue
                 bot_play(g, p["id"], move)
             except Exception as e:  # noqa: BLE001 - un cerveau ne fait jamais échouer une lecture
-                p["bot"]["since"] = None
-                g["bots_fail"] = t + (3 if isinstance(e, (bots.BotError, HTTPException)) else 5)
+                # Un bot fautif n'attend que lui : les autres jouent ; après BOT_FAILS refus de suite, il ne joue plus
+                # (« en panne » chez l'animateur, qui peut alors sauter son tour ou le retirer).
+                d = p["bot"]
+                d["since"], d["fails"] = None, d.get("fails", 0) + 1
+                d["fail_at"] = t + (3 if isinstance(e, (bots.BotError, HTTPException)) else 5)
+                g["bots_fail"] = d["fail_at"]  # trace du dernier refus (les tests de parties vérifient qu'il n'y en a aucun)
+                if d["fails"] >= bots.BOT_FAILS:
+                    d["stuck"] = True
                 log.warning("Bot %s (%s) : %s", p["name"], g["type"], getattr(e, "detail", e))
-                break
+                continue
+            p["bot"]["fails"] = 0
             bots.played(p)
             g["bots_next"] = t + pc["gap"]
             played = True
@@ -6230,6 +6270,7 @@ def tv_game(code: str, request: Request):
     rafraîchie chaque seconde par la télé. Mêmes avancées automatiques que pour les téléphones (fin d'une question…)."""
     with GAMES_LOCK:
         g = get_game(code, request)
+        bots_gone_quiet(g)  # la télé lit la première après un silence : l'attente part quand même du départ du dernier humain
         held = bots_held(g)  # la télé qui lit ne fait jamais avancer une partie de bots sans humain en ligne
         if not held and not g.get("paused") and quiz.tick(g):
             g["updated_at"] = time.time()

@@ -104,6 +104,8 @@ def test_president_against_two_bots(table):
     wait_state(boby, lambda s: s["phase"] != "lobby")
     boby.page.wait_for_timeout(2500)
     boby.shot("bots-president-partie")
+    expect(boby.page.locator(".pr-avatar-bot").first).to_be_visible()  # tête de robot autour de la table, pas l'initiale
+    assert boby.page.locator(".pr-avatar-bot").count() == 2
     s = play(boby, human_president, lambda s: s["phase"] == "end", 300)
     assert len(s["president"]["ranking"]) == 3
     finish(boby, server, "bots-president-fin")
@@ -127,7 +129,14 @@ def test_quiz_against_two_bots(table):
         return None
     wait_state(boby, lambda s: s["phase"] == "q", timeout=15)
     boby.shot("bots-quiz-question")
-    play(boby, move, lambda s: s["phase"] == "end", 240)
+    bot_names = {p["name"] for p in boby.state()["players"] if p.get("bot")}
+    answered = set()
+
+    def done(s):  # relève à chaque révélation qui a répondu : chaque bot doit avoir au moins une réponse comptée
+        answered.update(r["name"] for r in ((s.get("quiz") or {}).get("q") or {}).get("res") or [])
+        return s["phase"] == "end"
+    play(boby, move, done, 240, every=0.3)
+    assert bot_names <= answered, f"bots sans aucune réponse : {bot_names - answered}"
     finish(boby, server, "bots-quiz-fin")
 
 
@@ -211,6 +220,10 @@ def test_poker_eclair_against_two_bots(table):
     expect(page.locator('.pk-pc[data-id="eclair"]')).to_have_attribute("aria-checked", "true", timeout=6000)
     page.locator(".pk-sheet:not([hidden]) .pk-sheet-x").first.click()
     boby.tap('.pk-seat [data-pk="sit"]:not([disabled])')
+    # Pas encore assis, l'animateur a déjà le choix : « M'asseoir ici » (doré) ou « Asseoir un bot ici » (relecture du 02.01).
+    expect(page.locator(".pk-sheet [data-botadd]")).to_be_visible()
+    expect(page.locator(".pk-sheet h3")).to_have_text("Place libre")
+    page.locator('.pk-sheet [data-go="sit"]').click()
     wait_state(boby, lambda s: s["poker"]["me"].get("seat") is not None)
     for k in range(2):
         page.wait_for_timeout(1200)

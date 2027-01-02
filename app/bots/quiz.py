@@ -3,7 +3,7 @@
 Tout vient de la vue de son téléphone : texte, thème, choix et difficulté `d` de la question affichée. Le bot retrouve la
 bonne réponse dans la banque (quizbank, identifiant = texte + choix), jamais dans la réponse gardée par le serveur, puis
 répond juste selon son niveau : 45 / 65 / 80 %, moins 10 points par cran de difficulté au-dessus de 1. Le moment de sa
-réponse est tiré sur toute la question (jamais avant 1,5 s, ni avant 3 s en Rapidité, toujours avec au moins 1 s de marge).
+réponse est tiré sur toute la question (jamais avant 1,5 s, ni avant 4 s et la moitié de la question en Rapidité, toujours avec au moins 1 s de marge).
 Aucun joker, aucun arrêt aux Paliers : seulement `qans`.
 """
 from ..quizbank import BY_ID, THEMES, qid
@@ -14,7 +14,9 @@ RIGHT = {"facile": 0.45, "normal": 0.65, "fort": 0.80}   # question facile (d = 
 # Moment de la réponse, en part de la durée de la question (SPEC § 5.3).
 SPAN = {"facile": (0.35, 0.95), "normal": (0.25, 0.85), "fort": (0.15, 0.70)}
 FIRST = 1.5         # s : la question et ses choix finissent d'arriver à l'écran (animations rise / pop < 1 s)
-SPEED_FIRST = 3.0   # s : Rapidité, jamais dans les 3 premières secondes
+SPEED_FIRST = 4.0   # s : Rapidité, jamais dans les 4 premières secondes…
+SPEED_SHARE = 0.5   # … ni dans la première moitié de la question (relecture du 02.01 : 3 bots à partir de 3 s
+                    # prenaient toutes les questions avant qu'un humain ait fini de lire les choix)
 MARGIN = 2.0        # s : fin visée au plus tard à durée − 2 s (les téléphones lisent chaque seconde : ≥ 1 s de marge)
 LAST = 1.0          # s : moins de 1 s restante, le bot ne répond plus (le temps s'écoule, comme pour un humain)
 # Contre-la-montre : la durée affichée est celle de toute la partie ; chaque question a donc son propre rythme,
@@ -92,7 +94,7 @@ def decide(view: dict, ctx):
         # Jamais raccourci en fin de partie (sinon réponses en rafale sous 1,5 s) : s'il resterait moins de 1 s, il laisse.
         return None if left - max(0.0, wait) < LAST else {**move, "wait": wait}
     lo, hi = SPAN.get(ctx.level, SPAN["normal"])
-    first = SPEED_FIRST if mode == "speed" else FIRST
+    first = max(SPEED_FIRST, SPEED_SHARE * dur) if mode == "speed" else FIRST
     # Tirage étalé DANS les bornes (jamais ramené sur un plancher : en Rapidité 8 s, 4 bots forts sur 10 répondaient pile à
     # 3,0 s, et le premier de la liste gagnait deux fois plus souvent que les autres).
     start = max(first, lo * dur)

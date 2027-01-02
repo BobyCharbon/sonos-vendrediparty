@@ -1419,6 +1419,7 @@ function renderGame(g) {
   if (g?.type !== "island" || !pyrFull || g.kicked || g.excluded) Island.stop();
   if (g?.type !== "poker" || !pyrFull || g.kicked || g.excluded || !gamesTabShown()) Poker.stop(); // <store-cut/>
   game = g;
+  if (g) botSeen(g);  // « … est un bot » une fois, dans tout jeu où un bot s'assoit (lobby du poker, partie en cours…)
   window.ZicouHome?.gameSeen?.(g);   // invité sans compte : « Adopte ton Zicou » une fois, après sa 1re partie // <store-cut/>
   window.GuestGate?.gameSeen(g);     // invité sans compte : « Garde tes scores », puis compte requis (guest-gate.js)
   GameAudio.observe(g, g ? myTurnKey(g) : "");
@@ -1846,10 +1847,12 @@ function bjLogHtml(t) {
 }
 function renderBJHost(g, btn) {
   const t = g.bj, bets = t.seats.filter((x) => x.hand).length, turnName = t.seats.find((x) => x.pid === t.turn)?.name;
+  const turnBot = g.players.find((p) => p.pid === t.turn && p.bot);
   const controls = !g.is_host ? "" : {
     lobby: btn("start", "▶︎ Ouvrir la table", "grow", g.players.length ? "" : "disabled"),
     bet: btn("deal", `🃏 Distribuer (${bets}/${g.players.filter((p) => !p.away).length} mises)`, "grow", bets ? "" : "disabled"),
-    play: turnName ? btn("skip", `⏭ Passer le tour de ${esc(turnName)}`, "secondary grow") : "",
+    // Un bot joue tout seul : pas de ⏭ pendant son tour (sauf bot en panne), le serveur le refuse aussi.
+    play: turnName && (!turnBot || turnBot.bot_stuck) ? btn("skip", `⏭ Passer le tour de ${esc(turnName)}`, "secondary grow") : "",
     results: btn("next", "▶︎ Main suivante", "grow"),
   }[g.phase] || "";
   patch.gameHost = `
@@ -2488,8 +2491,8 @@ function renderBkHost(g) {
     ${movable ? `<p class="artist" style="margin:-4px 0 8px">Range les joueurs dans l'ordre où ils sont assis (vers la gauche) avec ⬆ ⬇.</p>` : ""}
     <div class="list">${g.players.map((p, i) => `<div class="track"><div class="meta"><div class="title">${i + 1}. ${esc(p.name)}${p.host ? " 🎲" : ""}${playerTag(g, p)}${tallyBadge(p)}</div></div>
       <div class="icon-btns">
-        ${movable && i > 0 ? `<button class="secondary" data-gact="up" data-target="${esc(p.pid)}" title="Monter" aria-label="Monter">⬆</button>` : ""}
-        ${movable && i < g.players.length - 1 ? `<button class="secondary" data-gact="down" data-target="${esc(p.pid)}" title="Descendre" aria-label="Descendre">⬇</button>` : ""}
+        ${movable && i > 0 && !(p.bot && g.type === "poker") ? `<button class="secondary" data-gact="up" data-target="${esc(p.pid)}" title="Monter" aria-label="Monter">⬆</button>` : ""}
+        ${movable && i < g.players.length - 1 && !(p.bot && g.type === "poker") ? `<button class="secondary" data-gact="down" data-target="${esc(p.pid)}" title="Descendre" aria-label="Descendre">⬇</button>` : ""}
         ${g.is_host && p.pid !== g.me?.pid ? `<button class="secondary" data-gact="remove" data-target="${esc(p.pid)}" title="Exclure" aria-label="Exclure">✕</button>` : ""}
       </div></div>`).join("") || `<p class="empty" style="padding:12px">Personne pour l'instant : fais scanner le QR ci-dessous.</p>`}</div>
     ${g.phase === "lobby" ? manualForm(g) : ""}
@@ -2574,7 +2577,7 @@ const MANUAL_GAMES = ["divan", "tmc", "never", "whoof", "blackjack", "casino", "
 // <store> const MANUAL_GAMES = ["divan", "tmc", "likely", "debate", "room"];
 // « ☕ absent » (Je me lève) dans toutes les listes de joueurs, puis 📱 / ✍️ des jeux avec participants sans téléphone.
 const BOT_LEVELS = { facile: "Facile", normal: "Normal", fort: "Fort" };
-const botTag = (p) => `<span class="pill tag-bot">bot${p.bot_level && p.bot_level !== "normal" ? ` · ${BOT_LEVELS[p.bot_level] || ""}` : ""}</span>`;
+const botTag = (p) => `<span class="pill tag-bot">bot${p.bot_stuck ? " · en panne" : p.bot_level && p.bot_level !== "normal" ? ` · ${BOT_LEVELS[p.bot_level] || ""}` : ""}</span>`;
 const playerTag = (g, p) => p.bot ? " " + botTag(p) : (p.away ? ` <span class="g-away-tag">☕ absent</span>` : "") + (!MANUAL_GAMES.includes(g.type) ? "" : p.manual
   ? ` <span class="pill tag-manual" title="Ajouté·e à la main par l'animateur">✍️ sans téléphone</span>`
   : ` <span class="tag-phone" title="Joue sur son téléphone">📱</span>`);
@@ -3107,7 +3110,6 @@ function lobbyInvite(g) {
 }
 function lobbyInviteFull(g) {
   const n = g.players.length;
-  botSeen(g);
   return `<div class="g-lobby">
     <div class="g-lobby-k">Scannez pour rejoindre</div>
     <img class="g-lobby-qr" width="240" height="240" src="/qr/game/${esc(g.room || g.code)}.svg" alt="QR code pour rejoindre la partie">
@@ -3191,6 +3193,15 @@ function openRoomSheet(type) {
   Object.assign(wrap.dataset, { nav: "sheet", navSurface: ".g-room-sheet", navClose: "self" });
   wrap.innerHTML = `<div class="g-sheet g-room-sheet" role="dialog" aria-modal="true" aria-label="Lancer un jeu"><div class="g-sheet-grab" aria-hidden="true"></div></div>`;
   wrap.firstElementChild.append(card);
+  const crew = (game?.players || []).filter((p) => p.bot);
+  if (crew.length && game?.is_host) {  // les bots de la salle suivent-ils dans ce jeu ?
+    const names = crew.map((p) => esc(p.name)), list = names.length > 1 ? `${names.slice(0, -1).join(", ")} et ${names.at(-1)}` : names[0];
+    const note = document.createElement("p");
+    note.className = "artist g-bot-note";
+    note.innerHTML = (game.bots_games || []).includes(type) ? `Avec ${crew.length} bot${crew.length > 1 ? "s" : ""} : ${list}.`
+      : `${list} ${crew.length > 1 ? "ne jouent" : "ne joue"} pas à ce jeu.`;
+    go.before(note);
+  }
   wrap.addEventListener("click", (ev) => { if (ev.target === wrap) closeRoomSheet(); });
   document.body.append(wrap);
 }
@@ -3268,7 +3279,7 @@ function botAddHtml(g, lobby = false) {
 }
 function botSeen(g) {
   // Les autres joueurs : un seul mot la première fois qu'un bot s'assoit à leur table.
-  const b = !g.is_host && g.players.find((p) => p.bot);
+  const b = !g.is_host && (g.players || []).find((p) => p.bot);  // appelé à chaque rendu : vue sans joueurs comprise
   if (!b || localStorage.getItem("vp-bots-seen")) return;
   localStorage.setItem("vp-bots-seen", "1");
   toast(`${b.name} est un bot : il joue tout seul, à son rythme.`);
@@ -3284,7 +3295,7 @@ function openBotSheet(pid) {
   wrap.innerHTML = `<div class="g-sheet g-room-sheet g-kick g-bot-sheet" role="dialog" aria-modal="true" aria-labelledby="botTitle">
     <div class="g-sheet-grab" aria-hidden="true"></div>
     <div class="g-kick-who">${avatar(p)}<b id="botTitle">${name}</b></div>
-    <p class="g-kick-pres">Bot · joue tout seul</p>
+    <p class="g-kick-pres" data-botpres aria-live="polite">${botPres(p.bot_level, levels)}</p>
     ${levels.length > 1 ? `<div class="g-bot-k">Niveau</div><div class="g-bot-levels" role="radiogroup" aria-label="Niveau du bot">${levels.map((l) => `<button type="button" role="radio" aria-checked="${l === p.bot_level}" class="${l === p.bot_level ? "on" : ""}" data-botlevel="${esc(l)}">${BOT_LEVELS[l] || esc(l)}</button>`).join("")}</div>` : ""}
     <button type="button" class="g-kick-opt" data-botremove><span class="g-kick-ico" aria-hidden="true">👋</span><span><b>Retirer ${short}</b><small>Il quitte la partie.</small></span></button>
     <button type="button" class="secondary" data-botclose>Annuler</button>
@@ -3298,7 +3309,8 @@ function openBotSheet(pid) {
       return gameAction("botlevel", { target: pid, guess: lv.dataset.botlevel }).then((ok) => {
         if (!ok) return;
         wrap.querySelectorAll("[data-botlevel]").forEach((x) => { x.classList.toggle("on", x === lv); x.setAttribute("aria-checked", x === lv); });
-        toast(`${p.name} passe au niveau ${BOT_LEVELS[lv.dataset.botlevel]}`, "ok");
+        // confirmé DANS la feuille (un toast du bas restait caché sous elle) ; lu par VoiceOver (aria-live)
+        wrap.querySelector("[data-botpres]").textContent = botPres(lv.dataset.botlevel, levels);
       });
     }
     const rm = ev.target.closest("[data-botremove]");
@@ -3306,7 +3318,10 @@ function openBotSheet(pid) {
       if (Date.now() > armed) {
         armed = Date.now() + 3000;
         rm.querySelector("b").textContent = `Oui, retirer ${p.name.replace(/ 🤖$/, "")}`;
-        return setTimeout(() => { if (Date.now() >= armed && rm.isConnected) rm.querySelector("b").textContent = `Retirer ${p.name.replace(/ 🤖$/, "")}`; }, 3000);
+        rm.classList.add("g-bot-armed");  // ton destructif pendant les 3 s, comme une confirmation iOS
+        return setTimeout(() => {
+          if (Date.now() >= armed && rm.isConnected) { rm.querySelector("b").textContent = `Retirer ${p.name.replace(/ 🤖$/, "")}`; rm.classList.remove("g-bot-armed"); }
+        }, 3000);
       }
       closeRoomSheet();
       const midHand = game?.type === "poker" && game.phase === "play"; // <store-cut/>
@@ -3316,37 +3331,63 @@ function openBotSheet(pid) {
     if (ev.target.closest("[data-bottuto]")) { closeRoomSheet(true); return openBotTuto(); }
     if (ev.target === wrap || ev.target.closest("[data-botclose]")) closeRoomSheet();
   });
+  sheetKeys(wrap);
   document.body.append(wrap);
   wrap.querySelector("[data-botclose]").focus();
+}
+function botPres(level, levels) {
+  return `Bot · joue tout seul${levels.length > 1 && BOT_LEVELS[level] ? ` · ${BOT_LEVELS[level]}` : ""}`;
+}
+// Feuilles des bots : Échap ferme, Tab reste dans la feuille (aria-modal).
+function sheetKeys(wrap, onClose) {
+  wrap.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape") { ev.preventDefault(); closeRoomSheet(); onClose?.(); return; }
+    if (ev.key !== "Tab") return;
+    const f = [...wrap.querySelectorAll("button:not([disabled])")];
+    if (!f.length) return;
+    const first = f[0], last = f[f.length - 1];
+    if (ev.shiftKey && document.activeElement === first) { ev.preventDefault(); last.focus(); }
+    else if (!ev.shiftKey && document.activeElement === last) { ev.preventDefault(); first.focus(); }
+  });
 }
 const BOT_TUTO = [
   ["Un bot à ta table", "Un bot prend une place comme un joueur et joue tout seul. Personne n'a besoin de lui prêter son téléphone."],
   ["Il joue à son rythme", "Il réfléchit une ou deux secondes et attend que les cartes aient fini de défiler. Ses coups s'annoncent comme ceux des autres."],
   ["Niveau et départ", "Touche un bot dans ☰ › Participants pour changer son niveau ou le retirer. Les bots ne comptent dans aucun classement de Party."],
 ];
-function openBotTuto() {
+function openBotTuto(onClose) {
   let i = 0;
   const wrap = document.createElement("div");
   wrap.className = "g-modal g-room-modal g-bot-tuto-modal";
   Object.assign(wrap.dataset, { nav: "sheet", navSurface: ".g-room-sheet", navClose: "self" });
-  const draw = () => {
-    wrap.innerHTML = `<div class="g-sheet g-room-sheet g-bot-tuto" role="dialog" aria-modal="true" aria-labelledby="botTutoTitle">
+  // La feuille est posée une fois ; « Suivant » ne change que son contenu (fondu), elle ne remonte plus du bas.
+  wrap.innerHTML = `<div class="g-sheet g-room-sheet g-bot-tuto" role="dialog" aria-modal="true" aria-labelledby="botTutoTitle">
+      <div class="g-sheet-grab" aria-hidden="true"></div>
       <button type="button" class="g-bot-tuto-x" data-tuto="skip" aria-label="Passer le didacticiel">✕</button>
       <div class="g-bot-tuto-art" aria-hidden="true">${BOT_ICON}</div>
-      <h2 id="botTutoTitle">${BOT_TUTO[i][0]}</h2><p>${BOT_TUTO[i][1]}</p>
-      <div class="g-bot-tuto-dots" aria-hidden="true">${BOT_TUTO.map((_, k) => `<i class="${k === i ? "on" : ""}"></i>`).join("")}</div>
+      <div class="g-bot-tuto-body" aria-live="polite"></div>
       <div class="row"><button type="button" class="secondary" data-tuto="skip">Passer</button>
-        <button type="button" data-tuto="next">${i === BOT_TUTO.length - 1 ? "C'est parti" : "Suivant"}</button></div>
+        <button type="button" data-tuto="next"></button></div>
     </div>`;
-    wrap.querySelector("[data-tuto=next]").focus();
+  const body = wrap.querySelector(".g-bot-tuto-body"), next = wrap.querySelector("[data-tuto=next]");
+  const draw = () => {
+    body.innerHTML = `<h2 id="botTutoTitle">${BOT_TUTO[i][0]}</h2><p>${BOT_TUTO[i][1]}</p>
+      <div class="g-bot-tuto-dots" role="img" aria-label="Étape ${i + 1} sur ${BOT_TUTO.length}">${BOT_TUTO.map((_, k) => `<i class="${k === i ? "on" : ""}"></i>`).join("")}</div>`;
+    next.textContent = i === BOT_TUTO.length - 1 ? "C'est parti" : "Suivant";
+    body.classList.remove("g-bot-tuto-in");
+    void body.offsetWidth;  // relance le fondu du contenu seul
+    body.classList.add("g-bot-tuto-in");
   };
+  const close = () => { closeRoomSheet(); onClose?.(); };
   wrap.addEventListener("click", (ev) => {
     const t = ev.target.closest("[data-tuto]")?.dataset.tuto;
-    if (t === "next" && i < BOT_TUTO.length - 1) { i++; return draw(); }
-    if (t || ev.target === wrap) closeRoomSheet();
+    if (t === "next" && i < BOT_TUTO.length - 1) { i++; draw(); return next.focus(); }
+    if (t || ev.target === wrap) close();
   });
+  sheetKeys(wrap, onClose);
   draw();
   document.body.append(wrap);
+  next.focus();  // après l'ajout à la page (avant, le focus restait sur la page)
 }
 document.addEventListener("click", (ev) => {
   const add = ev.target.closest("[data-botadd]");
@@ -3355,14 +3396,18 @@ document.addEventListener("click", (ev) => {
     return pressed(add, gameAction("addbot", add.dataset.seat ? { amount: +add.dataset.seat } : {}).then((ok) => {
       if (!ok) return;
       const bot = game?.players.filter((p) => p.bot).pop();
-      if (bot) toast(`${bot.name} rejoint la partie`, "ok");
+      const hello = () => bot && toast(`${bot.name} rejoint la partie`, "ok");
       const myTurn = game?.type === "poker" && game.phase === "play"; // <store-cut/>
       // <store> const myTurn = false;
-      if (!localStorage.getItem("vp-bots-tuto") && !myTurn) { localStorage.setItem("vp-bots-tuto", "1"); openBotTuto(); }
+      // Premier bot : le didacticiel d'abord, le toast d'arrivée à sa fermeture (sinon il restait caché sous la feuille).
+      if (!localStorage.getItem("vp-bots-tuto") && !myTurn) { localStorage.setItem("vp-bots-tuto", "1"); openBotTuto(hello); }
+      else hello();
     }));
   }
   const s = ev.target.closest("[data-botsheet]");
   if (s) { closeDrawer(); openBotSheet(s.dataset.botsheet); }
+  // « Comment ça marche » des règles « ? » : rouvre le didacticiel des bots
+  if (ev.target.closest("[data-bottuto]") && !ev.target.closest(".g-bot-sheet")) { $("rulesModal")?.classList.add("hidden"); openBotTuto(); }
 });
 
 // ⏸ Pause de l'animateur : un voile sur tout le jeu, pour tout le monde ; l'animateur reprend d'un toucher.
@@ -3426,8 +3471,7 @@ function renderDrawer(g) {
         ${movable && i > 0 ? `<button class="secondary" data-gact="up" data-target="${esc(p.pid)}" title="Monter" aria-label="Monter">⬆</button>` : ""}
         ${movable && i < g.players.length - 1 ? `<button class="secondary" data-gact="down" data-target="${esc(p.pid)}" title="Descendre" aria-label="Descendre">⬇</button>` : ""}
         ${(g.me || g.is_owner) && p.pid !== g.me?.pid && !p.name_reported && !p.bot ? `<button class="secondary g-name-report" data-gact="nreport" data-target="${esc(p.pid)}" data-name="${esc(p.name)}" title="Signaler ce prénom" aria-label="Signaler le prénom ${esc(p.name)}">🚩</button>` : ""}
-        ${lead && p.bot ? `<button class="secondary" data-botsheet="${esc(p.pid)}" title="Niveau ou retrait" aria-label="Régler ${esc(p.name)}, bot">⚙︎</button>` : ""}
-        ${lead && p.pid !== g.me?.pid ? `<button class="secondary" data-gact="remove" data-target="${esc(p.pid)}" title="Exclure de la partie" aria-label="Exclure de la partie">✕</button>` : ""}
+        ${lead && p.pid !== g.me?.pid ? `<button class="secondary" data-gact="remove" data-target="${esc(p.pid)}" title="${p.bot ? "Niveau ou retrait" : "Exclure de la partie"}" aria-label="${p.bot ? `Régler ${esc(p.name)}, bot : niveau ou retrait` : "Exclure de la partie"}">✕</button>` : ""}
       </div></div>`).join("") || `<p class="empty" style="padding:12px">Personne pour l'instant : fais scanner le QR.</p>`}${hostRow(g)}</div>
     ${(g.me || g.is_owner) && (g.players.some((p) => p.pid !== g.me?.pid && !p.name_reported) || hostRow(g).includes("nreport")) ? `<p class="artist" style="margin-top:6px">🚩 Un prénom déplacé ? Signale-le : il devient « Joueur N » pour toute la table.</p>` : ""}
     ${movable && ["biskit", "pyramid"].includes(g.type) ? `<p class="artist" style="margin-top:6px">Range les joueurs dans l'ordre où ils sont assis (vers la gauche).</p>` : ""} <!-- store-cut -->
@@ -3725,7 +3769,7 @@ function rulesFor(type, g) {
   return rulesForAll(type, g);
 }
 function rulesForAll(type, g) {
-  if (!g) return GAME_RULES[type];
+  if (!g) return GAME_RULES[type] + botRules(type);
   const sips = g.options?.sips || 0; // <store-cut/>
   let facts = [];
   if (g.mode) facts.push(`Questions : <b>${esc(g.mode)}</b>`);
@@ -3746,7 +3790,17 @@ function rulesForAll(type, g) {
   let body = GAME_RULES[type];
   if (type === "casino") body = CASINO_RULES_COMMON + (sips ? CASINO_RULES_DRINKS : CASINO_RULES_CHIPS); // <store-cut/>
   if (type === "blackjack") body = BJ_RULES_COMMON + (sips ? BJ_RULES_DRINKS : GAME_RULES.blackjack.slice(BJ_RULES_COMMON.length).replace(BJ_RULES_DRINKS, "")); // <store-cut/>
-  return `<div class="g-facts"><h3>Cette partie</h3><ul>${facts.map((f) => `<li>${f}</li>`).join("")}</ul></div>` + body;
+  return `<div class="g-facts"><h3>Cette partie</h3><ul>${facts.map((f) => `<li>${f}</li>`).join("")}</ul></div>` + body + botRules(type);
+}
+// Rubrique commune des jeux à bots (app/bots : BOT_GAMES) et de la salle.
+const BOT_RULE_TYPES = ["president", "poker", "quiz", "blackjack", "casino", "room"]; // <store-cut/>
+// <store> const BOT_RULE_TYPES = ["president", "quiz", "room"];
+function botRules(type) {
+  if (!BOT_RULE_TYPES.includes(type)) return "";
+  const seat = type === "poker" ? ", ou une place libre › « Asseoir un bot ici »" : ""; // <store-cut/>
+  // <store> const seat = "";
+  return `<h3>🤖 Jouer contre des bots</h3><p>L'animateur ajoute un bot comme un joueur : « ＋ Ajouter un bot »${seat}. Il joue tout seul, à un rythme humain, et attend que les cartes aient fini de défiler. ☰ › Participants, puis ✕ sur le bot, pour changer son niveau ou le retirer. Les bots ne comptent dans aucun classement de Party.</p>
+    <p><button type="button" class="linkish g-bot-how" data-bottuto>Comment ça marche</button></p>`;
 }
 
 // « ? » : règles détaillées du jeu.

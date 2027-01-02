@@ -45,6 +45,7 @@ body.pyr-full #game.g-pr { box-shadow: none; border: 0; padding: 16px; }
 .pr-seat.pr-turn .pr-avatar { box-shadow: 0 0 0 3px #ffd27a, 0 0 18px 4px rgba(255, 210, 122, .75); animation: pr-turn-glow 1.4s ease-in-out infinite; }
 .pr-seat.pr-turn small { color: #ffd27a; font-weight: 800; }
 .pr-seat.pr-has-passed .pr-avatar { opacity: .55; }
+.pr-avatar-bot svg { width: 58%; height: 58%; } /* bot : tête de robot à la place de l'initiale */
 .pr-seat.pr-is-out .pr-avatar { background: #ffe08a; }
 .pr-seat.pr-is-me .pr-seat-name { background: #ffd27a; color: #2b1a00; }
 @keyframes pr-turn-glow { 50% { box-shadow: 0 0 0 3px #ffd27a, 0 0 26px 8px rgba(255, 210, 122, .45); } }
