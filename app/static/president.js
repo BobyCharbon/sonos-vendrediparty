@@ -37,13 +37,40 @@ window.President = (() => {
     <p>Le premier marque autant de points qu'il a d'adversaires, puis un point de moins par place, jusqu'à zéro pour le dernier. Les points s'ajoutent au tableau de la salle.</p>
     <h3>Arrivées et départs</h3><p>Besoin de t'absenter ? ☰ › « <b>Je me lève</b> » : tu gardes ta place et tes cartes, le jeu passe pour toi (et donne tes plus petites cartes à l'échange) jusqu'à « Je reviens » ; l'animateur peut aussi lever un joueur parti en laissant son téléphone. Un retardataire attend la prochaine donne. Un joueur qui quitte la manche avant d'avoir fini est classé en dernier, sans points, et ses cartes sont écartées. Après un changement de joueurs, la prochaine donne commence sans échange. Une simple déconnexion conserve la main : ${rulesBack}.</p>`;
 
+  // Sur le pli, les points sont dessinés à droite de l'index. Le coin reste visible
+  // quand plusieurs cartes se recouvrent. La main compacte conserve un seul symbole.
+  const suits = {
+    "♥": "M0 5C-11-3-3-8 0-3 3-8 11-3 0 5Z",
+    "♦": "M0-6 4.5 0 0 6-4.5 0Z",
+    "♣": "M-1 0C-8-7 8-7 1 0 8-4 6 6 1 3L2 6H-2L-1 3C-6 6-8-4-1 0Z",
+    "♠": "M0-6C11 2 3 6 .8 3L2 6H-2L-.8 3C-3 6-11 2 0-6Z",
+  };
+  function points(c) {
+    const n = Number(c.rank), path = suits[c.suit];
+    if (!path || !(n >= 2 && n <= 10)) return "";
+    const marks = [], pair = y => { marks.push([7,y], [25,y]); };
+    if (n <= 3) marks.push([16,8], [16,64]);
+    else {
+      pair(8); pair(64);
+      if (n >= 9) { pair(27); pair(45); }
+      else if (n >= 6) pair(36);
+    }
+    if ([3,5,9].includes(n)) marks.push([16,36]);
+    if (n === 7 || n === 8) marks.push([16,22]);
+    if (n === 8) marks.push([16,50]);
+    if (n === 10) marks.push([16,17], [16,55]);
+    return `<svg class="pr-pips" data-count="${n}" aria-hidden="true" fill="currentColor" viewBox="0 0 32 72">${marks.map(([x,y]) =>
+      `<path transform="translate(${x} ${y}) rotate(${y > 36 ? 180 : 0})" d="${path}"/>`).join("")}</svg>`;
+  }
+
   function card(c, interactive = false, effective = "", given = "", lastRow = false, extra = "") {
     const picked = selected.has(c.id), hinted = interactive && hint.has(c.id), tag = interactive ? "button" : "span", isNew = interactive && !!window.PresidentFx?.isFresh(c.id);
     const attr = interactive ? ` type="button" data-pr-card="${esc(c.id)}" aria-pressed="${picked}"` : ` role="img"`;
+    const art = effective && !c.joker ? points(c) : "";
     const name = c.label + (effective && c.joker ? `, joué comme ${effective}` : "") + (hinted ? ", conseillée" : "") + (isNew ? ", nouvelle" : "");
-    return `<${tag}${attr} class="pr-card ${c.red ? "pr-red" : ""} ${c.joker ? "pr-joker" : ""} ${interactive && picked ? "pr-selected" : ""} ${hinted ? "pr-hint" : ""} ${isNew ? "pr-new" : ""} ${given ? "pr-given" : ""} ${lastRow ? "pr-last-row" : ""} ${extra}" aria-label="${esc(name + (given ? `, donnée à ${given}` : ""))}">
+    return `<${tag}${attr} class="pr-card ${["J","Q","K"].includes(c.rank) ? "pr-court" : ""} ${c.red ? "pr-red" : ""} ${c.joker ? "pr-joker" : ""} ${interactive && picked ? "pr-selected" : ""} ${hinted ? "pr-hint" : ""} ${isNew ? "pr-new" : ""} ${given ? "pr-given" : ""} ${lastRow ? "pr-last-row" : ""} ${extra}" aria-label="${esc(name + (given ? `, donnée à ${given}` : ""))}">
       <span class="pr-card-corner" aria-hidden="true">${c.joker ? "Jkr" : esc(face(c.rank))}<small>${c.suit || "✦"}</small></span>
-      <span class="pr-card-center" aria-hidden="true">${c.joker ? "✦" : c.suit}</span>
+      ${art || `<span class="pr-card-center" aria-hidden="true">${c.joker ? "✦" : c.suit}</span>`}
       ${interactive && picked ? `<span class="pr-card-check" aria-hidden="true">✓</span>` : ""}
       ${isNew ? `<span class="pr-card-new" aria-hidden="true"></span>` : ""}${given ? `<span class="pr-card-given" aria-hidden="true">→</span>` : ""}
       ${c.joker ? `<span class="pr-card-joker" aria-hidden="true">${effective ? "Vaut " + esc(effective) : "Joker"}</span>` : ""}
@@ -221,9 +248,9 @@ window.President = (() => {
       ${pending ? `<p class="pr-note" role="status">En attente ${pending}.</p>` : ""}</div>`
       : `<div class="pr-table" data-key="pile-${g.round}-${v.trick}">
           <p class="pr-table-caption">${v.pile ? `<span class="pr-last-tag">Dernier coup</span> ${v.trail.at(-1)?.pid === mine?.pid ? "Tu as posé" : `${esc(v.pile.name)} a posé`}` : ""}</p>
-          <div class="pr-pile ${v.pile ? "pr-latest" : ""}">${v.pile ? v.pile.cards.map(c => card(c, false, v.pile.rank)).join("") : `<span class="pr-empty-pile" aria-hidden="true">♣</span>`}</div>
-          <p class="pr-note">${v.pile ? `À battre : <b>${esc(short(v.pile.value, v.pile.cards.length))}</b>` : v.closed && v.trick > 1 ? `Pli pour <b>${v.closed.pid === mine?.pid ? "toi" : esc(v.closed.name)}</b>` : "Table libre"}</p>
-          ${v.pile && v.pile.family > 1 && v.pile.family < 4 ? `<p class="pr-family" role="status">${v.pile.locked ? `<b>${esc(v.pile.label)} ou rien</b> <span>· plus que ${4 - v.pile.family}</span>` : `Famille : plus que ${4 - v.pile.family}`}</p>` : ""}</div>`;
+          <div class="pr-pile ${v.pile ? "pr-latest" : ""}">${v.pile ? v.pile.cards.map(c => card(c, false, v.pile.rank)).join("") : `<span class="pr-empty-pile" aria-hidden="true"></span>`}</div>
+          <p class="pr-note">${v.pile ? `À battre : <b>${esc(short(v.pile.value, v.pile.cards.length))}</b>` : v.closed && v.trick > 1 ? `Pli pour <b>${v.closed.pid === mine?.pid ? "toi" : esc(v.closed.name)}</b>` : "Table libre"}</p></div>`;
+    const family = !x && v.pile && v.pile.family > 1 && v.pile.family < 4 ? `<p class="pr-family" role="status">${v.pile.locked ? `<b>${esc(v.pile.label)} ou rien</b> <span>· plus que ${4 - v.pile.family}</span>` : `Famille : plus que ${4 - v.pile.family}`}</p>` : "";
     const rows = Math.ceil(v.hand.length / (innerWidth < 360 ? 6 : 7)), cols = Math.max(1, Math.ceil(v.hand.length / rows));
     // Carte choisie dans une rangée du haut (demande du 30.12) : elle passe au premier plan, entière ; la carte juste
     // dessous descend d'autant, son coin reste lisible.
@@ -231,7 +258,7 @@ window.President = (() => {
     const hand = v.hand.length && !waiting && !mine?.place ? `<section class="pr-hand-section">
       <div class="pr-hand-heading"><h3>Ta main <span>${v.hand.length}</span>${mine?.away ? `<em>Absent ☕</em>` : mine?.passed ? "" : mine?.did?.kind === "lack" ? `<em>Tu as dit « Pas ${esc(de(mine.did.label))} »</em>`
         : mine?.did?.kind === "play" ? `<em class="pr-my-did">Tu as posé ${didHtml(mine, lastPid === mine.pid)}</em>` : mine?.role ? `<em>${esc(mine.role)}</em>` : ""}</h3>${hidden ? "" : `<button type="button" class="pr-privacy" data-pr="privacy" aria-pressed="false">Masquer</button>`}</div>
-      ${hidden ? `<div class="pr-hidden-hand"><span aria-hidden="true">${crown}</span><p>Tes cartes sont masquées.</p><button type="button" class="secondary" data-pr="privacy">Voir mes cartes</button></div>` : `<div class="pr-hand pr-rows-${rows}" role="group" aria-label="Cartes de ta main" style="--cols:${cols}">${v.hand.map((c, i) => card(c, !!canChoose, "", x && x.cards.some(o => o.id === c.id) ? x.to : "", i >= (rows - 1) * cols, lift(i) ? (i < cols ? "pr-lift pr-top" : "pr-lift") : i >= cols && lift(i - cols) && !selected.has(c.id) ? "pr-room" : "")).join("")}</div>`}
+      ${hidden ? `<div class="pr-hidden-hand"><span aria-hidden="true">${crown}</span><p>Tes cartes sont masquées.</p><button type="button" class="secondary" data-pr="privacy">Voir mes cartes</button></div>` : `<div class="pr-hand pr-rows-${rows}" role="group" aria-label="Cartes de ta main" style="--cols:${cols}">${v.hand.map((c, i) => card(c, !!canChoose, "", x && x.cards.some(o => o.id === c.id) ? x.to : "", i + cols >= v.hand.length, lift(i) ? (i < cols ? "pr-lift pr-top" : "pr-lift") : i >= cols && lift(i - cols) && !selected.has(c.id) ? "pr-room" : "")).join("")}</div>`}
     </section>` : "";
     // Hors de mon tour, une carte touchée ne fait jamais revenir la barre (sauf la paire qui complète la famille).
     const act = x ? x.count && !x.sent : v.my_turn || !!v.hint?.out || (selected.size > 0 && !!d.out);
@@ -265,7 +292,7 @@ window.President = (() => {
     // Cartes reçues à l'échange quand la main m'arrive : dites dans le bandeau, pas par un message posé dessus.
     const received = window.PresidentFx?.received?.() || "";
     const yourTurn = !x && v.my_turn ? `<div class="pr-yourturn" role="status" aria-live="assertive">
-        <span class="pr-yt-bell" aria-hidden="true">🔔</span><span class="pr-yt-text"><strong>À toi de jouer</strong>
+        <span class="pr-yt-bell" aria-hidden="true">${crown}</span><span class="pr-yt-text"><strong>À toi de jouer</strong>
         <small>${received ? esc(received) : !v.pile ? (v.hint?.stuck ? "Il ne te reste que des 2" : v.hint?.twos ? "Joue tes 2 d'abord ★" : "Tu ouvres le pli") : v.hint?.pass ? (v.pile.locked ? `« Pas ${esc(de(v.pile.label))} » ★` : "Conseil : Passer ★") : v.hint?.cards ? "Conseil : la carte ★" : "Choisis tes cartes"}</small></span></div>` : "";
     const outTurn = !x && !v.my_turn && v.hint?.out && !mine?.passed ? `<div class="pr-yourturn pr-out" role="status" aria-live="assertive">
         <span class="pr-yt-bell" aria-hidden="true">★</span><span class="pr-yt-text"><strong>Ta paire complète !</strong>
@@ -273,7 +300,7 @@ window.President = (() => {
     // L'annonce ne répète pas la case « Tu as passé » juste en dessous.
     const notice = mine?.passed && /^Tu passes\b/.test(v.notice || "") ? "" : v.notice || "";
     return `<section class="pr-game">${yourTurn || outTurn || `<h2 class="pr-turn-title ${slow ? "pr-slow" : ""}" aria-live="${slow ? "off" : "polite"}">${esc(title)}</h2>`}
-      <div class="pr-felt ${x ? "pr-swapping" : ""} ${v.seats.length >= 5 ? "pr-crowded" : v.seats.length <= 3 ? "pr-few" : "pr-four"}" aria-label="Autour de la table">${seats}<div class="pr-felt-center">${x ? "" : table}</div></div>
+      <div class="pr-felt ${x ? "pr-swapping" : ""} ${v.seats.length >= 5 ? "pr-crowded" : v.seats.length <= 3 ? "pr-few" : "pr-four"}" aria-label="Autour de la table">${seats}<div class="pr-felt-center">${x ? "" : table}</div>${family}</div>
       ${x ? table : ""}${!x ? `<p class="pr-notice" role="status">${esc(notice)}</p>` : ""}
       ${status ? `<p class="pr-status" role="status">${esc(status)}</p>` : ""}${done ? standings(v, mine) : hand}${controls}${ahead}
       ${join}</section>`;

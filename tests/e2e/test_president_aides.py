@@ -66,7 +66,8 @@ def test_turn_hint_pass_guard_and_host_skip(table):
         expect(page.locator('.pr-yourturn')).to_contain_text('Conseil')
     nxt.shot('president-conseil')
     expect(page.locator('[data-pr="pass"]')).to_be_enabled()
-    page.locator('[data-pr-card]').first.click()
+    # La rangée suivante peut recouvrir le centre de la carte. Toucher son index visible.
+    page.locator('[data-pr-card]').first.click(position={'x': 12, 'y': 10})
     expect(page.locator('[data-pr="pass"]')).to_be_disabled()  # une carte choisie : « Passer » grisé
     expect(page.locator('[data-pr="clear"]')).to_be_visible()
     page.locator('[data-pr="clear"]').click()

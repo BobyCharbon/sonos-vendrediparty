@@ -273,3 +273,32 @@ def test_a_second_pair_in_the_same_trick_picks_the_right_cards(browser, server):
         assert host.page.locator('#game .pr-hand [aria-pressed="true"]').evaluate_all('els => els.map(e => e.dataset.prCard)') == ['9C', '9D']
     finally:
         host.close()
+
+
+def test_president_table_readable_card_index_and_family_on_the_rail(browser, server):
+    """Le 10 garde son index à gauche, même à six sur un petit écran.
+    La famille remplace le médaillon sous le pli et laisse les cartes dégagées."""
+    host, code, _ = start(browser, server, 6, SIZES['se'])
+    try:
+        fixed = Fixed(host, code, offline=True)
+        page = host.page
+        for n in (3, 4, 6):
+            fixed.show(table(HAND18[:9], others(n, 9), turn='p2', pile=['10H', '10D'],
+                             family=2, by='p1', turn_secs=16), wait=850)
+            assert page.evaluate(OVER_PILE) == []
+            result = page.evaluate("""() => {
+              const box = s => document.querySelector('#game .pr-felt ' + s).getBoundingClientRect();
+              const cards = [...document.querySelectorAll('#game .pr-felt .pr-pile .pr-card')];
+              return {
+                pips: cards.map(c => c.querySelectorAll('.pr-pips path').length),
+                margin: Math.min(...cards.map(c => c.querySelector('.pr-pips').getBoundingClientRect().left -
+                  c.querySelector('.pr-card-corner').getBoundingClientRect().right)),
+                gap: box('.pr-family').top - box('.pr-note').bottom,
+                badge: getComputedStyle(document.querySelector('#game .pr-felt'), '::after').display,
+              };
+            }""")
+            assert result['pips'] == [10, 10] and result['margin'] > 0, (n, result)
+            assert result['gap'] >= 0 and result['badge'] == 'none', (n, result)
+        assert not host.errors
+    finally:
+        host.close()

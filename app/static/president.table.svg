@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 720 448" preserveAspectRatio="none">
+  <title>Le salon du Président</title>
+  <defs>
+    <linearGradient id="brass" x2=".95" y2=".38">
+      <stop stop-color="#ae6736"/><stop offset=".09" stop-color="#fff5c8"/><stop offset=".18" stop-color="#db9e4f"/>
+      <stop offset=".4" stop-color="#91532d"/><stop offset=".57" stop-color="#ffebae"/><stop offset=".66" stop-color="#be7939"/>
+      <stop offset=".84" stop-color="#754525"/><stop offset=".96" stop-color="#ffe2a2"/><stop offset="1" stop-color="#e6ac66"/>
+    </linearGradient>
+    <linearGradient id="rail" x2="0" y2="1">
+      <stop stop-color="#524257"/><stop offset=".055" stop-color="#282036"/><stop offset=".34" stop-color="#110f1e"/>
+      <stop offset=".72" stop-color="#120f1a"/><stop offset=".95" stop-color="#45334a"/><stop offset="1" stop-color="#120c19"/>
+    </linearGradient>
+    <radialGradient id="velvet" cy=".46" r=".61">
+      <stop stop-color="#3963a9"/><stop offset=".43" stop-color="#244992"/>
+      <stop offset=".77" stop-color="#152e68"/><stop offset=".94" stop-color="#0b1939"/><stop offset="1" stop-color="#070c1e"/>
+    </radialGradient>
+    <linearGradient id="shade" x2="0" y2="1">
+      <stop stop-color="#03081e" stop-opacity=".85"/><stop offset=".18" stop-color="#132759" stop-opacity="0"/>
+      <stop offset=".82" stop-color="#0e1539" stop-opacity="0"/><stop offset="1" stop-color="#06041f" stop-opacity=".64"/>
+    </linearGradient>
+    <pattern id="silk" width="56" height="72" patternUnits="userSpaceOnUse" x="24" y="8">
+      <path d="M28 0 56 36 28 72 0 36Z" fill="none" stroke="#92c8ff" stroke-width="1.1" opacity=".11"/>
+      <path d="M28 25q-6 7 0 14-1-10-7-6-3 3 2 6-1-4 3-1l-2 4 4-2 4 2-2-4q4-3 3 1 5-3 2-6-6-4-7 6 6-7 0-14M28 41l-2 3 2 3 2-3Z" fill="#9fc6ff" opacity=".14"/>
+      <path d="m0 31 3 5-3 5m56 0-3-5 3-5M25 0l3 5 3-5m0 72-3-5-3 5" fill="#b3ccff" opacity=".18"/>
+    </pattern>
+    <pattern id="weave" width="4" height="4" patternUnits="userSpaceOnUse">
+      <path d="M0 0h1v2H0zm2 2h1v2H2z" fill="#c6dfff" opacity=".19"/>
+      <path d="M0 2h1v2H0zm2-2h1v2H2z" fill="#020914" opacity=".35"/>
+    </pattern>
+    <g id="leaf" fill="#dbba77">
+      <path d="M0 0Q-16 0-24-17-7-14 0 0M-4-5Q-10-18-3-28 3-18-4-5"/>
+    </g>
+    <g id="sprig" opacity=".57">
+      <path d="M280 368Q177 368 118 317" fill="none" stroke="#eac883" stroke-width="2"/>
+      <use xlink:href="#leaf" transform="translate(253 367) rotate(-35) scale(.5)"/>
+      <use xlink:href="#leaf" transform="translate(233 365) rotate(-31) scale(.64)"/>
+      <use xlink:href="#leaf" transform="translate(210 361) rotate(-25) scale(.71)"/>
+      <use xlink:href="#leaf" transform="translate(187 355) rotate(-14) scale(.75)"/>
+      <use xlink:href="#leaf" transform="translate(164 346) rotate(-7) scale(.75)"/>
+      <use xlink:href="#leaf" transform="translate(143 335) rotate(5) scale(.68)"/>
+      <use xlink:href="#leaf" transform="translate(126 323) rotate(14) scale(.5)"/>
+    </g>
+    <g id="pin">
+      <path d="M0-9 7 0 0 9-7 0Z" fill="#130f22" stroke="url(#brass)" stroke-width="2"/>
+      <path d="M0-5 3.5 0 0 5-3.5 0Z" fill="#ffdb8d"/>
+    </g>
+    <g id="side">
+      <use xlink:href="#pin" x="15" y="220"/><use xlink:href="#pin" x="72" y="80"/>
+      <use xlink:href="#pin" x="72" y="360"/><use xlink:href="#pin" x="221" y="15"/>
+      <use xlink:href="#pin" x="221" y="425"/>
+      <use xlink:href="#sprig"/><use xlink:href="#sprig" transform="translate(0 440) scale(1 -1)"/>
+    </g>
+  </defs>
+  <rect x="2" y="10" width="716" height="438" rx="219" fill="#060510"/>
+  <rect x="3" y="7" width="714" height="437" rx="217" fill="#402632" stroke="#80522f" stroke-width="2"/>
+  <rect x="2" y="2" width="716" height="436" rx="218" fill="url(#rail)" stroke="url(#brass)" stroke-width="4"/>
+  <rect x="7" y="7" width="706" height="426" rx="213" fill="none" stroke="#d4b68f" stroke-opacity=".48"/>
+  <rect x="15" y="15" width="690" height="410" rx="205" fill="none" stroke="#e5b981" stroke-opacity=".5" stroke-dasharray="5 6" stroke-width="1.6"/>
+  <rect x="24" y="24" width="672" height="392" rx="196" fill="#080819" stroke="#05040f" stroke-width="6"/>
+  <rect x="26" y="26" width="668" height="388" rx="194" fill="url(#velvet)" stroke="url(#brass)" stroke-width="6"/>
+  <rect x="29" y="29" width="662" height="382" rx="191" fill="url(#silk)"/>
+  <rect x="29" y="29" width="662" height="382" rx="191" fill="url(#weave)"/>
+  <rect x="29" y="29" width="662" height="382" rx="191" fill="url(#shade)"/>
+  <rect x="49" y="49" width="622" height="342" rx="171" stroke="#e5b877" stroke-width="1.5" stroke-opacity=".73" fill="none"/>
+  <rect x="55" y="55" width="610" height="330" rx="165" stroke="#edcd93" stroke-opacity=".48" fill="none"/>
+  <use xlink:href="#side"/><use xlink:href="#side" transform="translate(720 0) scale(-1 1)"/>
+  <use xlink:href="#pin" x="360" y="15"/>
+  <path d="M268 52h63m58 0h63M268 388h63m58 0h63" stroke="#f1c880" stroke-width="2"/>
+  <path d="m338 52 22-4 22 4-22 4zM338 388l22-4 22 4-22 4z" fill="#f3ce89"/>
+</svg>
