@@ -63,7 +63,10 @@ POKER_QUIET = "".join(f'localStorage.setItem("{k}", "1");' for k in ("vp-poker-t
 
 
 @pytest.fixture
-def table(browser):
+def table(gpu_browser):
+    # Poker et Blackjack sont des tables 3D (poker-scene.js) : sans carte graphique, la 3D logicielle bloque le fil principal
+    # quand la machine est chargée (suite en parallèle), et un toucher peut ne pas être pris à temps (conftest.GPU_ARGS).
+    browser = gpu_browser
     made = []
 
     def make(kind, **options):
@@ -146,6 +149,9 @@ def test_blackjack_against_three_bots(table):
     add_bots_from_screen(boby, 3)
     bots_visible(boby, 3)
     boby.tap('[data-gact="start"]')
+    # Sur le tapis aussi, chaque bot a sa tête de robot devant son prénom (pas seulement dans la liste sous la table).
+    wait_state(boby, lambda s: s["phase"] == "bet")
+    expect(boby.page.locator(".bj-table .bj-seat.bj-bot .qs-av-bot")).to_have_count(3)
     seen, rounds = {}, 3
 
     def move(s):

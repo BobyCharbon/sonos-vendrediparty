@@ -32,13 +32,15 @@ window.Blackjack = (() => {
   function seat(g, x, mine = false) {
     const h = x.hand, p = g.players.find(y => y.pid === x.pid);
     const active = g.bj.turn === x.pid, amount = h && (drinks(g) ? h.sips : h.delta);
-    const state = p?.away ? "Absent" : !h ? (g.phase === "bet" ? "Mise…" : g.phase === "lobby" ? "À table" : "En attente")
+    // Bot : la tête de robot remplace le 🤖 du prénom ; « en panne » tant qu'il ne joue plus (l'animateur passe son tour).
+    const bot = !mine && p?.bot, name = bot ? x.name.replace(/ 🤖$/u, "") : x.name;
+    const state = bot && p.bot_stuck ? "Bot en panne" : p?.away ? "Absent" : !h ? (g.phase === "bet" ? "Mise…" : g.phase === "lobby" ? "À table" : "En attente")
       : h.result ? (amount ? (amount > 0 ? "+" : "") + amount + (drinks(g) ? " gorg." : "") : "Égalité")
       : h.status === "blackjack" ? "Blackjack" : h.status === "bust" ? "Sauté" : h.status === "stand" ? "Reste" : "";
     const bet = h ? `${h.doubled ? "Doublée à" : "Mise"} ${h.bet}` : "";
-    return `<div class="bj-seat ${mine ? "bj-mine" : "bj-other"} ${active ? "bj-active pk-turn" : ""} ${wins(h) ? "bj-winner pk-win" : ""}" data-pid="${esc(x.pid)}" data-key="${esc(x.pid)}">
+    return `<div class="bj-seat ${mine ? "bj-mine" : "bj-other"} ${active ? "bj-active pk-turn" : ""} ${wins(h) ? "bj-winner pk-win" : ""} ${bot ? "bj-bot" : ""}" data-pid="${esc(x.pid)}" data-key="${esc(x.pid)}">
       ${h?.cards.length || mine ? fan(h?.cards || [], g.round, !mine) : ""}
-      <div class="bj-tag"><strong>${mine ? "Toi" : esc(x.name)}</strong>${h?.cards.length ? `<b>${total(h)}</b>` : ""}</div>
+      <div class="bj-tag">${bot ? avatar(p, "bj-bot-i") : ""}<strong${bot ? ` aria-label="${esc(name)}, bot"` : ""}>${mine ? "Toi" : esc(name)}</strong>${h?.cards.length ? `<b>${total(h)}</b>` : ""}</div>
       <small>${mine ? bet || state : state || bet}</small></div>`;
   }
   function actions(g, x) {

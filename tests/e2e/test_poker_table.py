@@ -180,8 +180,13 @@ def test_banner_and_seat_follow_the_same_player(phone, server):
     expect(page.locator(".pk-who.pk-turn")).to_have_count(1)
     expect(page.locator(".pk-seat.pk-turn")).to_have_count(0)
     tap(phone, '.pk-actions [data-pk="call"], .pk-actions [data-pk="check"]', lambda: not my_turn(t.view()))
-    p = t.view()["poker"]
+    # Grosse blinde (bouton tiré au sort, 1 fois sur 5) : ma parole ferme le préflop, et personne n'a la parole pendant
+    # la pause avant le flop (STREET_GAP) ; on attend le joueur suivant au lieu de lire une place vide.
+    end = time.monotonic() + 5
+    while (p := t.view()["poker"])["to_act"] is None and time.monotonic() < end:
+        time.sleep(0.2)
     i = p["to_act"]
+    assert i is not None and i != p["me"]["seat"], (p["street"], i)
     expect(page.locator(".pk-banner.pk-watching")).to_contain_text(p["seats"][i]["name"])
     expect(page.locator(".pk-seat.pk-turn")).to_have_attribute("data-seat", str(i))
     expect(page.locator(".pk-who.pk-turn")).to_have_count(0)

@@ -116,7 +116,7 @@ def test_simultaneous_reads_apply_one_bot_move_only(monkeypatch):
         before, acts = s["revision"], len(s.get("acts", {}))
         assert not all_at_once(lambda: main.game_state("2468", request(), guest_id="host-aaaaaaaa"))
         assert s["revision"] == before + 1, f"{s['revision'] - before} coups de bots pour une seule échéance"
-        assert len(s["acts"]) == acts + 1
+        assert len(s["acts"]) == acts + 1 or not s["pile"]  # un 2 ou un joker ferme le pli : les coups du pli repartent de zéro
 
 
 def test_simultaneous_reads_in_a_batch_phase_play_one_move_per_bot(monkeypatch):
