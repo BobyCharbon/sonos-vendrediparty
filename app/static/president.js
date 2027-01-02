@@ -327,7 +327,9 @@ window.President = (() => {
     const b = ev.target.closest("[data-pr], [data-pr-card]");
     if (!b || game?.type !== "president" || busy) return;
     if (b.dataset.pr === "ahead") {
-      aheadWant = !(aheadWant ?? !!game.president.ahead); haptic(15); renderGame(game); syncAhead();
+      aheadWant = !(aheadWant ?? !!game.president.ahead);
+      GameAudio.sfx(aheadWant ? "lift" : "lower");
+      haptic(15); renderGame(game); syncAhead();
       return;
     }
     if (b.dataset.prCard) {
@@ -338,11 +340,12 @@ window.President = (() => {
       else if (!selected.size && hint.has(id)) selected = new Set(hint); // la carte conseillée prend toute la combinaison
       else if (selected.size < limit) selected.add(id);
       else { toast(`Choisis au maximum ${limit} cartes`, "err"); return; }
+      GameAudio.sfx(!selected.has(id) ? "lower" : selected.size > 1 ? "fan" : "lift");
       haptic(20); renderGame(game); return;
     }
     const action = b.dataset.pr;
     if (action === "privacy") { hidden = !hidden; renderGame(game); return; }
-    if (action === "clear") { selected.clear(); autoPick = false; renderGame(game); return; }
+    if (action === "clear") { GameAudio.sfx("gather"); selected.clear(); autoPick = false; renderGame(game); return; }
     const code = myGame, v = game.president;
     if (action === "skip" && !confirm(`Sauter le tour ${de(b.dataset.name)} ? ${b.dataset.how}`)) return;
     if (action === "pass") selected.clear();

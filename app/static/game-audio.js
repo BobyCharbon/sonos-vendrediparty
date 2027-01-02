@@ -115,11 +115,20 @@ const GameAudio = (() => {
     twentyOne: [37.5814, 2.0491],
     spark: [39.7305, 1.63],
     jack: [41.4605, 2.871],
+    lift: [44.440, 0.185],
+    lower: [44.730, 0.232],
+    fan: [45.070, 0.295],
+    gather: [45.470, 0.264],
+    chip: [45.840, 0.217],
+    stack: [46.160, 0.380],
+    knock: [46.640, 0.274],
+    draw: [47.020, 0.217],
+    rake: [47.340, 0.517],
   };
   const tables = {
-    president: { turn: "rTurn", title: "Cour royale" },
+    president: { turn: "rTurn", title: "Cour royale", preload: true },
     poker: { turn: "pTurn", title: "Jazz de minuit" }, // <store-cut/>
-    blackjack: { turn: "bTurn", title: "Néons" }, // <store-cut/>
+    blackjack: { turn: "bTurn", title: "Néons", preload: true }, // <store-cut/>
   };
   const musicKey = "vp-table-music";
   const script = document.currentScript?.src;
@@ -128,14 +137,20 @@ const GameAudio = (() => {
   try { music = localStorage.getItem(musicKey) === "on"; } catch {}
   const audible = () => enabled && active && full && !paused && !document.hidden && !!tables[previous?.type];
   function load(name) {
-    if (!script || !ctx || buffers.has(name) || pending.has(name)) return;
+    if (!script || buffers.has(name) || pending.has(name)) return;
+    // En entrant par QR, décoder avant le premier toucher sans ouvrir de sortie audio.
+    const preload = name === "cards" && tables[previous?.type]?.preload;
+    if (!ctx && !(preload && window.OfflineAudioContext)) return;
     pending.add(name);
     const url = new URL(script);
     url.pathname = url.pathname.replace(/game-audio\.js$/, "game-audio." + name + ".mp3");
     fetch(url).then(res => {
       if (!res.ok) throw Error();
       return res.arrayBuffer();
-    }).then(data => ctx.decodeAudioData(data)).then(buffer => {
+    }).then(data => {
+      const decoder = ctx || new OfflineAudioContext(1, 1, 32000);
+      return decoder.decodeAudioData(data);
+    }).then(buffer => {
       pending.delete(name);
       buffers.set(name, buffer);
       if (name !== "cards") syncMusic();
@@ -183,7 +198,11 @@ const GameAudio = (() => {
   }
   // Les sons brefs se superposent sans couper une annonce. Aucun son en retard après un chargement.
   function sample(kind, volume = .46, delay = 0, rate = 1) {
-    if (!audible() || ctx?.state !== "running") return;
+    if (!audible() || !ctx) return;
+    // Sur WebKit, le clic peut précéder de quelques ms la fin de resume().
+    // La source attend sur l'horloge audio suspendue et expire si le son reste bloqué.
+    const starting = ctx.state === "suspended";
+    if (!starting && ctx.state !== "running") return;
     const buffer = buffers.get("cards");
     if (!buffer) {
       if (kind === tables[previous.type].turn) play("turn");
@@ -202,8 +221,15 @@ const GameAudio = (() => {
     effects.add(src);
     src.onended = () => { effects.delete(src); src.disconnect(); gain.disconnect(); };
     src.start(now + delay, ...clips[kind]);
+    if (starting) setTimeout(() => {
+      if (ctx.state !== "running" && effects.has(src)) src.stop();
+    }, 220);
   }
   function sfx(kind, level) {
+    if (previous?.type === "president") {
+      if (["lift", "lower", "fan", "gather"].includes(kind)) sample(kind, .42, 0, .97 + Math.random() * .06);
+      return;
+    }
     if (previous?.type !== "poker") return; // <store-cut/>
     if (kind === "ready") {
       if (previous.prompt) { previous.prompt = false; sample("pTurn", .34); }
@@ -229,17 +255,23 @@ const GameAudio = (() => {
   function president(g, old, next) {
     const v = g.president;
     if (!v?.seats || g.phase === "lobby") return;
-    if (next.round !== old.round || old.phase === "lobby") { sample("shuffle", .38); return; }
+    if (next.round !== old.round || old.phase === "lobby") {
+      sample("shuffle", .31);
+      sample("deal", .39, .62);
+      return;
+    }
     const before = old.state, after = next.state;
     const newlyOut = v.seats.filter(s => (s.place || s.dunce) && !before.seats.get(s.pid)?.out);
     const finished = newlyOut.find(s => s.place === 1) || newlyOut[0];
     if (after.swap && after.swap !== before.swap) sample("swap", .31);
     else if (after.closed && after.closed !== before.closed) {
-      sample("slide", .31);
+      if (v.closed.cards?.length) sample("slap", .42);
+      sample("slide", .31, .12);
       if (["two", "family", "square"].includes(v.closed.reason) && finished?.place !== 1) sample(v.closed.reason, .36);
     } else if (after.play && after.play !== before.play) {
       const n = v.trail.at(-1).cards.length;
       sample(n > 1 ? "slap" : "card", .46, 0, 1.1 - n * .05);
+      if (n > 1) sample("fan", .27, .04, 1.18 - n * .09);
     } else if (v.seats.some(s => s.passed && !before.seats.get(s.pid)?.passed)) sample("pass", .26);
     if (finished) sample(finished.place === 1 ? "crown" : finished.dunce ? "bust" : "out", .32, .1);
     else if (g.phase === "end" && old.phase !== "end") sample("chime", .32);
@@ -258,22 +290,28 @@ const GameAudio = (() => {
     const deal = old.phase === "bet" && ["play", "results"].includes(g.phase);
     const reveal = old.phase !== "results" && g.phase === "results";
     if (deal) sample("deal", .44, .08);
+    // Le dernier geste, les cartes du croupier et le paiement arrivent parfois dans la même réponse.
+    const extra = (v.dealer?.length || 0) - 2;
+    const flipAt = deal ? .55 : .22;
     if (reveal) {
-      sample("flip", .48, .16);
-      if (v.dealer?.length > 2) sample("discard", .24, .24);
+      sample("flip", .48, flipAt);
+      if (extra > 0) sample(extra === 1 ? "card" : "discard", .36, flipAt + .13);
     }
     for (const seat of v.seats) {
       const h = seat.hand, before = old.state.get(seat.pid);
       if (seat.rebuys > before?.rebuys) sample("payout");
       if (!h || !before || next.round !== old.round) continue;
-      if (h.doubled && !before.doubled) sample("raise");
-      else if (h.bet && h.bet !== before.bet) sample("bet");
-      if (!deal && h.cards.length > before.count) sample("card", .45, h.doubled ? .08 : 0);
-      else if (h.status === "stand" && before.status === "playing") sample("stand");
+      if (h.doubled && !before.doubled) sample("stack", .61);
+      else if (h.bet && h.bet !== before.bet) sample("chip", .46, 0, h.bet > v.min_bet ? .89 : 1);
+      if (!deal && h.cards.length > before.count) sample("draw", .64, h.doubled ? .09 : 0);
+      else if (h.status === "stand" && before.status === "playing") sample("knock", .47, 0, .82);
       if (seat.pid !== g.me?.pid || before.status === "bust" || before.result) continue;
-      const delay = reveal ? .32 : .12;
-      if (h.status === "bust" || h.result === "lose") sample("bust", .36, delay);
-      else if (h.result === "push") sample("tie", .31, delay);
+      const delay = reveal ? flipAt + (extra > 0 ? .41 : .19) : .15;
+      if (h.status === "bust") sample("bust", .36, .15);
+      else if (h.result === "lose") {
+        sample("bust", .32, delay);
+        if (!v.drinks) sample("rake", .37, delay + .18);
+      } else if (h.result === "push") sample("tie", .31, delay);
       else if (h.result === "win" || h.result === "blackjack") {
         const tier = window.CardVictory?.blackjack(h) || 0;
         sample(tier >= 5 ? "jack" : tier ? "twentyOne" : "spark", .42, delay);

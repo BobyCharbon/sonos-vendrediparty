@@ -36,8 +36,8 @@ def player(page, server):
         starts.push(offset);
       };
       proto.stop = function(...args) { loops.delete(this); return stop.apply(this,args); };
-      const decode = AudioContext.prototype.decodeAudioData;
-      AudioContext.prototype.decodeAudioData = async function(data) {
+      const decode = BaseAudioContext.prototype.decodeAudioData;
+      BaseAudioContext.prototype.decodeAudioData = async function(data) {
         const buf = await decode.call(this,data); decoded.push(buf.duration); return buf;
       };
       window.send = (g,turn='') => { GameAudio.observe(g,turn); GameAudio.display(true); };
@@ -167,7 +167,7 @@ def test_music_does_not_follow_the_player_out_of_the_table(player):
 def test_failed_download_keeps_the_turn_signal_and_controls(player):
     p = player
     p.route("**/*.mp3*", lambda route: route.abort())
-    p.evaluate("""() => { setup('president',{president:{seats:[]}});
+    p.evaluate("""() => {
         window.tones = 0;
         const Original = AudioContext;
         window.AudioContext = class extends Original {
@@ -176,10 +176,112 @@ def test_failed_download_keeps_the_turn_signal_and_controls(player):
         const start = OscillatorNode.prototype.start;
         OscillatorNode.prototype.start = function(...args) { tones++; start.apply(this,args); }; }""")
     with p.expect_event("requestfailed"):
-        p.click("#ready")
+        p.evaluate("setup('president',{president:{seats:[]}})")
+    p.click("#ready")
     p.wait_for_function("output.state === 'running'")
     p.evaluate("send(g,'tour')")
     assert p.evaluate("tones") == 2
     p.click("[data-game-sound]")
     p.evaluate("send(g,'tour2')")
     assert p.evaluate("tones") == 2
+
+
+RECORD_EFFECTS = """() => {
+  window.hits = [];
+  const proto = AudioBufferSourceNode.prototype, start = proto.start;
+  proto.start = function(...args) {
+    start.apply(this,args);
+    if (!this.loop) hits.push(args[1]);
+  };
+}"""
+
+
+def test_president_taps_move_cards_and_respect_mute(browser, server):
+    from tests.e2e.president_fake import start
+
+    phone, _, _ = start(browser, server, 3)
+    p = phone.page
+    try:
+        p.evaluate(RECORD_EFFECTS)
+        # Une carte conseillée peut sélectionner une paire selon la donne. Prendre deux
+        # cartes ordinaires et conserver leurs identifiants quand la main se redessine.
+        ids = p.locator('#game [data-pr-card]:not(.pr-hint)').evaluate_all(
+            "cards => cards.slice(-2).map(b => b.dataset.prCard)")
+
+        def touch(index):
+            p.locator(f'#game [data-pr-card="{ids[index]}"]').tap(position={"x": 12, "y": 10})
+
+        touch(0)
+        touch(0)
+        touch(0)
+        touch(1)
+        phone.tap('[data-pr="clear"]')
+        assert p.evaluate("[...new Set(hits)]") == [44.44, 44.73, 45.07, 45.47]
+        phone.tap('#gTop [data-game-sound]')
+        previous = p.evaluate('hits.length')
+        touch(0)
+        phone.tap('[data-pr="clear"]')
+        assert p.evaluate('hits.length') == previous
+        assert not phone.errors
+    finally:
+        phone.close()
+
+
+def test_blackjack_first_bet_after_qr_without_an_earlier_tap(browser, server):
+    from helpers import Phone
+    from tests.e2e.test_blackjack_table import open_table
+
+    phone = Phone(browser, server, "Emma")
+    p = phone.page
+    try:
+        phone.ctx.add_init_script("""window.loaded = false;
+          const decode = BaseAudioContext.prototype.decodeAudioData;
+          BaseAudioContext.prototype.decodeAudioData = async function(data) {
+            const b = await decode.call(this,data);
+            if (b.duration > 40) window.loaded = true;
+            return b;
+          };""")
+        open_table(phone, ["Léa"])
+        p.wait_for_function('window.loaded', timeout=6500)
+        p.evaluate(RECORD_EFFECTS)
+        p.locator('.bj-bets [data-amount="10"]').tap()
+        p.wait_for_function("hits.includes(45.84) && hits.includes(8.1689)", timeout=5000)
+        assert p.evaluate("hits.filter(t => t === 45.84).length") == 1
+        assert not phone.errors
+    finally:
+        phone.close()
+
+
+def test_blackjack_double_draw_dealer_and_loss_once(player):
+    p = player
+    ready(p, """setup('blackjack',{bj:{seats:[{pid:'me',hand:{cards:['5S','6C'],status:'playing',bet:10}}]}})""")
+    p.evaluate("""const h=g.bj.seats[0].hand;
+       Object.assign(h,{cards:['5S','6C','7C'],status:'stand',doubled:true,bet:20,result:'lose'});
+       g.phase='results'; g.bj.dealer=['4H','6D','9S']; send(g); send(g);""")
+    # Retournement, tirage du croupier, double, carte du joueur, défaite et jetons repris.
+    assert p.evaluate("starts") == [.2715, 0, 46.16, 47.02, 36.613, 47.34]
+
+
+def test_blackjack_stand_has_its_own_sound(player):
+    p = player
+    ready(p, """setup('blackjack',{bj:{seats:[{pid:'me',hand:{cards:['JS','9C'],status:'playing',bet:10}}]}})""")
+    p.evaluate("g.bj.seats[0].hand.status='stand'; send(g); send(g)")
+    assert p.evaluate("starts") == [46.64]
+
+
+def test_president_first_touch_during_audio_resume_expires_if_blocked(player):
+    p = player
+    ready(p, "setup('president',{president:{seats:[]}})")
+    p.evaluate("""() => {
+      window.stopped = 0;
+      const proto = AudioBufferSourceNode.prototype, stop = proto.stop;
+      proto.stop = function(...args) { stopped++; stop.apply(this,args); };
+      // Suspendre réellement la sortie de la table, comme pendant le réveil de WebKit.
+      const source = proto.start;
+      proto.start = function(...args) { window.output = this.context; source.apply(this,args); };
+      GameAudio.sfx('lift');
+      return output.suspend();
+    }""")
+    p.evaluate("GameAudio.sfx('lower')")
+    assert p.evaluate("starts") == [44.44, 44.73]
+    p.wait_for_function("stopped >= 1", timeout=2500)
