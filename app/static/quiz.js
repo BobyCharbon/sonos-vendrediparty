@@ -261,7 +261,7 @@ function quizHtml(g) {
     const n = g.players.length;
     return `<div class="qz-hero"><div class="qz-hero-i">${v.mode_icon}</div><div><div class="qz-hero-t">${esc(v.mode_label)}</div>
         <div class="artist">${v.theme_labels.map(esc).join(" · ")}${s.mode !== "ladder" && s.mode !== "survival" ? ` · ${esc(v.diff_label)}` : ""}</div></div></div>
-      ${lead ? (s.mode === "speed" && n < 2 ? `<div class="py-wait">⚡ La Rapidité se joue à 2 au moins : attends un deuxième joueur ou choisis un autre mode.</div>`
+      ${lead ? (s.mode === "speed" && n < 2 ? `<div class="py-wait">⚡ La Rapidité se joue à 2 au moins : attends un deuxième joueur, ajoute un bot ou choisis un autre mode.</div>`
         : `<button class="py-main qz-go" data-gact="start" ${n < 1 ? "disabled" : ""}>▶︎ ${n <= 1 ? "Jouer en solo" : `Lancer le quiz · ${n} joueurs`}</button>`)
         : me ? `<div class="py-wait">Tu es inscrit·e ✓ L'animateur choisit les réglages et lance…</div>` : `<button class="py-main" data-gact="join">Rejoindre le quiz</button>`}
       ${qzSettingsHtml(g)}

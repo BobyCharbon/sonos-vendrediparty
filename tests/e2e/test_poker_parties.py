@@ -484,7 +484,9 @@ def test_a_table_of_nine_sits_by_touch_and_plays_a_hand(gpu_browser, flat, serve
         # La place 0 (en bas de la table) n'est pas dessinée chez un spectateur : l'animateur s'assied, puis y change de
         # place (une fois assis, il la voit), pour que les 8 autres trouvent chacun une place libre à toucher.
         g.sit_all(g.players[:1])
-        tap(g.host, '.pk-seat [data-pk="sit"][data-seat="0"]', lambda: g.p(g.host)["me"].get("seat") == 0)
+        # Animateur assis : la place vide ouvre la feuille « Changer de place » / « Asseoir un bot ici » (bots, 02.01.2027).
+        tap(g.host, '.pk-seat [data-pk="sit"][data-seat="0"]', lambda: g.host.page.locator('.pk-sheet [data-go="move"]').count() > 0)
+        tap(g.host, '.pk-sheet [data-go="move"]', lambda: g.p(g.host)["me"].get("seat") == 0)
         g.sit_all(g.players[1:])
         g.launch()
         assert len(g.seat) == 9

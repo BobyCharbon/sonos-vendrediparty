@@ -245,7 +245,7 @@ window.Poker = (() => {
     const p = g.poker;
     if (s.empty) {
       // Place proposée à la liste d'attente (30 s) : gardée pour elle, jamais un ＋ que le serveur refuserait.
-      const can = !s.offered && (p.me?.can_sit || (p.me?.seat != null && (p.street === "between" || p.street === "idle")));
+      const can = !s.offered && (p.me?.can_sit || (p.me?.seat != null && (p.street === "between" || p.street === "idle")) || botSeat());
       return `<button type="button" class="pk-av" data-pk="sit" data-seat="${i}" ${can ? "" : "disabled"} aria-label="${s.offered ? "Place gardée pour la liste d'attente" : `Place libre${can ? " : s'asseoir" : ""}`}">${s.offered ? "⏳" : "＋"}${p.button === i ? `<span class="pk-dealer pk-dead">D</span>` : ""}</button><span class="pk-nm">${s.offered ? "Gardée" : can ? "S'asseoir" : "Libre"}</span>`;
     }
     const v = view, name = s.name || "?", initial = esc([...name][0]?.toUpperCase() || "?");
@@ -269,7 +269,8 @@ window.Poker = (() => {
     const cs = s.shown?.length ? (p.table.variant === "plo" && s.five ? s.shown.filter((c) => s.five.includes(card(c).id)) : s.shown) : [];
     const shown = cs.length ? `<span class="pk-shown">${cs.map((c) => { const [fx, st] = fxOf(c); return cardHtml(c, `${s.flip ? "pk-in" : ""} ${v5(c) ? "pk-five" : ""} ${fx}`, st); }).join("")}</span>` : "";
     const lead = v.lead?.includes(i) ? `<span class="pk-leadtag">En tête</span>` : "";
-    return `<button type="button" class="pk-av" data-pk="who" data-seat="${i}" aria-label="${esc(name)}, ${fmt(s.stack)} jetons${did ? ", " + esc(k === "think" ? "réfléchit" : did) : ""}${lead ? ", en tête" : ""}">${initial}${think}${backs}${dealer}${shown}${lead}</button>${skip}
+    const bot = g.players.some((q) => q.bot && q.pid === s.pid);  // 🤖 tête de robot à la place de l'initiale
+    return `<button type="button" class="pk-av${bot ? " pk-av-bot" : ""}" data-pk="who" data-seat="${i}" aria-label="${esc(name)}${bot ? ", bot" : ""}, ${fmt(s.stack)} jetons${did ? ", " + esc(k === "think" ? "réfléchit" : did) : ""}${lead ? ", en tête" : ""}">${bot ? `<span class="pk-bot-i" aria-hidden="true">${BOT_ICON}</span>` : initial}${think}${backs}${dealer}${shown}${lead}</button>${skip}
       <span class="pk-nm">${esc(name)}</span><span class="pk-st pk-num">${fmt(s.stack)}</span><span class="pk-did k-${k}" ${k === "think" ? "data-think" : ""}>${k === "think" ? "" : nb(esc(did))}</span>`;
   }
   const secsOf = (t) => {
@@ -880,7 +881,8 @@ window.Poker = (() => {
     if (a === "sitoffer") return act("pksit", { amount: me.offer.seat, target: p.table.entry || "post" });
     if (a === "sit") {
       const i = +b.dataset.seat;
-      if (g.phase === "lobby") return act(me.seat != null ? "pkmove" : "pksit", { amount: i });
+      // Animateur déjà assis : la feuille propose aussi « Asseoir un bot ici » (sinon il s'assoit d'un toucher, comme avant).
+      if (g.phase === "lobby" && (me.seat == null || !botSeat())) return act(me.seat != null ? "pkmove" : "pksit", { amount: i });
       return openSheet("sit", i);
     }
     if (a === "who") {
@@ -1015,6 +1017,8 @@ window.Poker = (() => {
     if (g?.is_host && g.phase === "lobby" && !seen(TK.tip)) { mark(TK.tip); openSheet("tables"); }
   }
 
+  // 🤖 L'animateur peut asseoir un bot sur une place libre (addbot + amount = la place ; bouton [data-botadd] de games.js).
+  function botSeat() { return !!(g.is_host && g.bots_ok && g.players.filter((q) => q.bot).length < (g.bots_max || 5)); }
   // ── Feuilles maison ──────────────────────────────────────────────────────────────────────────────────────
   function openSheet(kind, arg) {
     const p = g.poker, me = p.me || {}, sh = document.querySelector(".pk-sheet");
@@ -1026,8 +1030,10 @@ window.Poker = (() => {
       const txt = j.post === "bb" ? `La grosse blinde arrive sur cette place dans ${j.wait} donne${j.wait > 1 ? "s" : ""} : tu attends gratuitement.`
         : j.post === "button" ? "Tu attends le passage du bouton, puis tu joues."
         : "Tu joues dès la prochaine donne en posant une grosse blinde (ou gratuitement si la table reprend).";
-      const move = me.seat != null;
-      h = `<h3>${move ? "Changer de place" : "S'asseoir ici"} ?</h3><p>${txt}</p>${btn("pk-go", "go", move ? "Changer de place" : "M'asseoir", "", `data-go="${move ? "move" : "sit"}" data-seat="${arg}"`)}${btn("", "x", "Annuler")}`;
+      const move = me.seat != null, lobby = g.phase === "lobby";
+      const mine = me.can_sit || (move && (lobby || p.street === "between" || p.street === "idle"));
+      const bot = botSeat() ? `<button type="button" class="pk-b" data-pk="x" data-botadd data-seat="${arg}" aria-label="Asseoir un bot à cette place">🤖 Asseoir un bot ici</button>` : "";
+      h = `<h3>${mine ? (move ? "Changer de place" : "S'asseoir ici") + " ?" : "Place libre"}</h3>${mine && !lobby ? `<p>${txt}</p>` : bot && !lobby ? "<p>Un bot assis pendant une main joue dès la donne suivante.</p>" : ""}${mine ? btn("pk-go", "go", move ? "Changer de place" : "M'asseoir ici", "", `data-go="${move ? "move" : "sit"}" data-seat="${arg}"`) : ""}${bot}${btn("", "x", "Annuler")}`;
     } else if (kind === "who") {
       const s = p.seats[arg], pl = g.players.find((q) => q.pid === s.pid);
       h = `<h3>${esc(s.name)}</h3><p>${fmt(s.stack)} jetons${s.rebuys ? ` · ${s.rebuys} recharge${s.rebuys > 1 ? "s" : ""}` : ""}</p>
@@ -1095,7 +1101,7 @@ window.Poker = (() => {
     const go = b.dataset.go, p = g.poker;
     const away = !!document.querySelector("[data-skip-away]")?.checked;
     closeSheet();
-    if (go === "sit") return act("pksit", { amount: +b.dataset.seat, target: p.table.entry || "post" });
+    if (go === "sit") return act("pksit", g.phase === "lobby" ? { amount: +b.dataset.seat } : { amount: +b.dataset.seat, target: p.table.entry || "post" });
     if (go === "move") return act("pkmove", { amount: +b.dataset.seat });
     if (go === "skip") return act("pkskip", { target: away ? "away" : "", ...tokenX() });
     if (go === "stand") { closeDrawer?.(); return act("pkstand"); }

@@ -3352,7 +3352,7 @@ document.addEventListener("click", (ev) => {
   const add = ev.target.closest("[data-botadd]");
   if (add) {
     haptic(15);
-    return pressed(add, gameAction("addbot", {}).then((ok) => {
+    return pressed(add, gameAction("addbot", add.dataset.seat ? { amount: +add.dataset.seat } : {}).then((ok) => {
       if (!ok) return;
       const bot = game?.players.filter((p) => p.bot).pop();
       if (bot) toast(`${bot.name} rejoint la partie`, "ok");

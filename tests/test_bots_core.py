@@ -391,5 +391,5 @@ def test_brain_files_read_the_view_only(path):
 
 
 def test_brains_on_disk_are_in_the_bot_games_list():
-    # shortcut: tant que les 4 autres cerveaux ne sont pas livrés, ⊆ ; égalité stricte ensuite.
-    assert {f.stem for f in BRAIN_FILES} <= bots.BOT_GAMES
+    # les 5 cerveaux du premier lot sont livrés : égalité stricte.
+    assert {f.stem for f in BRAIN_FILES} == bots.BOT_GAMES
