@@ -17,6 +17,11 @@ def configured_public_url() -> str:
     return (os.environ.get("PARTY_PUBLIC_URL") or "https://party.bobycharbon.ch").rstrip("/")
 
 
+def app_store_url() -> str:
+    """Fiche de l'app VendrediParty sur l'App Store (même adresse que web/events/src/lib/appInvite.ts)."""
+    return (os.environ.get("PARTY_APP_STORE_URL") or "https://apps.apple.com/app/id6827221948").strip()
+
+
 def is_test_site() -> bool:
     return urlparse(configured_public_url()).hostname == TEST_SITE_HOST
 
@@ -29,8 +34,13 @@ def _flag(name: str) -> bool:
     return is_test_site()
 
 
-def compagnon_enabled() -> bool:
-    """COMPAGNON_ENABLED ("1" / "0") si elle est définie ; sinon allumé sur le site de test seulement."""
+def compagnon_enabled(request=None) -> bool:
+    """COMPAGNON_ENABLED ("1" / "0") si elle est définie ; sinon allumé sur le site de test seulement.
+    request de l'app App Store (store_app.is_store) : toujours éteint (contrôle Apple du 26.11)."""
+    if request is not None:
+        from . import store_app  # store_app importe ce module
+        if store_app.is_store(request):
+            return False
     return _flag("COMPAGNON_ENABLED")
 
 
@@ -68,3 +78,22 @@ def pronos_enabled() -> bool:
     """Pronos entre amis (17-18.11) : PRONOS_ENABLED ("1" / "0") si elle est définie ; sinon allumés sur le site de test
     seulement (décision du 19.11 : gardés en test). Éteints, les confettis le sont aussi (patates_enabled)."""
     return _flag("PRONOS_ENABLED")
+
+
+def _off_in_store(request) -> bool:
+    if request is None:
+        return False
+    from . import store_app  # store_app importe ce module
+    return store_app.is_store(request)
+
+
+def souvenirs_enabled(request=None) -> bool:
+    """Souvenirs (photos de la soirée ; 24.11) : SOUVENIRS_ENABLED ("1" / "0") si elle est définie ; sinon allumés sur le
+    site de test seulement. request de l'app App Store : toujours éteints (contrôle Apple du 26.11)."""
+    return not _off_in_store(request) and _flag("SOUVENIRS_ENABLED")
+
+
+def covers_enabled(request=None) -> bool:
+    """Couverture d'événement changée après coup (25.11) : COVERS_ENABLED ("1" / "0") si elle est définie ; sinon allumée
+    sur le site de test seulement. request de l'app App Store : toujours éteinte (contrôle Apple du 26.11)."""
+    return not _off_in_store(request) and _flag("COVERS_ENABLED")

@@ -8,7 +8,16 @@ struct ReportTarget: Identifiable, Equatable {
     enum Kind: String {
         case groupMessage = "group_message", directMessage = "direct_message", eventMessage = "event_message"
         case profile, profilePhoto = "profile_photo", event, groupPhoto = "group_photo"
+        #if BETA
+        // Contenus de Zicou : compilé dans la BETA seulement, comme Zicou.
         case petName = "pet_name", petItem = "pet_item", petOffer = "pet_offer", petShowcase = "pet_showcase", petWord = "pet_word"
+        #endif
+        /// Pot commun (contrôle Apple du 26.11) : une dépense ; la copie des modérateurs garde la photo de son ticket.
+        case tcExpense = "tc_expense"
+        /// Un groupe (son nom, contrôle Apple du 26.11, tour 2) : la cible est l'id du groupe.
+        case group
+        /// Pot commun (27.11) : son nom (cible = id du pot) et le prénom d'un membre (cible = id de la ligne du membre).
+        case tcGroup = "tc_group", tcMember = "tc_member"
     }
 
     let kind: Kind
@@ -35,9 +44,14 @@ enum ReportReason: String, CaseIterable, Identifiable {
     var hint: String {
         switch self {
         case .harassment: return "Insultes, menaces, moqueries répétées"
-        case .shocking: return "Haine, violence, contenu sexuel"
+        case .shocking: return "Haine, violence, contenu sexuel, photo intime ou prise sans accord"
         case .spam: return "Messages en masse, publicité"
-        case .scam: return "Demande d'argent, vente d'objets du jeu"
+        case .scam:
+            #if BETA
+            return "Demande d'argent, vente d'objets du jeu"
+            #else
+            return "Demande d'argent, vente, arnaque"
+            #endif
         case .other: return "Explique en quelques mots"
         }
     }
@@ -125,11 +139,23 @@ struct ModerationReport: Decodable, Equatable, Identifiable {
     var kindLabel: String { Self.kinds[kind] ?? kind }
     var banned: Bool { user?.status == "banned" }
 
+    #if BETA
     static let kinds = [
         "group_message": "Message de groupe", "direct_message": "Message direct", "event_message": "Discussion d'événement",
         "profile": "Profil", "profile_photo": "Photo de profil", "event": "Événement", "pet_name": "Nom du Zicou", "pet_item": "Objet de Zicou",
         "pet_offer": "Offre d'échange", "pet_showcase": "Vitrine", "pet_word": "Mot de Zicou",
+        "group": "Groupe (nom)", "group_photo": "Photo de groupe", "tc_expense": "Dépense du Pot commun",
+        "tc_group": "Nom du Pot commun", "tc_member": "Prénom (Pot commun)",
     ]
+    #else
+    // Zicou (BETA seulement) : ses signalements gardent leur clé brute dans la liste des admins.
+    static let kinds = [
+        "group_message": "Message de groupe", "direct_message": "Message direct", "event_message": "Discussion d'événement",
+        "profile": "Profil", "profile_photo": "Photo de profil", "event": "Événement",
+        "group": "Groupe (nom)", "group_photo": "Photo de groupe", "tc_expense": "Dépense du Pot commun",
+        "tc_group": "Nom du Pot commun", "tc_member": "Prénom (Pot commun)",
+    ]
+    #endif
     static let resolutions = ["hide": "Contenu masqué", "warn": "Averti", "suspend": "Suspendu", "ban": "Banni",
                               "dismiss": "Classé sans suite"]
 }

@@ -47,7 +47,8 @@ def fake(admin=False, rank=1, creator=LEA, write_status=201, organizer=LEA, bloc
                  "created_at": "2026-10-29T10:02:00Z", "deleted_at": "2026-10-29T10:03:00Z", "deleted_by_admin": True},
                 {"id": M2, "user_id": ME, "body": "Oui !", "photo_path": f"{GRP}/1-abc.jpg", "reply_to": M1, "pinned": False,
                  "created_at": "2026-10-29T10:01:00Z", "deleted_at": None, "edited_at": "2026-10-29T10:01:30Z"},
-                {"id": M1, "user_id": LEA, "body": "Tu viens ?", "photo_path": None, "reply_to": None, "pinned": True,
+                {"id": M1, "user_id": LEA, "body": "Tu viens ?", "photo_path": None, "audio_path": f"{GRP}/2-vocal.m4a", "audio_seconds": 3.4,
+                 "reply_to": None, "pinned": True,
                  "created_at": "2026-10-29T10:00:00Z", "deleted_at": None}])
         if path == "/rest/v1/group_messages":
             return httpx.Response(write_status, json=write_body or ({"message": "new row violates row-level security policy"} if write_status >= 400 else None))
@@ -260,6 +261,17 @@ def test_conversation_marks_announcements_and_keeps_highlights_on_top():
     assert any("pinned=is.true" in q and "deleted_at=is.null" in q for m, p, q, _ in seen if p == "/rest/v1/group_messages")
 
 
+def test_the_group_rights_tell_the_app_who_writes_and_pins():
+    """« Qui peut… » du groupe (23.11) : écrire et épingler, d'après group_my_rights ; base d'avant : rien (comme avant)."""
+    chats, seen = fake()
+    c = chats.conversation("jeton", GRP)
+    assert "can_write" not in c and "can_pin" not in c
+    assert any(p.endswith("/rpc/group_my_rights") for _, p, _, _ in seen)
+    chats._rights = lambda token, group: {"write": False, "pin": True}
+    c = chats.conversation("jeton", GRP)
+    assert c["can_write"] is False and c["can_pin"] is True
+
+
 def test_everyone_tag_is_sent_for_any_member():
     chats, seen = fake(admin=False)
     chats.send("jeton", GRP, "@tout on part à 20h", None, None)
@@ -295,12 +307,20 @@ def test_admins_name_organizers_and_choose_who_writes_everyone(monkeypatch):
     assert calls == [("org", "t", GRP, member, True), ("all", "t", GRP, "staff")]
 
 
+def test_database_keys_never_show_before_the_sentence():
+    """Recette du 27.11 : « request_pending: … » s'affichait tel quel ; toutes les clés de la base sont retirées."""
+    for key in ("request_pending", "limit", "edit_window", "locked", "pin_limit", "forbidden"):
+        r = httpx.Response(400, json={"message": f"{key}: Une phrase claire."})
+        assert ga.readable(r, "x") == "Une phrase claire.", key
+
+
 def test_messages_of_someone_i_blocked_are_masked_in_a_group():
     """App Store 1.2 : bloquer quelqu'un masque aussitôt ses messages (texte, photo, vocal) et ses épinglés dans les groupes."""
     chats, _seen = fake(blocked=(LEA,))
     conv = chats.conversation("tok", GRP)
     lea = [m for m in conv["messages"] if m.get("author_name") == "Léa" and not m.get("deleted")]
-    assert lea and all(m["body"] == gc.BLOCKED_TEXT and not m.get("photo") and not m.get("audio") for m in lea), lea
+    assert lea and all(m["body"] == gc.BLOCKED_TEXT and not m.get("photo") and not m.get("audio")
+                      and m.get("audio_seconds") is None for m in lea), lea  # aucun lecteur dessiné (recette du 28.11)
     assert all(h["author_name"] != "Léa" for h in conv["highlights"])
 
 

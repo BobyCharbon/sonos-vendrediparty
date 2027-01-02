@@ -3,8 +3,10 @@ import base64
 import contextlib
 import hashlib
 import io
+import json
 import logging
 import hmac
+from html import escape
 import os
 import random
 import re
@@ -15,6 +17,7 @@ import time
 import unicodedata
 from datetime import datetime, timedelta, timezone
 from email.utils import format_datetime
+from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Literal
 from urllib.parse import quote, unquote, urlparse
@@ -27,17 +30,21 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.gzip import GZipMiddleware
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from . import store_app
-from . import beerpong, brain, brain_game, calendar_ics, debate, games, heist, island, likely, links, masque, neon, president, psy, purity, quiz, reflet
+from . import store_app, store_static
+from . import beerpong, brain, brain_game, calendar_ics, debate, games, heist, island, likely, links, masque, neon, poker, president, psy, purity, quiz, reflet
 from . import pet, pet_coll_store, pet_reactions, pet_store
+from . import bots
 from . import tv_zicou
 from . import calendar_feed
 from .agenda import agenda_router
 from .pronos import pronos_router
+from . import souvenirs as souvenirs_module
+from .souvenirs import Souvenirs, souvenirs_router
+from .souvenirs import start_chores as start_souvenir_chores
 from .chat_rpc import chat_rpc_router, start_files_gc
 from . import pet_pot, tv_star
 # Adresse du déploiement et fonctions en bêta (Compagnon : allumé sur le site de test seulement).
-from .features import COMPAGNON_SOON, TEST_SITE_HOST, agenda_enabled, bar_enabled, compagnon_enabled, configured_public_url, discussions_enabled, invites_v2_enabled, patates_enabled, pronos_enabled
+from .features import COMPAGNON_SOON, TEST_SITE_HOST, agenda_enabled, app_store_url, bar_enabled, compagnon_enabled, configured_public_url, covers_enabled, souvenirs_enabled, discussions_enabled, invites_v2_enabled, patates_enabled, pronos_enabled
 from .game_lock import LOCK as GAMES_LOCK
 from .accounts import AccountError, Accounts, ServiceUnavailable, TermsRequired
 from .account_auth import AccountAuth
@@ -57,6 +64,7 @@ from .account_data import LocalStores, activity_forgetter, forget_local
 from .ai_event_edit import EventEditor
 from . import ai_feedback
 from .covers import Covers
+from .event_covers import EventCovers
 from .notice import NoticeError, NoticeStore, make as make_notice
 from .ai_events import MAX_IMAGE_B64 as AI_EVENT_MAX_IMAGE, MAX_TEXT as AI_EVENT_MAX_TEXT, MAX_TURNS as AI_EVENT_MAX_TURNS, EventAssistant
 from .places import MAX_QUERY as PLACE_MAX_QUERY, Places
@@ -166,6 +174,24 @@ def absorb_local_feedback():
         return
 
 
+def retention_chores() -> None:
+    """Durées de conservation (politique de confidentialité) : journal d'administration 12 mois, journal des appels à
+    l'IA 12 mois, prénoms d'invités du classement général du Quiz 6 mois, soirée Musique au plus 3 jours."""
+    for name, chore in (("audit", journal.purge), ("ia", assistant.usage.purge), ("quiz", quiz.purge_guests),
+                        ("couvertures", lambda: covers.purge()), ("musique", lambda: store.purge_old())):
+        try:
+            if removed := chore():
+                log.info("Conservation : %s, %s entrées retirées", name, removed)
+        except Exception as e:  # disque : on réessaie au prochain tour
+            log.warning("Conservation : %s non purgé (%s)", name, type(e).__name__)
+
+
+def retention_loop():
+    while True:
+        retention_chores()
+        time.sleep(24 * 3600)
+
+
 @contextlib.asynccontextmanager
 async def lifespan(app):
     notices.clear_auto()  # le serveur est revenu : la mise à jour est finie (l'annonce de l'admin reste)
@@ -174,6 +200,9 @@ async def lifespan(app):
         threading.Thread(target=absorb_local_feedback, daemon=True).start()
     if "pytest" not in sys.modules:  # fichiers orphelins des Discussions : au démarrage puis toutes les 6 h (jamais en test)
         start_files_gc(group_chats)
+        if souvenirs_enabled():  # drapeau du serveur seul (sans requête)
+            start_souvenir_chores(souvenir_service)  # Souvenirs : corbeille (disque) et originaux de 7 jours, toutes les 5 min
+        threading.Thread(target=retention_loop, daemon=True, name="retention").start()
     yield
 
 
@@ -197,6 +226,8 @@ app.add_middleware(GZipMiddleware, minimum_size=800, compresslevel=6)
 # Plus gros envoi permis : une photo de discussion de 8 Mo en base64 (≈ 11,2 Mo) ; au-delà, 413 sans tout lire.
 MAX_BODY = 12 * 1024 * 1024
 TOO_LARGE = "Envoi trop lourd"
+# Photo Souvenirs : l'original pleine résolution (48 Mpx d'un iPhone) part tel quel, 25 Mo au plus (souvenirs.RAW_MAX).
+BIG_BODY = {"/api/account/souvenirs/photo": (souvenirs_module.RAW_MAX, "Photo trop volumineuse (25 Mo au plus).")}
 
 
 class BodyLimit:
@@ -209,17 +240,18 @@ class BodyLimit:
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
+        limit, too_large = BIG_BODY.get(scope.get("path", ""), (MAX_BODY, TOO_LARGE))
         declared = dict(scope["headers"]).get(b"content-length", b"0")
-        if not declared.isdigit() or int(declared) > MAX_BODY:
-            return await JSONResponse({"detail": TOO_LARGE}, status_code=413)(scope, receive, send)
+        if not declared.isdigit() or int(declared) > limit:
+            return await JSONResponse({"detail": too_large}, status_code=413)(scope, receive, send)
         total = 0
 
         async def counted():
             nonlocal total
             message = await receive()
             total += len(message.get("body", b""))
-            if total > MAX_BODY:
-                raise HTTPException(413, TOO_LARGE)
+            if total > limit:
+                raise HTTPException(413, too_large)
             return message
 
         await self.app(scope, counted, send)
@@ -255,19 +287,36 @@ def guest_prefs(guest_id: str) -> dict:
     return {kind: saved.get(kind, on) for kind, on in GUEST_NOTIFY_DEFAULTS.items()}
 
 
+# Version 1.0 (décision de l'admin du 16.12) : ni Jeux ni Musique dans l'app App Store et sa BETA. Leurs notifications
+# (« Ton titre passe », message d'un invité de la soirée, nouvelle partie, signalement dans un jeu) ne partent jamais vers
+# l'app : abonnements APNs (apns.TOPICS = nos deux apps, App Store et BETA). Le Web Push (site, Android) les garde.
+# « Ton avis » sorti de l'app aussi (16.12) : « Nouvel avis reçu » (hôte) et « Réponse à ton avis » (invité) jamais par APNs.
+MUSIC_PUSH, GAME_PUSH, FEEDBACK_PUSH = ("track", "messages"), ("games",), ("feedback",)
+
+
+def push_targets(subs, kind: str) -> list:
+    if ((kind in MUSIC_PUSH and not store_app.MUSIC_IN_APP) or (kind in GAME_PUSH and not store_app.GAMES_IN_APP)
+            or (kind in FEEDBACK_PUSH and not store_app.FEEDBACK_IN_APP)):
+        return [sub for sub in subs if "apns" not in sub]
+    return list(subs)
+
+
 def notify_guest(guest_id: str, payload: dict, kind: str):
     """kind : un type de GUEST_NOTIFY_DEFAULTS ; l'invité ne reçoit que ce qu'il a choisi (Réglages › Notifications).
     Pendant la lune de son compte (Réglages), elle arrive sans son ni vibration."""
-    subs = store.session.push.get(guest_id)
+    subs = push_targets(store.session.push.get(guest_id) or [], kind)
     if subs and guest_prefs(guest_id)[kind]:
-        push.send(list(subs), quiet_if(payload, accounts.paused(guest_id)), on_gone=lambda sub: store.remove_push(sub["endpoint"]))
+        push.send(subs, quiet_if(payload, accounts.paused(guest_id)), on_gone=lambda sub: store.remove_push(sub["endpoint"]))
 
 
 def notify_admin(payload: dict, kind: str = "messages"):
     """kind : un type de ADMIN_NOTIFY_DEFAULTS, selon ce que l'hôte a choisi de recevoir. Lune d'un compte admin :
-    en silence aussi (« le mode nuit coupe tout », admin compris)."""
-    if {**ADMIN_NOTIFY_DEFAULTS, **store.session.admin_notify}[kind] and store.session.admin_push:
-        push.send(list(store.session.admin_push), quiet_if(payload, accounts.admin_paused()),
+    en silence aussi (« le mode nuit coupe tout », admin compris). Signalement dans un jeu (étiquette « report-<code> »,
+    log_game_report) : une notification des jeux."""
+    game = str(payload.get("tag", "")).startswith("report-")
+    subs = push_targets(store.session.admin_push, "games" if game else kind)
+    if {**ADMIN_NOTIFY_DEFAULTS, **store.session.admin_notify}[kind] and subs:
+        push.send(subs, quiet_if(payload, accounts.admin_paused()),
                   on_gone=lambda sub: store.remove_push(sub["endpoint"]))
 
 
@@ -341,7 +390,8 @@ def live_slots(data: dict) -> list[live_activity.Slot]:
 def refresh_live_activities(data: dict, now: float | None = None):
     """À chaque tour de suivi de la file : pousse aux Live Activities ce qui a changé (app fermée comprise)."""
     s = store.session
-    if push.apns is None or not (s.activities or s.activity_start_tokens):
+    # Version 1.0 (16.12) : pas de Musique dans l'app App Store / BETA, donc aucune Live Activity (seules nos deux apps).
+    if push.apns is None or not store_app.MUSIC_IN_APP or not (s.activities or s.activity_start_tokens):
         return
     now = now or time.time()
     slots = live_slots(data)
@@ -587,6 +637,25 @@ def guest_join(body: Login, request: Request, response: Response):
         raise HTTPException(401, "Code incorrect")
     guest_limiter.success(ip)
     set_auth_cookie(request, response, "vp_guest", _guest_cookie(secrets.token_hex(8)), "lax")
+    return {"ok": True}
+
+
+class LeaveMusic(BaseModel):
+    guest_id: str = Field(default="", max_length=64)
+
+
+@app.post("/api/leave")
+def guest_leave(request: Request, response: Response, body: LeaveMusic | None = None):
+    """« Quitter la soirée » (app App Store : l'onglet Musique part avec la soirée) : le jeton de ce téléphone est
+    révoqué côté serveur (pas un simple cookie effacé) et l'invité sort de la liste de l'hôte. Il faudra le code."""
+    nonce = guest_token(request)
+    guest_id = body.guest_id if body else ""
+    if guest_id and nonce and nonce in store.session.guests.get(guest_id, {}).get("tokens", []):
+        store.kick(guest_id)  # comme « Déconnecter » de l'hôte (admin_kick)
+    elif nonce:
+        store.session.revoked = (store.session.revoked + [nonce])[-500:]
+        store.save()
+    response.delete_cookie("vp_guest")
     return {"ok": True}
 
 
@@ -1288,9 +1357,7 @@ class Reply(BaseModel):
 
 @app.post("/api/admin/messages/reply", dependencies=[Depends(require_admin)])
 def admin_reply(body: Reply):
-    text = body.text.strip()[:300]
-    if not text:
-        raise HTTPException(400, "Réponse vide")
+    text = clean_message(body.text, "Réponse vide")
     if store.reply(body.id, text) is None:
         raise HTTPException(404, "Message introuvable")
     return admin_state()
@@ -1321,6 +1388,8 @@ _ended_games: dict[str, dict] = {}
 
 def end_game(code: str, by: str):
     g = store.session.games.pop(code, None)
+    if g and g["type"] == "poker" and g["phase"] != "end":
+        poker.finish(g)  # mises de la main rendues, classement et points d'honneur pour room_merge
     if g:
         room = store.session.games.get(g.get("room") or "")
         if room and room.get("current") == code:
@@ -1329,7 +1398,7 @@ def end_game(code: str, by: str):
         if g["type"] == "room" and g.get("current"):
             store.session.games.pop(g["current"], None)
         _ended_games[code] = {"by": by, "host": g.get("host_name", ""), "game": games.GAMES.get(g["type"], ""), "at": time.time(),
-                              "room": g.get("room") if room else None}
+                              "room": g.get("room") if room else None, "type": g["type"]}
         save_games(code, (room or {}).get("code", ""), g.get("current") or "")
 
 
@@ -1350,13 +1419,23 @@ def prune_games():
         save_games(*old)
 
 
-def get_game(code: str) -> dict:
+def ended_view(ended: dict, request: Request | None) -> dict:
+    """« Partie terminée » : l'app App Store ne voit ni le prénom tapé de l'hôte ni le nom d'un jeu caché (contrôle Apple du 28.11)."""
+    shown = {k: v for k, v in ended.items() if k != "type"}
+    if request is not None and store_app.is_store(request):
+        shown.pop("host", None)
+        if ended.get("type") in store_app.HIDDEN_GAMES or ended.get("type") in store_app.TEXT_GAMES:
+            shown["game"] = ""
+    return shown
+
+
+def get_game(code: str, request: Request | None = None) -> dict:
     prune_games()
     g = store.session.games.get(code) if GAME_CODE_RE.match(code) else None
     if g is None:
         ended = _ended_games.get(code)
         if ended and time.time() - ended["at"] < 900:
-            raise HTTPException(404, {"message": "Partie terminée", "ended": ended})
+            raise HTTPException(404, {"message": "Partie terminée", "ended": ended_view(ended, request)})
         raise HTTPException(404, "Partie introuvable ou terminée")
     return g
 
@@ -1381,6 +1460,7 @@ class GameCreate(BaseModel):
     hint: bool = False  # Undercover : indice (catégorie du mot) pour les imposteurs qui se savent imposteurs
     white_hint: bool = False  # Undercover : indice pour Mr. White
     token: str = Field(default="", max_length=4096)  # Purify Test : jeton du compte Party (création réservée aux comptes)
+    terms: bool = False  # app App Store : conditions d'utilisation acceptées sur ce téléphone (check_game_terms)
 
 
 ACCOUNT_GAMES = ("purity",)  # jeux réservés aux comptes Party connectés
@@ -1415,6 +1495,12 @@ def check_store_game(request: Request, kind: str):
         raise HTTPException(403, store_app.MESSAGE)
 
 
+@app.get("/api/games/names")
+def game_names():
+    """Prénoms de l'ancienne feuille de la Musique native (builds du 28.11) ; depuis le 30.11, rien n'est imposé."""
+    return JSONResponse({"names": list(store_app.PLAYER_NAMES), "anonymous": store_app.ALIAS}, headers=NO_CACHE)
+
+
 def check_store_access(request: Request, g: dict):
     """L'app App Store lit ou rejoint une partie (code, QR, salle) : refusée si elle a des gorgées, un jeu caché ou un
     mode Hot ; sinon la partie (et sa salle) passe en version App Store pour la suite (questions sans boisson)."""
@@ -1427,8 +1513,105 @@ def check_store_access(request: Request, g: dict):
         if not x.get("store"):  # textes tirés et écrits filtrés pour la suite (tous les jeux gardés, la salle comprise)
             store_app.flag(x) if x["type"] != "room" else x.update(store=True)
             changed = True
-    if changed:
+    if scrub_store_names(g) or changed:
         save_games(g["code"], g.get("room") or "")
+
+
+def store_game(g: dict) -> bool:
+    """Partie touchée par l'app App Store (elle, sa salle ou le jeu de sa salle)."""
+    other = room_child(g) if g["type"] == "room" else room_of(g)
+    return bool(g.get("store") or (other and other.get("store")))
+
+
+def scrub_store_names(g: dict) -> bool:
+    """Partie de l'app (et sa salle / son jeu) : prénoms refusés réécrits « Joueur N » DANS la partie
+    (store_app.scrub_names), à la première lecture de l'app puis après chaque écriture de prénom."""
+    other = room_child(g) if g["type"] == "room" else room_of(g)
+    changed = False
+    for x, peer in ((g, other), (other, g)):
+        if x and x.get("store") and store_app.scrub_names(x, [peer] if peer else []):
+            changed = True
+        if x and alias_reported(x, [peer] if peer else []):
+            changed = True
+    return changed
+
+
+def alias_reported(x: dict, peers: list) -> bool:
+    """Prénom signalé par un joueur (« 🚩 Signaler ce prénom », Apple 1.2) : « Joueur N » pour toute la table, web
+    compris, comme un prénom refusé (même numéro dans la salle et son jeu, copies comprises), même s'il le change."""
+    changed = False
+    for gid in x.get("name_reports") or {}:
+        p = games.player(x, gid)
+        old = p["name"] if p else (x.get("host_name") if x.get("host") == gid else None)
+        aliases = x.setdefault("store_alias", {})
+        alias = aliases.get(gid) or next((y["store_alias"][gid] for y in peers if gid in (y.get("store_alias") or {})), None)
+        if not old or old == alias:
+            continue
+        if not alias:
+            taken = {q.get("name") for y in [x, *peers] for q in y.get("players", [])}
+            taken |= {a for y in [x, *peers] for a in (y.get("store_alias") or {}).values()}
+            n = 1
+            while f"{store_app.ALIAS} {n}" in taken:
+                n += 1
+            alias = f"{store_app.ALIAS} {n}"
+        aliases[gid] = alias
+        if p:
+            p["name"] = alias
+        if x.get("host") == gid:
+            x["host_name"] = alias
+        store_app._replace(x, (old, re.compile(r"(?<![^\W\d_])" + re.escape(old) + r"(?![^\W\d_])")), alias)
+        changed = True
+    return changed
+
+
+def report_name(g: dict, me: str, pid: str, request: Request):
+    """« 🚩 Signaler ce prénom » (tout joueur, sur un AUTRE joueur) : « Joueur N » aussitôt pour la table (partie et
+    salle), journal `game.report` et admin prévenu (log_game_report) ; une fois par signaleur et par joueur."""
+    target = games.gid_of(g, pid)
+    p = games.player(g, target) if target else None
+    if pid == "host" and g.get("host") and g.get("host_name") and not games.player(g, g["host"]):
+        target, p = g["host"], {"name": g["host_name"]}  # animateur qui ne joue pas : son prénom se signale aussi (tour 7)
+    if not p or target == me or not (games.player(g, me) or g.get("host") == me):
+        raise HTTPException(409, "Pas maintenant")
+    if games.is_bot(target):
+        raise HTTPException(409, "Un bot ne se signale pas : son nom vient de Party.")
+    if me in (g.get("name_reports") or {}).get(target, []):
+        return
+    log_game_report(g, me, {"text": f"Prénom signalé : {p['name']}", "author": target}, request)
+    other = room_child(g) if g["type"] == "room" else room_of(g)
+    for x in filter(None, (g, other)):  # même s'il n'y est pas encore : il entre dans le jeu plus tard, en « Joueur N »
+        x.setdefault("name_reports", {}).setdefault(target, []).append(me)
+    g["updated_at"] = time.time()
+
+
+# Contrôle du 26.11 (Apple 1.2) : dans l'app App Store, un joueur n'écrit rien que la table lira (son prénom, une réponse,
+# un mot, un prénom ajouté, un dilemme) avant d'avoir accepté les conditions d'utilisation : case « J'ai 18 ans ou plus et
+# j'accepte les conditions » sous « Comment tu t'appelles ? » (games.js), envoyée avec chaque requête des jeux (`terms`)
+# et notée sur le joueur, compte Party compris (pas de dispense « acct- » : tour 1 du contrôle du 26.11). Le site et
+# la BETA : inchangés.
+GAME_TEXT_ACTIONS = {"join", "guess", "tanswer", "addguest", "names", "dbpropose", "mswrite", "bpick"}
+GAME_TERMS_MESSAGE = ("Pour écrire dans les jeux (prénom, réponses, mots), accepte d'abord les conditions d'utilisation : "
+                      "coche la case sous « Comment tu t'appelles ? ».")
+
+
+class GameTermsRequired(TermsRequired):
+    """403 {"code": "games_terms"} : la page rouvre la case des conditions (games.js)."""
+    code = "games_terms"
+
+
+def game_terms_ok(request: Request, players: list[dict], accepted: bool) -> bool:
+    """Le joueur peut écrire : hors app App Store, case cochée (cette requête, notée sur ses places) ou déjà notée."""
+    if accepted:
+        for p in players:
+            p["terms"] = True
+        return True
+    return not store_app.is_store(request) or any(p.get("terms") for p in players)
+
+
+def check_game_terms(request: Request, gid: str, players: list[dict], accepted: bool):
+    # Plus de dispense « acct- » (contrôle Apple du 26.11) : dans l'app, chacun coche la case une fois par appareil.
+    if not game_terms_ok(request, players, accepted):
+        raise GameTermsRequired(GAME_TERMS_MESSAGE)
 
 
 @app.post("/api/games")
@@ -1449,9 +1632,14 @@ def create_game(body: GameCreate, request: Request):
     prune_games()
     if len(store.session.games) >= 30:
         raise HTTPException(429, "Trop de parties en cours, réessaie plus tard")
+    check_game_terms(request, body.guest_id, [], body.terms)
+    # Prénom de l'animateur : même filtre que /api/presence (app App Store : ni boisson ni drogue ; contrôle du 26.11, tour 2).
+    if msg := name_refusal(clean_name(body.name), store_app.is_store(request)):
+        raise HTTPException(400, msg)
     g = build_game(body)
     if store_app.is_store(request):
         store_app.flag(g)  # app App Store : sans gorgées ni mode Hot, questions sans boisson
+    game_terms_ok(request, [p for p in g["players"] if p["id"] == body.guest_id], body.terms)
     _game_creations[ip] = recent + [time.time()]
     game_presence(request, body.guest_id, body.name)
     title, text = f"🎮 {games.GAMES[g['type']]}", f"{g['host_name']} lance une partie · code {g['code']}"
@@ -1461,7 +1649,7 @@ def create_game(body: GameCreate, request: Request):
     if g["type"] != "room" and not games_free(body.guest_id, request):
         guest_gate.record(body.guest_id, g["code"])  # sa nouvelle partie compte (une salle, non)
     save_games(g["code"])
-    return with_gate(full_view(g, body.guest_id), body.guest_id, request, g["code"])
+    return with_gate(full_view(g, body.guest_id, request), body.guest_id, request, g["code"])
 
 
 def build_game(body: GameCreate) -> dict:
@@ -1521,20 +1709,21 @@ def room_launch(room: dict, me: str, settings: dict):
         raise HTTPException(400, "Jeu inconnu")
     if room.get("store") and kind in STORE_HIDDEN_GAMES:
         raise HTTPException(403, store_app.MESSAGE)  # l'app App Store est dans la salle : pas de jeu caché
-    if kind == "heist" and (len(room["players"]) > 8 or any(p.get("manual") for p in room["players"])):
+    people = [p for p in room["players"] if not games.is_bot(p)]  # un bot sans place reste dans la salle, jamais un refus
+    if kind == "heist" and (len(people) > 8 or any(p.get("manual") for p in room["players"])):
         raise HTTPException(409, "Le braquage accueille 8 joueurs maximum, chacun avec son téléphone.")
-    if kind == "island" and (len(room["players"]) > 8 or any(p.get("manual") for p in room["players"])):
+    if kind == "island" and (len(people) > 8 or any(p.get("manual") for p in room["players"])):
         raise HTTPException(409, "L’île accueille au maximum 8 joueurs, chacun avec son téléphone.")
-    if kind == "neon" and (len(room["players"]) > 8 or any(p.get("manual") for p in room["players"])):
+    if kind == "neon" and (len(people) > 8 or any(p.get("manual") for p in room["players"])):
         raise HTTPException(409, "Néon Knockout accueille au maximum 8 joueurs, chacun avec son téléphone.")
-    if kind == "president" and (len(room["players"]) > 6 or any(p.get("manual") for p in room["players"])):
+    if kind == "president" and (len(people) > 6 or any(p.get("manual") for p in room["players"])):
         raise HTTPException(409, "Président accueille au maximum 6 joueurs, chacun avec son téléphone. Ajuste les participants de la salle avant de le lancer.")
     accounts_only = kind in ACCOUNT_GAMES
     if accounts_only and not seat_linked(room, me):
         raise HTTPException(403, "Connecte-toi avec ton numéro pour lancer le Purify Test")
     host = room["host"] or me
     hp = games.player(room, host)
-    fields = {k: v for k, v in settings.items() if k in GameCreate.model_fields and k not in ("guest_id", "name", "type", "token")}
+    fields = {k: v for k, v in settings.items() if k in GameCreate.model_fields and k not in ("guest_id", "name", "type", "token", "terms")}
     fields["plays"] = bool(hp) and fields.get("plays", True) and (not accounts_only or seat_linked(room, host)) \
         and (games_free(host) or not guest_gate.blocked(host))  # invité au bout de ses parties : il anime sans jouer
     body = GameCreate(guest_id=host, name=room.get("host_name") or "Animateur", type=kind, **fields)
@@ -1551,17 +1740,32 @@ def room_launch(room: dict, me: str, settings: dict):
         if not p.get("manual") and not seat_linked(room, p["id"]) and not gate_enter(child, p["id"], None):
             continue  # invité au bout de ses parties en invité : il voit l'écran « Crée ton compte »
         try:
-            if p.get("manual"):
+            if games.is_bot(p):
+                bots.enter(child, p)  # jeu à bots sans gorgées ; sinon il attend le suivant dans la salle
+            elif p.get("manual"):
                 if kind in games.MANUAL_GAMES:
                     games.add_guest(child, p["name"], p["id"])
             else:
                 games.join(child, p["id"], p["name"])
-        except games.GameError:
+                if p.get("away") and kind in games.AWAY_GAMES:
+                    games.player(child, p["id"])["away"] = True  # levé dans la salle : levé dans le jeu lancé
+        except (games.GameError, poker.PokerError):
             pass
+    if left := [p["name"] for p in room["players"] if games.is_bot(p) and not games.player(child, p["id"])]:
+        child["bots_note"] = bots_note(child, left)
     child["leads"] = list(room.get("leads", []))
     # Les autres identités des joueurs (onglet resté sur l'identité d'invité, place reprise) les suivent dans le jeu :
-    # sinon ce téléphone y prendrait une deuxième place.
-    child["aliases"] = {a: o for a, o in (room.get("aliases") or {}).items() if games.player(child, o)}
+    # sinon ce téléphone y prendrait une deuxième place. Poker : jamais un alias obtenu par prénom (§ 16.2) ; seuls
+    # les comptes (acct-…) et les renommages de seat_rename (l'ancien identifiant n'existe plus) passent.
+    child["aliases"] = {a: o for a, o in (room.get("aliases") or {}).items() if games.player(child, o)
+                        and (kind not in NO_NAME_RECLAIM_GAMES or a not in (room.get("name_aliases") or {}))}
+    if kind == "poker":
+        poker.seat_room(child)  # assis d'office, taille juste au-dessus du nombre de personnes avec téléphone
+        if any(p.get("manual") for p in room["players"]):  # ils ne sont pas inscrits dans le poker : on le dit
+            child["poker"]["notice"] = "Les joueurs sans téléphone ne jouent pas au poker"
+    # Prénoms signalés dans la salle : « Joueur N » aussi dans chaque jeu lancé ensuite (même numéro).
+    child["name_reports"] = {k: list(v) for k, v in (room.get("name_reports") or {}).items()}  # même ceux qui entrent après
+    child["store_alias"] = {**(room.get("store_alias") or {}), **(child.get("store_alias") or {})}
     child["room"] = room["code"]
     room["rvotes"] = {}  # le vote du jeu suivant repart à zéro
     room["current"] = child["code"]
@@ -1584,7 +1788,7 @@ GATE_GAMES_MSG = "Crée ton compte pour jouer une nouvelle partie : 30 secondes,
 
 def gate_free(gid: str, request: Request | None = None) -> bool:
     """Comptes Party, hôte et admin : jamais limités (seuls les invités sans compte le sont)."""
-    return (not gid or gid.startswith("acct-") or gid == HOST_ID or accounts.is_linked(gid)
+    return (not gid or gid.startswith(("acct-", "bot:")) or gid == HOST_ID or accounts.is_linked(gid)
             or (request is not None and is_admin(request)))
 
 
@@ -1628,14 +1832,40 @@ def with_gate(v: dict, gid: str, request: Request | None, code: str = "") -> dic
     return {**v, "gate": st}
 
 
-def full_view(g: dict, gid: str) -> dict:
+def full_view(g: dict, gid: str, request: Request | None = None) -> dict:
+    v = full_view_raw(g, gid)
+    if not store_app.is_store(request):
+        return v
+    for p in v.get("players", []):  # décision du 28.11 : ni photo ni fiche de compte dans les jeux de l'app
+        p.pop("photo", None)
+        p.pop("account", None)
+    return games.store_view(v)
+
+
+def full_view_raw(g: dict, gid: str) -> dict:
     v = games.view(g, gid)
+    if games.is_lead(g, gid):  # bots : l'animateur seul en ajoute (pas de bouton grisé dans un jeu sans bots)
+        b = bots.brain(g["type"]) if g["type"] != "room" else None
+        v.update(bots_ok=g["type"] == "room" or b is not None, bots_levels=list(bots.levels(b)), bots_max=bots.MAX_BOTS)
+        if g["type"] == "room":
+            v["bots_games"] = sorted(k for k in bots.BOT_GAMES if bots.brain(k))
+        if g.get("bots_note"):
+            v["bots_note"] = g["bots_note"]
     if g["type"] == "room":
         v["room_info"] = games.room_view(g, gid, room_child(g))
+    if g.get("host") and gid in (g.get("name_reports") or {}).get(g["host"], []):
+        v["host_name_reported"] = True  # prénom de l'animateur déjà signalé par ce joueur : plus de 🚩
     # Présence et homonymes : l'animateur repère d'un coup d'œil un joueur parti ou en double.
     now = time.time()
     for p in v.get("players", []):
         real = games.player(g, games.gid_of(g, p["pid"]))
+        if real and gid in (g.get("name_reports") or {}).get(real["id"], []):
+            p["name_reported"] = True  # déjà signalé par ce joueur : plus de 🚩
+        if real and games.is_bot(real):
+            p.update(online=True, bot=True, bot_level=real["bot"]["level"])  # ni présence, ni photo, ni compte, ni homonyme
+            if real["bot"].get("stuck"):
+                p["bot_stuck"] = True  # bot en panne : l'animateur peut sauter son tour ou le retirer
+            continue
         if not real or real.get("manual"):
             continue
         last = last_seen_of(g, real["id"])
@@ -1649,6 +1879,11 @@ def full_view(g: dict, gid: str) -> dict:
         twins = [x for x in g["players"] if not x.get("manual") and same_name(x["name"], real["name"])]
         if len(twins) > 1:
             p["twin"] = twins.index(real) + 1
+    if "poker" in v:
+        online = {p["pid"]: p.get("online", True) for p in v.get("players", [])}
+        for seat in v["poker"]["seats"]:
+            if "pid" in seat:
+                seat["online"] = online.get(seat["pid"], False)
     return v
 
 
@@ -1657,7 +1892,7 @@ def game_presence(request: Request, guest_id: str, name: str):
     if not GUEST_ID_RE.match(guest_id or ""):
         return
     clean = " ".join((name or "").split())[:30]
-    if clean:
+    if clean and not name_refusal(clean, store_app.is_store(request)):  # prénom refusé : jamais dans la liste de l'hôte
         store.register_guest(guest_id, clean, client_ip(request), via="games")
     store.seen(guest_id)  # signe de vie : sert à savoir qui est encore là (présence dans les parties)
 
@@ -1665,12 +1900,18 @@ def game_presence(request: Request, guest_id: str, name: str):
 class Presence(BaseModel):
     guest_id: str
     name: str
+    game: str = Field(default="", max_length=12)  # partie en cours : celle de l'app App Store filtre comme l'app
 
 
 @app.post("/api/presence")
 def presence(body: Presence, request: Request):
-    """Prénom saisi dans l'onglet Jeux : l'hôte voit la personne dans ses Réglages."""
+    """Prénom saisi dans l'onglet Jeux (ou changé en haut à droite) : l'hôte voit la personne dans ses Réglages.
+    Prénom refusé (filtre commun ; app App Store : boisson, drogue) : 400 avec la raison, la page garde l'ancien."""
     check_guest_id(body.guest_id)
+    clean = " ".join((body.name or "").split())[:30]
+    played = store.session.games.get(body.game) if body.game else None
+    if clean and (msg := name_refusal(clean, store_app.is_store(request) or bool(played and store_game(played)))):
+        raise HTTPException(400, msg)
     game_presence(request, body.guest_id, body.name)
     return {"ok": True}
 
@@ -1679,11 +1920,15 @@ accounts = Accounts(_secret())
 group_admin = GroupAdmin(accounts)
 group_chats = GroupChats(group_admin)
 event_chats = EventChats(group_chats)
+# Souvenirs (24.11) : photos sur le disque du serveur (DATA_DIR/souvenirs : original 7 jours, écran 2048, puis 2560 px),
+# relais souvenir_* et liens signés par le serveur (/api/souvenirs/file/<jeton>).
+souvenir_service = Souvenirs(accounts, DATA_DIR / "souvenirs", _secret())
 # Modération commune (Signaler, blocage, CGU, écran Signalements) : relais pour l'app iOS native.
-app.include_router(moderation_router(Moderation(group_admin, group_chats)))
+app.include_router(moderation_router(Moderation(group_admin, group_chats, souvenir_service.link_map)))
 # Agenda (17.11) : page publique des liens de dispo (/d/<jeton>), suivi des demandes (/d/r/<secret>), relais iPhone.
 app.include_router(agenda_router(accounts, configured_public_url, client_ip))
 app.include_router(pronos_router(accounts))
+app.include_router(souvenirs_router(souvenir_service))
 # Discussions v2 (18.11) : relais des nouvelles fonctions pour l'app iPhone (sous /api/account/chats : drapeau compris).
 app.include_router(chat_rpc_router(group_chats, lambda link: group_link_url(link)))  # groupes natifs : adresse des liens
 contact_names = ContactNames(accounts)
@@ -1702,6 +1947,8 @@ assistant = Assistant(accounts, UsageLog(DATA_DIR / "ai_usage.json"),
 covers = Covers(DATA_DIR, PUBLIC_URL)
 event_assistant = EventAssistant(assistant, accounts, covers)
 event_editor = EventEditor(event_assistant)
+# Couverture changée après coup (25.11) : ma photo, photos libres de droits (Pexels, sinon Openverse), image officielle.
+event_covers = EventCovers(accounts, assistant, covers, os.environ.get("PEXELS_API_KEY", ""))
 # « Ton avis » écrit avec l'IA : ouvert à tous ceux qui écrivent un avis (sans droit ai.use), après leur accord.
 feedback_writer = ai_feedback.FeedbackWriter(assistant, ai_consents, games.GAMES)
 places = Places(os.environ.get("GOOGLE_MAPS_API_KEY", ""))  # sans clé : l'app cherche dans les Plans d'Apple
@@ -1739,7 +1986,7 @@ def account_link(body: AccountLink, request: Request, background: BackgroundTask
     if account["name"]:
         game_presence(request, new, account["name"])
     uid = accounts.uid_of(new)
-    if uid and compagnon_enabled() and store.session.active and soiree_zicous.due(uid):
+    if uid and compagnon_enabled(request) and store.session.active and soiree_zicous.due(uid):
         # 🪩 son Zicou peut danser sur l'Apple TV s'il joue à la partie regardée, même sans événement lié
         background.add_task(refresh_soiree_zicou, body.token, uid)
     return account
@@ -1850,7 +2097,8 @@ def account_verify(body: PhoneVerify, request: Request):
     if msg := otp_limiter.blocked(ip):
         raise HTTPException(429, msg)
     try:
-        result = account_auth.verify(body.phone.strip(), body.code.strip())
+        # App App Store : l'origine de l'inscription n'est pas notée (mesure absente d'App Privacy, tour 1 de la 1.0).
+        result = account_auth.verify(body.phone.strip(), body.code.strip(), note=not store_app.is_store(request))
     except AccountError as e:
         otp_limiter.fail(ip)
         raise HTTPException(400, str(e))
@@ -1869,16 +2117,19 @@ def account_delete(body: AccountDelete):
     uid = ""
     with contextlib.suppress(AccountError):
         uid = accounts._uid(body.token)
+    owner = feedback_owner(body.token) if uid else ""  # lu AVANT la suppression : le profil (numéro) part avec le compte
     result = account_call(lambda: account_auth.delete_account(body.token, body.confirm) or {"ok": True})
     if uid:  # « Tout part avec la suppression du compte » : fichiers locaux du serveur compris (app/account_data.py)
-        forget_local(local_stores(), uid, accounts.gid(uid), (assistant_consent_key(uid),))
+        forget_local(local_stores(owner), uid, accounts.gid(uid), (assistant_consent_key(uid),))
     return result
 
 
-def local_stores() -> LocalStores:
+def local_stores(owner: str = "") -> LocalStores:
+    """owner : empreinte du numéro du compte supprimé (feedback_owner) ; ses avis d'un autre appareil partent aussi."""
     return LocalStores(purity_forget=purity.forget, quiz_forget=quiz.forget_player, usage_forget=assistant.usage.forget,
                        consent_forget=ai_consents.forget, gate_forget=guest_gate.forget,
-                       feedback_forget=local_feedback.forget, activity_forget=activity_forgetter(pet_party_log))
+                       feedback_forget=lambda gid: local_feedback.forget(gid, owner), activity_forget=activity_forgetter(pet_party_log),
+                       audit_forget=journal.forget, covers_forget=covers.forget_owner, party_forget=store.forget_guest)
 
 
 QUIET_TIME = r"^([01]\d|2[0-3]):[0-5]\d(:00)?$"
@@ -1916,6 +2167,8 @@ class NotificationPatch(BaseModel):
     booking_requests: bool | None = None
     # Pronos (17.11, migration 20261117180000) : nouveau prono, résultat, résultat à donner.
     pronos: bool | None = None
+    # Souvenirs (24.11, migration 20261124090000) : photos dévoilées ; photo signalée (organisation).
+    souvenirs: bool | None = None
     # Billets payants (migration 20261103130000) : quelqu'un dit avoir payé ; mon paiement est confirmé.
     ticket_pay_declared: bool | None = None
     ticket_pay_confirmed: bool | None = None
@@ -2556,6 +2809,17 @@ def account_tricount_member_remove(body: TcMember):
     return account_call(lambda: tricount.remove_member(body.token, body.group_id, body.member_id))
 
 
+class TcShowPayment(TcRef):
+    on: bool
+
+
+@app.post("/api/account/tricount/show-payment")
+def account_tricount_show_payment(body: TcShowPayment, request: Request):
+    """Montrer (ou cacher) mes moyens de paiement aux autres membres de ce pot (contrôle Apple du 26.11, tour 2)."""
+    out = account_call(lambda: tricount.set_show_payment(body.token, body.group_id, body.on))
+    return store_app.neutral_emojis(out) if store_app.is_store(request) else out
+
+
 @app.post("/api/account/tricount/leave")
 def account_tricount_leave(body: TcRef):
     return account_call(lambda: tricount.leave(body.token, body.group_id))
@@ -2586,9 +2850,10 @@ def account_tricount_receipt(body: TcReceipt):
 
 
 @app.post("/api/account/ai/status")
-def account_ai_status(body: MemberToken):
-    """Droit, configuration, accord (« accepted », « declined », « ») et plafonds de l'assistant IA."""
-    return account_call(lambda: assistant.status(body.token), 401)
+def account_ai_status(body: MemberToken, request: Request):
+    """Droit, configuration, accord (« accepted », « declined », « ») et plafonds de l'assistant IA. Vu du site, un
+    accord donné seulement dans l'app (texte plus court, ai_feedback.APP_SCOPE) est « à demander »."""
+    return account_call(lambda: assistant.status(body.token, full=not store_app.is_store(request)), 401)
 
 
 class AiConsent(MemberToken):
@@ -2596,10 +2861,11 @@ class AiConsent(MemberToken):
 
 
 @app.post("/api/account/ai/consent")
-def account_ai_consent(body: AiConsent):
+def account_ai_consent(body: AiConsent, request: Request):
     """Même accord « IA » que les avis (/api/feedback/ai/consent, clé acct:<uid>) : un seul pour toute l'IA de Party.
-    Refus ou retrait : plus aucun appel de l'assistant ni du scan de ticket (403 « Accord requis »)."""
-    return account_call(lambda: assistant.set_consent(body.token, body.accept), 401)
+    Refus ou retrait : plus aucun appel de l'assistant ni du scan de ticket (403 « Accord requis »). Donné dans l'app
+    App Store (seule route d'accord de l'app depuis le 16.12) : avec son texte, portée « app » (ai_feedback.APP_SCOPE)."""
+    return account_call(lambda: assistant.set_consent(body.token, body.accept, app=store_app.is_store(request)), 401)
 
 
 class AiPhoto(MemberToken):
@@ -2631,12 +2897,88 @@ def event_cover(name: str):
     return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "public, max-age=31536000, immutable"})
 
 
+class CoverRef(MemberToken):
+    event_id: str = Field(pattern=r"^[0-9a-f-]{36}$")
+
+
+class CoverPhoto(CoverRef):
+    photo: str = Field(min_length=1, max_length=8_500_000)  # base64 d'une photo recadrée (6 Mo au plus)
+
+
+class CoverPick(CoverRef):
+    pick: str = Field(min_length=8, max_length=40)
+
+
+@app.post("/api/account/event-cover/photo")
+def account_event_cover_photo(body: CoverPhoto):
+    """📷 Ma photo : recadrée en 16:9 par l'app, réencodée ici (EXIF et GPS retirés)."""
+    try:
+        data = base64.b64decode(body.photo.partition(",")[2] if body.photo.startswith("data:") else body.photo, validate=True)
+    except ValueError:
+        raise HTTPException(400, "Photo illisible") from None
+    return account_call(lambda: event_covers.upload(body.token, body.event_id, data))
+
+
+@app.post("/api/account/event-cover/suggest")
+def account_event_cover_suggest(body: CoverRef):
+    """🔎 Photos libres de droits proposées (vignettes en data:, à choisir par leur numéro)."""
+    return account_call(lambda: event_covers.suggest(body.token, body.event_id))
+
+
+@app.post("/api/account/event-cover/official")
+def account_event_cover_official(body: CoverRef, request: Request):
+    """🌐 Image officielle : page de l'organisateur, de la salle ou de la billetterie trouvée par Claude."""
+    store = STORE_APP_MARK in request.headers.get("user-agent", "")
+    return account_call(lambda: event_covers.official(body.token, body.event_id, store))
+
+
+@app.post("/api/account/event-cover/choose")
+def account_event_cover_choose(body: CoverPick):
+    return account_call(lambda: event_covers.choose(body.token, body.event_id, body.pick))
+
+
+@app.post("/api/account/event-cover/poster")
+def account_event_cover_poster(body: CoverRef):
+    """🎨 Affiche Party (titre, date, lieu) : le défaut."""
+    return account_call(lambda: event_covers.poster(body.token, body.event_id))
+
+
+@app.post("/api/account/event-cover/remove")
+def account_event_cover_remove(body: CoverRef):
+    return account_call(lambda: event_covers.remove(body.token, body.event_id))
+
+
+@app.post("/api/account/event-cover/deleted")
+def account_event_cover_deleted(body: CoverRef):
+    """Événement supprimé par son créateur (fiche) : sa couverture, plus utilisée, est effacée du serveur. Seulement si
+    la base ne le montre plus à son créateur (supprimé pour de vrai) ; jamais le fichier d'un autre événement."""
+    def run():
+        uid = accounts._uid(body.token)
+        r = accounts._get("GET", f"/rest/v1/events?id=eq.{body.event_id}&select=id", body.token)
+        if r.status_code != 200 or r.json():
+            return {"removed": 0}
+        # La date suivante d'un événement récurrent recopie la couverture (spawn_series) sans passer par le registre :
+        # un fichier encore porté par un autre événement reste, noté pour lui. Lecture impossible : rien n'est effacé.
+        for name in covers.names_of(body.event_id, uid):
+            q = accounts._get("GET", f"/rest/v1/events?cover_url=like.*/covers/{name}&select=id,created_by", body.token)
+            rows = q.json() if q.status_code == 200 else None
+            if not isinstance(rows, list):
+                return {"removed": 0}
+            for row in rows:
+                if isinstance(row, dict) and row.get("id"):
+                    covers.attach(f"{covers.public_url}/covers/{name}", row["id"], row.get("created_by") or "")
+        return {"removed": covers.release(body.event_id, uid)}
+    return account_call(run)
+
+
 @app.post("/api/account/ai/event/draft")
-def account_ai_event_draft(body: AiEventDraft):
-    """Ce que la personne a dit (description, puis ses réponses) → brouillon d'événement et questions de l'IA."""
+def account_ai_event_draft(body: AiEventDraft, request: Request):
+    """Ce que la personne a dit (description, puis ses réponses) → brouillon d'événement et questions de l'IA.
+    App App Store (écran natif, « X-Party-Native: ios ») : jamais d'étiquette ni d'image de page « à boisson » (1.4.3)."""
     if sum(len(t) for t in body.turns) > AI_EVENT_MAX_TEXT * AI_EVENT_MAX_TURNS:
         raise HTTPException(400, "Description trop longue")
-    return account_call(lambda: event_assistant.draft(body.token, body.turns, body.draft, images=body.images))
+    store = store_app.is_store(request)
+    return account_call(lambda: event_assistant.draft(body.token, body.turns, body.draft, images=body.images, store=store))
 
 
 class AiEventCreate(MemberToken):
@@ -2645,16 +2987,18 @@ class AiEventCreate(MemberToken):
 
 
 @app.post("/api/account/ai/event/create")
-def account_ai_event_create(body: AiEventCreate):
+def account_ai_event_create(body: AiEventCreate, request: Request):
     """Brouillon confirmé dans l'app (compte à rebours de 5 s) → événement publié ou proposé."""
-    return account_call(lambda: event_assistant.create(body.token, body.draft, body.place))
+    store = store_app.is_store(request)
+    return account_call(lambda: event_assistant.create(body.token, body.draft, body.place, store=store))
 
 
 @app.post("/api/account/ai/event/draft/save")
-def account_ai_event_draft_save(body: AiEventCreate):
+def account_ai_event_draft_save(body: AiEventCreate, request: Request):
     """Étape 1 « La soirée » confirmée (« Oui, continuer ») → événement en brouillon, sans invité ; l'app ouvre ensuite
     l'étape 2 « Les invités » (/events/event/<id>/invite), où la personne invite elle-même puis publie."""
-    return account_call(lambda: event_assistant.save_draft(body.token, body.draft, body.place))
+    store = store_app.is_store(request)
+    return account_call(lambda: event_assistant.save_draft(body.token, body.draft, body.place, store=store))
 
 
 EVENT_ID = r"^[0-9a-f-]{36}$"
@@ -2733,7 +3077,7 @@ def tricount_link_page(link: str):
     """Lien partagé : sur un iPhone avec l'app Party, le lien universel ouvre directement « Rejoindre » ; sinon cette page."""
     if not re.match(UUID, link):
         raise HTTPException(404, "Lien invalide")
-    return HTMLResponse(TRICOUNT_LINK_PAGE, headers=NO_CACHE)
+    return HTMLResponse(TRICOUNT_LINK_PAGE.replace("{app_store}", escape(app_store_url(), quote=True)), headers=NO_CACHE)
 
 
 TRICOUNT_LINK_PAGE = """<!doctype html><html lang="fr"><head><meta charset="utf-8">
@@ -2742,7 +3086,7 @@ TRICOUNT_LINK_PAGE = """<!doctype html><html lang="fr"><head><meta charset="utf-
 main{max-width:420px;padding:32px 24px;text-align:center}h1{font-size:1.8rem;margin:.4em 0}p{color:#d8d0f2;line-height:1.5}
 .i{font-size:4rem}</style></head><body><main><div class="i">💸</div><h1>On t'invite dans un pot commun</h1>
 <p>Ouvre ce lien sur ton iPhone avec l'app <b>Party</b> : il t'emmène directement sur « Rejoindre », dans Réglages › Pot commun.</p>
-<p>Pas encore l'app ? Demande le lien TestFlight à la personne qui t'a invité.</p></main></body></html>"""
+<p>Pas encore l'app ? <a href="{app_store}" style="color:#fff">Télécharge Party sur l'App Store</a>.</p></main></body></html>"""
 
 
 @app.post("/api/account/chats/react")
@@ -3048,11 +3392,11 @@ class PrivacyPhone(MemberToken):
 
 
 @app.post("/api/account/card")
-def account_card(body: MemberCardIn):
+def account_card(body: MemberCardIn, request: Request):
     """Fiche profil d'un compte (Réglages, groupes, jeux…) : ce que les choix de la personne laissent voir."""
     guest = None
     if body.game and body.pid:
-        g = get_game(body.game)
+        g = get_game(body.game, request)
         real = games.gid_of(g, body.pid)
         ids = [real] + [a for a, o in (g.get("aliases") or {}).items() if o == real]
         guest = next((i for i in ids if accounts.is_linked(i)), None)
@@ -3223,24 +3567,32 @@ class SubscriptionSet(MemberToken):
     on: bool
 
 
+def store_subscriptions(out: dict, request: Request) -> dict:
+    """App App Store : sans catégorie ni tag de boisson (« bar »…) ni de jeu (« jeux » : l'app n'a aucun jeu ;
+    store_app.hidden_label), comme le module Événements (fetchTaxonomy) ; « N suivis » ne compte que ce qui se voit."""
+    if store_app.is_store(request):
+        for key, ids in (("categories", "category_ids"), ("tags", "tag_ids")):
+            out[key] = [row for row in out[key] if not store_app.hidden_label(row.get("name"))]
+            shown = {row.get("id") for row in out[key]}
+            out[ids] = [i for i in out.get(ids, []) if i in shown]
+    return out
+
+
 @app.post("/api/account/subscriptions")
 def account_subscriptions(body: MemberToken, request: Request):
-    """Réglages natifs › Abonnements. App App Store : sans catégorie ni tag de boisson (« bar »…, store_app.drinky),
-    comme le module Événements (fetchTaxonomy)."""
+    """Réglages natifs › Abonnements (filtrés pour l'app App Store : store_subscriptions)."""
     try:
         out = accounts.subscriptions(body.token)
     except AccountError as e:
         raise HTTPException(401, str(e))
-    if store_app.is_store(request):
-        for key in ("categories", "tags"):
-            out[key] = [row for row in out[key] if not store_app.drinky(row.get("name"))]
-    return out
+    return store_subscriptions(out, request)
 
 
 @app.post("/api/account/subscriptions/set")
-def account_subscription_set(body: SubscriptionSet):
+def account_subscription_set(body: SubscriptionSet, request: Request):
+    # Réponse filtrée comme la lecture : sinon « #bar » et « #jeux » revenaient dans l'écran natif après un toucher.
     try:
-        return accounts.set_subscription(body.token, body.kind, body.id, body.on)
+        return store_subscriptions(accounts.set_subscription(body.token, body.kind, body.id, body.on), request)
     except AccountError as e:
         raise HTTPException(400, str(e))
 
@@ -3334,7 +3686,7 @@ def guest_join_account(body: AccountToken, request: Request, response: Response,
     if nonce is None:
         raise HTTPException(403, f"Tu n'es pas noté présent à « {s.event_title} » : entre le code de la soirée.")
     set_auth_cookie(request, response, "vp_guest", _guest_cookie(nonce), "lax")
-    if compagnon_enabled() and soiree_zicous.due(uid):   # 🪩 son Zicou danse sur l'Apple TV (relu après la réponse)
+    if compagnon_enabled(request) and soiree_zicous.due(uid):   # 🪩 son Zicou danse sur l'Apple TV (relu après la réponse)
         background.add_task(refresh_soiree_zicou, body.token, uid)
     return {"ok": True, "event_title": s.event_title}
 
@@ -3372,6 +3724,12 @@ def admin_audit(limit: int = Query(100, ge=1, le=500), before: str | None = Quer
     return {"entries": journal.read(limit, before)}
 
 
+@app.get("/api/admin/souvenirs", dependencies=[Depends(require_admin)])
+def admin_souvenirs():
+    """Réglages › Serveur : photos Souvenirs sur le disque (nombre, taille) et dernière copie de nuit vers le NAS."""
+    return souvenir_service.files.stats()
+
+
 ONLINE_WINDOW = 45  # s : un téléphone ouvert sur la partie se manifeste au moins toutes les 15 s
 
 
@@ -3387,6 +3745,8 @@ def last_seen_of(g: dict, gid: str) -> float:
 
 
 def is_online(g: dict, gid: str) -> bool:
+    if games.is_bot(gid):
+        return True  # un bot ne s'en va jamais : ni pendule, ni « hors ligne » au poker
     return time.time() - last_seen_of(g, gid) < ONLINE_WINDOW
 
 
@@ -3395,7 +3755,9 @@ def same_name(a: str, b: str) -> bool:
     return bool(key(a)) and key(a) == key(b)
 
 
-SECRET_SEAT_GAMES = ("masque", "reflet")
+SECRET_SEAT_GAMES = ("masque", "reflet", "president")  # Président (30.12) : un homonyme du même Wi-Fi lisait la main d'un joueur en ligne
+# Poker : aucune reprise de place par prénom, sur aucun chemin ni dans aucune phase (un homonyme lirait une main).
+NO_NAME_RECLAIM_GAMES = ("poker",)
 
 
 def reclaim_seat(g: dict, guest_id: str, name: str, ip: str) -> str:
@@ -3411,6 +3773,8 @@ def reclaim_seat(g: dict, guest_id: str, name: str, ip: str) -> str:
         return canonical_gid(g, guest_id)
     if guest_id in g.get("kicked", []):
         return guest_id
+    if g["type"] in NO_NAME_RECLAIM_GAMES:
+        return guest_id
     # Jeux à réponses secrètes en cours : une place ne se reprend jamais par prénom (même réseau de la soirée), sinon un
     # homonyme lirait la réponse secrète d'un joueur parti fermer son téléphone, ou lèverait le masque à sa place.
     if g["type"] in SECRET_SEAT_GAMES and g["phase"] not in ("lobby", "end"):
@@ -3424,15 +3788,19 @@ def reclaim_seat(g: dict, guest_id: str, name: str, ip: str) -> str:
     # (sinon un homonyme lirait ses réponses privées au Purify Test).
     protected = {g.get("host")} | set(g.get("leads") or [])
     seats = [p for p in g["players"]
-             if not p.get("manual") and p["id"] != guest_id and p["id"] not in protected and not p["id"].startswith("acct-")
+             if not p.get("manual") and not games.is_bot(p) and p["id"] != guest_id and p["id"] not in protected and not p["id"].startswith("acct-")
              and same_name(p["name"], name)]
     seats = [p for p in seats if mine(p) or not is_online(g, p["id"])]
     if len(seats) != 1:
         return guest_id  # personne, ou ambigu (deux places possibles) : nouvelle place
     old = seats[0]["id"]
     for game in filter(None, (g, room_child(g) if g["type"] == "room" else room_of(g))):
+        if game["type"] in NO_NAME_RECLAIM_GAMES:
+            continue  # la salle reprend la place par prénom, jamais la partie de poker qu'elle a lancée
         if games.player(game, old):
             game.setdefault("aliases", {})[guest_id] = old
+            if game["type"] == "room":
+                game.setdefault("name_aliases", {})[guest_id] = old  # jamais recopié dans un poker lancé
     return old
 
 
@@ -3443,11 +3811,29 @@ def admin_lead(g: dict, request: Request, guest_id: str):
         store.save(notify=False)
 
 
-def sync_player_name(g: dict, guest_id: str, name: str):
-    """Le joueur a changé de prénom (en haut à droite) : la partie en cours le reprend."""
+@lru_cache(maxsize=4096)
+def name_refusal(name: str, store: bool) -> str:
+    """'' si le prénom peut s'afficher à la table ; sinon la phrase du refus (filtre commun, et pour l'app App Store
+    aucun mot de boisson ni de drogue : store_app.check_text)."""
+    if "🤖" in name:
+        return "Le 🤖 est réservé aux bots."
+    try:
+        store_app.check_text(name, store, "name")
+        require_clean(name, "name")
+    except (ContentRefused, ValueError) as e:
+        return str(e)
+    return ""
+
+
+def sync_player_name(g: dict, guest_id: str, name: str, request: Request | None = None):
+    """Le joueur a changé de prénom (en haut à droite) : la partie en cours le reprend, s'il passe le même filtre qu'à
+    l'entrée (contrôle Apple du 26.11) et, dans l'app App Store, case des conditions cochée ; sinon l'ancien reste."""
     p = games.player(g, guest_id) if guest_id else None
-    clean = " ".join((name or "").split())[:30]
-    if p and clean and p["name"] != clean and not p.get("manual"):
+    clean = " ".join(unicodedata.normalize("NFKC", name or "").split())[:30]
+    if p and clean and p["name"] != clean and not p.get("manual") and guest_id not in (g.get("name_reports") or {}):
+        store = store_app.is_store(request)
+        if (store and not p.get("terms")) or name_refusal(clean, store or bool(g.get("store"))):
+            return
         p["name"] = clean
         if g.get("host") == guest_id:
             g["host_name"] = clean
@@ -3455,35 +3841,84 @@ def sync_player_name(g: dict, guest_id: str, name: str):
 
 
 @app.get("/api/games/{code}")
-def game_state(code: str, request: Request, guest_id: str = "", name: str = ""):
+def game_state(code: str, request: Request, guest_id: str = "", name: str = "", response: Response = None):
     # Tous les téléphones interrogent en même temps : une seule avancée automatique (fin d'une question…) à la fois.
     with GAMES_LOCK:
-        return read_game(code, request, guest_id, name)
+        out = read_game(code, request, guest_id, name)
+    if response is not None and isinstance(out, dict) and out.get("type") == "poker":
+        response.headers["Cache-Control"] = "no-store"  # vue privée (mes cartes)
+    return out
 
 
 def read_game(code: str, request: Request, guest_id: str, name: str):
-    g = get_game(code)
+    g = get_game(code, request)
     check_store_access(request, g)
+    if games.is_bot(guest_id):
+        guest_id = ""  # personne ne lit au nom d'un bot : ni sa main, ni son prénom, ni sa place d'animateur
+    bots_gone_quiet(g)  # avant le signe de vie de ce téléphone : l'attente des bots a commencé au départ du dernier
     game_presence(request, guest_id, name)
     guest_id = canonical_gid(g, guest_id)
-    sync_player_name(g, guest_id, name)
+    if games.is_bot(guest_id):
+        guest_id = ""
+    sync_player_name(g, guest_id, name, request)
+    if scrub_store_names(g):
+        save_games(g["code"], g.get("room") or "", g.get("current") or "")
     admin_lead(g, request, guest_id)
     if g.get("phase") == "end" and guest_id.startswith("acct-") and pet_reactions.rewardable_game(g) \
             and any(p.get("id") == guest_id for p in g.get("players", [])):
         # 🥚 Petit bonus pour son Zicou (une fois par partie, sous GAMES_LOCK) ; jamais pour un jeu à boire.
-        zicou_react(guest_id, "party", str(g.get("id") or g["code"]))
-    if g.get("paused"):
+        zicou_react(guest_id, "party", str(g.get("id") or g["code"]), request)
+    if bots_held(g):
+        pass  # partie avec des bots et aucun humain en ligne : tout attend, pendules comprises (pause implicite)
+    elif g.get("paused"):
         pass  # en pause : le temps ne fait rien avancer
     elif quiz.tick(g):  # Quiz : le temps a avancé (fin d'une question, question suivante…)
         g["updated_at"] = time.time()
         save_games(g["code"], g.get("room") or "")
-    if not g.get("paused") and heist.tick(g):
-        save_games(g["code"])
-    if not g.get("paused") and island.tick(g):
-        save_games(g["code"])
-    if not g.get("paused") and neon.tick(g):
-        save_games(g["code"])
-    return with_gate(full_view(g, guest_id), guest_id, request, g["code"])
+    if not g.get("paused") and not g.get("bots_hold"):
+        if heist.tick(g):
+            save_games(g["code"])
+        if island.tick(g):
+            save_games(g["code"])
+        if neon.tick(g):
+            save_games(g["code"])
+        poker_tick(g)
+        bots_tick(g)
+    return with_gate(full_view(g, guest_id, request), guest_id, request, g["code"])
+
+
+def poker_tick(g: dict):
+    """Poker : le temps avance à la lecture (cartes à l'heure, pendule, joueur hors ligne…). Un joueur levé par le
+    moteur (deux fins de temps, hors ligne) l'est aussi dans la salle, comme pour l'action « away »."""
+    if g["type"] != "poker" or g.get("paused") or not poker.tick(g, lambda gid: is_online(g, gid)):
+        return
+    room = room_of(g)
+    for gid in g["poker"].pop("stood", []):
+        if room and (p := games.player(room, gid)):
+            p["away"], p["away_by_lead"] = True, (games.player(g, gid) or {}).get("away_by_lead", False)
+    g["poker"]["stood"] = []
+    poker_exits(g)
+    g["updated_at"] = time.time()
+    save_games(g["code"], g.get("room") or "")
+
+
+def poker_exits(g: dict):
+    """Exclu ou banni par l'animateur pendant une main (poker.defer_exit, SPEC § 3.6) : appliqué dès la fin de la main,
+    dans le poker et dans la salle."""
+    s = g.get("poker") if g.get("type") == "poker" else None
+    if not s or not s.get("exits") or s["street"] not in ("between", "idle"):
+        return
+    room = room_of(g)
+    for gid, kind in s.pop("exits").items():
+        for x in filter(None, (g, room)):
+            try:
+                if kind == "ban":
+                    games.ban(x, gid)
+                elif games.player(x, gid):
+                    games.kick(x, gid)
+                games.settle_away(x)
+            except (games.GameError, poker.PokerError):
+                pass
 
 
 class GameAction(BaseModel):
@@ -3503,28 +3938,35 @@ class GameAction(BaseModel):
     done: bool = False  # Purify Test : affirmation cochée (« déjà fait ») ou décochée
     token: str = Field(default="", max_length=4096)  # Purify Test : jeton du compte Party pour rejoindre
     step: str = Field(default="", max_length=60)  # « Suivant » : l'étape vue par la page (phase:manche), voir plus bas
+    terms: bool = False  # app App Store : conditions d'utilisation acceptées sur ce téléphone (check_game_terms)
 
 
 PURITY_ONLY = {"puset", "puans", "pusub", "puunsub", "pureveal"}
+# Poker (SPEC § 10.4) : seuls les coups joués à son tour font revenir un absent.
+POKER_PLAY = {"pkfold", "pkcheck", "pkcall", "pkbet", "pkdiscard"}
+POKER_ONLY = POKER_PLAY | {"pkahead", "pkshow", "pkclock", "pksit", "pkstand", "pkstandafter", "pkmove", "pkwait",
+                           "pkreturn", "pkrebuy", "pkset", "pkskip", "pknext", "pklast", "pkattach", "pkfinish"}
+POKER_ACTIONS = {"join", "leave", "away", "back", "start", "restart", "remove", "ban", "handover", "end",
+                 "pause", "resume", "nreport"} | POKER_ONLY
 # « Qui est le plus… ? » : chacun vote sur son téléphone ; celui de l'animateur fait voter les participants sans
 # téléphone (lkvote, avec who = votant) et passe un absent (lkskip, avec target).
 LIKELY_ONLY = {"lkset", "lkvote", "lkskip", "lkswap"}
-LIKELY_ACTIONS = {"join", "leave", "start", "next", "restart", "remove", "ban", "handover", "end", "addguest", "up", "down", "pause", "resume"} | LIKELY_ONLY
+LIKELY_ACTIONS = {"join", "leave", "away", "back", "start", "next", "restart", "remove", "ban", "handover", "end", "addguest", "up", "down", "pause", "resume"} | LIKELY_ONLY
 # « Pour ou contre » : vote sur 5 crans (dbvote, amount = cran, who = votant sans téléphone), revote décidé par
 # l'animateur, dilemmes proposés par les joueurs (dbpropose, guess = texte) et validés par l'animateur (amount = numéro).
 DEBATE_ONLY = {"dbset", "dbvote", "dbskip", "dbswap", "dbrevote", "dbpropose", "dbaccept", "dbrefuse", "dbreport"}
-DEBATE_ACTIONS = {"join", "leave", "start", "next", "restart", "remove", "ban", "handover", "end", "addguest", "up", "down", "pause", "resume"} | DEBATE_ONLY
+DEBATE_ACTIONS = {"join", "leave", "away", "back", "start", "next", "restart", "remove", "ban", "handover", "end", "addguest", "up", "down", "pause", "resume"} | DEBATE_ONLY
 PSY_ONLY = {"psyans", "psysub", "psyreveal"}
-PSY_ACTIONS = {"join", "leave", "start", "next", "restart", "remove", "ban", "handover", "end", "pause", "resume"} | PSY_ONLY
-PURITY_ACTIONS = {"join", "leave", "start", "next", "restart", "remove", "ban", "handover", "end", "pause", "resume"} | PURITY_ONLY
+PSY_ACTIONS = {"join", "leave", "away", "back", "start", "next", "restart", "remove", "ban", "handover", "end", "pause", "resume"} | PSY_ONLY
+PURITY_ACTIONS = {"join", "leave", "away", "back", "start", "next", "restart", "remove", "ban", "handover", "end", "pause", "resume"} | PURITY_ONLY
 # « Le Masque » : chacun écrit (mswrite, guess = texte), puis relie les réponses aux prénoms et choisit de lever son
 # masque (msguess, settings = {picks: {réponse: pid}, unmask}) ; l'animateur règle, change, montre, retire, révèle.
 MASQUE_ONLY = {"msset", "mswrite", "msswap", "msshow", "msguess", "mshide", "msreveal", "msreport"}
-MASQUE_ACTIONS = {"join", "leave", "start", "next", "restart", "remove", "ban", "handover", "end", "pause", "resume"} | MASQUE_ONLY
-# « Le Reflet » : qui est devant le miroir choisit et parie (rfpick, settings = {i, bet}) ; les autres votent (rfvote,
+MASQUE_ACTIONS = {"join", "leave", "away", "back", "start", "next", "restart", "remove", "ban", "handover", "end", "pause", "resume"} | MASQUE_ONLY
+# « Le Reflet » : qui est devant le miroir choisit et devine (rfpick, settings = {i, bet}) ; les autres votent (rfvote,
 # done = oui) ; l'animateur règle et n'attend plus un absent (rfskip).
 REFLET_ONLY = {"rfset", "rfpick", "rfswap", "rfvote", "rfskip"}
-REFLET_ACTIONS = {"join", "leave", "start", "next", "restart", "remove", "ban", "handover", "end", "pause", "resume"} | REFLET_ONLY
+REFLET_ACTIONS = {"join", "leave", "away", "back", "start", "next", "restart", "remove", "ban", "handover", "end", "pause", "resume"} | REFLET_ONLY
 
 # Actions propres à un jeu : refusées ailleurs (sinon elles lisent l'état d'un autre jeu et le serveur plante).
 GAME_ONLY_ACTIONS = {
@@ -3542,10 +3984,12 @@ GAME_ONLY_ACTIONS = {
 
 # Actions de l'animateur (créateur de la partie) ; les autres sont ouvertes à tous les joueurs.
 # Seuls coups possibles pendant une pause : reprendre, terminer, gérer les joueurs.
-PAUSE_ALLOWED = {"pause", "resume", "end", "remove", "ban", "handover", "addguest", "leave", "join", "up", "down"}
+PAUSE_ALLOWED = {"pause", "resume", "end", "remove", "ban", "handover", "addguest", "leave", "join", "up", "down", "away", "back",
+                 "pkwait", "pkstand", "pkstandafter"}
 HOST_ACTIONS = {"msset", "msswap", "msshow", "mshide", "msreveal", "rfset", "rfskip", "psyreveal", "pause", "resume", "bpset", "puset", "pureveal","ban", "start", "vote_start", "close_vote", "eliminate", "skip_guess", "next", "restart", "remove", "end", "up", "down", "names", "spin", "deal", "skip", "cspin", "tq", "finish", "tjudge", "addguest", "mvote",
                 "plook", "pflip", "pbu", "pliar", "ppeek_ok", "ppeek_no", "pmemory", "presults", "pboat", "pboatgo", "paccept", "prefuse", "bclose", "qset", "handover", "nset", "hset", "prskip",
-                "lkset", "lkskip", "lkswap", "dbset", "dbskip", "dbswap", "dbrevote", "dbaccept", "dbrefuse"}
+                "lkset", "lkskip", "lkswap", "dbset", "dbskip", "dbswap", "dbrevote", "dbaccept", "dbrefuse",
+                "pkset", "pkskip", "pknext", "pklast", "pkattach", "pkfinish"}
 
 
 # « Signaler » une réponse du Masque ou un dilemme proposé (Apple 1.2) : retiré aussitôt pour la table, et noté dans le
@@ -3567,32 +4011,28 @@ def log_game_report(g: dict, reporter: str, reported: dict, request: Request):
 
 
 @app.post("/api/games/{code}")
-def game_action(code: str, body: GameAction, request: Request):
+def game_action(code: str, body: GameAction, request: Request, response: Response = None):
     # Chaque action est atomique entre téléphones, dans tous les jeux (dernière mise, dernier vote…).
     with GAMES_LOCK:
-        return perform_game_action(code, body, request)
+        out = perform_game_action(code, body, request)
+    if response is not None and isinstance(out, dict) and out.get("type") == "poker":
+        response.headers["Cache-Control"] = "no-store"
+    return out
 
 
-def perform_game_action(code: str, body: GameAction, request: Request):
-    check_guest_id(body.guest_id)
-    g = get_game(code)
-    check_store_access(request, g)
-    game_presence(request, body.guest_id, body.name)
-    if body.action == "join":
-        if g["type"] in ACCOUNT_GAMES:
-            require_account(body.token, body.guest_id, client_ip(request))
-        reclaim_seat(g, body.guest_id, clean_name(body.name), client_ip(request))
-    body.guest_id = canonical_gid(g, body.guest_id)
-    sync_player_name(g, body.guest_id, body.name)
-    admin_lead(g, request, body.guest_id)
-    a, me = body.action, body.guest_id
-    if g["type"] == "president" and a not in {"join", "leave", "start", "next", "restart", "remove", "ban", "up", "down", "handover", "end", "prplay", "prpass", "prexchange", "prskip", "pause", "resume"}:
+def check_action(g: dict, a: str):
+    """Listes d'actions permises par jeu (téléphones et bots : même refus, même texte)."""
+    if g["type"] == "president" and a not in {"join", "leave", "away", "back", "start", "next", "restart", "remove", "ban", "up", "down", "handover", "end", "prplay", "prpass", "prexchange", "prskip", "prahead", "pause", "resume"}:
         raise HTTPException(400, "Action indisponible au Président")
-    if g["type"] == "heist" and a not in {"join", "leave", "start", "next", "restart", "remove", "ban", "handover", "end", "hset", "pause", "resume"}:
+    if g["type"] == "poker" and a not in POKER_ACTIONS:
+        raise HTTPException(400, "Action indisponible au poker")
+    if g["type"] != "poker" and a in POKER_ONLY:
+        raise HTTPException(400, "Action indisponible")
+    if g["type"] == "heist" and a not in {"join", "leave", "away", "back", "start", "next", "restart", "remove", "ban", "handover", "end", "hset", "pause", "resume"}:
         raise HTTPException(400, "Action indisponible au Braquage")
-    if g["type"] == "island" and a not in {"join", "leave", "start", "next", "restart", "remove", "ban", "handover", "end", "pause", "resume"}:
+    if g["type"] == "island" and a not in {"join", "leave", "away", "back", "start", "next", "restart", "remove", "ban", "handover", "end", "pause", "resume"}:
         raise HTTPException(400, "Action indisponible sur l’île")
-    if g["type"] == "neon" and a not in {"join", "leave", "start", "next", "restart", "remove", "ban", "handover", "end", "nset", "nteam", "pause", "resume"}:
+    if g["type"] == "neon" and a not in {"join", "leave", "away", "back", "start", "next", "restart", "remove", "ban", "handover", "end", "nset", "nteam", "pause", "resume"}:
         raise HTTPException(400, "Action indisponible dans Néon Knockout")
     if g["type"] == "purity" and a not in PURITY_ACTIONS:
         raise HTTPException(400, "Action indisponible au Purify Test")
@@ -3618,44 +4058,11 @@ def perform_game_action(code: str, body: GameAction, request: Request):
         raise HTTPException(400, "Action indisponible dans ce jeu")
     if g["type"] != "reflet" and a in REFLET_ONLY:
         raise HTTPException(400, "Action inconnue")
-    # Cible d'un vote : un joueur (pid) ; pour « Je n'ai jamais », une réponse (yes / no).
-    target = games.gid_of(g, body.target) or (body.target if g["type"] in ("never", "casino", "pyramid", "biskit") else "")
-    # Pyramide : l'animateur peut agir pour un joueur (participant sans téléphone, ou qui traîne).
-    actor = games.gid_of(g, body.who) if body.who and games.is_lead(g, me) and games.gid_of(g, body.who) else me
-    # Blackjack, Casino : l'animateur mise et joue pour un participant sans téléphone (jamais pour un autre joueur).
-    seat = actor if actor != me and games.is_manual(g, actor) else me
-    if any(a in only and g["type"] != kind for kind, only in GAME_ONLY_ACTIONS.items()):
-        raise HTTPException(400, "Action indisponible dans ce jeu")
-    # Pyramide, Biskit : leurs coups n'existent qu'une fois la partie lancée.
-    if (a in GAME_ONLY_ACTIONS["pyramid"] and not g.get("pyr")) or (a in GAME_ONLY_ACTIONS["biskit"] and not g.get("bk")):
-        raise HTTPException(409, "La partie n'a pas encore commencé")
-    if a in HOST_ACTIONS and not games.is_lead(g, me):
-        raise HTTPException(403, "Seul l'animateur de la partie peut faire ça")
-    if g.get("paused") and a not in PAUSE_ALLOWED:
-        raise HTTPException(409, "⏸ La partie est en pause : l'animateur la relance")
-    # L'animateur et l'admin touchent « Suivant » au même moment : le second appui ne saute pas l'étape d'après.
-    if a == "next" and body.step and body.step != f'{g["phase"]}:{g["round"]}':
-        raise HTTPException(409, "C'est déjà passé à la suite")
-    if a == "join" and (msg := ban_message(me, client_ip(request))):
-        raise HTTPException(403, msg)
-    # Invité au bout de ses parties en invité : une NOUVELLE partie demande un compte (sa place, elle, reste).
-    if a == "join" and g["type"] != "room" and not games.player(g, me) and not games_free(me, request) \
-            and guest_gate.blocked(me, g["code"]):
-        raise gate_games_refused(me, g["code"])
-    if a == "end":
-        end_game(g["code"], "host")
-        return None
-    # Partie de l'app App Store : ni gorgées, ni thème WTF, ni paquet « Entre amis » (store_app, refus Apple 1.4.3).
-    if a in ("lkset", "dbset", "qset") and store_app.refused_settings(g, body.settings):
-        raise HTTPException(403, store_app.MESSAGE)
-    if g["type"] == "room" and a == "launch":
-        if not games.is_lead(g, me):
-            raise HTTPException(403, "Seul l'animateur lance les jeux")
-        check_store_game(request, body.settings.get("type", ""))
-        room_launch(g, me, body.settings)
-        g["updated_at"] = time.time()
-        save_games(g["code"], g.get("current") or "")
-        return full_view(g, me)
+
+
+def action_table(g: dict, body: "GameAction", me: str, target: str, actor: str, seat: str) -> dict:
+    """Coup → (fonction du moteur, arguments), pour un téléphone comme pour un bot (bot_play)."""
+    a = body.action
     actions = {
         "join": (games.join, me, clean_name(body.name) if a == "join" else ""),
         "leave": (games.leave, me), "vote": (games.vote, me, target), "guess": (games.white_guess, me, body.guess),
@@ -3700,6 +4107,24 @@ def perform_game_action(code: str, body: GameAction, request: Request):
         "prpass": (president.pass_turn, me, body.guess),
         "prexchange": (president.exchange_cards, me, body.values, body.guess),
         "prskip": (president.skip_turn, body.guess),
+        "prahead": (president.pass_ahead, me, body.guess != "off"),  # « Passer » coché d'avance (guess = on / off)
+        # Poker : toujours pour soi ; target et who bruts (target est résolu en joueur, ou vidé, plus haut).
+        **({"pkfold": (poker.act, me, "fold", body.guess), "pkcheck": (poker.act, me, "check", body.guess),
+            "pkcall": (poker.act, me, "call", body.guess), "pkbet": (poker.act, me, "bet", body.guess, body.amount),
+            "pkdiscard": (poker.discard, me, body.target, body.guess),
+            "pkahead": (poker.ahead, me, body.target, body.amount, body.guess),
+            "pkshow": (poker.show, me), "pkclock": (poker.clock, me),
+            "pksit": (poker.sit, me, body.amount if "amount" in body.model_fields_set else None, body.target),
+            "pkmove": (poker.move, me, body.amount if "amount" in body.model_fields_set else None),
+            "pkstand": (poker.stand, me), "pkstandafter": (poker.stand_after, me, body.target),
+            "pkwait": (poker.waitlist, me, body.target), "pkreturn": (poker.ret, me, body.target),
+            "pkrebuy": (poker.rebuy, me, body.target), "pkset": (poker.configure, body.settings),
+            "pkskip": (poker.skip, me, body.target, body.guess, lambda gid: is_online(g, gid)),
+            "pknext": (poker.next_hand,), "pklast": (poker.last_round,),
+            "pkattach": (poker.attach, body.who, body.target, lambda gid: is_online(g, gid)), "pkfinish": (poker.finish,)}
+           if g["type"] == "poker" else {}),
+        # « Je me lève » / « Je reviens » : soi-même, ou un autre joueur pour l'animateur (vérifié dans set_away).
+        "away": (games.set_away, me, target or me, True), "back": (games.set_away, me, target or me, False),
         "qjoker": (quiz.joker, actor, body.guess, random), "qstop": (quiz.stop, actor),
         "qpause": (quiz.pause, actor, games.is_lead(g, me) or len(g["players"]) <= 1, random),
         "puset": (purity.configure, body.settings), "puans": (purity.answer, me, body.amount, body.done),
@@ -3723,13 +4148,113 @@ def perform_game_action(code: str, body: GameAction, request: Request):
     }
     if g["type"] == "quiz" and a == "next":
         actions["next"] = (quiz.next_step, random, body.guess)
+    return actions
+
+
+def perform_game_action(code: str, body: GameAction, request: Request):
+    check_guest_id(body.guest_id)
+    g = get_game(code, request)
+    check_store_access(request, g)
+    # Ses places (partie et salle) : la case des conditions y est notée, et lue avant tout texte libre.
+    seats = [p for x in filter(None, (g, room_child(g) if g["type"] == "room" else room_of(g)))
+             for p in x["players"] if p["id"] == canonical_gid(x, body.guest_id)]
+    if body.action in GAME_TEXT_ACTIONS:
+        check_game_terms(request, canonical_gid(g, body.guest_id), seats, body.terms)
+    elif body.terms:
+        game_terms_ok(request, seats, True)
+    game_presence(request, body.guest_id, body.name)
+    if body.action == "join":
+        if g["type"] in ACCOUNT_GAMES:
+            require_account(body.token, body.guest_id, client_ip(request))
+        # Partie de l'app App Store (ou requête de l'app) : prénom filtré comme à la création (contrôle Apple, tour 4).
+        if msg := name_refusal(clean_name(body.name), store_app.is_store(request) or store_game(g)):
+            raise HTTPException(400, msg)
+        reclaim_seat(g, body.guest_id, clean_name(body.name), client_ip(request))
+    raw_id = body.guest_id  # identifiant reçu : un poker lancé par la salle le résout avec SES alias (jamais un prénom)
+    body.guest_id = canonical_gid(g, body.guest_id)
+    sync_player_name(g, body.guest_id, body.name, request)
+    admin_lead(g, request, body.guest_id)
+    a, me = body.action, body.guest_id
+    if a == "nreport":  # tous les jeux et la salle, même en pause
+        report_name(g, me, body.target, request)
+        scrub_store_names(g)
+        save_games(g["code"], g.get("room") or "", g.get("current") or "")
+        return full_view(g, me, request)
+    if a in ("addbot", "removebot", "botlevel"):  # tous les jeux et la salle, même en pause ; avant les listes par jeu
+        return bot_admin(g, body, me, request)
+    check_action(g, a)
+    # Cible d'un vote : un joueur (pid) ; pour « Je n'ai jamais », une réponse (yes / no).
+    target = games.gid_of(g, body.target) or (body.target if g["type"] in ("never", "casino", "pyramid", "biskit") else "")
+    # Pyramide : l'animateur peut agir pour un joueur (participant sans téléphone, ou qui traîne).
+    # Jamais pour un bot : il joue seul, l'animateur ne répond pas à sa place.
+    actor = games.gid_of(g, body.who) if body.who and games.is_lead(g, me) and games.gid_of(g, body.who) \
+        and not games.is_bot(games.gid_of(g, body.who)) else me
+    # Blackjack, Casino : l'animateur mise et joue pour un participant sans téléphone (jamais pour un autre joueur).
+    seat = actor if actor != me and games.is_manual(g, actor) else me
+    if any(a in only and g["type"] != kind for kind, only in GAME_ONLY_ACTIONS.items()):
+        raise HTTPException(400, "Action indisponible dans ce jeu")
+    # Pyramide, Biskit : leurs coups n'existent qu'une fois la partie lancée.
+    if (a in GAME_ONLY_ACTIONS["pyramid"] and not g.get("pyr")) or (a in GAME_ONLY_ACTIONS["biskit"] and not g.get("bk")):
+        raise HTTPException(409, "La partie n'a pas encore commencé")
+    if a in HOST_ACTIONS and not games.is_lead(g, me):
+        raise HTTPException(403, "Seul l'animateur de la partie peut faire ça")
+    if g.get("paused") and a not in PAUSE_ALLOWED:
+        raise HTTPException(409, "⏸ La partie est en pause : l'animateur la relance")
+    # L'animateur et l'admin touchent « Suivant » au même moment : le second appui ne saute pas l'étape d'après.
+    if a == "next" and body.step and body.step != f'{g["phase"]}:{g["round"]}':
+        raise HTTPException(409, "C'est déjà passé à la suite")
+    if a == "join" and (msg := ban_message(me, client_ip(request))):
+        raise HTTPException(403, msg)
+    # Invité au bout de ses parties en invité : une NOUVELLE partie demande un compte (sa place, elle, reste).
+    if a == "join" and g["type"] != "room" and not games.player(g, me) and not games_free(me, request) \
+            and guest_gate.blocked(me, g["code"]):
+        raise gate_games_refused(me, g["code"])
+    if a == "end":
+        end_game(g["code"], "host")
+        return None
+    # Partie de l'app App Store : ni gorgées, ni thème WTF, ni paquet « Entre amis » (store_app, refus Apple 1.4.3).
+    if a in ("lkset", "dbset", "qset") and store_app.refused_settings(g, body.settings):
+        raise HTTPException(403, store_app.MESSAGE)
+    # Pour ou contre avec l'app App Store : la banque de Party seulement, aucun dilemme proposé (contrôle Apple, tour 4).
+    if a == "dbpropose" and store_app.bank_only(g):
+        raise HTTPException(409, "Dans cette partie, les dilemmes viennent tous de Party.")
+    if a == "addguest" and (msg := name_refusal(" ".join(body.guess.split())[:30], store_game(g))):
+        raise HTTPException(400, msg)
+    if g["type"] == "room" and a == "launch":
+        if not games.is_lead(g, me):
+            raise HTTPException(403, "Seul l'animateur lance les jeux")
+        check_store_game(request, body.settings.get("type", ""))
+        room_launch(g, me, body.settings)
+        g["updated_at"] = time.time()
+        save_games(g["code"], g.get("current") or "")
+        return full_view(g, me, request)
+    actions = action_table(g, body, me, target, actor, seat)
     if a not in actions:
         raise HTTPException(400, "Action inconnue")
     fn, *args = actions[a]
+    if a in ("prskip", "skip") and (turn := bot_turn(g)) and not turn["bot"].get("stuck"):
+        raise HTTPException(409, "Un bot joue tout seul : il ne se saute pas.")  # l'animateur ne joue jamais pour un bot
+
+    def gid_in(x: dict) -> str:
+        """Mon identifiant dans la partie x : au poker, résolu par ses propres alias (un homonyme repris par prénom
+        dans la salle n'y est personne : il ne lève, ne sort ni ne fait revenir la place d'un autre)."""
+        return canonical_gid(x, raw_id) if x["type"] == "poker" and x is not g else me
+    # Poker : l'animateur ne lève, n'exclut ni ne bannit jamais un joueur en pleine main (§ 3.6) : à la fin de la main.
+    deferred = a in ("away", "remove", "ban") and bool(target) and target != me and games.is_lead(g, me) \
+        and poker.defer_exit(g, target, a)
+    was_away = games.is_away(g, me)  # avant le coup : un coup qui finit la main et me lève (« après cette main ») reste
     try:
-        action_result = fn(g, *args)
-    except (games.GameError, quiz.QuizError, purity.PurityError, president.PresidentError, neon.NeonError, island.IslandError,
-            heist.HeistError, likely.LikelyError, debate.DebateError, masque.MasqueError, reflet.RefletError) as e:
+        action_result = None if deferred else fn(g, *args)
+        # Un absent qui joue lui-même (coup accepté) revient à la table, ici et dans la salle / le jeu lié.
+        if a not in ("away", "back", "leave", "nreport", "end") and (g["type"] != "poker" or a in POKER_PLAY) \
+                and was_away and games.is_away(g, me):
+            for x in filter(None, (g, room_child(g) if g["type"] == "room" else room_of(g))):
+                if games.player(x, gid_in(x)):
+                    games.player(x, gid_in(x))["away"] = False
+        games.settle_away(g)  # un absent ne bloque jamais : son tour, son vote ou sa réponse passent aussitôt
+    except poker.Stale:
+        raise HTTPException(409, {"message": "La table a changé", "code": "stale"})  # écran : relit, en silence
+    except GAME_ERRORS as e:
         raise HTTPException(409, str(e))
     g["updated_at"] = time.time()
     if a in REPORT_ACTIONS and action_result:
@@ -3740,19 +4265,33 @@ def perform_game_action(code: str, body: GameAction, request: Request):
     other = room_child(g) if g["type"] == "room" else room_of(g)
     if other:
         other["updated_at"] = time.time()
+        ome = gid_in(other)
         try:
-            if a == "join" and me not in other.get("kicked", []):
+            # App App Store : jamais inscrite dans un jeu qu'elle ne voit pas (jeu caché, gorgées, mode Hot lancé du
+            # web) ; elle reste dans la salle seulement (contrôle Apple, tour 6).
+            if deferred:
+                pass  # poker : levé / exclu / banni à la fin de la main, ici et dans la salle (poker_exits)
+            elif a in ("away", "remove", "ban") and target and target != me and poker.defer_exit(other, target, a):
+                pass  # salle -> poker en pleine main : même délai (la salle, elle, l'a déjà fait)
+            elif a == "join" and ome not in other.get("kicked", []) \
+                    and not (store_app.is_store(request) and store_app.refused(other)):
                 # Purify Test en cours dans la salle : seuls les comptes connectés y entrent. Jeu en cours de la
                 # salle : un invité au bout de ses parties en invité reste dans la salle, sans y être inscrit.
                 if (other["type"] not in ACCOUNT_GAMES or seat_linked(g, me)) \
                         and (g["type"] != "room" or seat_linked(g, me) or gate_enter(other, me, request)):
-                    games.join(other, me, clean_name(body.name))
-            elif a == "leave" and games.player(other, me):
-                games.leave(other, me)
+                    games.join(other, ome, clean_name(body.name))
+            elif a == "leave" and games.player(other, ome):
+                games.leave(other, ome)
+                games.settle_away(other)
             elif a == "remove" and target and games.player(other, target):
                 games.kick(other, target)
+                games.settle_away(other)
             elif a == "ban" and target:
                 games.ban(other, target)
+                games.settle_away(other)
+            elif a in ("away", "back") and games.player(other, target or ome):
+                games.set_away(other, me if target else ome, target or ome, a == "away")
+                games.settle_away(other)
             elif a == "handover" and target:
                 # Le nouvel animateur l'est aussi de l'autre (salle ou jeu) ; l'ancien y reste joueur.
                 other["host"], other["host_name"] = target, g["host_name"]
@@ -3760,12 +4299,198 @@ def perform_game_action(code: str, body: GameAction, request: Request):
                     other["leads"].remove(me)
             elif a == "addguest" and g["type"] == "room" and other["type"] in games.MANUAL_GAMES:
                 games.add_guest(other, body.guess, action_result["id"])
-        except games.GameError:
+            if g["type"] == "poker":  # levé par le moteur (« Je me lève après cette main »…) : levé dans la salle aussi
+                for gid in g["poker"].get("stood", []):
+                    if (p := games.player(other, gid)):
+                        p["away"], p["away_by_lead"] = True, (games.player(g, gid) or {}).get("away_by_lead", False)
+        except (games.GameError, poker.PokerError):
             pass
+    if g["type"] == "poker":
+        g["poker"]["stood"] = []
+    for x in filter(None, (g, other)):
+        if a == "back":
+            poker.cancel_lead_away(x, target or gid_in(x))
+        poker_exits(x)
+    if a == "join" and body.terms:  # place toute neuve (partie et salle) : la case cochée y est notée
+        game_terms_ok(request, [p for x in filter(None, (g, other)) for p in x["players"] if p["id"] == me], True)
+    for x in filter(None, (g, other)):  # dernier humain parti : les bots partent avec lui
+        if bots.in_game(x) and all(games.is_bot(p) for p in x["players"]):
+            for p in bots.in_game(x):
+                games.kick(x, p["id"])
     if not g["players"] and not g["host"]:
         store.session.games.pop(g["code"], None)
+    scrub_store_names(g)  # prénom entré ou changé dans une partie de l'app : « Joueur N » aussitôt
     save_games(g["code"], g.get("room") or "", g.get("current") or "")
-    return with_gate(full_view(g, me), me, request, g["code"])
+    return with_gate(full_view(g, me, request), me, request, g["code"])
+
+
+# ── Bots des jeux (app/bots, demande de l'admin du 01.01.2027) ──
+GAME_ERRORS = (poker.PokerError, games.GameError, quiz.QuizError, purity.PurityError, president.PresidentError, neon.NeonError,
+               island.IslandError, heist.HeistError, likely.LikelyError, debate.DebateError, masque.MasqueError, reflet.RefletError)
+BOT_FORBIDDEN = bots.BOT_FORBIDDEN | HOST_ACTIONS | REPORT_ACTIONS
+
+
+def bots_note(g: dict, names: list[str]) -> str:
+    """Texte pour l'animateur : les bots de la salle qui ne suivent pas dans ce jeu."""
+    if bots.brain(g["type"]) and bots.sips_on(g):
+        return "Les bots ne jouent pas avec les gorgées : ils attendront le suivant."
+    if len(names) == 1:
+        return f"{names[0]} ne joue pas à ce jeu : il attendra le suivant."
+    return f"{', '.join(names[:-1])} et {names[-1]} ne jouent pas à ce jeu : ils attendront le suivant."
+
+
+def bot_admin(g: dict, body: GameAction, me: str, request: Request):
+    """addbot (amount : place voulue au poker) · removebot (target = pid) · botlevel (target, guess = niveau).
+    Animateur seul ; la salle et son jeu en cours suivent (même id), comme addguest / remove."""
+    if not games.is_lead(g, me):
+        raise HTTPException(403, "Seul l'animateur de la partie peut faire ça")
+    a = body.action
+    other = room_child(g) if g["type"] == "room" else room_of(g)
+    try:
+        if a == "addbot":
+            p = bots.add(g, body.amount if "amount" in body.model_fields_set else None,
+                         {x["name"] for x in (other or {}).get("players", [])})
+            if other and not games.player(other, p["id"]) and (other["type"] == "room" or other["phase"] in ("lobby", "end")
+                                                              or getattr(bots.brain(other["type"]), "LATE_JOIN", False)):
+                with contextlib.suppress(*GAME_ERRORS):
+                    bots.enter(other, p)
+        else:
+            gid = games.gid_of(g, body.target)
+            if not games.is_bot(gid):
+                raise bots.BotError("Ce joueur n'est pas un bot.")
+            if a == "botlevel":
+                bots.set_level(g, gid, body.guess)
+                if other and (q := games.player(other, gid)):
+                    q["bot"]["level"] = body.guess
+            else:
+                for x in filter(None, (g, other)):
+                    if games.player(x, gid) and not poker.defer_exit(x, gid, "remove"):  # poker en pleine main : à la fin
+                        bots.remove(x, gid)
+                        games.settle_away(x)
+    except GAME_ERRORS as e:
+        raise HTTPException(409, str(e))
+    for x in filter(None, (g, other)):
+        x["updated_at"] = time.time()
+        poker_exits(x)
+    save_games(g["code"], g.get("room") or "", g.get("current") or "")
+    return with_gate(full_view(g, me, request), me, request, g["code"])
+
+
+def humans_online(g: dict) -> bool:
+    """Au moins un joueur avec son téléphone, présent et en ligne (la télé qui lit ne compte pas)."""
+    return any(games.here(p) and is_online(g, p["id"]) for p in bots.humans(g))
+
+
+def bots_gone_quiet(g: dict):
+    """Personne n'a lu pendant l'absence (pas de télé) : l'attente des bots est antidatée au départ du dernier humain
+    (dernier signe de vie + ONLINE_WINDOW), jamais avant le dernier changement ; au retour, bots_held décale les heures."""
+    if g["type"] == "room" or not bots.in_game(g) or g.get("bots_hold") is not None or humans_online(g):
+        return
+    last = max((last_seen_of(g, p["id"]) for p in bots.humans(g)), default=0)
+    if last:
+        g["bots_hold"] = min(bots.now(), max(last + ONLINE_WINDOW, g.get("updated_at") or 0))
+
+
+def bot_turn(g: dict) -> dict | None:
+    """Le bot dont c'est le tour (Président, Blackjack), sinon None."""
+    if g["type"] == "president":
+        gid = (g.get("president") or {}).get("turn")
+    elif g["type"] == "blackjack" and (bj := g.get("bj")) and bj.get("turn") is not None:
+        gid = bj["seats"][bj["turn"]]
+    else:
+        return None
+    p = games.player(g, gid or "")
+    return p if p and games.is_bot(p) else None
+
+
+def bots_held(g: dict) -> bool:
+    """Partie avec des bots et aucun humain en ligne : tout attend (pause implicite, sans save). Au retour d'un humain,
+    les heures sont décalées comme après une pause : aucune pendule n'a couru pendant l'attente."""
+    if g["type"] == "room" or not bots.in_game(g):
+        g.pop("bots_hold", None)  # plus de bot : plus rien à attendre
+        return False
+    if humans_online(g):
+        if (at := g.pop("bots_hold", None)) is not None:
+            games.shift_since(g, at)
+        return False
+    g.setdefault("bots_hold", bots.now())
+    return True
+
+
+def bot_play(g: dict, gid: str, move: dict):
+    """Coup d'un bot, par les mêmes listes et la même table d'actions qu'un téléphone (jamais perform_game_action : ni
+    Request, ni présence, ni reprise de place). Lève HTTPException / BotError si le moteur refuse."""
+    b = bots.brain(g["type"])
+    body = GameAction(guest_id=gid, **move)
+    a = body.action
+    if a not in b.ACTIONS or a in BOT_FORBIDDEN or g.get("paused"):
+        raise bots.BotError(f"Coup de bot refusé : {a}")
+    check_action(g, a)
+    if any(a in only and g["type"] != kind for kind, only in GAME_ONLY_ACTIONS.items()):
+        raise bots.BotError(f"Coup de bot refusé : {a}")
+    target = games.gid_of(g, body.target) or (body.target if g["type"] in ("never", "casino", "pyramid", "biskit") else "")
+    fn, *args = action_table(g, body, gid, target, gid, gid)[a]
+    try:
+        fn(g, *args)
+        games.settle_away(g)
+    except poker.Stale:
+        raise bots.BotError("La table a changé")
+    except GAME_ERRORS as e:
+        raise bots.BotError(str(e))
+    room = room_of(g)
+    if g["type"] == "poker":
+        for sid in g["poker"].pop("stood", []):
+            if room and (p := games.player(room, sid)):
+                p["away"] = True
+        g["poker"]["stood"] = []
+    poker_exits(g)
+    g["updated_at"] = time.time()
+
+
+def bots_tick(g: dict):
+    """Seul endroit où un bot joue : à la lecture (téléphones, télé), sous GAMES_LOCK, sans fil ni minuterie. Un coup
+    de bot par lecture (un par bot dû dans une phase simultanée), jamais avant son échéance ni les planchers du socle."""
+    with GAMES_LOCK:
+        b = bots.brain(g["type"]) if g["type"] != "room" else None
+        crew = bots.in_game(g)
+        if b is None or not crew or g.get("paused") or g.get("bots_hold"):
+            return
+        t = bots.now()
+        if t < g.get("bots_seen", 0) + bots.POLL:
+            return
+        g["bots_seen"] = t  # ni save ni updated_at : les téléphones ne rechargent pas pour rien
+        played = False
+        for p in crew:
+            if p["bot"].get("stuck") or t < p["bot"].get("fail_at", 0):
+                continue
+            try:
+                view = json.loads(json.dumps(games.view(g, p["id"])))  # la vue de SON téléphone, jamais g
+                pc = bots.pace(b, view)
+                if not pc["batch"] and (played or t < max(g.get("bots_next", 0), g["updated_at"] + pc["min_gap"])):
+                    continue
+                move = bots.consult(b, p, view, t)
+                if move is None:
+                    continue
+                bot_play(g, p["id"], move)
+            except Exception as e:  # noqa: BLE001 - un cerveau ne fait jamais échouer une lecture
+                # Un bot fautif n'attend que lui : les autres jouent ; après BOT_FAILS refus de suite, il ne joue plus
+                # (« en panne » chez l'animateur, qui peut alors sauter son tour ou le retirer).
+                d = p["bot"]
+                d["since"], d["fails"] = None, d.get("fails", 0) + 1
+                d["fail_at"] = t + (3 if isinstance(e, (bots.BotError, HTTPException)) else 5)
+                g["bots_fail"] = d["fail_at"]  # trace du dernier refus (les tests de parties vérifient qu'il n'y en a aucun)
+                if d["fails"] >= bots.BOT_FAILS:
+                    d["stuck"] = True
+                log.warning("Bot %s (%s) : %s", p["name"], g["type"], getattr(e, "detail", e))
+                continue
+            p["bot"]["fails"] = 0
+            bots.played(p)
+            g["bots_next"] = t + pc["gap"]
+            played = True
+            if not pc["batch"]:
+                break
+        if played:
+            save_games(g["code"], g.get("room") or "")
 
 
 def no_purity_in_store(request: Request):
@@ -3893,8 +4618,8 @@ def brain_result(body: BrainResult, request: Request, response: Response):
     out = brain_account(request, lambda: brain.BrainStore(accounts).record(body.token, result))
     with contextlib.suppress(AccountError):   # 🧠 bandeau « Zicou est fier de toi » (le bonus vient de la base)
         gid = accounts.gid(accounts._uid(body.token))
-        zicou_react(gid, "brain", f"{result['game']}:{time.time_ns()}")
-        if items := zicou_now(response, gid):   # seulement s'il y a un bandeau (réponse de Méninges inchangée sinon)
+        zicou_react(gid, "brain", f"{result['game']}:{time.time_ns()}", request)
+        if items := zicou_now(response, gid, request):   # seulement s'il y a un bandeau (réponse de Méninges inchangée sinon)
             out = {**out, "zicou": items}
     return out
 
@@ -3909,8 +4634,12 @@ def brain_me(body: AccountToken, request: Request):
 
 @app.post("/api/brain/compare")
 def brain_compare(body: BrainCompare, request: Request):
-    """Classement Méninges entre amis (Température), percentile, et le profil d'un membre à comparer."""
-    return brain_account(request, lambda: brain.BrainStore(accounts).compare(body.token, body.target))
+    """Classement Méninges entre amis (Température), percentile, et le profil d'un membre à comparer.
+    App App Store : les autres membres du classement sont « Joueur N » (brain.store_board)."""
+    result = brain_account(request, lambda: brain.BrainStore(accounts).compare(body.token, body.target))
+    if store_app.is_store(request):
+        result["board"] = brain.store_board(result["board"])
+    return result
 
 
 @app.post("/api/brain/local")
@@ -4034,17 +4763,18 @@ class ZicouReactionsPrefs(BaseModel):
     on: bool | None = None   # None : simple lecture du choix (écran Réglages)
 
 
-def zicou_react(gid: str, kind: str, key: str) -> None:
-    """Bonus de Zicou (bandeau) : rien ne se calcule quand le Compagnon est éteint (production, voir app/features.py)."""
-    if compagnon_enabled():
+def zicou_react(gid: str, kind: str, key: str, request: Request | None = None) -> None:
+    """Bonus de Zicou (bandeau) : rien ne se calcule quand le Compagnon est éteint (production, voir app/features.py)
+    ni pour l'app App Store."""
+    if compagnon_enabled(request):
         pet_party_log.react(gid, kind, key)
 
 
-def zicou_now(response: Response, gid: str) -> list[dict]:
+def zicou_now(response: Response, gid: str, request: Request | None = None) -> list[dict]:
     """Bandeaux à montrer tout de suite, dans la réponse même (file, Méninges ; l'écran Musique natif de l'iPhone les
     lit aussi). Un bandeau qui attend encore (Zicou pas encore connu du serveur) : en-tête X-Zicou, la page ira le
     chercher avec son jeton."""
-    if not gid.startswith("acct-") or not compagnon_enabled():
+    if not gid.startswith("acct-") or not compagnon_enabled(request):
         return []
     items = pet_party_log.take(gid)
     if pet_party_log.has_pending(gid):
@@ -4099,7 +4829,19 @@ async def discussions_off(request: Request, call_next):
 # Agenda et Pronos gardés en test (décision du 19.11) : leurs routes répondent 404 hors site de test.
 AGENDA_PATHS = ("/api/account/agenda/", "/d/", "/agenda/")
 PRONOS_PATHS = ("/api/account/pronos/", "/prono/")
+# Souvenirs et couverture d'événement (contrôle Apple du 26.11) : site de test seulement, jamais dans l'app App Store.
+SOUVENIRS_PATHS = ("/api/account/souvenirs/", "/api/souvenirs/")
+COVERS_PATHS = ("/api/account/event-cover/",)
+# Ménage, pas l'éditeur (tour 1 de contrôle de la 1.0) : un événement supprimé libère sa couverture même couvertures
+# éteintes (prod, app App Store). La route n'efface qu'un fichier du créateur dont la base ne montre plus l'événement.
+COVER_DELETED = "/api/account/event-cover/deleted"
 APPS_OFF = "Bientôt dans Party."
+
+
+def feature_off(request: Request, text: str) -> JSONResponse:
+    """404 d'une fonction éteinte : « Bientôt… » sur le site ; pour l'app App Store, le refus neutre store_app.CLOSED."""
+    return JSONResponse({"detail": store_app.CLOSED if store_app.is_store(request) else text}, status_code=404,
+                        headers=NO_CACHE)
 
 
 @app.middleware("http")
@@ -4108,15 +4850,19 @@ async def apps_off(request: Request, call_next):
     store = store_app.is_store(request)  # app App Store : Agenda et Pronos toujours éteints (version 1.0.0)
     if (path.startswith(AGENDA_PATHS) and (store or not agenda_enabled())) \
             or (path.startswith(PRONOS_PATHS) and (store or not pronos_enabled())):
-        return JSONResponse({"detail": APPS_OFF}, status_code=404, headers=NO_CACHE)
+        return feature_off(request, APPS_OFF)
+    if (path.startswith(SOUVENIRS_PATHS) and not souvenirs_enabled(request)) \
+            or (path.startswith(COVERS_PATHS) and path != COVER_DELETED and not covers_enabled(request)):
+        return feature_off(request, APPS_OFF)
     return await call_next(request)
 
 
 @app.middleware("http")
 async def compagnon_off(request: Request, call_next):
-    """Compagnon éteint : aucune de ses routes ne répond (404 « Le Compagnon arrive bientôt. »), rien ne se calcule."""
-    if request.url.path.startswith(COMPAGNON_PATHS) and not compagnon_enabled():
-        return JSONResponse({"detail": COMPAGNON_SOON}, status_code=404, headers=NO_CACHE)
+    """Compagnon éteint : aucune de ses routes ne répond (404 « Zicou arrive bientôt. », « Introuvable » pour l'app App
+    Store), rien ne se calcule."""
+    if request.url.path.startswith(COMPAGNON_PATHS) and not compagnon_enabled(request):
+        return feature_off(request, COMPAGNON_SOON)
     return await call_next(request)
 
 
@@ -4125,7 +4871,7 @@ async def zicou_reaction_header(request: Request, call_next):
     """En-tête X-Zicou sur les réponses de l'API d'un compte dont un bandeau attend (guest_id dans l'adresse ; la file
     et Méninges les renvoient elles-mêmes, voir zicou_now)."""
     response = await call_next(request)
-    if request.url.path.startswith("/api/") and not request.url.path.startswith("/api/pet/") and compagnon_enabled():
+    if request.url.path.startswith("/api/") and not request.url.path.startswith("/api/pet/") and compagnon_enabled(request):
         gid = request.query_params.get("guest_id", "")
         if gid.startswith("acct-") and pet_party_log.has_pending(gid):
             response.headers[ZICOU_HEADER] = "1"
@@ -4296,8 +5042,8 @@ def pet_certificate_page():
 
 
 @app.get("/qr/game/{code}.svg")
-def game_qr(code: str):
-    g = get_game(code)
+def game_qr(code: str, request: Request):
+    g = get_game(code, request)
     buf = io.BytesIO()
     segno.make(f"{guest_url()}?game={g['code']}", error="m").save(buf, kind="svg", scale=8, border=2, dark="#111", light="#fff")
     return Response(buf.getvalue(), media_type="image/svg+xml", headers={"Cache-Control": "no-cache"})
@@ -4441,7 +5187,7 @@ def send_feedback(body: FeedbackIn, request: Request):
     kind, structured = body.kind, None
     if body.ai is not None:  # texte d'origine gardé tel quel + version structurée (type, zone, titre…)
         try:
-            structured = ai_feedback.clean_draft(body.ai, games.GAMES, context)
+            structured = ai_feedback.clean_draft(body.ai, games.GAMES, context, store_app.is_store(request))
         except ValueError as e:
             raise HTTPException(400, str(e)) from None
         kind = structured["kind"]
@@ -4456,7 +5202,7 @@ def send_feedback(body: FeedbackIn, request: Request):
     # jamais chez Claude (may_send_to_claude).
     who = feedback_author_subject(body)
     context["ai_who"] = who
-    context["ai_ok"] = "1" if ai_consents.state(who) == ai_feedback.ACCEPTED else ""
+    context["ai_ok"] = "1" if ai_consents.state(who, full=True) == ai_feedback.ACCEPTED else ""
     owner = feedback_owner(body.token)
     feedback.add(body.guest_id, name, kind, text, context, owner)
     summary = structured["title"] if structured else text[:140]
@@ -4481,13 +5227,21 @@ class FeedbackAiRewrite(FeedbackAiIn):
     context: dict = {}
 
 
-def feedback_ai_subject(request: Request, body: FeedbackAiIn) -> str:
+def may_use_ai(token: str) -> bool:
+    try:
+        return bool(token) and "ai.use" in accounts._perms(token)
+    except AccountError:
+        return False
+
+
+def feedback_ai_subject(request: Request, body: FeedbackAiIn, consent: bool = False) -> str:
     """Qui écrit l'avis (accord, limite du jour, plafond) : son compte, sinon l'invité. Mêmes conditions que l'envoi
-    d'un avis (droit « Écrire un avis » ou hôte) ; aucun droit « ai.use » n'est demandé."""
+    d'un avis (droit « Écrire un avis » ou hôte). `consent` (état et accord, un seul pour toute l'IA de Party) : aussi
+    tout compte qui a « ai.use » (Guest compris : assistant des événements de l'app iPhone)."""
     check_guest_id(body.guest_id)
     if msg := ban_message(body.guest_id, client_ip(request)):
         raise HTTPException(403, msg)
-    if not may_write_feedback(request, body.token):
+    if not may_write_feedback(request, body.token) and not (consent and may_use_ai(body.token)):
         raise HTTPException(403, "Ton avis est réservé aux comptes Guest+ et plus.")
     if body.token:
         with contextlib.suppress(AccountError):
@@ -4498,13 +5252,13 @@ def feedback_ai_subject(request: Request, body: FeedbackAiIn) -> str:
 @app.post("/api/feedback/ai/status")
 def feedback_ai_status(body: FeedbackAiIn, request: Request):
     """L'IA peut-elle aider (configurée, accord donné ou à demander, reformulations restantes aujourd'hui) ?"""
-    return feedback_writer.status(feedback_ai_subject(request, body), host=is_admin(request))
+    return feedback_writer.status(feedback_ai_subject(request, body, consent=True), host=is_admin(request))
 
 
 @app.post("/api/feedback/ai/consent")
 def feedback_ai_consent(body: FeedbackAiConsent, request: Request):
     """« J'accepte » / « Écrire sans l'IA » (feuille d'accord), ou retrait de l'accord dans Réglages."""
-    subject = feedback_ai_subject(request, body)
+    subject = feedback_ai_subject(request, body, consent=True)
     feedback_writer.consents.set(subject, body.accept)
     return feedback_writer.status(subject, host=is_admin(request))
 
@@ -4516,7 +5270,8 @@ def feedback_ai_rewrite(body: FeedbackAiRewrite, request: Request):
     subject = feedback_ai_subject(request, body)
     context = {k: str(v)[:40] for k, v in body.context.items() if k in FEEDBACK_CONTEXT}
     try:
-        return feedback_writer.rewrite(subject, body.name, body.turns, context, host=is_admin(request))
+        return feedback_writer.rewrite(subject, body.name, body.turns, context, host=is_admin(request),
+                                       store=store_app.is_store(request))
     except PermissionError as e:
         raise HTTPException(403, str(e)) from None
     except ValueError as e:
@@ -4580,6 +5335,8 @@ class FeedbackAction(BaseModel):
     text: str = Field(default="", max_length=4000)
     author: str = Field(default="admin", max_length=10)
     status: str = Field(default="", max_length=12)
+    # « Demande d'étude pour Claude » : refusée sans l'accord IA de l'auteur (comme l'envoi et le prompt).
+    study: bool = False
 
 
 class FeedbackNew(BaseModel):
@@ -4599,7 +5356,10 @@ MIN_CLAUDE_NOTE = 10  # Claude ne part pas sans instructions claires de l'admin
 
 def feedback_payload() -> dict:
     """Avis (anciens complétés par les valeurs par défaut) et « meta » : statuts, zones, efforts… lus par le web et l'iOS."""
-    return {"items": [feedback_with_defaults(i) for i in feedback.all()], "kinds": FEEDBACK_KINDS,
+    # claude_ok : l'avis peut partir chez Claude (accord IA de son auteur, may_send_to_claude) ; sinon la Boîte ne
+    # propose ni « Envoyer à Claude », ni « Copier le prompt », ni « Demande d'étude » (contrôle Apple du 14.12).
+    return {"items": [{**feedback_with_defaults(i), "claude_ok": may_send_to_claude(i)} for i in feedback.all()],
+            "kinds": FEEDBACK_KINDS,
             "claude_ready": github.configured, "games": games.GAMES, "meta": feedback_meta()}
 
 
@@ -4733,9 +5493,11 @@ def feedback_comment(body: FeedbackAction) -> dict:
     """Fil admin ↔ Claude sur un avis (les scripts de Claude écrivent en « claude »)."""
     if len(body.ids) != 1:
         raise HTTPException(400, "Un seul retour à la fois")
-    feedback_item(body.ids[0])
+    item = feedback_item(body.ids[0])
     if body.status in ("done", "declined"):
         raise HTTPException(400, "Terminé et Pas retenu se posent avec ✅ / 🚫 (l'invité est averti)")
+    if body.study and not may_send_to_claude(item):
+        raise HTTPException(403, NO_AI_CONSENT)
     try:
         feedback.comment(body.ids[0], body.author, body.text, body.status)
     except ValueError as e:
@@ -4760,7 +5522,7 @@ def admin_feedback_new(body: FeedbackNew, request: Request):
     context = {k: str(v)[:40] for k, v in body.context.items() if k in ("tab", "game")}
     if body.ai is not None:  # comme pour un invité : texte d'origine tel quel + version structurée (titre, zone…)
         try:
-            context["ai"] = ai_feedback.clean_draft(body.ai, games.GAMES, context)
+            context["ai"] = ai_feedback.clean_draft(body.ai, games.GAMES, context, store_app.is_store(request))
         except ValueError as e:
             raise HTTPException(400, str(e)) from None
     context["site"] = feedback_site()[0]
@@ -4770,7 +5532,7 @@ def admin_feedback_new(body: FeedbackNew, request: Request):
     except ValueError as e:
         raise HTTPException(400, str(e))
     store.save()
-    return {"item": feedback_with_defaults(item), **feedback_payload()}
+    return {"item": {**feedback_with_defaults(item), "claude_ok": may_send_to_claude(item)}, **feedback_payload()}
 
 
 class FeedbackAdminAi(BaseModel):
@@ -4796,7 +5558,8 @@ def admin_feedback_ai(body: FeedbackAdminAi, request: Request):
         return {"status": "ready", "draft": None}
     context = {k: str(v)[:40] for k, v in body.context.items() if k in FEEDBACK_CONTEXT}
     try:
-        return feedback_writer.rewrite(FEEDBACK_ADMIN_AI, "Admin", body.turns, context, host=True)
+        return feedback_writer.rewrite(FEEDBACK_ADMIN_AI, "Admin", body.turns, context, host=True,
+                                       store=store_app.is_store(request))
     except PermissionError:
         return {"status": "consent"}
     except ValueError as e:
@@ -4830,8 +5593,12 @@ def feedback_seen(body: FeedbackSeen):
 
 @app.get("/api/admin/feedback/{fid}/prompt", dependencies=[Depends(require_admin)])
 def admin_feedback_prompt(fid: str):
-    """Le prompt tel qu'il partira à Claude (aperçu, ou à copier quand GitHub n'est pas configuré)."""
-    return {"prompt": feedback_prompt(feedback_item(fid))}
+    """Le prompt tel qu'il partira à Claude (aperçu, ou à copier quand GitHub n'est pas configuré) : même accord IA de
+    l'auteur que l'envoi (contrôle Apple du 28.11, A2 : sinon l'admin le collait lui-même dans Claude)."""
+    item = feedback_item(fid)
+    if not may_send_to_claude(item):
+        raise HTTPException(403, NO_AI_CONSENT)
+    return {"prompt": feedback_prompt(item)}
 
 
 def feedback_author_subject(body) -> str:
@@ -4842,6 +5609,10 @@ def feedback_author_subject(body) -> str:
     return "guest:" + body.guest_id
 
 
+NO_AI_CONSENT = ("L'auteur de cet avis n'a pas accepté l'IA : il ne part pas chez Claude. "
+                 "Traite-le toi-même, ou recrée-le avec tes mots (avis de l'admin).")
+
+
 def may_send_to_claude(item: dict) -> bool:
     """Un avis part chez Claude (GitHub, puis Anthropic) seulement avec l'accord IA de son auteur (Apple 5.1.2(i),
     nLPD) ; les avis de l'admin et de Claude, toujours. Le prénom n'est jamais envoyé (build_prompt)."""
@@ -4849,7 +5620,7 @@ def may_send_to_claude(item: dict) -> bool:
         return True
     ctx = item.get("context") or {}
     subject = ctx.get("ai_who") or "guest:" + str(item.get("guest_id", ""))
-    now = ai_consents.state(subject)
+    now = ai_consents.state(subject, full=True)  # avis chez Claude (GitHub) : décrit par le texte du site seulement
     if now:  # accord connu sur ce site : il fait foi (un retrait l'emporte)
         return now == ai_feedback.ACCEPTED
     return ctx.get("ai_ok") == "1"  # avis venu de l'autre site : l'accord donné en l'écrivant
@@ -4860,8 +5631,7 @@ def admin_feedback_to_claude(fid: str):
     """Confie le retour à Claude : issue GitHub « claude-fix » → correction commitée sur develop."""
     item = feedback_item(fid)
     if not may_send_to_claude(item):
-        raise HTTPException(403, "L'auteur de cet avis n'a pas accepté l'IA : il ne part pas chez Claude. "
-                                 "Traite-le toi-même, ou recrée-le avec tes mots (avis de l'admin).")
+        raise HTTPException(403, NO_AI_CONSENT)
     if item.get("claude", {}).get("state") == "pending":
         raise HTTPException(409, "Déjà confié à Claude : la correction est en cours")
     if len(item.get("note", "")) < MIN_CLAUDE_NOTE:
@@ -4899,6 +5669,8 @@ def state(request: Request, guest_id: str = ""):
     store.link_token(guest_id, guest_token(request))
     base = {
         "active": True, "room": s.room_name, "source": s.source, "blocked": ban_message(guest_id, client_ip(request)),
+        # Retiré de la file sans limite par l'hôte : l'app App Store le sort de la soirée (onglet Musique retiré).
+        "removed": (store.ban_status(guest_id) or {}).get("until") == 0,
         # Prénom connu du serveur (l'hôte a pu le modifier) : la page invité le reprend.
         "name": s.guests.get(guest_id, {}).get("name"),
         # Ses propres messages et les réponses de l'hôte.
@@ -4909,9 +5681,20 @@ def state(request: Request, guest_id: str = ""):
         "guest_tracks": guest_tracks(guest_id, request) if guest_id else None,
     }
     try:
-        return {**base, **public_sonos(snapshot(), guest_id, owners(request, guest_id))}
+        out = {**base, **public_sonos(snapshot(), guest_id, owners(request, guest_id))}
     except Exception:
-        return {**base, "error": "La musique est injoignable pour le moment"}
+        out = {**base, "error": "La musique est injoignable pour le moment"}
+    # App App Store (contrôle Apple tour 7, 1.2) : jamais le prénom d'un autre invité (« par … », « demandé par … ») ;
+    # ses propres titres gardent le sien. Le site et l'hôte voient toujours qui a demandé quoi.
+    return music_without_names(out) if store_app.is_store(request) else out
+
+
+def music_without_names(out: dict) -> dict:
+    if isinstance(out.get("now"), dict):
+        out["now"] = {**out["now"], "by": None}
+    out["upcoming"] = [t if t.get("rid") else {**t, "by": None} for t in out.get("upcoming") or []]
+    out["played"] = [{**p, "by": None} for p in out.get("played") or []]
+    return out
 
 
 @app.get("/api/search", dependencies=[Depends(require_guest)])
@@ -4923,8 +5706,20 @@ def search(q: str):
 GUEST_ID_RE = re.compile(r"^[A-Za-z0-9-]{8,64}$")
 
 
+def clean_message(raw: str, empty: str) -> str:
+    """« Un mot à l'hôte » et sa réponse : filtre commun (type « message » : insulte masquée, le reste refusé ;
+    contrôle Apple du 28.11, 1.2)."""
+    text = raw.strip()[:300]
+    if not text:
+        raise HTTPException(400, empty)
+    try:
+        return require_clean(text, "message")
+    except ContentRefused as e:
+        raise HTTPException(400, str(e))
+
+
 def clean_name(raw: str) -> str:
-    name = " ".join(raw.split())[:30]
+    name = " ".join(unicodedata.normalize("NFKC", raw).split())[:30]  # Ｌéａ → Léa (contrôle Apple, tour 5)
     if not name:
         raise HTTPException(400, "Indique ton prénom")
     try:  # affiché aux autres joueurs et sur la TV : même filtre que les surnoms (app/moderation.py)
@@ -4969,9 +5764,7 @@ def send_message(body: Message, request: Request):
     ip = client_ip(request)
     if msg := ban_message(body.guest_id, ip):
         raise HTTPException(403, msg)
-    text = body.text.strip()[:300]
-    if not text:
-        raise HTTPException(400, "Message vide")
+    text = clean_message(body.text, "Message vide")
     if time.time() - _last_message.get(body.guest_id, 0) < 15:
         raise HTTPException(429, "Attends quelques secondes avant d'envoyer un autre message")
     unread = sum(1 for m in store.session.messages if m["guest_id"] == body.guest_id and not m["read"])
@@ -5048,8 +5841,8 @@ def enqueue(body: Enqueue, request: Request, response: Response):
         pos = insert_position(s.mode, snap["current_pos"], upcoming, store.pending(), body.guest_id)
         submit_track(track, pos, body.guest_id, name, ip)
     # 🪩 Titre accepté dans la file : petit bonus pour son Zicou (une fois par titre, plafonné par jour).
-    zicou_react(body.guest_id, "music", track["id"])
-    return {"ok": True, "track": track, "source": s.source, "zicou": zicou_now(response, body.guest_id)}
+    zicou_react(body.guest_id, "music", track["id"], request)
+    return {"ok": True, "track": track, "source": s.source, "zicou": zicou_now(response, body.guest_id, request)}
 
 
 def guest_tracks(gid: str, request: Request) -> dict | None:
@@ -5267,13 +6060,17 @@ def sse_open(ip: str) -> tuple[object, asyncio.Event]:
 
 @app.get("/api/events")
 async def events(request: Request):
-    """Flux SSE : envoie un signal dès que l'état change, la page se rafraîchit aussitôt."""
+    """Flux SSE : envoie un signal dès que l'état change, la page se rafraîchit aussitôt. App App Store, version 1.0
+    (16.12) : ni Musique ni Jeux, donc ni leur version ni les codes des parties ; seulement la version du site et le
+    message pour tout le monde."""
+    app_store = store_app.is_store(request)
+
     async def stream():
         key, stop = sse_open(client_ip(request))
         try:
             last, last_ping, last_notice = None, time.time(), None
             while not stop.is_set() and not await request.is_disconnected():
-                version = events_version()
+                version = "-" if app_store else events_version()
                 current = notices.current()
                 notice_id = current.id if current else ""
                 if notice_id != last_notice:
@@ -5312,6 +6109,25 @@ NO_CACHE = {"Cache-Control": "no-cache"}
 
 @app.middleware("http")
 async def no_cache_static(request: Request, call_next):
+    path = request.url.path
+    # (Zicou, /static/pet/ : déjà 404 « Introuvable » pour l'app, compagnon_off.)
+    # App App Store (26.11) : fichiers des jeux cachés refusés, et tout script ou style par /static/ (la page de l'app
+    # n'utilise que /static-store/, tour 2 du contrôle : `/static/%2e%2e/static/purity.js` passait).
+    # Pages HTML brutes (index.html, admin.html, tv.html… lues telles quelles) et /admin : jamais pour l'app App Store
+    # (contrôle Apple, tour 4) ; sa page vient de « / », rendue pour elle.
+    raw = unquote(request.scope.get("raw_path", b"").decode("latin-1")).lower()
+    # Version 1.0 (décision de l'admin du 16.12) : ni Jeux ni Musique dans l'app App Store et sa BETA. Leurs routes (jeux,
+    # salles, codes, QR, Méninges, soirée Musique de l'invité et de l'hôte) : 404 neutre, avant toute autre réponse.
+    if store_app.is_store(request) and (store_app.closed(path) or store_app.closed(raw)):
+        return JSONResponse({"detail": store_app.CLOSED}, status_code=404, headers=NO_CACHE)
+    if store_app.is_store(request) and (
+            (path.startswith(("/static/", "/static-store/")) and (".htm" in path.lower() or ".htm" in raw))
+            or path.lower().startswith("/admin") or raw.startswith("/admin")):
+        return JSONResponse({"detail": "Introuvable"}, status_code=404, headers=NO_CACHE)
+    if path.startswith("/static/") and not path.startswith("/static/pet/") and store_app.is_store(request) and (
+            store_static.blocked(path[8:]) or store_static.blocked(request.scope.get("raw_path", b"").decode("latin-1")[8:])
+            or path.lower().endswith((".js", ".css", ".mjs", ".map"))):
+        return JSONResponse({"detail": "Introuvable"}, status_code=404, headers=NO_CACHE)
     response = await call_next(request)
     if request.url.path.startswith("/static/"):
         # Adresse versionnée (?v=…, change à chaque déploiement) : le téléphone la garde, pas d'aller-retour.
@@ -5325,9 +6141,10 @@ _pages: dict[tuple[str, bool, bool, bool], str] = {}
 COMPAGNON_BLOCK = re.compile(r"[ \t]*<!-- compagnon -->.*?<!-- /compagnon -->\n?", re.S)
 
 
-def compagnon_page(html: str) -> str:
-    """Compagnon éteint : <html data-compagnon="off"> (lu par les scripts et le module Événements), morceaux retirés."""
-    if compagnon_enabled():
+def compagnon_page(html: str, store: bool = False) -> str:
+    """Compagnon éteint : <html data-compagnon="off"> (lu par les scripts et le module Événements), morceaux retirés.
+    App App Store : toujours éteint, comme dans son code natif (contrôle du 26.11 : aucun script de Zicou servi)."""
+    if compagnon_enabled() and not store:
         return html
     return COMPAGNON_BLOCK.sub("", html.replace("<html", '<html data-compagnon="off"', 1))
 
@@ -5358,9 +6175,11 @@ def bar_page(html: str, store: bool = False) -> str:
 
 
 def apps_page(html: str, store: bool = False) -> str:
-    """Agenda et Pronos gardés en test (19.11) : <html data-agenda="off"> / data-pronos="off", lus par le module Événements
+    """Agenda et Pronos gardés en test (19.11), Souvenirs et couverture (26.11) : <html data-agenda="off"> / data-pronos,
+    data-souvenirs, data-covers="off", lus par le module Événements
     (ni entrée dans les Réglages ni l'en-tête, ni carte, ni page). App App Store : toujours éteints."""
-    for name, on in (("pronos", pronos_enabled()), ("agenda", agenda_enabled())):
+    for name, on in (("covers", covers_enabled()), ("souvenirs", souvenirs_enabled()),
+                     ("pronos", pronos_enabled()), ("agenda", agenda_enabled())):
         if store or not on:
             html = html.replace("<html", f'<html data-{name}="off"', 1)
     return html
@@ -5371,17 +6190,18 @@ def features_page(html: str, store: bool = False) -> str:
     # App App Store (store_app) : <html data-store="1">, lu par le module Événements (aucun emoji de boisson).
     html = bar_page(apps_page(html, store), store)
     if store:
-        html = html.replace("<html", '<html data-store="1"', 1)
-    return discussions_page(compagnon_page(invites_page(html)))
+        html = store_static.html(html.replace("<html", '<html data-store="1"', 1))
+    return discussions_page(compagnon_page(invites_page(html), store))
 
 
 def page(name: str, store: bool = False) -> Response:
     """Page HTML avec des adresses de scripts et de styles versionnées (mises en cache jusqu'au prochain déploiement).
     store : app App Store (store_app.is_store), sans bar."""
-    key = (name, compagnon_enabled(), discussions_enabled(), invites_v2_enabled(), bar_enabled(), agenda_enabled(), pronos_enabled(), store)
+    key = (name, compagnon_enabled(), discussions_enabled(), invites_v2_enabled(), bar_enabled(), agenda_enabled(), pronos_enabled(),
+           souvenirs_enabled(), covers_enabled(), store)
     if key not in _pages:
         html = features_page((STATIC / name).read_text(encoding="utf-8"), store)
-        _pages[key] = re.sub(r'(/static/[\w./-]+\.(?:js|css))(?=")', rf"\1?v={BUILD_ID}", html)
+        _pages[key] = re.sub(r'(/static(?:-store)?/[\w./-]+\.(?:js|css))(?=")', rf"\1?v={BUILD_ID}", html)
     return Response(_pages[key], media_type="text/html; charset=utf-8", headers=NO_CACHE)
 
 
@@ -5395,6 +6215,22 @@ def index(request: Request, tab: str = Query("", max_length=20), event: str = Qu
         return response
     html = event_preview.with_preview(response.body.decode(), accounts, event_id, configured_public_url())
     return Response(html, media_type="text/html; charset=utf-8", headers=NO_CACHE)
+
+
+@app.get("/static-store/{path:path}")
+def static_store(path: str, request: Request):
+    """Scripts et styles de l'app App Store, sans code des jeux cachés ni mot de boisson (app/store_static.py) ; tout
+    autre fichier : le même que /static/."""
+    file = (STATIC / path).resolve()
+    if store_static.blocked(path) or not file.is_relative_to(STATIC.resolve()) or not file.is_file():
+        raise HTTPException(404, "Introuvable")
+    versioned = request.query_params.get("v") == BUILD_ID
+    headers = {"Cache-Control": "public, max-age=31536000, immutable" if versioned else "no-cache"}
+    if file.suffix == ".js":
+        return Response(store_static.render(file), media_type="text/javascript; charset=utf-8", headers=headers)
+    if file.suffix == ".css":
+        return Response(store_static.render(file), media_type="text/css; charset=utf-8", headers=headers)
+    return FileResponse(file, headers=headers)
 
 
 @app.get("/admin")
@@ -5429,17 +6265,22 @@ def tv_state():
 
 
 @app.get("/api/tv/game/{code}", dependencies=[Depends(require_admin)])
-def tv_game(code: str):
+def tv_game(code: str, request: Request):
     """App Apple TV : la partie vue en SPECTATEUR (aucun mot secret, aucune main cachée, aucun rôle avant la fin),
     rafraîchie chaque seconde par la télé. Mêmes avancées automatiques que pour les téléphones (fin d'une question…)."""
     with GAMES_LOCK:
-        g = get_game(code)
-        if not g.get("paused") and quiz.tick(g):
+        g = get_game(code, request)
+        bots_gone_quiet(g)  # la télé lit la première après un silence : l'attente part quand même du départ du dernier humain
+        held = bots_held(g)  # la télé qui lit ne fait jamais avancer une partie de bots sans humain en ligne
+        if not held and not g.get("paused") and quiz.tick(g):
             g["updated_at"] = time.time()
             save_games(g["code"], g.get("room") or "")
         for engine in (heist, island, neon):
-            if not g.get("paused") and engine.tick(g):
+            if not held and not g.get("paused") and engine.tick(g):
                 save_games(g["code"])
+        if not held:
+            poker_tick(g)
+            bots_tick(g)
         view = full_view(g, "")
         if g["type"] == "room" and (child := room_child(g)) is not None:
             view["current"] = full_view(child, "")  # Salle de jeux : le jeu lancé dans la salle
@@ -5632,6 +6473,8 @@ def events_web(resource: str, request: Request):
         elif event_id := event_preview.event_id_of_page(resource):
             # Fiche ou page de partage d'un événement PUBLIC : titre, date et image dans l'aperçu ; rien sinon.
             html = event_preview.with_preview(html, accounts, event_id, configured_public_url())
+        if resource in LEGAL_TITLES:
+            html = legal_noscript(html, resource)
         response = Response(html, media_type="text/html; charset=utf-8", headers={"Cache-Control": "no-store"})
     else:
         return Response("Les événements sont momentanément indisponibles. Réessaie dans un instant.", status_code=503, headers=NO_CACHE)
@@ -5640,22 +6483,39 @@ def events_web(resource: str, request: Request):
     return response
 
 
+SUPPORT_EMAIL = "support@vendrediparty.ch"
 SUPPORT_PAGE = """<!doctype html><html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>Vendredi Party · Assistance</title>
 <style>:root{color-scheme:light dark}body{font:16px/1.5 -apple-system,system-ui,sans-serif;max-width:640px;margin:0 auto;
 padding:24px 16px;background:Canvas;color:CanvasText}h1{font-size:1.6rem}h2{font-size:1.1rem;margin-top:1.6em}a{color:#7c5cff}</style>
 </head><body><h1>Vendredi Party · Assistance</h1>
-<p>Une question, un problème, un contenu à signaler ? Écris-nous à <a href="mailto:support@vendrediparty.ch">support@vendrediparty.ch</a>,
-en français. Réponse en principe sous 48 heures.</p>
+<p>Une question, un problème, un contenu à signaler ? Écris-nous à <a href="mailto:{email}">{email}</a>,
+en français. Signalement : traité sous 24 h ; autre question : réponse sous 48 h.</p>
 <p>Éditeur : Ludovic Trombert, développeur indépendant établi en France.</p>
 <h2>Se connecter</h2><p>Party se connecte avec ton numéro de téléphone et un code reçu par SMS, sans mot de passe. Tu ne reçois pas le code ?
 Vérifie le pays et le numéro, puis demande un nouveau code après une minute.</p>
-<h2>Supprimer mon compte</h2><p>Dans l'app : Réglages › Gérer mon compte › Supprimer mon compte. La suppression efface ton compte et tes contenus.</p>
+<h2>Supprimer mon compte</h2><p>Dans l'app : Réglages › Gérer mon compte › écris SUPPRIMER › Supprimer définitivement mon compte. La suppression efface ton compte et tes contenus.</p>
 <h2>Signaler ou bloquer</h2><p>« Signaler » se trouve sur les messages, les profils, les groupes, les photos et les événements ; une personne se
 bloque depuis sa fiche ou une conversation. Les signalements sont traités sous 24 heures.</p>
 <h2>Notifications</h2><p>Chaque type de notification se règle dans Réglages › Notifications.</p>
 <h2>Documents</h2><p><a href="/events/terms?app=ios">Conditions d'utilisation</a> · <a href="/events/privacy?app=ios">Politique de confidentialité</a></p>
-</body></html>"""
+</body></html>""".replace("{email}", SUPPORT_EMAIL)
+
+LEGAL_TITLES = {"terms": "Conditions d'utilisation", "privacy": "Politique de confidentialité"}
+
+
+def legal_noscript(html: str, resource: str) -> str:
+    """CGU et confidentialité (liens de la fiche App Store) sans JavaScript : un titre et le contact d'assistance, en
+    clair sur le fond sombre du module (le <noscript> d'Expo, noir sur noir, ne montrait rien)."""
+    support = escape(configured_public_url() + "/support")
+    block = ('<noscript><div style="max-width:640px;margin:0 auto;padding:24px 16px;color:#F4F1FF;'
+             'font:16px/1.5 -apple-system,system-ui,sans-serif;-webkit-user-select:text;user-select:text">'
+             f'<h1 style="font-size:1.5rem;margin:0 0 12px">Vendredi Party · {LEGAL_TITLES[resource]}</h1>'
+             '<p style="margin:0">Ce document s\'affiche avec JavaScript. Pour le recevoir autrement ou poser une question, '
+             f'écris-nous à <a style="color:#C9B8FF" href="mailto:{SUPPORT_EMAIL}">{SUPPORT_EMAIL}</a> '
+             f'(assistance : <a style="color:#C9B8FF" href="{support}">{support}</a>).</p></div></noscript>')
+    html, found = re.subn(r"<noscript>.*?</noscript>", lambda _: block, html, count=1, flags=re.S)
+    return html if found else html.replace("<body>", "<body>" + block, 1)
 
 
 @app.get("/support")
@@ -5680,12 +6540,15 @@ IOS_BETA_APP_ID = "GS2B6GA9JA.ch.bobycharbon.party.beta"
 def features(request: Request):
     """Fonctions en bêta pour les apps natives (la page web les lit sur <html data-compagnon> / data-discussions) :
     Compagnon (Zicou) et Discussions (groupes, messages directs). App App Store : ni bar, ni Pronos, ni Agenda, quel que
-    soit le réglage du site (seule une version revue par Apple pourra les ouvrir)."""
+    soit le réglage du site (seule une version revue par Apple pourra les ouvrir). Version 1.0 (16.12) : ni Jeux ni
+    Musique dans l'app (« games », « music » : false), le site les garde."""
     store = store_app.is_store(request)
-    return JSONResponse({"compagnon": compagnon_enabled(), "discussions": discussions_enabled(),
+    return JSONResponse({"games": not store or store_app.GAMES_IN_APP, "music": not store or store_app.MUSIC_IN_APP,
+                         "compagnon": compagnon_enabled(request), "discussions": discussions_enabled(),
                          "invites_v2": invites_v2_enabled(), "bar": bar_enabled() and not store,
                          "patates": patates_enabled() and pronos_enabled() and not store,
-                         "agenda": agenda_enabled() and not store, "pronos": pronos_enabled() and not store},
+                         "agenda": agenda_enabled() and not store, "pronos": pronos_enabled() and not store,
+                         "souvenirs": souvenirs_enabled(request), "covers": covers_enabled(request)},
                         headers=NO_CACHE)
 
 
@@ -5768,12 +6631,22 @@ def admin_notice_clear(request: Request):
     return JSONResponse(_admin_notice(), headers=NO_CACHE)
 
 
+# Jamais ouverts dans l'app par un lien universel : admin, TV, API, fichiers (/static-store/ compris), pages publiques de
+# l'Agenda (/d/, /agenda/), des Pronos (/prono/) et de Zicou (/zicou/), éteintes dans l'app App Store (contrôle du 26.11,
+# tour 2 ; Zicou : 15.12, tour 3).
+# CGU, confidentialité et assistance ouvertes par un lien : dans Safari (bouton « Assistance »), jamais seules dans
+# l'app où « Revenir à l'application » n'aurait nulle part où revenir (contrôle Apple du 15.12, clôture).
+AASA_EXCLUDED = ("/admin*", "/tv*", "/api/*", "/static*", "/d/*", "/agenda/*", "/prono/*", "/zicou/*",
+                 "/events/terms*", "/events/privacy*", "/support*")
+
+
 @app.get("/.well-known/apple-app-site-association")
 def apple_app_site_association():
     # Liens universels : un QR code ou un lien Party ouvre l'app iOS si elle est installée, sinon le site.
     beta = urlparse(configured_public_url()).hostname == TEST_SITE_HOST
     app_id = IOS_BETA_APP_ID if beta else IOS_APP_ID
-    return JSONResponse({"applinks": {"details": [{"appIDs": [app_id], "components": [{"/": "/*"}]}]}},
+    return JSONResponse({"applinks": {"details": [{"appIDs": [app_id], "components": [
+        *({"/": path, "exclude": True} for path in AASA_EXCLUDED), {"/": "/*"}]}]}},
                         headers=NO_CACHE)
 
 
@@ -5805,11 +6678,12 @@ class NeonInput(BaseModel):
 
 
 @app.post("/api/games/{code}/neon")
-def neon_frame(code: str, body: NeonInput):
+def neon_frame(code: str, body: NeonInput, request: Request):
     """Small snapshots, no presence/disk write/event broadcast on each input frame."""
     check_guest_id(body.guest_id)
     with neon.LOCK:
-        g = get_game(code)
+        g = get_game(code, request)
+        check_store_access(request, g)  # app App Store : partie refusée ou passée « store », prénoms réécrits (contrôle Apple, tour 5)
         body.guest_id = canonical_gid(g, body.guest_id)
         if g["type"] != "neon":
             raise HTTPException(400, "Ce jeu n'est pas Néon Knockout")
@@ -5836,11 +6710,12 @@ class IslandInput(BaseModel):
 
 
 @app.post("/api/games/{code}/island")
-def island_frame(code: str, body: IslandInput):
+def island_frame(code: str, body: IslandInput, request: Request):
     """Authoritative small snapshots; disk writes only on phase transitions."""
     check_guest_id(body.guest_id)
     with island.LOCK:
-        g = get_game(code)
+        g = get_game(code, request)
+        check_store_access(request, g)  # app App Store : partie refusée ou passée « store », prénoms réécrits (contrôle Apple, tour 5)
         body.guest_id = canonical_gid(g, body.guest_id)
         if g["type"] != "island":
             raise HTTPException(400, "Ce jeu n’est pas L’île qui s’effondre")
@@ -5867,10 +6742,11 @@ class HeistInput(BaseModel):
 
 
 @app.post("/api/games/{code}/heist")
-def heist_frame(code: str, body: HeistInput):
+def heist_frame(code: str, body: HeistInput, request: Request):
     check_guest_id(body.guest_id)
     with heist.LOCK:
-        g = get_game(code)
+        g = get_game(code, request)
+        check_store_access(request, g)  # app App Store : partie refusée ou passée « store », prénoms réécrits (contrôle Apple, tour 5)
         body.guest_id = canonical_gid(g, body.guest_id)
         if g["type"] != "heist":
             raise HTTPException(400, "Ce jeu n’est pas un braquage")

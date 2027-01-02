@@ -10,7 +10,7 @@ import { Button, ErrorText, HeaderBack, Loading, Screen, T, Title } from '@/comp
 import { DESTINATION_KEY } from '@/lib/destination';
 import { useEdgeSwipeBack } from '@/lib/edgeSwipe';
 import { useShellBack } from '@/lib/shellBack';
-import { leaveIfAlone } from '@/lib/partyShell';
+import { leaveIfAlone, staysAlone } from '@/lib/partyShell';
 import { agendaOn, pronosOn } from '@/lib/features';
 import { usePendingSync } from '@/lib/pending';
 import { hasCompleteIdentity } from '@/lib/profile';
@@ -56,7 +56,7 @@ function inPartyShell(): boolean {
   return typeof window !== 'undefined' && window.parent !== window;
 }
 
-const validDestination = /^\/(?:event\/[a-f0-9-]{36}(?:\/chat|\/edit|\/invite|\/gifts|\/scan(?:\/[a-f0-9]{64})?|\/bar(?:\/scan|\/manage|\/person\/[a-f0-9-]{36})?)?|share\/[a-f0-9-]{36}|invite\/[a-f0-9-]{36}|group-invite\/[a-f0-9-]{36}|prono-invite\/[A-Za-z0-9_-]{20,40}|pronos|prono\/(?:new|[a-f0-9-]{36})|join\/[a-f0-9-]{36}|admin(?:\/members|\/journal|\/users|\/roles|\/taxonomy|\/announcements)?|groups|group\/(?:new|[a-f0-9-]{36}(?:\/settings|\/invite|\/pronos)?)|chats(?:\/(?:new|[a-f0-9-]{36}|requests|archived))?|agenda(?:\/(?:calendars|share|free|links(?:\/(?:new|[a-f0-9-]{36}))?|requests(?:\/[a-f0-9-]{36})?))?|activity|announcements|account|admin\/reports|terms|settings\/(?:notifications|subscriptions|profile|privacy))$/i;
+const validDestination = /^\/(?:event\/[a-f0-9-]{36}(?:\/chat|\/edit|\/invite|\/gifts|\/scan(?:\/[a-f0-9]{64})?|\/bar(?:\/scan|\/manage|\/person\/[a-f0-9-]{36})?)?|share\/[a-f0-9-]{36}|invite\/[a-f0-9-]{36}|group-invite\/[a-f0-9-]{36}|prono-invite\/[A-Za-z0-9_-]{20,40}|pronos|prono\/(?:new|[a-f0-9-]{36})|join\/[a-f0-9-]{36}|admin(?:\/members|\/journal|\/users|\/roles|\/taxonomy|\/announcements)?|groups|group\/(?:new|[a-f0-9-]{36}(?:\/settings|\/invite|\/pronos)?)|chats(?:\/(?:new|[a-f0-9-]{36}|requests|archived))?|agenda(?:\/(?:calendars|share|free|setup|links(?:\/(?:new|[a-f0-9-]{36}))?|requests(?:\/[a-f0-9-]{36})?))?|activity|announcements|account|admin\/reports|terms|settings\/(?:notifications|subscriptions|profile|privacy))$/i;
 const LINK_INTENT = /^\/(?:(?:group-|prono-)?invite|join|share)\//;
 /** Pages de passage (accueil du module, connexion, « Faisons connaissance ») : seules à reprendre l'intention gardée. */
 const transitPath = /^\/?(?:sign-in|welcome)?$/i;
@@ -103,7 +103,8 @@ function Gate() {
   }, [path]);
   useEffect(() => {
     if (path === toLink.current) toLink.current = null;  // le lien est atteint
-    if (path === '/' && (toLink.current || (intent.current && LINK_INTENT.test(intent.current)))) return;
+    // Même passage par « / » pour une page qui reste seule (admin ouvert seul, puis connexion SMS : il restait dans Party).
+    if (path === '/' && (toLink.current || (intent.current && (LINK_INTENT.test(intent.current) || staysAlone(intent.current))))) return;
     leaveIfAlone(path);
   }, [path]);
   // App iPhone : dates de sondage « À confirmer » dans le calendrier ; une fois par connexion, le ménage des sondages
@@ -146,13 +147,15 @@ function Gate() {
   useEffect(() => {
     // Réglages : ouverts à tout compte connecté ; le reste attend la validation du membre.
     // Réglages, liens d'invitation et lien public : ouverts dès la connexion (ils demandent eux-mêmes le profil complet).
-    const open = intent.current === '/account' || /^\/(?:(?:group-|prono-)?invite|join|share)\//.test(intent.current ?? '');
+    // L'accueil aussi (onglet Événements de Party) : un compte pas encore actif (profil incomplet, Événements fermés) y
+    // reçoit « welcome ». Sinon il gardait la page Réglages du module sous l'onglet Événements (iPhone Duo, 28.11).
+    const open = intent.current === '/' || intent.current === '/account' || /^\/(?:(?:group-|prono-)?invite|join|share)\//.test(intent.current ?? '');
     if (!loading && session && (active || open) && !profileError && intent.current) {
-      const target = intent.current;
+      const target = intent.current === '/' && !active ? '/welcome' : intent.current;
       intent.current = null;
       forgetStoredIntent();
       if (path !== target) {
-        if (LINK_INTENT.test(target)) toLink.current = target;
+        if (LINK_INTENT.test(target) || staysAlone(target)) toLink.current = target;
         requestAnimationFrame(() => router.replace(target as Href));
       }
     }
@@ -226,18 +229,29 @@ function Gate() {
         <Stack.Screen name="group/new" options={{ title: 'Nouveau groupe', presentation: 'modal' }} />
         <Stack.Screen name="group/[id]/index" options={{ headerShown: false, title: 'Groupe' }} />
         <Stack.Screen name="group/[id]/settings" options={{ title: 'Réglages du groupe' }} />
+        <Stack.Screen name="group/[id]/right" options={{ title: 'Qui peut…' }} />
         <Stack.Screen name="group/[id]/invite" options={{ title: 'Inviter' }} />
         {/* Agenda (17.11, maquettes A validées) : semaine, jour, mois ; calendriers ; partage ; qui est libre ; liens ; demandes. */}
+        <Stack.Protected guard={agendaOn}>
         <Stack.Screen name="agenda/index" options={{ headerShown: false, title: 'Agenda' }} />
         <Stack.Screen name="agenda/item" options={{ headerShown: false, title: 'Rendez-vous', presentation: 'modal' }} />
         <Stack.Screen name="agenda/calendars" options={{ headerShown: false, title: 'Calendriers' }} />
         <Stack.Screen name="agenda/share" options={{ headerShown: false, title: 'Partager mes dispos' }} />
         <Stack.Screen name="agenda/free" options={{ headerShown: false, title: 'Qui est libre ?' }} />
+        <Stack.Screen name="agenda/setup" options={{ headerShown: false, title: 'Configurer mon agenda' }} />
         <Stack.Screen name="agenda/links/index" options={{ headerShown: false, title: 'Mes liens de dispo' }} />
         <Stack.Screen name="agenda/links/new" options={{ headerShown: false, title: 'Nouveau lien', presentation: 'modal' }} />
         <Stack.Screen name="agenda/links/[id]" options={{ headerShown: false, title: 'Lien de dispo' }} />
         <Stack.Screen name="agenda/requests/index" options={{ headerShown: false, title: 'Demandes reçues' }} />
         <Stack.Screen name="agenda/requests/[id]" options={{ headerShown: false, title: 'Demande reçue' }} />
+        </Stack.Protected>
+        <Stack.Protected guard={pronosOn}>
+          <Stack.Screen name="pronos" />
+          <Stack.Screen name="prono-sac" />
+          <Stack.Screen name="prono/new" />
+          <Stack.Screen name="prono/[id]" />
+          <Stack.Screen name="group/[id]/pronos" />
+        </Stack.Protected>
         <Stack.Screen name="chats/index" options={{ title: 'Discussions', headerShown: !inPartyShell() }} />
         <Stack.Screen name="chats/[id]" options={{ title: 'Discussion' }} />
         <Stack.Screen name="chats/requests" options={{ headerShown: false, title: 'Demandes' }} />
@@ -256,10 +270,11 @@ function Gate() {
         <Stack.Screen name="announcements" options={{ title: 'Annonces admin' }} />
       </Stack.Protected>
       <Stack.Protected guard={!!session && !active}>
-        <Stack.Screen name="welcome" options={{ headerShown: false }} />
+        <Stack.Screen name="welcome" options={{ headerShown: false, title: 'Bienvenue' }} />
       </Stack.Protected>
       <Stack.Protected guard={!session}>
-        <Stack.Screen name="sign-in" options={{ headerShown: false }} />
+        {/* Titre = libellé du retour d'une page ouverte d'ici (« ‹ Connexion », jamais « ‹ sign-in »). */}
+        <Stack.Screen name="sign-in" options={{ headerShown: false, title: 'Connexion' }} />
       </Stack.Protected>
       <Stack.Protected guard={!!session}>
         <Stack.Screen name="account" options={{ headerShown: false, title: 'Réglages' }} />
@@ -274,6 +289,9 @@ function Gate() {
       <Stack.Screen name="group-invite/[token]" options={{ title: 'Invitation' }} />
       {/* Lien personnel d'invitation dans Party (« X t'invite sur Party ») : lisible avant connexion. */}
       <Stack.Screen name="join/[token]" options={{ title: 'Invitation' }} />
+      <Stack.Protected guard={pronosOn}>
+        <Stack.Screen name="prono-invite/[token]" />
+      </Stack.Protected>
       <Stack.Screen name="privacy" options={{ title: 'Confidentialité' }} />
       {/* Conditions d'utilisation : lisibles par tous, même sans compte (Apple 1.2, Google UGC). */}
       <Stack.Screen name="terms" options={{ title: 'Conditions d’utilisation' }} />

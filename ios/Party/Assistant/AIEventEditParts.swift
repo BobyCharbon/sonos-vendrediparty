@@ -1,3 +1,5 @@
+// « Modifier avec l'IA » : compilé dans la BETA seulement ; absent du binaire de l'App Store et de la BETA TestFlight (2.5.19).
+#if BETA
 import SwiftUI
 
 /// « ✨ Modifier avec l'IA » : ce qu'on peut demander, avant de parler.
@@ -50,3 +52,4 @@ struct AIChangesCard: View {
         .accessibilityIdentifier("ai-changes")
     }
 }
+#endif

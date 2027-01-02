@@ -11,6 +11,7 @@ JS = (Path(__file__).resolve().parent.parent / "app" / "static" / "games.js").re
 
 def categories() -> list[tuple[str, str, list[str]]]:
     block = re.search(r"const GAME_CATEGORIES = (\[.*?\]);\n", JS, re.S).group(1)
+    block = re.sub(r"[ \t]*//[^\n]*", "", block)  # marques de la version App Store (app/store_static.py)
     return [tuple(c) for c in json.loads(block)]
 
 
@@ -31,7 +32,7 @@ def test_categories_in_the_chosen_order():
                                                      "🎉 Ambiance"]
     cats = {cid: types for cid, _, types in categories()}
     assert set(cats["talk"]) == {"masque", "reflet", "psy", "divan", "debate", "tmc"}
-    assert set(cats["cards"]) == {"pyramid", "blackjack", "president"}
+    assert set(cats["cards"]) == {"pyramid", "blackjack", "president", "poker"}
     assert set(cats["three"]) == {"neon", "island", "heist"}
     assert set(cats["mood"]) == {"quiz", "undercover", "likely"}
     assert cats["brain"] == ["pet", "brain"]

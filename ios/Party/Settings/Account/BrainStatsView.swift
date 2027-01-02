@@ -1,3 +1,6 @@
+// Jeux (Mes stats de jeu : Méninges) : compilés dans la BETA seulement ; absents du binaire de l'App Store et de la BETA TestFlight (décision du 16.12, 2.5.19).
+#if BETA
+
 import Charts
 import SwiftUI
 
@@ -137,7 +140,7 @@ struct BrainStatsSections: View {
                     // 4 dates au plus : avec un an d'historique, une marque par semaine se chevauchait (52 dates).
                     AxisMarks(values: .automatic(desiredCount: typeSize.isAccessibilitySize ? 2 : 4)) { _ in
                         AxisGridLine()
-                        AxisValueLabel(format: .dateTime.day().month(.abbreviated), centered: false)
+                        AxisValueLabel(format: .dateTime.day().month(.abbreviated).locale(.party), centered: false)
                     }
                 }
                 .environment(\.locale, Locale(identifier: "fr_CH"))
@@ -298,3 +301,5 @@ private struct BrainDomainRow: View {
         }
     }
 }
+
+#endif

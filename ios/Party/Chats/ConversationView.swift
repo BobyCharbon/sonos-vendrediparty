@@ -22,6 +22,7 @@ struct ConversationView: View {
     @Environment(\.writeDirect) private var writeDirect
     @Environment(\.dismiss) private var dismiss
     @State private var text = ""
+    @State private var fieldWidth: CGFloat = 0  // largeur du texte du champ (invite raccourcie si étroit)
     @State private var replyTo: Conversation.Message?
     /// « Modifier » : le message dont le texte est dans le champ (15 min après l'envoi au plus).
     @State private var editing: Conversation.Message?
@@ -45,7 +46,12 @@ struct ConversationView: View {
     /// Modération commune : « Signaler » un message ; conditions d'utilisation avant le premier message.
     @State private var reporting: ReportTarget?
     @State private var askTerms = false
+    /// Premier vocal avant les CGU : gardé pendant la feuille, envoyé après « J'accepte », effacé après « Plus tard ».
+    @State private var pendingVoice: PendingVoice?
     @State private var confirmBlock = false
+    /// Règle de l'admin : toute suppression demande une confirmation (message, demande de message).
+    @State private var deletingMessage: Conversation.Message?
+    @State private var declining: Conversation?
     /// Organisation d'un événement : le prochain message part en annonce (📣).
     @State private var announcing = false
     /// Bas du fil visible ; sinon le bouton ↓ apparaît avec le nombre de messages arrivés entre-temps.
@@ -58,6 +64,10 @@ struct ConversationView: View {
     /// Entré avec sa réponse à un événement (17.11) : bandeau gardé tant que l'écran est ouvert (la base ne le rend qu'une fois).
     @State private var joinNote: Conversation.JoinNote?
     @State private var confirmLeave = false
+    /// Retirer une annonce / désépingler (pour tout le monde) : toujours confirmé.
+    @State private var unpinning: Conversation.Highlight?
+    /// Menu d'un message déjà épinglé ou d'une annonce : retiré pour tout le monde, donc demandé d'abord (contrôle final).
+    @State private var unpinningMessage: Conversation.Message?
     /// « Nouveaux messages » : premier message non lu à l'ouverture, et leur nombre (discussion d'un événement).
     @State private var newFrom: String?
     @State private var newCount = 0
@@ -73,6 +83,8 @@ struct ConversationView: View {
     private var accent: Color { ConvNeon.lav }
     private static let end = "chat-end"
     private static let unreadID = "chat-unread-divider"
+    /// Marge sous le bandeau des épinglés (fondu du fil).
+    static let pinGap: CGFloat = 18
 
     /// Titre : message direct, « Nom du contact · pseudo » de l'autre personne ; groupe ou événement, son nom.
     private var title: String {
@@ -107,7 +119,22 @@ struct ConversationView: View {
             .sheet(item: $reporting) { target in
                 if v2.canRelay { MessageReportSheet(model: v2, target: target) } else { ReportSheet(store: store.moderation, target: target) }
             }
-            .sheet(isPresented: $askTerms) { TermsAcceptSheet(store: store.moderation) }
+            .sheet(isPresented: $askTerms) {
+                TermsAcceptSheet(store: store.moderation, title: "Avant d'écrire") { accepted in
+                    let voice = pendingVoice
+                    pendingVoice = nil
+                    guard accepted else {
+                        if let voice { try? FileManager.default.removeItem(at: voice.file) }
+                        store.notice = TermsLater.message(voice == nil ? "écrire" : "envoyer un vocal")
+                        return
+                    }
+                    // Acceptées : le vocal ou le message gardé dans le champ part tout seul, sans retoucher ↑.
+                    if let voice {
+                        Task { await store.sendVoice(voice.file, seconds: voice.seconds, replyTo: voice.replyTo) }
+                    } else if let chat, editing == nil,
+                              !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { send(chat) }
+                }
+            }
             .fullScreenCover(isPresented: $showCamera) {
                 BubbleCamera { image in Task { await sendImage(image) } }.ignoresSafeArea()
             }
@@ -123,6 +150,25 @@ struct ConversationView: View {
             } message: {
                 Text("Sa demande disparaît et elle ne pourra plus t'écrire. Les modérateurs sont prévenus. Tu pourras débloquer dans Réglages › Confidentialité.")
             }
+            .confirmationDialog("Supprimer ce message ?",
+                                isPresented: Binding(get: { deletingMessage != nil }, set: { if !$0 { deletingMessage = nil } }),
+                                titleVisibility: .visible, presenting: deletingMessage) { m in
+                Button("Supprimer", role: .destructive) { Task { await store.delete(m) } }
+                Button("Annuler", role: .cancel) {}
+            }
+            .confirmationDialog("Supprimer cette demande ?",
+                                isPresented: Binding(get: { declining != nil }, set: { if !$0 { declining = nil } }),
+                                titleVisibility: .visible, presenting: declining) { chat in
+                Button("Supprimer", role: .destructive) { Task { if await v2.decline(chat) { dismiss() } } }
+                Button("Annuler", role: .cancel) {}
+            } message: { _ in Text("La personne n'est pas prévenue.") }
+            .confirmationDialog(unpinning?.announcement == true ? "Retirer l'annonce ?" : "Désépingler ce message ?",
+                                isPresented: Binding(get: { unpinning != nil }, set: { if !$0 { unpinning = nil } }),
+                                titleVisibility: .visible, presenting: unpinning) { h in
+                Button(h.announcement ? "Retirer l'annonce" : "Désépingler", role: .destructive) { Task { await store.unpin(h.id) } }
+                Button("Annuler", role: .cancel) {}
+            } message: { _ in Text("Il n'apparaîtra plus en haut de la discussion, pour tout le monde.") }
+            .modifier(UnpinMessageDialog(message: $unpinningMessage, store: store))
             .overlay(alignment: .bottom) { notice }
             .task(id: group) {
                 v2.attach(store)
@@ -145,6 +191,8 @@ struct ConversationView: View {
                     writing = true
                 }
             }
+            // Bloquer depuis le mini-profil d'un membre : ses messages quittent le fil aussitôt (contrôle Apple du 26.11).
+            .onReceive(NotificationCenter.default.publisher(for: .partyBlockChanged)) { _ in Task { await store.open(group) } }
             .onDisappear { store.close(); v2.stop(); player.stop(); micLocked = false; _ = recorder.stop(send: false) }
             .onChange(of: picked) { item in Task { await sendPhoto(item) } }
             .onChange(of: chat?.joinNote) { note in if joinNote == nil, let note { Motion.animate(Motion.snappy) { joinNote = note } } }
@@ -160,6 +208,10 @@ struct ConversationView: View {
                 joinBanner(note).motionTransition(.unfold)
             }
             if let chat {
+                // Souvenirs dévoilés (24.11) : la story s'ouvre d'ici pendant ses 24 h.
+                #if BETA || E2E_HOOKS
+                if chat.isEvent, !AppConfig.storeLocked { SouvenirChatBanner(eventID: group) }
+                #endif
                 let pins = chat.pins
                 if !pins.isEmpty {
                     pinnedBanner(pins, chat: chat).motionTransition(.unfold)
@@ -170,7 +222,7 @@ struct ConversationView: View {
                 }
                 messages(chat).transition(.opacity).onAppear { ChatTiming.mark("conv.shown") }
                 if chat.blocked == true {
-                    // Message direct : j'ai bloqué cette personne ; l'historique reste, l'écriture revient en la débloquant.
+                    // Message direct : j'ai bloqué cette personne ; ses messages sont masqués (serveur), l'écriture revient en la débloquant.
                     footNote("Tu as bloqué \(title). Débloque-le dans les infos (…) pour lui écrire.")
                 } else if request == .incoming || (request == .outgoing && chat.messages.contains { $0.mine }) {
                     // Demande : le destinataire répond après avoir accepté ; l'expéditeur a envoyé son seul message.
@@ -178,16 +230,22 @@ struct ConversationView: View {
                 } else if chat.member && chat.canWrite == false {
                     // « Qui peut écrire : Organisation seulement » (réglage de l'organisation de l'événement) : on lit,
                     // on réagit et on signale.
-                    footNote("Seule l'organisation peut écrire dans cette discussion").accessibilityIdentifier("chat-read-only")
+                    // Groupe (23.11, « Qui peut… écrire dans la discussion ») : réglé par l'admin du groupe.
+                    footNote(chat.isEvent ? "Seule l'organisation peut écrire dans cette discussion"
+                             : "Dans ce groupe, l'admin a réservé l'écriture. Tu lis, tu réagis et tu signales.")
+                        .accessibilityIdentifier("chat-read-only")
                 } else if chat.member {
                     composer(chat, textOnly: request == .outgoing)
                 } else if chat.isEvent {
                     footNote("Tu peux lire la discussion ; tu pourras écrire une fois l'événement publié et ta place confirmée.")
                 }
             } else if let error = store.error {
-                Text(error).foregroundStyle(ConvNeon.t2).padding().frame(maxHeight: .infinity).transition(.opacity)
+                // Toute la largeur : sinon le fond de la conversation ne couvrait qu'une colonne au milieu de l'écran.
+                Text(error).foregroundStyle(ConvNeon.t2).padding().frame(maxWidth: .infinity, maxHeight: .infinity).transition(.opacity)
             } else {
-                ProgressView().tint(ConvNeon.lav).frame(maxHeight: .infinity).transition(.opacity)
+                // Aussi pendant que la page charge la session (notification touchée app fermée, ChatsStore.tokenWait).
+                ProgressView { Text("Chargement…").font(.subheadline).foregroundStyle(ConvNeon.t2) }
+                    .tint(ConvNeon.lav).frame(maxWidth: .infinity, maxHeight: .infinity).transition(.opacity)
             }
         }
         // Chargement → conversation : fondu ; message épinglé ou désépinglé : le bandeau se déplie.
@@ -280,7 +338,7 @@ struct ConversationView: View {
     private func requestBanner(_ request: MessageRequest, chat: Conversation) -> some View {
         RequestBanner(request: request, name: title, sent: chat.messages.contains { $0.mine },
                       onAccept: { Task { await v2.accept(chat) } },
-                      onDelete: { Task { if await v2.decline(chat) { dismiss() } } },
+                      onDelete: { declining = chat },
                       onBlock: { confirmBlock = true },
                       onReport: {
                           if let first = chat.messages.first(where: { !$0.mine }) {
@@ -478,7 +536,7 @@ struct ConversationView: View {
         .contextMenu {
             Button { jumpTo = h.id } label: { Label("Voir le message", systemImage: "text.bubble") }
             if canRemove {
-                Button(role: .destructive) { Task { await store.unpin(h.id) } } label: {
+                Button(role: .destructive) { unpinning = h } label: {
                     Label(h.announcement ? "Retirer l'annonce" : "Désépingler", systemImage: "pin.slash")
                 }
             }
@@ -486,7 +544,7 @@ struct ConversationView: View {
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(h.announcement ? "Annonce" : "Épinglé") \(pins.count > 1 ? "\(index + 1) sur \(pins.count)" : "") : \(h.authorName), \(Self.clean(h.text))")
         .accessibilityHint("Touche pour voir le message")
-        .accessibilityAction(named: h.announcement ? "Retirer l'annonce" : "Désépingler") { if canRemove { Task { await store.unpin(h.id) } } }
+        .accessibilityAction(named: h.announcement ? "Retirer l'annonce" : "Désépingler") { if canRemove { unpinning = h } }
         .accessibilityIdentifier("chat-banner")
     }
 
@@ -566,6 +624,18 @@ struct ConversationView: View {
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
             .scrollDismissesKeyboard(.interactively)
+            // Sous le bandeau des annonces / épinglés : une marge où le fil s'efface, jamais une bulle coupée net contre
+            // le bandeau (captures du Duo, 28.11).
+            .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: chat.pins.isEmpty ? 0 : Self.pinGap * 1.5) }
+            .mask(alignment: .top) {
+                VStack(spacing: 0) {
+                    if !chat.pins.isEmpty {
+                        Color.clear.frame(height: Self.pinGap / 2)
+                        LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: Self.pinGap)
+                    }
+                    Color.black
+                }
+            }
             // Bulle qui arrive (envoyée, reçue en direct) ou supprimée : la liste s'écarte en douceur
             // au lieu de sauter. Les relectures régulières sans nouveauté ne changent pas les identifiants : rien ne bouge.
             .motion(Motion.snappy, value: chat.messages.map(\.id))
@@ -643,21 +713,21 @@ struct ConversationView: View {
                 AnnouncementCard(message: m, names: names, reactions: chat.reactions, canWrite: chat.member, isStaff: chat.isStaff,
                                  isAdmin: chat.admin, canReply: canReply, player: player,
                                  onReact: { emoji in Haptics.tap(); Task { await store.react(m, emoji) } },
-                                 onReply: { reply(to: m) }, onPin: { Task { await store.pin(m) } },
-                                 onDelete: { Task { await store.delete(m) } }, onReport: report,
+                                 onReply: { reply(to: m) }, onPin: { if m.pinned { unpinningMessage = m } else { Task { await store.pin(m) } } },
+                                 onDelete: { deletingMessage = m }, onReport: report,
                                  onPrivateReply: canPrivate ? { replyPrivately(to: m, in: chat) } : nil,
                                  onPhoto: { showPhoto(m) })
             } else {
                 ChatBubble(message: m, first: first, last: last, showAuthor: !chat.isDirect, names: names,
                            reactions: chat.reactions, canWrite: chat.member && v2.request(in: chat) == nil, isAdmin: chat.admin,
-                           isStaff: chat.isStaff, canPin: chat.admin || chat.isDirect, canReply: canReply, player: player,
+                           isStaff: chat.isStaff, canPin: chat.admin || chat.isDirect || chat.canPin == true, canReply: canReply, player: player,
                            quote: extra?.quote, eventID: extra?.eventID, card: extra?.eventID.flatMap { v2.cards[$0] } ?? extra?.eventCard,
                            seen: seen,
                            onReact: { emoji in Haptics.tap(); Task { await store.react(m, emoji) } },
                            onReply: { reply(to: m) },
                            onQuote: { if let id = m.reply?.id { jumpTo = id } },
-                           onPin: { Task { await store.pin(m) } },
-                           onDelete: { Task { await store.delete(m) } },
+                           onPin: { if m.pinned { unpinningMessage = m } else { Task { await store.pin(m) } } },
+                           onDelete: { deletingMessage = m },
                            onReport: report,
                            onEdit: canEdit ? { startEdit(m) } : nil,
                            onPrivateReply: canPrivate ? { replyPrivately(to: m, in: chat) } : nil,
@@ -899,8 +969,11 @@ struct ConversationView: View {
     }
 
     private func field(_ chat: Conversation, textOnly: Bool) -> some View {
-        let prompt = announcing ? "Écris ton annonce…" : textOnly ? "Ta demande de message" : chat.isDirect ? "Message" : "Message (@ pour citer)"
+        // Champ étroit (écran extérieur du Duo) : « Message » plutôt que « Message (@ pour cit… » (28.11).
+        let prompt = announcing ? "Écris ton annonce…" : textOnly ? "Ta demande de message" : chat.isDirect ? "Message"
+            : PromptFit.text("Message (@ pour citer)", short: "Message", width: fieldWidth, chrome: 4)
         return TextField("", text: $text, prompt: Text(prompt).foregroundColor(ConvNeon.t3), axis: .vertical)
+            .measureWidth($fieldWidth)
             .lineLimit(1...6)
             .focused($writing)
             .foregroundStyle(ConvNeon.t1)
@@ -912,51 +985,54 @@ struct ConversationView: View {
             .accessibilityIdentifier("chat-message")
     }
 
-    private func sendButton(_ chat: Conversation) -> some View {
-        Button {
-            // Champ vidé tout de suite, message affiché aussitôt ; en cas d'échec, le texte revient.
-            ChatTiming.mark("send.tap")
-            Haptics.tap()
-            let typed = text, quoted = replyTo, announce = announcing, edited = editing, privateQuoted = privateQuote
-            text = ""
-            replyTo = nil
-            announcing = false
-            editing = nil
-            privateQuote = nil
-            // CGU déjà acceptées (lues à l'ouverture) : la bulle s'affiche dans ce même geste, sans attendre.
-            if edited == nil, privateQuoted == nil || !chat.isDirect, store.moderation.terms?.accepted == true,
-               let sending = store.sendNow(typed, replyTo: quoted?.id, announce: announce) {
-                Task {
-                    guard !(await sending.value) else { return }
-                    // Refusé : le texte revient (sans écraser ce qui a été écrit entre-temps).
-                    if text.isEmpty { text = typed }
-                    if replyTo == nil { replyTo = quoted }
-                    announcing = announce
-                }
+    /// Envoi du champ (bouton ↑, ou de nouveau tout seul après « J'accepte les conditions »).
+    private func send(_ chat: Conversation) {
+        // Champ vidé tout de suite, message affiché aussitôt ; en cas d'échec, le texte revient.
+        ChatTiming.mark("send.tap")
+        Haptics.tap()
+        let typed = text, quoted = replyTo, announce = announcing, edited = editing, privateQuoted = privateQuote
+        text = ""
+        replyTo = nil
+        announcing = false
+        editing = nil
+        privateQuote = nil
+        // CGU déjà acceptées (lues à l'ouverture) : la bulle s'affiche dans ce même geste, sans attendre.
+        if edited == nil, privateQuoted == nil || !chat.isDirect, store.moderation.terms?.accepted == true,
+           let sending = store.sendNow(typed, replyTo: quoted?.id, announce: announce) {
+            Task {
+                guard !(await sending.value) else { return }
+                // Refusé : le texte revient (sans écraser ce qui a été écrit entre-temps).
+                if text.isEmpty { text = typed }
+                if replyTo == nil { replyTo = quoted }
+                announcing = announce
+            }
+            return
+        }
+        Task {
+            if let edited {
+                if !(await v2.edit(edited, to: typed, in: chat)) { text = typed; editing = edited }
                 return
             }
-            Task {
-                if let edited {
-                    if !(await v2.edit(edited, to: typed, in: chat)) { text = typed; editing = edited }
-                    return
-                }
-                if !(await termsAccepted()) {
-                    text = typed
-                    replyTo = quoted
-                    announcing = announce
-                    privateQuote = privateQuoted
-                    return
-                }
-                if let privateQuoted, chat.isDirect {
-                    if !(await v2.send(typed, quote: privateQuoted, in: chat)) { text = typed; privateQuote = privateQuoted }
-                } else if !(await store.send(typed, replyTo: quoted?.id, announce: announce)) {
-                    // Refusé : le texte revient (sans écraser ce qui a été écrit entre-temps).
-                    if text.isEmpty { text = typed }
-                    if replyTo == nil { replyTo = quoted }
-                    announcing = announce
-                }
+            if !(await termsAccepted()) {
+                text = typed
+                replyTo = quoted
+                announcing = announce
+                privateQuote = privateQuoted
+                return
             }
-        } label: {
+            if let privateQuoted, chat.isDirect {
+                if !(await v2.send(typed, quote: privateQuoted, in: chat)) { text = typed; privateQuote = privateQuoted }
+            } else if !(await store.send(typed, replyTo: quoted?.id, announce: announce)) {
+                // Refusé : le texte revient (sans écraser ce qui a été écrit entre-temps).
+                if text.isEmpty { text = typed }
+                if replyTo == nil { replyTo = quoted }
+                announcing = announce
+            }
+        }
+    }
+
+    private func sendButton(_ chat: Conversation) -> some View {
+        Button { send(chat) } label: {
             if store.sending { ProgressView().tint(ConvNeon.lav).frame(width: 44, height: 44) } else {
                 // Même flèche en annonce (le champ et la ligne 📣 au-dessus disent déjà que c'est une annonce).
                 Image(systemName: editing != nil ? "checkmark" : "arrow.up").font(.body.weight(.heavy))
@@ -1023,12 +1099,21 @@ struct ConversationView: View {
         let quoted = replyTo
         replyTo = nil
         Task {
-            guard await termsAccepted() else {
-                try? FileManager.default.removeItem(at: file)
+            if await store.moderation.termsAccepted() {
+                await store.sendVoice(file, seconds: seconds, replyTo: quoted?.id)
                 return
             }
-            await store.sendVoice(file, seconds: seconds, replyTo: quoted?.id)
+            // Pas encore acceptées : l'enregistrement attend la réponse de la feuille (jamais perdu avant).
+            if let old = pendingVoice { try? FileManager.default.removeItem(at: old.file) }
+            pendingVoice = PendingVoice(file: file, seconds: seconds, replyTo: quoted?.id)
+            askTerms = true
         }
+    }
+
+    struct PendingVoice {
+        let file: URL
+        let seconds: TimeInterval
+        let replyTo: String?
     }
 
     /// Conditions d'utilisation acceptées avant le premier message (Google UGC) ; sinon la feuille s'ouvre.
@@ -1155,7 +1240,7 @@ private struct MessageMeta: View {
     var body: some View {
         HStack(spacing: 3) {
             if message.edited && !message.deleted { Text("modifié") }
-            Text(message.date?.formatted(date: .omitted, time: .shortened) ?? "")
+            Text(message.date?.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: .party)) ?? "")
             if seen { Text("· Vu") }
             if message.mine && !message.deleted {
                 if message.failed {
@@ -1182,7 +1267,7 @@ private struct MessageMeta: View {
 
     /// Texte invisible de même largeur : le texte du message s'arrête avant l'heure, qui se loge sur sa dernière ligne.
     static func spacer(for m: Conversation.Message, seen: Bool = false) -> String {
-        let time = m.date?.formatted(date: .omitted, time: .shortened) ?? ""
+        let time = m.date?.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: .party)) ?? ""
         return "\u{2003}" + (m.edited ? "modifié " : "") + time + (seen ? " · Vu" : "") + (m.mine ? (seen ? " ✓✓" : " ✓") : "")
     }
 }
@@ -1328,7 +1413,7 @@ private struct ChatBubble: View {
     private var accessibility: String {
         let who = message.mine ? "Toi" : ContactNames.shared.label(for: message.author, pseudo: message.authorName).text
         let time = message.failed ? "pas envoyé, touche pour réessayer" : message.pending ? "envoi en cours"
-            : message.date?.formatted(date: .omitted, time: .shortened) ?? ""
+            : message.date?.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: .party)) ?? ""
         var parts = ["\(who), \(time)"]
         if let card { parts.append("soirée \(card.title)") }
         if let quote { parts.append("réponse privée à \(quote.author) : \(quote.excerpt)") }
@@ -1445,7 +1530,7 @@ private struct AnnouncementCard: View {
                     Text("· \(message.mine ? "toi" : message.authorName)").font(.caption.weight(.semibold)).foregroundStyle(ConvNeon.t2).lineLimit(1)
                     Spacer(minLength: 0)
                     if message.pending { Image(systemName: "clock") } else {
-                        Text(message.date?.formatted(date: .omitted, time: .shortened) ?? "").font(.caption2.monospacedDigit())
+                        Text(message.date?.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: .party)) ?? "").font(.caption2.monospacedDigit())
                             .foregroundStyle(ConvNeon.t2)
                     }
                 }
@@ -1584,5 +1669,22 @@ private struct RecordingDot: View {
                 guard !reduceMotion else { return }
                 withAnimation(.easeInOut(duration: 0.7).repeatForever(autoreverses: true)) { dim = true }
             }
+    }
+}
+
+
+/// Menu d'un message déjà épinglé ou d'une annonce : retiré pour tout le monde, donc demandé d'abord (contrôle final).
+/// À part de ConversationView : sa chaîne de modificateurs est déjà trop longue pour le compilateur.
+private struct UnpinMessageDialog: ViewModifier {
+    @Binding var message: Conversation.Message?
+    @ObservedObject var store: ChatsStore
+
+    func body(content: Content) -> some View {
+        content.confirmationDialog(message?.isAnnouncement == true ? "Retirer l'annonce ?" : "Désépingler ce message ?",
+                                   isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } }),
+                                   titleVisibility: .visible, presenting: message) { m in
+            Button(m.isAnnouncement ? "Retirer l'annonce" : "Désépingler", role: .destructive) { Task { await store.pin(m) } }
+            Button("Annuler", role: .cancel) {}
+        } message: { _ in Text("Il n'apparaîtra plus en haut de la discussion, pour tout le monde.") }
     }
 }

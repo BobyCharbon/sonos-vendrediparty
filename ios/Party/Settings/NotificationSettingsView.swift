@@ -1,18 +1,22 @@
 import SwiftUI
 
-/// Réglages › Notifications : un interrupteur par type, rangés par catégorie (cet iPhone, Musique, Jeux, Ton avis,
-/// Événements). Chaque choix est enregistré tout de suite ; un échec remet l'interrupteur et l'explique.
+/// Réglages › Notifications : un interrupteur par type, rangés par catégorie (cet iPhone, Événements ; Musique, Jeux et
+/// Ton avis dans la BETA locale seulement). Chaque choix est enregistré tout de suite ; un échec remet l'interrupteur et l'explique.
 struct NotificationSettingsView: View {
     @ObservedObject var store: SettingsStore
 
     var body: some View {
         List {
             device
-            // App App Store : pas d'onglet Musique, la section n'apparaît qu'une fois une soirée rejointe (code à 6
-            // chiffres du champ Code de l'onglet Jeux) ou en hôte.
-            if !AppConfig.isStoreApp || store.guest != nil || store.hostMode { music }
+            // App App Store : pas d'onglet Musique, donc pas de section Musique (« Mon titre passe », Dynamic Island),
+            // sauf pour l'hôte. `guest` ne dit rien : l'identité de joueur existe toujours (recette du 26.11, D2).
+            // Décision du 16.12 : Musique et Jeux hors du binaire de l'App Store et de la BETA TestFlight (BETA seulement).
+            #if BETA
+            if !AppConfig.isStoreApp || store.hostMode { music }
             games
+            // « Ton avis » sorti de l'app le 16.12 (le serveur n'envoie plus ses notifications à l'app).
             feedback
+            #endif
             events
         }
         .listStyle(.insetGrouped)
@@ -43,19 +47,28 @@ struct NotificationSettingsView: View {
                 .foregroundStyle(.primary)
             }
             toggle("device", "iphone.radiowaves.left.and.right", .green, "Notifications sur cet iPhone",
-                   AppConfig.isStoreApp ? "Événements, discussions et jeux arrivent ici" : "Événements, discussions, musique et jeux arrivent ici", isOn: store.deviceSubscribed,
+                   Self.deviceHint, isOn: store.deviceSubscribed,
                    enabled: store.deviceToggleEnabled) { on in await store.setDevice(on) }
         } header: {
             Text("Général")
         } footer: {
             Text(store.guest == nil && !store.hostMode && store.account == nil
-                 ? (AppConfig.isStoreApp ? "Connecte-toi (Événements) ou entre le code à 6 chiffres de la soirée (champ Code de l'onglet Jeux) pour recevoir les notifications." : "Connecte-toi (Événements) ou entre le code de la soirée (onglet Musique) pour recevoir les notifications.")
+                 ? Self.signedOutFooter
                  : "Chaque type se choisit ci-dessous. Les événements ont leurs propres réglages, plus bas.")
         }
     }
 
+    #if BETA
+    private static let deviceHint = AppConfig.isStoreApp ? "Événements, discussions et jeux arrivent ici" : "Événements, discussions, musique et jeux arrivent ici"
+    private static let signedOutFooter = AppConfig.isStoreApp ? "Connecte-toi (Événements) ou entre le code à 6 chiffres de la soirée (champ Code de l'onglet Jeux) pour recevoir les notifications." : "Connecte-toi (Événements) ou entre le code de la soirée (onglet Musique) pour recevoir les notifications."
+    #else
+    private static let deviceHint = "Événements et discussions arrivent ici"
+    private static let signedOutFooter = "Connecte-toi avec ton numéro (Réglages) pour recevoir les notifications de tes événements."
+    #endif
+
     // MARK: Soirée
 
+    #if BETA
     private var music: some View {
         Section {
             guestToggle("track", "music.note", .pink, "Mon titre passe", "Quand le titre que tu as ajouté démarre")
@@ -83,7 +96,9 @@ struct NotificationSettingsView: View {
             }
         }
     }
+    #endif
 
+    #if BETA
     private var feedback: some View {
         Section("💬 Ton avis") {
             guestToggle("feedback", "arrowshape.turn.up.left.fill", .green, "Réponse à mes avis",
@@ -93,6 +108,7 @@ struct NotificationSettingsView: View {
             }
         }
     }
+    #endif
 
     // MARK: Événements
 
@@ -166,6 +182,8 @@ struct NotificationSettingsView: View {
                             "L'organisateur t'a remis ton billet QR : il s'affiche sur l'événement", p.ticketIssued != false)
             }
             // Bar de la soirée : mêmes interrupteurs que le site (test réel du 10.11 : ils manquaient dans l'app).
+            // Bar, Agenda et Pronos : absents du binaire de l'App Store (BETA et recettes seulement, 16.12).
+            #if BETA || E2E_HOOKS
             if store.bar {
                 eventToggle("bar_served", "wineglass.fill", .purple, "Bar : verres servis",
                             "À chaque passage au bar : ce qui t'a été servi et ton solde à rembourser", p.barServed != false)
@@ -174,6 +192,7 @@ struct NotificationSettingsView: View {
                 eventToggle("bar_refund_confirmed", "checkmark.circle.fill", .green, "Bar : remboursement confirmé",
                             "L'organisateur a reçu (ou pas) ton remboursement", p.barRefundConfirmed != false)
             }
+            #endif
         }
 
         remindersSection(p)
@@ -203,6 +222,7 @@ struct NotificationSettingsView: View {
         }
 
         // Agenda (17.11) : le même interrupteur que « Me prévenir des demandes » d'un lien de dispo (allumé par défaut).
+        #if BETA || E2E_HOOKS
         if store.agendaOn {
             Section("📅 Agenda") {
                 eventToggle("booking_requests", "calendar.badge.clock", .purple, "Demandes de rendez-vous",
@@ -221,17 +241,37 @@ struct NotificationSettingsView: View {
                     .accessibilityIdentifier("notif-pronos")
             }
         }
+        #endif
 
-        // Mes amis dans Party : chaque type a son interrupteur (aussi sur le web).
+        #if BETA || E2E_HOOKS
+        // Souvenirs (24.11) : un seul interrupteur, comme sur le web (dévoilement ; photo signalée pour l'organisation).
+        // BETA seulement (contrôle Apple, tour 3) : absent du binaire de l'App Store, comme Agenda et Pronos (la colonne
+        // n'existe pas en prod : l'interrupteur renvoyait une erreur).
+        if !AppConfig.storeLocked {
+            Section("📸 Souvenirs") {
+                eventToggle("souvenirs", "camera.fill", .pink, "Souvenirs",
+                            "Les photos d'une soirée sont dévoilées ; une photo Souvenirs d'un événement que j'organise est signalée",
+                            p.souvenirs != false)
+                    .accessibilityIdentifier("notif-souvenirs")
+            }
+        }
+        #endif
+
+        // Mes amis dans Party : chaque type a son interrupteur (aussi sur le web). BETA seulement : les contacts et le lien
+        // d'invitation personnel (Contacts/, BETA) sont sortis de l'app le 16.12 (contrôle de la 1.0, tour 2).
+        #if BETA
         Section("Amis") {
             eventToggle("referral_joins", "envelope.open.fill", .purple, "Quelqu'un rejoint Party grâce à moi",
                         "Une personne s'inscrit avec ton lien d'invitation", p.referralJoins != false)
             eventToggle("contact_joins", "person.crop.circle.badge.checkmark", .green, "Un contact arrive sur Party",
                         "Quelqu'un de tes contacts vient de s'inscrire (calculé sur cet iPhone)", p.contactJoins != false)
         }
+        #endif
 
         // Compagnon (onglet Jeux) : un interrupteur par type (aussi sur le web). Au plus une notification par jour
         // (hors alertes vitales), jamais la nuit ni pendant une soirée. En bêta : absent si le serveur l'a éteint.
+        // BETA seulement : absent du binaire de l'App Store (Zicou n'y est pas compilé, 2.5.19).
+        #if BETA
         if store.compagnon {
             Section("Zicou") {
                 eventToggle("pet_daily", "sun.max.fill", .orange, "Rappel du jour",
@@ -251,6 +291,7 @@ struct NotificationSettingsView: View {
                 }
             }
         }
+        #endif
 
         // Modération commune : chaque type a son interrupteur (règle permanente).
         Section("Comptes et modération") {
@@ -271,10 +312,12 @@ struct NotificationSettingsView: View {
                 eventToggle("rsvp_mine", "person.3.fill", .blue, "Réponses à mes événements", "Quelqu'un répond Présent, Peut-être ou Absent", p.rsvpMine)
             }
             eventToggle("link_join", "link", .blue, "Quelqu'un rejoint ou demande à venir", "Une personne répond par un lien, ou attend ton accord", p.linkJoin != false)
+            #if BETA || E2E_HOOKS
             if store.bar {
                 eventToggle("bar_refund_declared", "banknote.fill", .purple, "Bar : quelqu'un dit avoir remboursé",
                             "Au bar d'une soirée que j'organise : à confirmer quand tu as reçu l'argent", p.barRefundDeclared != false)
             }
+            #endif
             if state.shows("ticket_pay_declared") {
                 eventToggle("ticket_pay_declared", "banknote.fill", .orange, "Quelqu'un dit avoir payé",
                             "Sur un événement payant que j'organise : à confirmer quand tu as reçu l'argent", p.ticketPayDeclared != false)
@@ -384,6 +427,8 @@ struct NotificationSettingsView: View {
 
     // MARK: Éléments
 
+    #if BETA
+    /// Notifications de l'invité de la soirée (titre qui passe, réponse à ses avis) : BETA seulement depuis le 16.12.
     private func guestToggle(_ kind: String, _ symbol: String, _ tint: Color, _ title: String, _ hint: String) -> some View {
         toggle(kind, symbol, tint, title, hint, isOn: store.deviceSubscribed && store.guest?.prefs[kind] == true,
                enabled: store.guest != nil) { on in await store.setGuest(kind, on) }
@@ -393,6 +438,7 @@ struct NotificationSettingsView: View {
         toggle("host." + kind, symbol, tint, title, hint + " · hôte",
                isOn: store.permission == "granted" && store.host?.prefs[kind] == true) { on in await store.setHost(kind, on) }
     }
+    #endif
 
     private func eventToggle(_ key: String, _ symbol: String, _ tint: Color, _ title: String, _ hint: String, _ value: Bool) -> some View {
         toggle("events." + key, symbol, tint, title, hint, isOn: value) { on in await store.setEvents(key, on) }
@@ -403,6 +449,9 @@ struct NotificationSettingsView: View {
         Toggle(isOn: Binding(get: { isOn }, set: { on in Task { await change(on) } })) {
             SettingsRow(symbol: symbol, tint: tint, title: title, hint: hint)
         }
+        // Libellé français explicite : VoiceOver ne lit jamais le nom anglais du symbole (« Alarm », recette du 26.11).
+        .accessibilityLabel(Text(title))
+        .accessibilityHint(Text(hint ?? ""))
         .disabled(!enabled || store.saving.contains(key))
     }
 
@@ -418,12 +467,13 @@ struct NotificationSettingsView: View {
     }
 }
 
-/// Confirmation ou erreur d'enregistrement des Réglages, en bas de l'écran, 3 secondes.
+/// Confirmation ou erreur d'enregistrement des Réglages, en bas de l'écran, 3 secondes (Mon profil : en haut, 6 s).
 struct SettingsNoticeBanner: View {
     @ObservedObject var store: SettingsStore
+    var seconds: Double = 3
 
     var body: some View {
-        NoticeBanner(notice: store.notice.map { NoticeBanner.Notice(text: $0.text, isError: $0.isError) }) { store.notice = nil }
+        NoticeBanner(notice: store.notice.map { NoticeBanner.Notice(text: $0.text, isError: $0.isError) }, seconds: seconds) { store.notice = nil }
     }
 
 }

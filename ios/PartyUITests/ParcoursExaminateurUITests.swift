@@ -4,9 +4,11 @@ import XCTest
 /// la base de TEST avec les drapeaux de la prod (Agenda, Pronos et Zicou éteints). Chaque écran est photographié avec son
 /// arbre d'accessibilité dans EXAM_DIR ; tout texte suspect (« undefined », « NaN », « Bientôt », Agenda / Pronos / Zicou,
 /// message d'erreur brut en anglais) fait échouer le test et s'écrit dans anomalies.txt.
-///   TEST_RUNNER_EXAM_DIR=… [TEST_RUNNER_EXAM_PHONE=0790000008] xcodebuild test -configuration Release ENABLE_TESTABILITY=YES
+///   TEST_RUNNER_EXAM_DIR=… [TEST_RUNNER_EXAM_PHONE=0790000301] xcodebuild test -configuration Release ENABLE_TESTABILITY=YES
 ///   PARTY_SWIFT_CONDITIONS=E2E_HOOKS PARTY_BASE_URL=http://127.0.0.1:<port> -only-testing:PartyUITests/ParcoursExaminateurUITests
-/// testNewAccount crée un compte (numéro de test à code fixe), le complète, puis le SUPPRIME (Réglages › Gérer mon compte).
+/// testNewAccount crée un compte (numéro de test à code fixe), le complète, puis le SUPPRIME (Réglages › Gérer mon compte) ;
+/// profil déjà complet (pas un compte neuf) : arrêt, rien n'est supprimé. Compléter le profil prévient les admins de TEST.
+/// Seuls les numéros à code fixe de TestPhones sont tapés (0790000008 n'en a pas : un code lui partirait par vrai SMS).
 final class ParcoursExaminateurUITests: XCTestCase {
     private let env = ProcessInfo.processInfo.environment
     private var dir: URL!
@@ -86,13 +88,23 @@ final class ParcoursExaminateurUITests: XCTestCase {
         record(name)
     }
 
+    /// Réglages › « Se connecter ». La ligne est un NavigationLink de la liste, au libellé combiné « Se connecter, Avec ton
+    /// numéro… » : `staticTexts["Se connecter"]` trouvait le texte de l'onglet du même nom, « non hittable », et le test ne
+    /// touchait jamais la ligne (elle marche au doigt). Même élément que VitesseDiscussionsUITests, touché par son centre.
+    private func openSignInRow() {
+        guard !app.textFields["login-phone"].exists else { return }
+        let entry = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Se connecter, '")).firstMatch
+        let row = entry.waitForExistence(timeout: 15) ? entry : app.cells.staticTexts["Se connecter"].firstMatch
+        if row.exists { row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+    }
+
     private func signIn(_ phone: String) {
+        guard TestPhones.check(phone) else { return }
         let settings = app.buttons.matching(NSPredicate(format: "label IN {'Réglages', 'Se connecter'}")).firstMatch
         XCTAssertTrue(settings.waitForExistence(timeout: 30), "onglet Réglages / Se connecter")
         settings.tap()
         sleep(2)
-        let row = app.staticTexts["Se connecter"].firstMatch
-        if row.exists, row.isHittable, !app.textFields["login-phone"].exists { row.tap() }
+        openSignInRow()
         let field = app.textFields["login-phone"]
         XCTAssertTrue(field.waitForExistence(timeout: 15), "champ du numéro")
         field.tap()
@@ -137,24 +149,27 @@ final class ParcoursExaminateurUITests: XCTestCase {
     // MARK: 1. Compte neuf : premier lancement, connexion SMS, profil, CGU, onglets, suppression du compte
 
     func testNewAccount() {
-        let phone = env["EXAM_PHONE"] ?? "0790000008"
+        let phone = env["EXAM_PHONE"] ?? "0790000301"  // compte neuf des recettes (code fixe)
         launch(fresh: true)
         sleep(8)
         record("premier-lancement")
-        for (label, name) in [("Musique", "visiteur-musique"), ("Jeux", "visiteur-jeux"), ("Événements", "visiteur-evenements")] {
-            visitTab(label, name)
-        }
+        // App 1.0 (décision du 16.12) : ni Jeux ni Musique ; un visiteur a Événements et « Se connecter ».
+        XCTAssertFalse(app.tabBars.buttons["Jeux"].exists || app.tabBars.buttons["Musique"].exists, "Jeux / Musique dans l'app 1.0")
+        visitTab("Événements", "visiteur-evenements")
         signIn(phone)
         // Compte neuf : Réglages › « Profil à compléter » (prénom, nom, surnom ; CGU au premier surnom).
         let row = app.staticTexts["Profil à compléter"].firstMatch
         if row.waitForExistence(timeout: 20) {
             row.tap()
-            let first = app.collectionViews.textFields["Prénom"].firstMatch
+            let first = app.collectionViews.textFields["profile-first"].firstMatch
             XCTAssertTrue(first.waitForExistence(timeout: 15), "fiche du profil")
             record("profil-a-remplir")
             first.tap(); app.typeText("Examen")
-            app.collectionViews.textFields["Nom"].firstMatch.tap(); app.typeText("Apple")
-            app.collectionViews.textFields["Surnom"].firstMatch.tap(); app.typeText("Examen QA")
+            app.collectionViews.textFields["profile-last"].firstMatch.tap(); app.typeText("Apple")
+            // Le Surnom est plus bas dans la liste : il n'existe qu'une fois amené à l'écran (le doigt fait défiler).
+            let nickname = app.collectionViews.textFields["profile-nickname"].firstMatch
+            for _ in 0..<5 where !(nickname.exists && nickname.isHittable) { app.collectionViews.firstMatch.swipeUp(velocity: .slow) }
+            nickname.tap(); app.typeText("Examen QA")
             // Simulateur neuf : la bulle d'iOS sur la saisie glissée (« Continue ») couvre le clavier ; on la ferme.
             let tip = app.buttons.matching(NSPredicate(format: "label IN {'Continue', 'Continuer'}")).firstMatch
             if tip.exists { tip.tap() }
@@ -169,10 +184,11 @@ final class ParcoursExaminateurUITests: XCTestCase {
             sleep(1)
         } else {
             record("profil-introuvable")
-            XCTFail("« Profil à compléter » absent après la connexion d'un compte neuf")
+            // Pas un compte neuf (profil déjà complet) : on s'arrête, jamais de suppression d'un compte de recette existant.
+            return XCTFail("« Profil à compléter » absent après la connexion d'un compte neuf : compte gardé, test arrêté")
         }
-        for (label, name) in [("Musique", "membre-musique"), ("Jeux", "membre-jeux"), ("Événements", "membre-evenements"),
-                              ("Discussions", "membre-discussions"), ("Réglages", "membre-reglages")] {
+        for (label, name) in [("Événements", "membre-evenements"), ("Discussions", "membre-discussions"),
+                              ("Réglages", "membre-reglages")] {
             visitTab(label, name)
         }
         scrollAndRecord("membre-reglages")
@@ -208,12 +224,13 @@ final class ParcoursExaminateurUITests: XCTestCase {
         XCTAssertTrue(settings.waitForExistence(timeout: 30), "onglet Se connecter")
         settings.tap()
         sleep(2)
-        let row = app.staticTexts["Se connecter"].firstMatch
-        if row.exists, row.isHittable, !app.textFields["login-phone"].exists { row.tap() }
+        openSignInRow()
         let field = app.textFields["login-phone"]
         guard field.waitForExistence(timeout: 15) else { return XCTFail("champ du numéro (déjà connecté ?)") }
+        let phone = "0790000003"  // VIP de test : jamais le compte Admin des recettes (un code par minute et par numéro)
+        guard TestPhones.check(phone) else { return }
         field.tap()
-        app.typeText("0790000003")  // VIP de test : jamais le compte Admin des recettes (un code par minute et par numéro)
+        app.typeText(phone)
         app.sendLoginCode()
         let code = app.textFields["login-code"]
         XCTAssertTrue(code.waitForExistence(timeout: 30), "champ du code")
@@ -235,22 +252,26 @@ final class ParcoursExaminateurUITests: XCTestCase {
     func testDemoAccountTabs() {
         launch()
         if !tab("Discussions").waitForExistence(timeout: 15) { signIn("0790000004") }
-        for (label, name) in [("Musique", "admin-musique"), ("Jeux", "admin-jeux"), ("Événements", "admin-evenements"),
-                              ("Discussions", "admin-discussions"), ("Réglages", "admin-reglages")] {
+        // App 1.0 : Événements, Discussions, Réglages (ni Jeux ni Musique, décision du 16.12).
+        XCTAssertFalse(app.tabBars.buttons["Jeux"].exists || app.tabBars.buttons["Musique"].exists, "Jeux / Musique dans l'app 1.0")
+        for (label, name) in [("Événements", "admin-evenements"), ("Discussions", "admin-discussions"), ("Réglages", "admin-reglages")] {
             visitTab(label, name, wait: 5)
             if app.buttons["Plus tard"].exists { app.buttons["Plus tard"].tap(); sleep(1) }
         }
         scrollAndRecord("admin-reglages", pages: 4)
-        // Chaque page des Réglages, ouverte puis refermée (écran vide, texte suspect, bouton retour).
-        for title in ["Notifications", "Groupes", "Mes amis dans Party", "Assistant IA", "Mes stats de jeu", "Pot commun",
-                      "Confidentialité", "Connexions récentes", "Invités et messages", "Administration du groupe", "Gérer mon compte"] {
+        // Chaque page des Réglages, ouverte puis refermée (écran vide, texte suspect, bouton retour). « Mes amis dans Party »,
+        // « Mes stats de jeu » et « Invités et messages » (Musique de l'hôte) sont hors de l'app 1.0 : jamais affichés
+        // (le balayage complet des Réglages est dans RecetteV1MinimaleUITests.testJ_Settings).
+        tab("Réglages").tap()
+        for title in ["Mes amis dans Party", "Mes stats de jeu", "Invités et messages", "Bulle de Zicou", "Ton avis"] {
+            XCTAssertFalse(app.staticTexts[title].exists, "« \(title) » dans les Réglages de l'app 1.0")
+        }
+        for title in ["Notifications", "Groupes", "Assistant IA", "Pot commun", "Confidentialité", "Connexions récentes",
+                      "Administration du groupe", "Gérer mon compte"] {
             openSettingsRow(title)
         }
         tab("Événements").tap()
         sleep(3)
         scrollAndRecord("admin-evenements", pages: 2)
-        tab("Jeux").tap()
-        sleep(3)
-        scrollAndRecord("admin-jeux", pages: 2)
     }
 }

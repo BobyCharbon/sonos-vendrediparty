@@ -13,8 +13,10 @@ struct SettingsTests {
     func decodesPartyPrefs() throws {
         let guest: GuestNotifyState = try decode(#"{"prefs": {"track": true, "feedback": false}, "subscribed": true}"#)
         #expect(guest.prefs == ["track": true, "feedback": false] && guest.subscribed)
+        #if BETA  // hôte de la soirée : BETA seulement (décision du 16.12)
         let host: AdminNotifyState = try decode(#"{"admin_notify": {"messages": true, "games": false, "feedback": true}}"#)
         #expect(host.prefs["feedback"] == true && host.prefs["games"] == false)
+        #endif
     }
 
     @Test("Événements : la ligne notification_prefs de Supabase, heures de silence en heure Postgres")
@@ -98,6 +100,11 @@ struct SettingsTests {
         #expect(ProfileRules.isComplete(first: "Ludo", last: "T", nickname: "Nina la recette!", saved: "Nina la recette!"))
         #expect(!ProfileRules.isComplete(first: "Ludo", last: "T", nickname: "Nina la recette?", saved: "Nina la recette!"))
         #expect(ProfileRules.clean("  Jean   Paul ") == "Jean Paul")
+        // « Enregistrer » grisé : ce qui manque, comme le web (IdentityForm missingText).
+        #expect(ProfileRules.missingText(first: "Ludo", last: "T", nickname: "Boby") == nil)
+        #expect(ProfileRules.missingText(first: " ", last: "T", nickname: "Boby") == "Écris ton prénom pour continuer.")
+        #expect(ProfileRules.missingText(first: "", last: "", nickname: "") == "Écris ton prénom, ton nom et ton surnom pour continuer.")
+        #expect(ProfileRules.missingText(first: "Ludo", last: "", nickname: "") == "Écris ton nom et ton surnom pour continuer.")
     }
 
     @Test("Photo : carré centré, 1024 px au plus, JPEG")
@@ -121,6 +128,7 @@ struct SettingsTests {
         #expect(next.tagIDs == ["t1"] && next.categoryIDs.isEmpty && subs.categoryIDs == ["c1"])
     }
 
+    #if BETA  // Activité en direct de la Musique : BETA seulement (décision du 16.12)
     @Test("Live Activity poussée par le serveur : content-state et attributs décodés comme ActivityKit")
     func decodesServerLiveActivityPayload() throws {
         // Produits par app/live_activity.py (dates en secondes depuis 2001, comme une Date Swift).
@@ -130,6 +138,7 @@ struct SettingsTests {
         let attributes: TrackActivityAttributes = try decode(#"{"requestID": "rq", "addedAt": 821692800.0, "trackID": "t", "title": "T", "artist": "A"}"#)
         #expect(attributes.requestID == "rq" && attributes.addedAt == Date(timeIntervalSince1970: 1_800_000_000))
     }
+    #endif
 
     @Test("Groupes : décodés, les miens se composent, Vendredi Party est un groupe du système")
     func decodesGroups() throws {

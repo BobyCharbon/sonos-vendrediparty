@@ -96,7 +96,8 @@ def waiting(g: dict) -> list[str]:
     if g["phase"] != "ask":
         return []
     here = _present(g)
-    return [v for v in S["voters"] if v in here and v not in S["votes"] and v not in S["skipped"]]
+    away = {p["id"] for p in g["players"] if p.get("away")}  # levé de la table : on ne l'attend pas
+    return [v for v in S["voters"] if v in here and v not in away and v not in S["votes"] and v not in S["skipped"]]
 
 
 def voter(g: dict) -> str | None:
@@ -202,7 +203,7 @@ def view(g: dict, gid: str) -> dict:
         result = {"rows": rows, "votes": res["votes"],
                   "winners": [{"pid": _pid(g, w), "name": _name(g, w)} for w in res["winners"] if _pid(g, w)]}
     here = _present(g)
-    voters = [v for v in S["voters"] if v in here]
+    voters = [v for v in S["voters"] if v in here and not any(p["id"] == v and p.get("away") for p in g["players"])]
     return {"packs": S["packs"], "pack_list": [{"id": k, "label": label, "size": len(qs)} for k, (label, qs) in PACKS.items()
                                              if not (S.get("store") and k in store_app.HIDDEN_PACKS)],
             "count": S["count"], "counts": list(COUNTS), "max_sips": 0 if S.get("store") else MAX_SIPS, "q": S["q"], "n": S["n"],

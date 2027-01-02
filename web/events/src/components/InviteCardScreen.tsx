@@ -5,8 +5,9 @@ import { Image, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { CalendarButton } from './CalendarButton';
 import { GuestGroupCheck } from './GuestGroup';
 import { IdentityForm } from './IdentityForm';
+import { InviteReportLine } from './InviteReportLine';
 import { InviteDateVotes } from './InviteDateVotes';
-import { useTermsGate } from './TermsSheet';
+import { termsLater, useTermsGate } from './TermsSheet';
 import { Button, ErrorText, Loading, Screen, T, Title } from './ui';
 import { appDownload } from '@/lib/appInvite';
 import { useAuth } from '@/lib/auth';
@@ -16,9 +17,11 @@ import { acceptInvite, fetchInviteCard, unlimited, type Accepted, type InviteCar
 import { clearInviteAnswer, peekInviteAnswer, peekInviteJoin, rememberInviteAnswer } from '@/lib/inviteIntent';
 import { groupLabel } from '@/lib/guestGroup';
 import { openInParty } from '@/lib/partyShell';
-import { canInstallWebApp, insideInstalledApp, installWebApp, isAndroid } from '@/lib/installPrompt';
+import { potNotice } from '@/lib/rsvp';
+import { PotPaymentToggle } from './PotPaymentToggle';
+import { canInstallWebApp, discoverLabel, insideInstalledApp, installWebApp, isAndroid } from '@/lib/installPrompt';
 import { enter, pressTransition } from '@/lib/motion';
-import { safeHref } from '@/lib/links';
+import { mapsHref } from '@/lib/links';
 import { dbMessage, isTermsError } from '@/lib/moderation';
 import { hasCompleteIdentity } from '@/lib/profile';
 import { colors, radius, rsvpColors } from '@/lib/theme';
@@ -113,7 +116,7 @@ function Closed({ text, title = 'Lien indisponible', onRetry }: { text: string; 
       <T muted>{text}</T>
       {onRetry ? <Button label="Réessayer" onPress={onRetry} /> : null}
       {/* Jamais une impasse (demande de l'admin du 19.11) : on peut toujours découvrir Party. */}
-      <Button label="Découvrir Party" variant="secondary" onPress={() => openInParty('/')} />
+      <Button label={discoverLabel()} variant="secondary" onPress={() => openInParty('/')} />
     </Screen>
   );
 }
@@ -142,6 +145,7 @@ function Host({ card }: { card: InviteCard }) {
 function Card({ card, onAnswer, join, onJoin }: { card: InviteCard; onAnswer: (a: Answer) => void; join: boolean; onJoin: (v: boolean) => void }) {
   const closed = card.state === 'full' || card.state === 'expired' || card.state === 'revoked' || card.state === 'removed';
   const cancelled = card.status === 'cancelled';
+  const { session } = useAuth();
   // Sondage : on compte les votants, comme le sondage de la fiche (10.11 : « 2 viennent » mais 3 votes).
   const poll = card.date_mode === 'poll';
   const names = poll ? card.voter_names ?? [] : card.going_names;
@@ -203,7 +207,7 @@ function Card({ card, onAnswer, join, onJoin }: { card: InviteCard; onAnswer: (a
         // Sondage de dates : on répond en votant les dates, comme dans l'app (jamais « Je viens » avant la date fixée).
         <View style={{ gap: 10 }}>
           <Approval card={card} />
-          <T style={{ textAlign: 'center' }} color={colors.textSoft}>La date n’est pas encore fixée : indique les dates où tu es dispo, {card.inviter || 'l’organisateur'} choisira celle qui arrange le plus de monde.</T>
+          <T style={{ textAlign: 'center' }} color={colors.textSoft}>La date n’est pas encore fixée : indique les dates où tu es dispo, {card.host || 'l’organisateur'} choisira celle qui arrange le plus de monde.</T>
           <Pressable accessibilityRole="button" onPress={() => onAnswer('poll')}
             style={({ pressed }) => [st.answer, st.answerYes, pressTransition, pressed && { transform: [{ scale: 0.97 }] }]}>
             <T weight="bold" size={17} color={colors.onAction}>📅 Choisir mes dates</T>
@@ -223,9 +227,15 @@ function Card({ card, onAnswer, join, onJoin }: { card: InviteCard; onAnswer: (a
           ))}
           {/* Juste sous les réponses, bien visible, décochée ; elle vaut pour les trois réponses (17.11). */}
           {card.guest_group ? <GuestGroupCheck card={card.guest_group} value={join} onChange={onJoin} /> : null}
+          {/* Pot commun (conformité 5.1.2) : dit AVANT « Je viens ! », comme sur la fiche. */}
+          {card.pot_enabled ? (
+            <View testID="pot-notice"><T size={13} color={colors.textSoft} style={{ textAlign: 'center' }}>💸 {potNotice(card.mine === 'yes' ? 'in' : 'out')}</T></View>
+          ) : null}
+          {card.pot_enabled && card.mine === 'yes' && card.event_id && session ? <PotPaymentToggle eventId={card.event_id} me={session.user.id} /> : null}
           {insideInstalledApp() ? null : <T muted size={13} style={{ textAlign: 'center' }}>Pas besoin d’installer l’app.</T>}
         </View>
       )}
+      <InviteReportLine subject={`invitation à « ${card.title} »${card.event_id ? ` (${card.event_id})` : ''}`} />
     </Screen>
   );
 }
@@ -253,7 +263,8 @@ function Waiting({ title, host, group }: { title: string; host: string | null; g
       </T>
       {group ? <T size={14} color={colors.lavender} style={{ textAlign: 'center' }}>👥 Tu entreras aussi dans le groupe « {group} » à ce moment-là.</T> : null}
       {/* En attendant : Party et ses autres événements (jamais une impasse, retour de l'admin du 19.11). */}
-      <Button label="Découvrir Party" variant="secondary" onPress={() => openInParty('/')} />
+      <Button label={discoverLabel()} variant="secondary" onPress={() => openInParty('/')} />
+      <InviteReportLine subject={`invitation à « ${title} »`} />
     </Screen>
   );
 }
@@ -303,6 +314,8 @@ function Respond({ token, card, answer, join, onBack, onDone, onRefused }: {
       }
     } catch (e) {
       const raw = e instanceof Error ? e.message : String(e);
+      // « Plus tard » sur les conditions : dire pourquoi, « Réessayer » les rouvre (jamais la phrase brute de la base).
+      if (isTermsError(raw)) return setError(termsLater('répondre', 'Réessayer'));
       const message = dbMessage(raw, raw || 'Ta réponse n’a pas pu être enregistrée. Réessaie.');
       // Refus définitif : on s'arrête au premier (jamais de nouvel essai automatique, ≈150 appels refusés avant).
       if (isFinalRefusal(message)) return onRefused(refusalText(message));
@@ -395,7 +408,7 @@ function Answered({ card, done, onChange }: { card: InviteCard; done: Accepted &
   const first = profile?.first_name?.trim() || (profile?.display_name ?? '').split(' ')[0];  // le prénom (profil complet)
   const host = card.inviter || 'L’organisateur';
   const place = done.location_address ?? done.location_name;
-  const maps = safeHref(done.location_url) ?? (place ? `https://maps.apple.com/?q=${encodeURIComponent(place)}` : null);
+  const maps = mapsHref(done.location_url, done.location_address);
   const download = appDownload();
   // Android : jamais l'App Store d'Apple ; la page s'installe si Chrome le propose, sinon pas de bouton.
   const android = isAndroid();
@@ -424,15 +437,12 @@ function Answered({ card, done, onChange }: { card: InviteCard; done: Accepted &
       {coming ? (
         <View style={{ gap: 10 }}>
           {place ? <Line icon="📍" title={done.location_name ?? place} hint={done.location_address && done.location_name ? done.location_address : undefined} /> : null}
-          <View style={{ flexDirection: 'row', gap: 10 }}>
-            {done.starts_at ? (
-              <View style={{ flex: 1 }}>
-                <CalendarButton event={{ id: done.event_id, title: done.title, description: done.description ?? '', starts_at: done.starts_at,
-                  ends_at: done.ends_at, location_name: done.location_name, location_address: done.location_address }} />
-              </View>
-            ) : null}
-            {maps ? <Button label="📍 Itinéraire" variant="secondary" style={{ flex: 1 }} onPress={() => void Linking.openURL(maps)} /> : null}
-          </View>
+          {/* L'un sous l'autre, en pleine largeur : côte à côte, « Autre agenda… » décalait les deux boutons (16.12). */}
+          {done.starts_at ? (
+            <CalendarButton event={{ id: done.event_id, title: done.title, description: done.description ?? '', starts_at: done.starts_at,
+              ends_at: done.ends_at, location_name: done.location_name, location_address: done.location_address }} />
+          ) : null}
+          {maps ? <Button label="📍 Itinéraire" variant="secondary" onPress={() => void Linking.openURL(maps)} /> : null}
         </View>
       ) : null}
       {!later && !insideInstalledApp() ? (

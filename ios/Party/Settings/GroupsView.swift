@@ -385,7 +385,9 @@ struct GroupsView: View {
         }
         .sheet(isPresented: $askTerms) {
             if let moderation {
-                TermsAcceptSheet(store: moderation) { accepted in if accepted { create() } }
+                TermsAcceptSheet(store: moderation) { accepted in
+                    if accepted { create() } else { store.notice = TermsLater.message("créer un groupe", button: "Créer") }
+                }
             }
         }
         .navigationDestination(isPresented: Binding(get: { created != nil }, set: { if !$0 { created = nil } })) {
@@ -788,7 +790,8 @@ private struct InviteLinkSection: View {
                 }
                 Spacer()
                 if link.status == .pending {
-                    Button("Annuler", role: .destructive) { Task { await store.revoke(link, of: group) } }
+                    ConfirmedButton("Annuler", question: "Annuler ce lien ?", confirm: "Annuler le lien",
+                                    message: "Il ne marchera plus.") { Task { await store.revoke(link, of: group) } }
                         .buttonStyle(.borderless)
                         .disabled(store.busy.contains(link.token))
                 }
@@ -811,8 +814,8 @@ private struct InviteLinkSection: View {
     }
 
     private func dates(_ link: InviteLinkState) -> String {
-        let created = ChatDates.parse(link.createdAt)?.formatted(date: .abbreviated, time: .shortened) ?? ""
+        let created = ChatDates.parse(link.createdAt)?.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: .party)) ?? ""
         guard link.status == .pending, let end = ChatDates.parse(link.expiresAt) else { return "Créé le \(created)" }
-        return "Créé le \(created) · expire le \(end.formatted(date: .abbreviated, time: .omitted))"
+        return "Créé le \(created) · expire le \(end.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted, locale: .party)))"
     }
 }

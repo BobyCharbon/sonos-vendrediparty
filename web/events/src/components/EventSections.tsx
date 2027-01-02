@@ -10,8 +10,8 @@ import { friendlyError } from '@/lib/errors';
 import { waitlistQueue, waitlistRank } from '@/lib/eventChecks';
 import { useAuth } from '@/lib/auth';
 import { openMiniProfile } from '@/lib/miniProfile';
-import { dbMessage, type ReportTarget } from '@/lib/moderation';
-import { fetchRsvpNotes, guestsLine, onWaitlist, rsvpChoices, rsvpClosed, rsvpOptions, saveRsvp, totalPlusOnes, waitingPlusOnes } from '@/lib/rsvp';
+import { dbMessage, useBlockedIds, type ReportTarget } from '@/lib/moderation';
+import { fetchRsvpNotes, guestsLine, inEventPot, onWaitlist, potNotice, rsvpChoices, rsvpClosed, rsvpOptions, saveRsvp, totalPlusOnes, waitingPlusOnes } from '@/lib/rsvp';
 import { noteToSend, othersNotes } from '@/lib/rsvpNote';
 import { supabase } from '@/lib/supabase';
 import { colors, font, radius } from '@/lib/theme';
@@ -27,8 +27,9 @@ import { SheetBackdrop } from './SheetGesture';
 import { LinkedText } from './LinkedText';
 import { ReportSheet } from './ReportSheet';
 import { RsvpButtons } from './RsvpButtons';
-import { useTermsGate } from './TermsSheet';
-import { Avatar, Button, Chip, ErrorText, Input, Meter, Reveal, s, Section, T } from './ui';
+import { PotPaymentToggle } from './PotPaymentToggle';
+import { termsLater, useTermsGate } from './TermsSheet';
+import { Avatar, Button, ConfirmButton, Chip, ErrorText, Input, Meter, Reveal, s, Section, T } from './ui';
 import { NameLinks, type NamedPerson } from './NameLinks';
 
 type Names = Map<string, string>;
@@ -135,6 +136,9 @@ export function RsvpCard({
   // CGU exigées avant le premier contenu : le petit mot est lu par l'organisateur (règle « contenu des joueurs »).
   const terms = useTermsGate();
   const closed = rsvpClosed(event);
+  // Pot commun : passé de Présent à autre chose, on y reste (la base ne retire personne) : la fiche le dit.
+  const { data: stillInPot } = useQuery(async () => (event.pot_enabled && mine && mine.status !== 'yes' ? inEventPot(event.id) : false),
+    [event.id, event.pot_enabled, mine?.status]);
   // Participants masqués : seules nos réponses sont lisibles ; le total exact vient de la base (event_attendance).
   const hidden = !event.show_participants && !!event.max_participants;
   const { data: counted } = useQuery(async () => (hidden ? (await fetchAttendance([event.id])).get(event.id) ?? null : null),
@@ -222,7 +226,7 @@ export function RsvpCard({
     const next = noteToSend(savedNote, note);
     if (next === undefined) return;
     // Effacer son mot ne publie rien : pas de CGU à accepter pour ça.
-    if (next !== '' && !(await terms.ensure())) return;
+    if (next !== '' && !(await terms.ensure())) return setError(termsLater('envoyer ton mot', 'Envoyer'));
     if (await upsert('note', { note: next })) {
       setTyped(null);
       await reloadNotes();
@@ -271,6 +275,12 @@ export function RsvpCard({
         disabled={closed}
         onSelect={(k) => upsert(k, { status: k })}
       />
+      {event.pot_enabled && (!closed || mine?.status === 'yes') ? (
+        <View testID="pot-notice" style={[st.note, { borderLeftColor: colors.mint }]}>
+          <T size={13} color={colors.textSoft}>💸 {potNotice(mine?.status === 'yes' && !waiting ? 'in' : stillInPot ? 'still' : 'out')}</T>
+        </View>
+      ) : null}
+      {event.pot_enabled && ((mine?.status === 'yes' && !waiting) || stillInPot) ? <PotPaymentToggle eventId={event.id} me={me} /> : null}
       {askGroup && !closed ? <GuestGroupCheck card={guestGroup!.group!} value={joinGroup} onChange={setJoinGroup} disabled={!!busy} /> : null}
       {mine && guestGroup && !organizer ? <GuestGroupJoin eventId={event.id} data={guestGroup} onJoined={reloadGuestGroup} /> : null}
       {plusOnes && mine?.status === 'yes' ? (
@@ -369,7 +379,9 @@ export function ParticipantsSection({
   const left = event.max_participants ? event.max_participants - heads : null;
   // Mots des autres : la base ne les rend qu'à l'organisation et aux admins (un invité ne lit que le sien).
   const { data: readable } = useRsvpNotes(event.id, rsvps);
-  const notes = othersNotes(readable ?? [], me, rsvps.map((r) => r.user_id));
+  // Petit mot d'une personne que j'ai bloquée : masqué, comme ses messages dans la discussion.
+  const blocked = useBlockedIds();
+  const notes = othersNotes(readable ?? [], me, rsvps.map((r) => r.user_id)).filter((n) => !blocked.has(n.user_id));
   const [report, setReport] = useState<ReportTarget | null>(null);
   // Une pastille qui arrive ou change de groupe « se pose » ; à l’ouverture, la liste s’affiche telle quelle.
   const moved = useChangedSinceMount(rsvps.map((r) => `${r.user_id}:${r.status}:${r.waitlisted}:${waitingPlusOnes(r)}`).sort().join(','));
@@ -512,10 +524,17 @@ export function DatePollSection({
       style={!closed && !voters.has(me) && options.length ? { borderColor: colors.accent, borderWidth: 2, backgroundColor: '#22152A' } : undefined}
       right={!closed && !voters.has(me) && options.length ? <View style={st.pill}><T size={12} weight="bold" color={colors.accentSoft}>À répondre</T></View> : <T muted size={12}>{voters.size} votant{voters.size > 1 ? 's' : ''}</T>}
     >
-      {!closed && !voters.has(me) && options.length ? <T size={14} color={colors.textSoft}>Indique pour chaque date si tu es dispo : l’organisateur fixera celle qui arrange le plus de monde.</T> : null}
-      <T muted size={13}>
-        {event.status !== 'published' ? 'Les votes seront disponibles lorsque l’événement sera publié.' : closed ? 'Le vote est terminé.' : event.poll_deadline ? `Vote jusqu’au ${formatShort(event.poll_deadline)}` : 'Pour chaque date : Oui, Si besoin ou Non.'}
-      </T>
+      {!closed && !voters.has(me) && options.length ? (
+        <T size={14} color={colors.textSoft}>
+          {canManage ? 'Réponds Oui, Si besoin ou Non pour chaque date, puis valide : tu fixeras celle qui arrange le plus de monde.'
+            : 'Réponds Oui, Si besoin ou Non pour chaque date, puis valide : l’organisateur fixera celle qui arrange le plus de monde.'}
+        </T>
+      ) : null}
+      {event.status !== 'published' || closed || event.poll_deadline ? (
+        <T muted size={13}>
+          {event.status !== 'published' ? 'Les votes seront disponibles lorsque l’événement sera publié.' : closed ? 'Le vote est terminé.' : `Vote jusqu’au ${formatShort(event.poll_deadline).toLowerCase()}`}
+        </T>
+      ) : null}
       {canManage && undecided.length ? (
         // Avis 39f148377a8f (10.11) : ces personnes avaient répondu « Présent » sur la page publique d'un sondage ;
         // invisibles dans les votes, l'organisateur les voit ici pour leur demander leurs dates.
@@ -573,7 +592,7 @@ export function DatePollSection({
         );
       })}
       {!closed && event.status === 'published' && options.length ? (
-        <ValidateDates event={event} dates={options} votes={Object.fromEntries(options.map((o) => [o.id, myVote.value(o.id)]))} />
+        <ValidateDates event={event} dates={options} votes={Object.fromEntries(options.map((o) => [o.id, myVote.value(o.id)]))} explained />
       ) : null}
       {!closed && event.members_can_propose_dates ? (
         <View style={{ gap: 8 }}>
@@ -617,7 +636,7 @@ export function DatePollSection({
 // --------------------------------------------------------------------------
 export function PollSection({
   poll,
-  options,
+  options: allOptions,
   results,
   myVotes,
   voters,
@@ -641,12 +660,17 @@ export function PollSection({
 }) {
   const [error, setError] = useState<string | null>(null);
   const [newOption, setNewOption] = useState('');
+  // Choix proposé par une personne que j'ai bloquée : masqué (comme ses messages dans la discussion), sauf ceux de l'auteur
+  // du sondage : sans eux, le sondage d'un organisateur bloqué devenait une carte vide (l'événement, lui, reste visible).
+  const blocked = useBlockedIds();
+  const options = allOptions.filter((o) => !o.created_by || o.created_by === poll.created_by || !blocked.has(o.created_by));
   // CGU avant le premier choix proposé (contenu lu par les autres invités) ; « Signaler » un choix ou la question.
   const terms = useTermsGate();
   const [report, setReport] = useState<ReportTarget | null>(null);
   const addOption = async () => {
     const text = newOption.trim();
-    if (!text || !(await terms.ensure())) return;
+    if (!text) return;
+    if (!(await terms.ensure())) return setError(termsLater('proposer un choix', 'Ajouter'));
     if (await act(supabase.from('poll_options').insert({ poll_id: poll.id, label: text, created_by: me, sort: options.length }), onChange, setError)) setNewOption('');
   };
   const closed = !!poll.closes_at && new Date(poll.closes_at) < new Date();
@@ -709,7 +733,7 @@ export function PollSection({
       ) : null}
       {canParticipate && !closed && !canVote ? (
         <T size={13} weight="semibold" color={colors.accentSoft}>Réponds Présent ou Peut-être pour voter.</T>
-      ) : !results ? <T muted size={12}>Les résultats s’affichent après ton vote.</T> : null}
+      ) : !results ? <T muted size={12}>{options.some((o) => picked.value(o.id)) ? '✓ Ton vote est enregistré.' : 'Les résultats s’affichent après ton vote.'}</T> : null}
       {!poll.anonymous && results
         ? options.filter((o) => voters.get(o.id)?.length).map((o) => (
             <NameLinks key={o.id} prefix={`${o.label} : `} people={voters.get(o.id)!} testID="poll-voter" />
@@ -745,7 +769,7 @@ export function PollSection({
 // Qui amène quoi
 // --------------------------------------------------------------------------
 export function BringSection({
-  items,
+  items: allItems,
   me,
   eventId,
   names,
@@ -761,15 +785,19 @@ export function BringSection({
 }) {
   const [error, setError] = useState<string | null>(null);
   const [label, setLabel] = useState('');
-  const grew = useChangedSinceMount(items.length);
-  const claimsChanged = useChangedSinceMount(items.map((it) => it.claimed_by ?? '').join());
+  const grew = useChangedSinceMount(allItems.length);
+  const claimsChanged = useChangedSinceMount(allItems.map((it) => it.claimed_by ?? '').join());
+  // Objet ajouté par une personne que j'ai bloquée : masqué (comme ses messages dans la discussion).
+  const blocked = useBlockedIds();
+  const items = allItems.filter((it) => !it.added_by || !blocked.has(it.added_by));
   // CGU avant le premier objet ajouté (lu par tous les invités) ; « Signaler » l'objet d'un autre.
   const terms = useTermsGate();
   const [report, setReport] = useState<ReportTarget | null>(null);
   if (!items.length && !canParticipate) return null;
   const add = async () => {
     const text = label.trim();
-    if (!text || !(await terms.ensure())) return;
+    if (!text) return;
+    if (!(await terms.ensure())) return setError(termsLater('ajouter un objet', 'Ajouter'));
     const sort = items.reduce((max, it) => Math.max(max, it.sort), 0) + 1;
     if (await act(supabase.from('bring_items').insert({ event_id: eventId, label: text, sort, added_by: me, claimed_by: me }), onChange, setError)) setLabel('');
   };
@@ -785,7 +813,7 @@ export function BringSection({
             {/* Qui le prend change (moi, un autre, personne) : la nouvelle action se pose à sa place. */}
             <Reveal key={`${it.claimed_by ?? 'libre'}`} kind={grew || claimsChanged ? 'pop' : null}>
             {it.added_by === me ? (
-              <Button small variant="secondary" label="Retirer" onPress={() => act(supabase.from('bring_items').delete().eq('id', it.id), onChange, setError)} />
+              <ConfirmButton small label="Retirer" confirmLabel="Retirer" onConfirm={() => act(supabase.from('bring_items').delete().eq('id', it.id), onChange, setError)} />
             ) : it.claimed_by === me ? (
               <Button small variant="secondary" label="Je ne prends plus" onPress={() => act(supabase.from('bring_items').update({ claimed_by: null }).eq('id', it.id), onChange, setError)} />
             ) : it.claimed_by ? (
@@ -837,7 +865,7 @@ const st = StyleSheet.create({
   viaLink: { borderWidth: 1, borderColor: colors.coral },
   pollFill: { position: 'absolute', left: 0, top: 0, bottom: 0, right: 0, borderRadius: 0 },
   pressed: { transform: [{ scale: 0.98 }] },
-  reportLink: { alignSelf: 'flex-end', marginLeft: 'auto', paddingVertical: 2, paddingHorizontal: 4 },
+  reportLink: { alignSelf: 'flex-end', marginLeft: 'auto', paddingVertical: 2, paddingHorizontal: 4, minHeight: 44, minWidth: 44, justifyContent: 'center' },
   note: { padding: 10, borderRadius: radius.sm, backgroundColor: colors.bg, borderLeftWidth: 3, borderLeftColor: colors.lineStrong },
   radio: { width: 18, height: 18, borderRadius: 9, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   radioDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.accent },

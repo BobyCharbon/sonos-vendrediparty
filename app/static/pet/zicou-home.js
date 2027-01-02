@@ -521,7 +521,7 @@
   function gameSeen(g) {
     const ended = guestPrev && guestPrev.me && guestPrev.phase !== "end" && g?.id === guestPrev.id && g.phase === "end";
     guestPrev = g ? { id: g.id, me: !!g.me, phase: g.phase } : null;
-    if (!ended || signedIn() || local.get(GUEST_KEY) || DRINK_GAMES.includes(g.type) || g.type === "president") return;
+    if (!ended || signedIn() || local.get(GUEST_KEY) || DRINK_GAMES.includes(g.type) || ["president", "poker"].includes(g.type)) return;  // poker : son classement reste visible
     local.set(GUEST_KEY, "1");
     guestGame = g.name || "";
     setTimeout(() => { if (!signedIn()) showGuestSheet(); }, GUEST_INVITE_DELAY_MS);

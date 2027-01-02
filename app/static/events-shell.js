@@ -9,6 +9,10 @@ window.PartyEvents = {
     if (validId && /^[a-f0-9]{64}$/i.test(ticket)) return '/events/event/' + id + '/scan/' + ticket.toLowerCase();
     // Notification d'un message de la discussion (?chat=1) : la discussion de l'événement.
     if (validId && params.get('chat') === '1') return '/events/event/' + id + '/chat';
+    // Souvenirs (24.11) : notification du dévoilement (?souvenirs=1) → la story ; photo signalée (?souvenirs=review) → relecture ;
+    // « native » (app iPhone) : la story native est déjà ouverte, la fiche ne fait rien de plus (pas de didacticiel d'office).
+    const souvenirs = params.get('souvenirs') || '';
+    if (validId && (souvenirs === '1' || souvenirs === 'review' || souvenirs === 'native')) return '/events/event/' + id + '?souvenirs=' + souvenirs;
     if (validId) return '/events/event/' + id;
     // Agenda (17.11) : notification d'une demande de rendez-vous (?booking=<id>) → la demande dans l'Agenda.
     const booking = params.get('booking') || '';
@@ -84,6 +88,13 @@ window.PartyEvents.frameInsets = function frameInsets() {
     left: rail ? 0 : parseFloat(cs.paddingLeft) || 0,
   };
   probe.remove();
+  // App iPhone sur iPad (mode compatible, iPadOS 26 et plus : User-Agent « iPad » + « PartyApp-iOS/ », vérifié le 23.12
+  // sur le simulateur) : la pastille des boutons de fenêtre (● ● ●) couvre le coin haut gauche de la fenêtre, et toucher
+  // le début de « ‹ Événements » ouvrait ces boutons au lieu de revenir (recette de la BETA 240). Le module descend
+  // sous la pastille (zone morte jusqu'à ~72 pt) ; l'iPhone, l'iPhone Duo et le web ne changent pas.
+  if (/PartyApp-iOS\//.test(navigator.userAgent) && /\biPad\b/.test(navigator.userAgent)) {
+    insets.top = Math.max(insets.top, 32) + 40;
+  }
   return insets;
 };
 // Hauteur réelle de la barre d’onglets (barre d’accueil comprise) : le module s’arrête pile au-dessus.

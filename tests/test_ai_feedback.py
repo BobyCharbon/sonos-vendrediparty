@@ -202,6 +202,22 @@ def test_api_needs_the_right_to_write_but_not_ai_use(api):
     assert c.post("/api/feedback/ai/rewrite", json={"guest_id": GUEST, "token": PLUS, "turns": ["x y z"]}).status_code == 403
 
 
+def test_a_new_guest_account_with_ai_use_gives_its_consent_but_still_writes_no_review(api, monkeypatch):
+    """Compte neuf (rôle guest) : « ai.use » sans « feedback.write ». L'assistant des événements de l'app iPhone passe par
+    /api/feedback/ai/status et /consent (un seul accord pour toute l'IA) : permis ; « Ton avis » reste refusé."""
+    c, client = api
+    monkeypatch.setattr(main.accounts, "_perms", lambda token: {"ai.use"} if token == "tok-guest" else set())
+    monkeypatch.setattr(main.accounts, "_uid", lambda token: "u-guest")
+    assert c.post("/api/feedback/ai/status", json={"guest_id": GUEST, "token": "tok-guest"}).status_code == 200
+    r = c.post("/api/feedback/ai/consent", json={"guest_id": GUEST, "token": "tok-guest", "accept": True})
+    assert r.status_code == 200 and r.json()["consent"] == "accepted"
+    assert main.feedback_writer.consents.state("acct:u-guest") == "accepted"  # même clé que l'assistant (acct:<uid>)
+    no = c.post("/api/feedback/ai/rewrite", json={"guest_id": GUEST, "token": "tok-guest", "turns": ["Le quiz plante"]})
+    assert no.status_code == 403 and client.calls == []
+    # Sans « ai.use » ni « feedback.write » : rien.
+    assert c.post("/api/feedback/ai/consent", json={"guest_id": GUEST, "token": "tok-none", "accept": True}).status_code == 403
+
+
 def test_api_host_without_account_is_a_guest_subject(api, admin):  # noqa: F811
     r = admin.post("/api/feedback/ai/consent", json={"guest_id": GUEST, "token": "", "accept": True})
     assert r.status_code == 200 and main.feedback_writer.consents.state("guest:" + GUEST) == "accepted"
@@ -237,6 +253,27 @@ def test_sent_review_keeps_the_original_text_and_prefills_the_triage(api):
     short = c.post("/api/feedback", json={"guest_id": GUEST, "name": "Léa", "kind": "idea", "token": PLUS, "text": "court"})
     assert short.status_code == 400  # sans l'IA, les 30 caractères restent la règle
 
+
+def test_the_app_store_app_never_gets_the_zicou_area():
+    """Contrôle Apple du 26.11 : Zicou n'existe pas dans l'app App Store, l'IA n'y propose jamais « 🐾 Zicou »."""
+    raw = {"kind": "idea", "area": "pet", "title": "Un chapeau", "description": "Je voudrais un chapeau."}
+    assert aif.clean_draft(raw, {})["area"] == "pet"
+    assert aif.clean_draft(raw, {}, store=True)["area"] == "general"
+    assert "pet" not in aif.schema({}, store=True)["properties"]["area"]["enum"]
+    assert "pet" in aif.schema({})["properties"]["area"]["enum"]
+
+
+def test_the_ai_call_log_keeps_twelve_months_at_most(tmp_path):
+    """Politique de confidentialité : chaque appel à l'IA est noté 12 mois au plus (contrôle Apple du 26.11, tour 3)."""
+    import time
+    log = ai.UsageLog(tmp_path / "ai.json")
+    now = time.time()
+    log.add({"uid": "u1", "at": now - 400 * 86400, "cost_usd": 0.1})
+    log.add({"uid": "u1", "at": now - 10 * 86400, "cost_usd": 0.1})
+    assert len(log.items) == 1                   # un nouvel appel retire aussi les trop vieux
+    log.items.insert(0, {"uid": "u2", "at": now - 500 * 86400, "cost_usd": 0.1})
+    assert log.purge(now) == 1 and len(log.items) == 1
+    assert len(ai.UsageLog(tmp_path / "ai.json").items) == 1
 
 # --- Boîte de réception (02.12) : l'admin écrit son avis sur la même page, mis au propre par l'IA ----------------
 

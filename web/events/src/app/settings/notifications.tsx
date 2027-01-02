@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { ChatsPause } from '@/components/NotificationPause';
 import { PartyNotifications } from '@/components/PartyNotifications';
 import { ZicouReactionsRow } from '@/components/ZicouReactionsRow';
-import { agendaOn, compagnonOn, discussionsOn, barOn, pronosOn } from '@/lib/features';
+import { agendaOn, compagnonOn, discussionsOn, barOn, pronosOn, souvenirsOn, storeApp } from '@/lib/features';
 import { SubscriptionPicker } from '@/components/SubscriptionPicker';
 import { Badge, Button, Chip, ErrorText, Field, LinkRow, Screen, s, Section, Segmented, T, ToggleRow } from '@/components/ui';
 import { useAuth, useMe } from '@/lib/auth';
@@ -48,8 +48,10 @@ export default function NotificationSettings() {
   const [device, setDevice] = useState<WebPushState | null>(null);
   const [deviceBusy, setDeviceBusy] = useState(false);
   const [deviceMessage, setDeviceMessage] = useState<string | null>(null);
+  // App App Store : les notifications de l'iPhone se règlent dans ses Réglages natifs ; ni état ni section « Sur cet
+  // appareil » (texte de navigateur) ici.
   const { error: deviceError, reload: reloadDevice } = useQuery(async () => {
-    const state = await webPushState();
+    const state = storeApp ? null : await webPushState();
     setDevice(state);
     return state;
   }, [me.id]);
@@ -116,7 +118,7 @@ export default function NotificationSettings() {
     <Screen edges={[]}>
       <ErrorText error={error ?? loadError ?? deviceError} />
       {saving ? <T muted size={13}>Enregistrement…</T> : null}
-      <Section title="Sur cet appareil">
+      {storeApp ? null : <Section title="Sur cet appareil">
         <T weight="semibold">{!device ? 'Vérification de l’appareil…' : device.subscribed ? 'Notifications activées' : device.needsInstall ? 'Ajouter Party à l’écran d’accueil' : !device.supported ? 'Notifications indisponibles ici' : device.permission === 'denied' ? 'Notifications bloquées par le navigateur' : 'Notifications à activer'}</T>
         <T muted size={13}>{device?.needsInstall
           ? 'Sur iPhone ou iPad : dans Safari, Partager → Ajouter à l’écran d’accueil. Ouvre ensuite l’icône Party pour activer les notifications.'
@@ -132,7 +134,7 @@ export default function NotificationSettings() {
         ) : null}
         <Button label="Vérifier l’activation" small variant="ghost" disabled={deviceBusy} onPress={reloadDevice} />
         {deviceMessage ? <View role="status"><T size={13}>{deviceMessage}</T></View> : null}
-      </Section>
+      </Section>}
       <Section title="Pause et heures de silence">
         <ToggleRow
           disabled={saving}
@@ -252,11 +254,13 @@ export default function NotificationSettings() {
         <ToggleRow disabled={saving} label="Ajouté à un groupe avec ta réponse" hint="« Tu es dans le groupe X » quand tu as coché « Rejoindre aussi le groupe » en répondant à un événement" value={prefs.group_added !== false} onChange={(v) => update({ group_added: v })} />
       </Section>
 
-      {/* Mes amis dans Party : chaque type a son interrupteur, aussi dans les Réglages de l'app iPhone. */}
-      <Section title="Amis">
+      {/* Mes amis dans Party : chaque type a son interrupteur. L'app App Store n'a ni les contacts du téléphone ni le lien
+          d'invitation personnel (sortis le 16.12) : pas de section du tout, comme ses Réglages natifs, et ni push ni cloche
+          pour referral_join (contrôle de la 1.0, tour 2). */}
+      {storeApp ? null : <Section title="Amis">
         <ToggleRow disabled={saving} label="Quelqu’un rejoint Party grâce à moi" hint="Une personne s’inscrit avec ton lien d’invitation" value={prefs.referral_joins !== false} onChange={(v) => update({ referral_joins: v })} />
         <ToggleRow disabled={saving} label="Un contact arrive sur Party" hint="Dans l’app iPhone : quelqu’un de tes contacts vient de s’inscrire" value={prefs.contact_joins !== false} onChange={(v) => update({ contact_joins: v })} />
-      </Section>
+      </Section>}
 
       {/* Compagnon (jeu de l'onglet Jeux) : un interrupteur par type, aussi dans les Réglages de l'app iPhone. Au plus une
           notification par jour (hors alertes vitales), jamais la nuit ni pendant une soirée. En bêta : absent hors site de test. */}
@@ -274,6 +278,7 @@ export default function NotificationSettings() {
         <ToggleRow disabled={saving} label="Quelqu’un rejoint ou demande à venir par un lien" hint="Une personne répond avec un lien d’invitation, ou attend ton accord (lien d’un invité)" value={prefs.link_join !== false} onChange={(v) => update({ link_join: v })} />
         {agendaOn ? <ToggleRow disabled={saving} label="Demandes de rendez-vous" hint="Quelqu’un demande un rendez-vous par un de tes liens de dispo (ni nom ni message dans la notification)" value={prefs.booking_requests !== false} onChange={(v) => update({ booking_requests: v })} /> : null}
         {pronosOn ? <ToggleRow disabled={saving} label="Pronos" hint="Nouveau prono pour toi, résultat dévoilé, résultat à donner quand tes pronos sont fermés" value={prefs.pronos !== false} onChange={(v) => update({ pronos: v })} /> : null}
+        {souvenirsOn ? <ToggleRow disabled={saving} label="Souvenirs" hint="Les photos d’une soirée sont dévoilées ; une photo Souvenirs d’un événement que j’organise est signalée" value={prefs.souvenirs !== false} onChange={(v) => update({ souvenirs: v })} /> : null}
         {mayShow('ticket_pay_declared') ? <ToggleRow disabled={saving} label="Quelqu’un dit avoir payé" hint="Sur un événement payant que j’organise, une personne touche « J’ai payé » : à confirmer quand tu as reçu l’argent" value={prefs.ticket_pay_declared !== false} onChange={(v) => update({ ticket_pay_declared: v })} /> : null}
         {barOn ? <ToggleRow disabled={saving} label="Bar : quelqu’un dit avoir remboursé" hint="Au bar d’une soirée que j’organise : à confirmer quand tu as reçu l’argent" value={prefs.bar_refund_declared !== false} onChange={(v) => update({ bar_refund_declared: v })} /> : null}
         {mayShow('proposal_result') ? <ToggleRow disabled={saving} label="Ma proposition validée ou refusée" hint="Un admin publie ou refuse l’événement que tu as proposé" value={prefs.proposal_result !== false} onChange={(v) => update({ proposal_result: v })} /> : null}

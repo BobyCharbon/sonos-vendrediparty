@@ -90,6 +90,161 @@ final class RecetteAgendaUITests: XCTestCase {
         shot("agenda-ouvert")
     }
 
+    /// « Qui est libre ? » en calendrier du mois (maquette A, avis du 23.11) : groupe « [QA] Qui est libre 2311 » de la base de
+    /// TEST (4 personnes qui partagent), jours dans l'ordre, « n/4 », le meilleur encadré ; toucher un jour ouvre la feuille,
+    /// puis le soir / la journée (18 h – 23 h, 8 h – 17 h) et le vote à cocher.
+    /// Testeur 1 (0790000001), membre du groupe de recette qui partage ses dispos ; puis Réglages › Autres apps › Agenda.
+    private func signInTesteur1AndOpenAgenda() {
+        launch()
+        let tab = app.tabBars.buttons.matching(NSPredicate(format: "label IN {'Réglages', 'Se connecter'}")).firstMatch
+        XCTAssertTrue(tab.waitForExistence(timeout: 40), "onglet Réglages")
+        tab.tap()
+        sleep(2)
+        if app.staticTexts["Se connecter"].exists {
+            app.staticTexts["Se connecter"].firstMatch.tap()
+            let field = app.textFields["login-phone"]
+            XCTAssertTrue(field.waitForExistence(timeout: 10), "champ du numéro")
+            field.tap()
+            app.typeText("0790000001")
+            app.sendLoginCode()
+            let code = app.textFields["login-code"]
+            XCTAssertTrue(code.waitForExistence(timeout: 20), "champ du code")
+            code.tap()
+            app.typeText("123456")
+            // Le prénom du compte de recette change sur la base de TEST (« Agenda Léa ») : on attend la ligne « Mon profil ».
+            XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Mon profil'")).firstMatch.waitForExistence(timeout: 30), "connecté (Testeur 1)")
+            sleep(3)
+            // Relancée une fois connectée : les drapeaux (/api/features, Agenda) et la session de la page sont relus.
+            app.terminate()
+            launch()
+        }
+        reopenAgenda()
+    }
+
+    /// Réglages › Autres apps › Agenda (app déjà connectée).
+    private func reopenAgenda() {
+        XCTAssertTrue(app.tabBars.buttons["Réglages"].waitForExistence(timeout: 40), "onglet Réglages")
+        app.tabBars.buttons["Réglages"].tap()
+        sleep(3)
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Agenda, ")).firstMatch
+        for _ in 0..<10 where !(row.exists && row.isHittable) { app.swipeUp(velocity: .slow); sleep(1) }
+        if !row.exists { try? app.debugDescription.write(to: dir.appendingPathComponent("agenda-arbre.txt"), atomically: true, encoding: .utf8) }
+        XCTAssertTrue(row.waitForExistence(timeout: 20), "Réglages › Autres apps › Agenda")
+        row.tap()
+        XCTAssertTrue(agendaPageOpened(), "Agenda ouvert")
+    }
+
+    /// Le tutoriel de l'Agenda (avis du 23.11) : s'ouvre à chaque arrivée tant que « Ne plus me le rappeler » n'est pas touché ;
+    /// 5 cartes, puis l'assistant en 3 étapes ; « Passer » le ferme pour cette fois, « Ne plus me le rappeler » pour de bon.
+    /// Préparer avant (base de TEST) : prefs de l'agenda de Testeur 1 sans `tutorial_off`.
+    func testAgendaTutorialAndSetup() {
+        signInTesteur1AndOpenAgenda()
+        let tutorial = any("identifier == 'agenda-tutorial' OR label == 'Tutoriel de l’agenda'")
+        XCTAssertTrue(any("label CONTAINS 'Ton agenda Party'").waitForExistence(timeout: 30), "tutoriel, carte 1")
+        sleep(1)
+        shot("tuto-1")
+        for n in 2...5 {
+            any("label == 'Suivant'").tap()
+            sleep(1)
+            shot("tuto-\(n)")
+        }
+        XCTAssertTrue(any("label CONTAINS 'Liens de dispo'").exists, "carte 5")
+        // L'assistant : 3 étapes, chacune peut être passée.
+        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Configurer mon agenda en 3 étapes")).firstMatch.tap()
+        // Accès au calendrier déjà donné (simctl privacy grant, avant la recette) : l'iPhone est relié, l'assistant passe
+        // directement à l'étape 2. Sinon l'étape 1 explique d'abord l'accès (« Rien n'est envoyé »), puis iOS demande.
+        let stepOne = any("label CONTAINS 'étape 1 sur 3'"), stepTwo = any("label CONTAINS 'étape 2 sur 3'")
+        XCTAssertTrue(stepOne.waitForExistence(timeout: 20) || stepTwo.exists, "étape 1/3 (ou 2/3, iPhone déjà relié)")
+        sleep(2)
+        shot("assistant-1")
+        let go = app.buttons["Continuer"]
+        if stepOne.exists, go.waitForExistence(timeout: 5) {
+            go.tap()
+            let allow = springboard.buttons.matching(NSPredicate(format: "label CONTAINS 'Autoriser' OR label CONTAINS 'Allow'")).firstMatch
+            if allow.waitForExistence(timeout: 10) {
+                let full = springboard.buttons.matching(NSPredicate(format: "label CONTAINS 'complet' OR label CONTAINS 'Full'")).firstMatch
+                (full.exists ? full : allow).tap()
+            }
+            sleep(3)
+            shot("assistant-1-iphone-relie")
+        }
+        if stepOne.exists { app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Suivant'")).firstMatch.tap() }
+        XCTAssertTrue(stepTwo.waitForExistence(timeout: 20), "étape 2/3")
+        sleep(2)
+        shot("assistant-2")
+        any("label == 'Passer cette étape'").tap()
+        XCTAssertTrue(any("label CONTAINS 'est prêt'").waitForExistence(timeout: 20), "étape 3/3")
+        sleep(2)
+        shot("assistant-3")
+        // Revenir : le tutoriel revient à la prochaine arrivée ; « Ne plus me le rappeler » l'arrête.
+        app.terminate()
+        launch()
+        reopenAgenda()
+        XCTAssertTrue(any("label CONTAINS 'Ton agenda Party'").waitForExistence(timeout: 30), "le tutoriel revient")
+        any("label == 'Ne plus me le rappeler'").tap()
+        sleep(2)
+        XCTAssertFalse(tutorial.exists, "tutoriel fermé")
+        shot("tuto-ferme-pour-de-bon")
+        app.terminate()
+        launch()
+        reopenAgenda()
+        sleep(5)
+        XCTAssertFalse(any("label CONTAINS 'Ton agenda Party'").exists, "le tutoriel ne revient plus")
+        XCTAssertTrue(any("label CONTAINS 'Revoir le tutoriel'").exists || { app.swipeUp(); return any("label CONTAINS 'Revoir le tutoriel'").waitForExistence(timeout: 5) }(), "« Revoir le tutoriel »")
+        shot("accueil-sans-tuto")
+    }
+
+    func testWhoIsFreeMonthView() {
+        signInTesteur1AndOpenAgenda()
+        // Tutoriel encore affiché (compte de recette) : on le passe pour cette fois.
+        let skip = any("label == 'Passer'")
+        if skip.waitForExistence(timeout: 8) { skip.tap(); sleep(1) }
+        let free = any("label CONTAINS 'Qui est libre'")
+        free.tap()
+        let group = any("label == '[QA] Qui est libre 2311'")
+        XCTAssertTrue(group.waitForExistence(timeout: 30), "bulle du groupe de recette")
+        group.tap()
+        XCTAssertTrue(any("label BEGINSWITH 'Le mieux'").waitForExistence(timeout: 30), "carte « Le mieux »")
+        XCTAssertTrue(any("label CONTAINS '18 h – 23 h'").exists, "le soir 18 h – 23 h")
+        XCTAssertTrue(any("label CONTAINS 'aujourd’hui'").exists, "aujourd'hui marqué")
+        sleep(2)
+        shot("qui-est-libre-mois")
+        app.swipeUp(velocity: .slow); sleep(1)
+        shot("qui-est-libre-mois-suite")
+        // Toucher le meilleur jour : la feuille, qui est libre en mots, Organiser.
+        let best = any("label BEGINSWITH 'Le mieux : '")
+        XCTAssertTrue(best.waitForExistence(timeout: 10), "case du meilleur jour")
+        // La feuille redit les chiffres de la case (« 3 disponibles sur 4 » → « 3 / 4 disponibles ») : la recette ne dépend
+        // plus du nombre de comptes qui partagent ce jour-là (données de TEST : ios/PartyUITests/recette-agenda-qui-est-libre.sql).
+        let counts = best.label.split(separator: ",").last.map { $0.split(separator: " ").compactMap { Int($0) } } ?? []
+        best.tap()
+        XCTAssertTrue(any("label BEGINSWITH 'Organiser le'").waitForExistence(timeout: 15), "feuille du jour")
+        XCTAssertEqual(counts.count, 2, "chiffres de la case : \(best.label)")
+        if counts.count == 2 {
+            XCTAssertTrue(counts[0] >= 2 && counts[1] >= 3, "au moins 2 libres sur 3 qui partagent : \(counts)")
+            XCTAssertTrue(any("label CONTAINS %@", "\(counts[0]) / \(counts[1]) disponible").exists, "\(counts[0]) / \(counts[1]) disponibles")
+        }
+        sleep(1)
+        shot("qui-est-libre-jour")
+        any("label == 'Fermer la fenêtre'").tap()
+        sleep(1)
+        // La journée : 8 h – 17 h.
+        app.swipeDown(velocity: .fast); sleep(1)
+        let day = any("label CONTAINS 'La journée'")
+        if day.exists { day.tap() }
+        XCTAssertTrue(any("label CONTAINS '8 h – 17 h'").waitForExistence(timeout: 10), "la journée 8 h – 17 h")
+        sleep(2)
+        shot("qui-est-libre-journee")
+        any("label CONTAINS 'Le soir'").tap()
+        sleep(1)
+        // Faire voter : 3 jours cochés d'office, le bouton les compte.
+        for _ in 0..<12 where !any("label == '🗳️ Faire voter le groupe'").isHittable { app.swipeUp(velocity: .slow) }
+        any("label == '🗳️ Faire voter le groupe'").tap()
+        XCTAssertTrue(any("label BEGINSWITH '🗳️ Faire voter le groupe (3 dates)'").waitForExistence(timeout: 10), "vote à 3 dates")
+        sleep(1)
+        shot("qui-est-libre-vote")
+    }
+
     func testBookingNotificationOpensTheRequest() {
         let booking = env["RECETTE_BOOKING"]!
         // Toucher d'une notification booking_request, app fermée : l'adresse de send-push (tapPath).

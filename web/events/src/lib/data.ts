@@ -2,11 +2,14 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { storeApp } from './features';
-import { DRINK_RE, STORE_EVENT_EXTRA, storeVisible } from './storeEvents';
+import { fetchVipGroupId, STORE_EVENT_EXTRA, storeHiddenLabel, storeVisible } from './storeEvents';
+import { onBlocksChanged } from './moderation';
 import { must, supabase } from './supabase';
 import type { Category, EventRow, Rsvp, Tag } from './types';
 
 let realtimeSubscriptionSequence = 0;
+/** Au-delà, une lecture en cours est tenue pour bloquée : useQuery en relance une sans l'attendre. */
+const STUCK_MS = 15_000;
 
 /** Charge des données, recharge au retour sur l'écran, expose `reload`. `initial` : dernière version connue (cache),
  * affichée tout de suite puis remplacée par la lecture fraîche (Discussions : liste et conversations sans attente). */
@@ -16,16 +19,37 @@ export function useQuery<T>(fn: () => Promise<T>, deps: unknown[] = [], initial:
   const [loading, setLoading] = useState(initial === null);
   const fnRef = useRef(fn);
   useEffect(() => { fnRef.current = fn; }, [fn]);
+  // Une seule lecture à la fois, plus UNE de rattrapage : une rafale (temps réel, signal, retour sur l'écran) pendant
+  // qu'une lecture tourne ne lance plus des lectures en parallèle. Recette du 27.11 : une publication déclenchait des
+  // dizaines de lectures lourdes qui se doublaient, la base de TEST saturait et la fiche restait 10 s en squelette.
+  // Qui attend `reload()` après une écriture reçoit la lecture de rattrapage, qui part après l'écriture.
+  // Lecture bloquée (réseau perdu, app en veille) : au-delà de STUCK_MS, une nouvelle lecture part quand même.
+  const running = useRef<Promise<void> | null>(null);
+  const startedAt = useRef(0);
+  const again = useRef(false);
 
-  const reload = useCallback(async () => {
-    try {
-      setData(await fnRef.current());
-      setError(null);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setLoading(false);
+  const reload = useCallback(() => {
+    if (running.current && Date.now() - startedAt.current < STUCK_MS) {
+      again.current = true;
+      return running.current;
     }
+    startedAt.current = Date.now();
+    const run = async () => {
+      do {
+        again.current = false;
+        try {
+          setData(await fnRef.current());
+          setError(null);
+        } catch (e) {
+          setError(e instanceof Error ? e.message : String(e));
+        } finally {
+          setLoading(false);
+        }
+      } while (again.current);
+    };
+    const current = run().finally(() => { if (running.current === current) running.current = null; });
+    running.current = current;
+    return current;
     // This wrapper deliberately forwards the caller's dependency list.
     // eslint-disable-next-line react-hooks/exhaustive-deps, react-hooks/use-memo
   }, deps);
@@ -166,9 +190,12 @@ export async function fetchTaxonomy(includeArchived = false): Promise<Taxonomy> 
     tq = tq.eq('archived', false);
   }
   const [categories, tags] = await Promise.all([cq, tq]);
-  const all = must(tags) as Tag[];
-  // App App Store (refus Apple 1.4.3) : jamais une étiquette « #bar » (filtres, abonnements, formulaire) ; le site les garde.
-  return { categories: must(categories) as Category[], tags: storeApp ? all.filter((t) => !DRINK_RE.test(t.name)) : all };
+  // App App Store : jamais une étiquette ni une catégorie à boisson (« #bar », refus Apple 1.4.3) ou de jeu (« #jeux » :
+  // l'app n'a aucun jeu, tour 1 de contrôle de la 1.0) dans les filtres, les abonnements et le formulaire ; le site garde tout.
+  return {
+    categories: (must(categories) as Category[]).filter((c) => !storeHiddenLabel(c.name)),
+    tags: (must(tags) as Tag[]).filter((t) => !storeHiddenLabel(t.name)),
+  };
 }
 
 export type EventListItem = EventRow & {
@@ -178,6 +205,8 @@ export type EventListItem = EventRow & {
   date_options: { id: string; date_votes: { user_id: string }[] }[];
   /** Groupes de l'événement (étiquette sur la carte : seulement ceux dont je fais partie). */
   event_groups?: { group_id: string }[];
+  event_organizers?: { user_id: string }[];
+  event_invites?: { user_id: string }[];
 };
 
 /** Liste des événements ; ids : seulement ceux-là (page d'un groupe, base : group_events). */
@@ -186,18 +215,48 @@ export async function fetchEventList(ids?: string[]): Promise<EventListItem[]> {
   let q = supabase
     .from('events')
     .select(
-      '*, category:categories(*), event_tags(tag_id), rsvps(user_id, status, waitlisted, plus_ones), date_options(id, date_votes(user_id)), event_groups(group_id)'
+      '*, category:categories(*), event_tags(tag_id), rsvps(user_id, status, waitlisted, plus_ones), date_options(id, date_votes(user_id)), event_groups(group_id), event_organizers(user_id), event_invites(user_id)'
         + (storeApp ? STORE_EVENT_EXTRA : ''),
     );
   if (ids) q = q.in('id', ids);
-  const res = await q
-    .order('starts_at', { ascending: true, nullsFirst: false })
-    .order('created_at', { ascending: false });
-  const events = must(res) as unknown as EventListItem[];
+  const [res, blocks, session] = await Promise.all([
+    q.order('starts_at', { ascending: true, nullsFirst: false }).order('created_at', { ascending: false }),
+    // Personnes que j'ai bloquées (RLS : les miennes seulement) ; en cas d'échec, la liste reste lisible.
+    supabase.from('direct_blocks').select('blocked_id').then((r) => r.data as { blocked_id: string }[] | null, () => null),
+    supabase.auth.getSession(),
+  ]);
+  const me = session.data.session?.user.id;
+  const blocked = new Set((blocks ?? []).map((b) => b.blocked_id));
+  const all = must(res) as unknown as EventListItem[];
+  // Et ceux qui M'ONT bloqué (invisible dans direct_blocks) : blocked_with, une fois par auteur toutes les 5 minutes.
+  // Sans session : personne ne peut m'avoir bloqué, aucun appel (relecture du 27.11).
+  const authors = me ? [...new Set(all.filter((e) => !isPartOf(e, me) && !blocked.has(e.created_by) && e.created_by !== me).map((e) => e.created_by))] : [];
+  (await Promise.all(authors.map(blockedMe))).forEach((yes, i) => { if (yes) blocked.add(authors[i]); });
+  // Contrôle Apple tour 7 (1.2) : l'événement d'une personne bloquée (dans un sens ou dans l'autre) disparaît de ma liste
+  // et de ma recherche, sauf si j'en fais partie (réponse, invitation, organisation).
+  const events = all.filter((e) => !blocked.has(e.created_by) || isPartOf(e, me));
   if (!storeApp) return events;
   // App App Store : pas d'événement public « à boisson » dans la liste, sauf pour qui y est pour quelque chose.
-  const me = (await supabase.auth.getSession()).data.session?.user.id;
-  return storeVisible(events, me);
+  return storeVisible(events, me, await fetchVipGroupId());
+}
+
+const BLOCKED_ME_MS = 5 * 60_000;
+const blockedMeCache = new Map<string, { yes: boolean; at: number }>();
+onBlocksChanged(() => blockedMeCache.clear());  // blocage ou déblocage fait ici : relu aussitôt
+/** Blocage entre cette personne et moi (deux sens, base : blocked_with) ; panne : non (la liste reste lisible). */
+async function blockedMe(author: string): Promise<boolean> {
+  const hit = blockedMeCache.get(author);
+  if (hit && Date.now() - hit.at < BLOCKED_ME_MS) return hit.yes;
+  const { data, error } = await Promise.resolve(supabase.rpc('blocked_with', { target: author })).catch(() => ({ data: null, error: true }));
+  // Panne aussi gardée 5 minutes : la liste ne relance pas des dizaines d'appels à chaque chargement.
+  blockedMeCache.set(author, { yes: !error && data === true, at: Date.now() });
+  return data === true;
+}
+
+/** J'y suis pour quelque chose : réponse, invitation ou organisation. */
+export function isPartOf(e: EventListItem, me: string | null | undefined): boolean {
+  return !!me && (e.created_by === me || e.rsvps.some((r) => r.user_id === me)
+    || (e.event_organizers ?? []).some((o) => o.user_id === me) || (e.event_invites ?? []).some((i) => i.user_id === me));
 }
 
 export function rsvpCounts(rsvps: Pick<Rsvp, 'status' | 'waitlisted' | 'plus_ones'>[]) {

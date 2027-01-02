@@ -55,14 +55,18 @@ def test_privacy_settings_show_the_ai_consent_on_the_web_and_the_iphone():
 
 
 def test_the_web_consent_text_is_the_sheet_text():
-    swift = read("ios/Party/Feedback/FeedbackAI.swift")
-    sheet = re.search(r'static let consentText = "(.*?)"\n', swift).group(1)
-    web = re.search(r"AI_CONSENT_TEXT = '(.*?)';", read("web/events/src/lib/aiConsent.ts")).group(1)
-    assert web.replace("’", "'").startswith(sheet)
+    """Même texte d'accord dans la feuille native et dans le module, pour l'app (16.12 : texte de l'app) comme pour la
+    BETA locale / le site (texte du site, avec les avis et GitHub)."""
+    swift = read("ios/Party/Assistant/AIConsentSheet.swift")
+    beta, store = re.findall(r'static let text = "(.*?)"\n', swift)
+    ts = read("web/events/src/lib/aiConsent.ts")
+    site = re.search(r"const SITE_TEXT = '(.*?)';", ts).group(1)
+    app = re.search(r"const APP_TEXT = '(.*?)';", ts).group(1)
+    assert site.replace("’", "'").startswith(beta) and app.replace("’", "'").startswith(store)
 
 
 def test_withdrawing_points_to_confidentialite_everywhere():
-    for path in ("web/events/src/app/privacy.tsx", "ios/Party/Feedback/FeedbackAI.swift", "app/static/index.html",
+    for path in ("web/events/src/app/privacy.tsx", "ios/Party/Assistant/AIConsentSheet.swift", "app/static/index.html",
                  "ios/Party/Settings/Account/SignInView.swift"):
         text = read(path)
         assert "Réglages › Ton avis ;" not in text and "dans Réglages › Ton avis." not in text, path
@@ -72,7 +76,7 @@ def test_withdrawing_points_to_confidentialite_everywhere():
 # ── 🟠 9 : politique de confidentialité ──
 def test_privacy_policy_tells_the_dev_ai_the_edit_history_and_the_device_id():
     page = read("web/events/src/app/privacy.tsx")
-    assert "25 novembre 2026" in page
+    assert "23 décembre 2026" in page
     assert "GitHub" in page and "que si tu as donné ton accord pour l’IA" in page and "sans ton prénom" in page
     assert feedback.MAX_EDITS == 20 and "au plus les 20 dernières" in page
     assert "Identifiant de l’appareil" in page and "jeton de notifications" in page and "Wallet" in page
@@ -81,7 +85,7 @@ def test_privacy_policy_tells_the_dev_ai_the_edit_history_and_the_device_id():
 def test_iphone_privacy_text_is_the_web_text():
     swift = read("ios/Party/Settings/Account/SignInView.swift")
     web = read("web/events/src/app/privacy.tsx")
-    assert 'static let updated = "25 novembre 2026"' in swift and "const UPDATED = '25 novembre 2026'" in web
+    assert 'static let updated = "23 décembre 2026"' in swift and "const UPDATED = '23 décembre 2026'" in web
     for title in re.findall(r"title: '([^']*)',", web):
         assert f'("{title.replace("’", chr(39))}", [' in swift, title
     assert "GitHub" in swift and "au plus les 20 dernières" in swift and "19 octobre" not in swift
@@ -105,10 +109,12 @@ def test_privacy_manifest_matches_the_app_store_app():
     entries = manifest["NSPrivacyCollectedDataTypes"]
     types = {e["NSPrivacyCollectedDataType"] for e in entries}
     assert "NSPrivacyCollectedDataTypeDeviceID" in types
-    assert "NSPrivacyCollectedDataTypeGameplayContent" in types  # stats de jeux gardées avec le compte
-    # 16.11 : bar (commandes liées au compte, Purchase History), Discussions (messages vocaux, Audio Data), « Ton avis ».
-    assert {"NSPrivacyCollectedDataTypePurchaseHistory", "NSPrivacyCollectedDataTypeAudioData",
-            "NSPrivacyCollectedDataTypeCustomerSupport"} <= types
+    # 1.0 « strict minimum » (16.12) : ni jeux ni stats de jeux dans l'app, donc plus de Gameplay Content déclaré.
+    assert "NSPrivacyCollectedDataTypeGameplayContent" not in types
+    # 16.11 : bar (commandes liées au compte, Purchase History), Discussions (messages vocaux, Audio Data). « Ton avis »
+    # (Customer Support) est sorti de l'app le 16.12.
+    assert {"NSPrivacyCollectedDataTypePurchaseHistory", "NSPrivacyCollectedDataTypeAudioData"} <= types
+    assert "NSPrivacyCollectedDataTypeCustomerSupport" not in types
     assert {"NSPrivacyCollectedDataTypeOtherFinancialInfo", "NSPrivacyCollectedDataTypePhoneNumber",
             "NSPrivacyCollectedDataTypeOtherUserContent"} <= types
     assert all(e["NSPrivacyCollectedDataTypeLinked"] and not e["NSPrivacyCollectedDataTypeTracking"] for e in entries)

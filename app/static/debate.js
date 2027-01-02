@@ -12,13 +12,17 @@ GAME_RULES.debate = `
   <h3>Le revote</h3>
   <p>Après le débat, l'animateur choisit : <b>faire revoter</b> (une fois) pour voir combien ont changé d'avis, ou passer au dilemme suivant.</p>
   <h3>Les thèmes</h3>
-  <p>L'animateur coche les thèmes du soir : ⚖️ Morale, 🏛️ Société, 💞 Relations & couple, 🍍 Léger${STORE ? "." : `… et <b>🤪 WTF 🔞</b> (absurde, idiot, osé, entre adultes), qui n'est <b>jamais</b> proposé d'office.`}</p>
-  <h3>Vos dilemmes</h3>
-  <p>Chacun peut proposer un dilemme (« ✍️ Proposer »). L'animateur le valide : il passe alors avant ceux de l'app, avec le prénom de son auteur.</p>
+  <p>L'animateur coche les thèmes du soir : ⚖️ Morale, 🏛️ Société, 💞 Relations & couple, 🍍 Léger${STORE ? "." : `… et <b>🤪 WTF 🔞</b> (absurde, idiot, osé, entre adultes), qui n'est <b>jamais</b> proposé d'office.`}</p> <!-- store-cut -->
+  <!-- <store> <p>L'animateur coche les thèmes du soir : ⚖️ Morale, 🏛️ Société, 💞 Relations & couple, 🍍 Léger.</p> -->
+  ${STORE ? `<h3>Les dilemmes</h3>
+  <p>Dans l'app, tous les dilemmes viennent de Party : personne n'en écrit.</p>` : `<h3>Vos dilemmes</h3>
+  <p>Chacun peut proposer un dilemme (« ✍️ Proposer »). L'animateur le valide : il passe alors avant ceux de l'app, avec le prénom de son auteur.</p>`}
   <h3>Sans téléphone ?</h3>
   <p>L'animateur ajoute les participants sans téléphone : son écran dit à qui le passer. La personne touche « C'est moi », vote, et l'écran se cache aussitôt.</p>
   <h3>La fin</h3>
-  <p>Après 10, 20 ou 30 dilemmes, le bilan : le dilemme le plus divisant, le plus unanime, et celui qui a fait changer le plus d'avis. Pas de gagnant${STORE ? "" : ", pas de gorgées"} : juste de belles discussions.</p>`;
+  <p>Après 10, 20 ou 30 dilemmes, le bilan : le dilemme le plus divisant, le plus unanime, et celui qui a fait changer le plus d'avis. Pas de gagnant${STORE ? "" : ", pas de gorgées"} : juste de belles discussions.</p> <!-- store-cut -->
+  <!-- <store> <p>Après 10, 20 ou 30 dilemmes, le bilan : le dilemme le plus divisant, le plus unanime, et celui qui a fait changer le plus d'avis. Pas de gagnant : juste de belles discussions.</p> -->
+  `;
 
 const DB_EMOJI = ["👎", "🙁", "🤔", "🙂", "👍"];
 let dbReadyKey = "";  // le votant sans téléphone a touché « C'est moi » : l'échelle s'affiche pour lui
@@ -64,7 +68,7 @@ function dbSettingsHtml(g) {
 
 // Proposer un dilemme : bouton pour tous les joueurs ; l'animateur voit en plus les propositions à valider.
 function dbProposeHtml(g) {
-  if (!g.me) return "";
+  if (!g.me || g.debate.propose === false) return "";  // partie avec l'app App Store : la banque de Party seule
   const v = g.debate;
   const mine = v.my_pending ? `<span class="db-pending">${v.my_pending} en attente de validation</span>` : "";
   return `<div class="db-propose-row"><button type="button" class="lk-sub" data-db-compose>✍️ Proposer un dilemme</button>${mine}</div>`;
@@ -210,6 +214,7 @@ function dbCloseSheet() {
   document.querySelector(".db-sheet-modal")?.remove();
 }
 
+// <store-cut> app App Store : aucun dilemme écrit par un joueur (bank_only ; décision de l'admin du 28.11)
 function dbOpenSheet() {
   const v = game?.debate;
   if (!v) return;
@@ -238,6 +243,8 @@ function dbOpenSheet() {
   document.body.append(wrap);
   area.focus();
 }
+// </store-cut>
+// <store> function dbOpenSheet() {}
 
 function dbVote(b) {
   if (!game.debate) return;
@@ -254,7 +261,7 @@ document.addEventListener("click", (ev) => {
   if (game?.type !== "debate") return;
   const report = ev.target.closest("[data-db-report]");
   if (report) {
-    if (!confirm("Signaler ce dilemme ? Il disparaît pour toute la table et l'organisateur de Party est prévenu.")) return;
+    if (!confirm("Signaler ce dilemme ? Il disparaît pour toute la table et l'organisateur de Party est prévenu.\nTraité sous 24 h · support@vendrediparty.ch")) return;
     return pressed(report, gameAction("dbreport")).then((ok) => ok && toast("🚩 Merci, le dilemme est retiré", "ok"));
   }
   const pick = ev.target.closest("[data-db-vote]");

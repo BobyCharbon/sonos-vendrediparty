@@ -5,7 +5,7 @@ import { colors, radius } from '@/lib/theme';
 import { fetchCheckins, issueAllTickets, issueTicket, setTicketsEnabled, type TicketPerson } from '@/lib/tickets';
 
 import { PersonName } from './PersonName';
-import { Avatar, Button, ErrorText, Section, T, ToggleRow } from './ui';
+import { ConfirmButton, Avatar, Button, ErrorText, Section, T, ToggleRow } from './ui';
 
 type Props = {
   eventId: string;
@@ -65,8 +65,8 @@ export function TicketsManager({ eventId, enabled, canToggle, onToggled, refresh
       {canToggle ? (
         <ToggleRow
           disabled={busy === 'toggle'}
-          label="Billets QR"
-          hint={enabled ? 'Remets son billet à chaque présent : il voit alors son QR (et peut l’ajouter à Apple Wallet).'
+          label="Billets à scanner à l’entrée"
+          hint={enabled ? 'Remets son billet à chaque présent : il voit alors son QR (et peut l’ajouter à l’app Cartes).'
             : 'Éteint : personne n’a de QR. Allume-le pour remettre des billets à scanner à l’entrée.'}
           value={enabled}
           onChange={(v) => { void run('toggle', async () => { await setTicketsEnabled(eventId, v); onToggled(); }); }}
@@ -78,7 +78,7 @@ export function TicketsManager({ eventId, enabled, canToggle, onToggled, refresh
         <>
           <Button
             small
-            label={waiting.length ? `Remettre à tous les présents (${waiting.length})` : 'Tous les présents ont leur billet ✓'}
+            label={waiting.length ? `Remettre à tous les présents (${waiting.length})` : present.length ? 'Tous les présents ont leur billet ✓' : 'Personne n’est encore présent'}
             disabled={!waiting.length}
             loading={busy === 'all'}
             onPress={() => run('all', async () => {
@@ -97,7 +97,6 @@ export function TicketsManager({ eventId, enabled, canToggle, onToggled, refresh
               <IssueButton person={p} busy={busy === p.user_id} onPress={(issued) => run(p.user_id, () => issueTicket(eventId, p.user_id, issued))} />
             </View>
           )) : null}
-          {list && people && !present.length ? <T muted size={13}>Personne n’est encore noté présent.</T> : null}
         </>
       ) : null}
       <ErrorText error={error} />
@@ -108,7 +107,7 @@ export function TicketsManager({ eventId, enabled, canToggle, onToggled, refresh
 /** « Remettre le billet » / « Retirer » pour un présent (liste des présents, écran d'entrée). */
 export function IssueButton({ person, busy, onPress }: { person: TicketPerson; busy?: boolean; onPress: (issued: boolean) => void }) {
   return person.issued ? (
-    <Button small variant="ghost" label="Retirer" loading={busy} onPress={() => onPress(false)} />
+    <ConfirmButton small label="Retirer" confirmLabel="Retirer le billet" onConfirm={() => onPress(false)} />
   ) : (
     <Button small label="Remettre le billet" loading={busy} onPress={() => onPress(true)} />
   );

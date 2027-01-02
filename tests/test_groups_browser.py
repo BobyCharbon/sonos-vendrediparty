@@ -84,6 +84,27 @@ def group_row(gid, created_by=USER, members=(USER, CHLOE, MALIK, INES)):
             'announce_mode': 'request', 'members_invite': True, 'member_group_members': [{'user_id': u, 'added_at': None} for u in members]}
 
 
+def panel_of(row, state):
+    """group_admin_panel (23.11) d'après la ligne du groupe : le créateur gère tout, un membre n'a que les droits des membres."""
+    if not row:
+        return None
+    system = row['system_key'] is not None
+    owner = not system and row['created_by'] == USER
+    names = {p['id']: p['display_name'] for p in PEOPLE}
+    members = [{'id': m['user_id'], 'name': names.get(m['user_id'], 'Membre'), 'photo': None, 'since': '2026-11-04T10:00:00Z',
+                'role': 'creator' if m['user_id'] == row['created_by'] else 'member'} for m in row['member_group_members']]
+    return {'group': {'id': row['id'], 'name': row['name'], 'emoji': row['emoji'], 'color': row['color'], 'photo': None,
+                      'system': system, 'created_by': row['created_by']},
+            'me': {'role': 'creator' if owner else 'member', 'manage': owner, 'rules': owner, 'owner': owner,
+                   'invite': owner or row.get('members_invite', True), 'events': True, 'announce': True, 'write': True,
+                   'pin': owner, 'edit': owner, 'remove': owner},
+            'rights': {'invite': 'members' if row.get('members_invite', True) else 'staff', 'events': 'members', 'announce': 'members',
+                       'write': 'members', 'pin': 'admins', 'edit': 'admins', 'remove': 'admins'},
+            'events_need_approval': row['events_need_approval'], 'announce_mode': row['announce_mode'],
+            'join_approval': False, 'link_active': True, 'members': members,
+            'requests': state.get('requests', []) if owner else []}
+
+
 def group_services(page, groups=GROUPS, row_for=group_row, rank=None):
     """Base simulée des groupes, posée par-dessus mock_services (les routes posées après passent d'abord)."""
     calls = mock_services(page)
@@ -102,7 +123,7 @@ def group_services(page, groups=GROUPS, row_for=group_row, rank=None):
         elif path.endswith('/rpc/my_groups_overview'):
             result = state['groups']
         elif path.endswith('/rpc/my_group_invitations') or path.endswith('/rpc/my_privacy'):
-            result = [] if 'invitations' in path else {'phone_groups': []}
+            result = state.get('invitations', []) if 'invitations' in path else {'phone_groups': []}
         elif path.endswith('/rpc/my_terms'):
             result = {'version': '2026-11-16', 'accepted': True, 'accepted_at': None, 'contact_email': None, 'enforced': True}
         elif path.endswith('/rpc/group_invite_link'):
@@ -113,6 +134,12 @@ def group_services(page, groups=GROUPS, row_for=group_row, rank=None):
             state['searches'].append(body['q'])
             q = body['q'].lower()
             result = [] if q.startswith('+') else [p for p in FOUND if q in p['display_name'].lower()]
+        elif path.endswith('/rpc/group_admin_panel'):
+            result = None if state.get('legacy') else panel_of(row_for(body['grp']), state)
+        elif any(path.endswith('/rpc/' + f) for f in ('set_group_right', 'set_group_role', 'set_group_join_approval',
+                                                       'decide_group_join', 'transfer_group', 'update_group_look')):
+            state['rules'].append((path.rsplit('/', 1)[1], body))
+            result = None
         elif path.endswith('/rpc/set_group_members_invite') or path.endswith('/rpc/set_group_event_rules'):
             state['rules'].append((path.rsplit('/', 1)[1], body))
             result = None
@@ -239,7 +266,7 @@ def test_creating_a_group_in_two_steps_then_inviting_people_found_by_the_search(
     for name in ('WhatsApp', 'Copier', 'Autre'):
         pw.expect(panel.get_by_role('button', name=name, exact=True)).to_be_visible()
     pw.expect(panel.get_by_label('Code QR du lien du groupe')).to_be_visible()
-    pw.expect(panel.get_by_text('Tape son numéro complet', exact=False)).to_be_visible()
+    pw.expect(panel.get_by_text('Tape son numéro (079…', exact=False)).to_be_visible()
     pw.expect(panel.get_by_role('checkbox')).to_have_count(0)
     search = panel.get_by_label('Chercher une personne')
     search.fill('ch')  # 2 lettres : on ne cherche pas encore
@@ -260,7 +287,7 @@ def test_creating_a_group_in_two_steps_then_inviting_people_found_by_the_search(
     pw.expect(panel.get_by_role('button', name='Inviter Chloé, Malik et 079 123 45 67')).to_be_visible()
     shot(page, 'groupes-creer-etape2-inviter.png')
     panel.get_by_role('button', name='Inviter Chloé, Malik et 079 123 45 67').click()
-    pw.expect(page.get_by_text('Chloé, Malik et 079 123 45 67 : invitation envoyée')).to_be_visible()
+    pw.expect(page.get_by_text('Invitation envoyée à Chloé, Malik et 079 123 45 67 ✓')).to_be_visible()
     assert [(i['member'], i['phone']) for i in state['invites']] == [(CHLOE, None), (MALIK, None), (None, '41791234567')]
     assert all(i['grp'] == NEW for i in state['invites'])
     assert 'chl' in state['searches'] and '+41791234567' in state['searches'] and 'ch' not in state['searches']
@@ -303,7 +330,8 @@ def test_members_leave_from_the_settings_never_vendredi_party(phone, events_orig
     pw.expect(page.get_by_role('heading', name='Soirées du vendredi')).to_be_visible(timeout=15000)
     pw.expect(page.get_by_role('button', name='Inviter', exact=True)).to_have_count(0)  # seul le créateur invite
     page.get_by_test_id('group-settings').click()
-    pw.expect(page.get_by_text('Seul le créateur du groupe change son nom', exact=False)).to_be_visible()
+    pw.expect(page.get_by_text('Seuls l’admin et les co-admins du groupe changent son nom', exact=False)).to_be_visible()
+    pw.expect(page.get_by_test_id('group-rights')).to_have_count(0)  # un simple membre ne règle pas le groupe
     page.get_by_role('button', name='Quitter le groupe').click()
     page.get_by_role('button', name='Confirmer : quitter le groupe').click()
     page.wait_for_url('**/events/groups')
@@ -350,15 +378,80 @@ def test_a_simple_member_invites_when_the_group_allows_it(phone, events_origin):
     pw.expect(page.get_by_label('Chercher une personne')).to_be_visible()
     # Simple membre : pas de réglages du groupe.
     page.goto(f'{events_origin}/events/group/{DISCO}/settings', wait_until='domcontentloaded')
-    pw.expect(page.get_by_text('Seul le créateur du groupe change son nom', exact=False)).to_be_visible(timeout=15000)
-    pw.expect(page.get_by_role('switch', name='Tous les membres peuvent inviter')).to_have_count(0)
-    pw.expect(page.get_by_role('switch', name='Événements à valider')).to_have_count(0)
+    pw.expect(page.get_by_text('Seuls l’admin et les co-admins du groupe changent son nom', exact=False)).to_be_visible(timeout=15000)
+    pw.expect(page.get_by_test_id('group-rights')).to_have_count(0)
+    pw.expect(page.get_by_test_id('group-roles')).to_have_count(0)
     assert not errors, errors
 
 
-def test_the_creator_sets_who_invites_and_events_to_approve(phone, events_origin):
+def test_the_group_admin_panel_roles_rights_entry_and_hand_over(phone, events_origin):
+    """Réglages du groupe pour son admin (maquette du 23.11) : rôles, « Qui peut… » (un écran par droit), entrée, transmettre."""
     page, errors = phone
     state = group_services(page)
+    state['requests'] = [{'id': INES, 'name': 'Inès', 'photo': None, 'at': '2026-11-23T08:00:00Z', 'via': 'link'}]
+    signed_in(page, events_origin, f'/group/{FOOT}/settings')
+    pw.expect(page.get_by_text('RÔLES DANS LE GROUPE', exact=True)).to_be_visible(timeout=15000)
+    pw.expect(page.get_by_text('Toi (créateur)', exact=True)).to_be_visible()
+    pw.expect(page.get_by_text('4 membres · tu es l’admin du groupe', exact=True)).to_be_visible()
+    rights = page.get_by_test_id('group-rights')
+    for label, who in (('Inviter des personnes', 'Tous les membres'), ('Créer un événement pour le groupe', 'Tous les membres'),
+                       ('Écrire dans la discussion', 'Tous les membres'), ('Épingler un message', 'Admins seulement'),
+                       ('Modifier le nom, l’emoji et la photo', 'Admins seulement'), ('Retirer un membre', 'Admins seulement')):
+        pw.expect(rights.get_by_role('button', name=f'{label} : {who}')).to_be_visible()
+    pw.expect(page.get_by_role('switch', name='Accepter chaque nouveau membre')).not_to_be_checked()
+    shot(page, 'groupes-reglages-admin.png')
+    rights.scroll_into_view_if_needed()
+    shot(page, 'groupes-reglages-qui-peut.png')
+
+    # Un droit : « Créer un événement pour le groupe » → Tous les membres + « À valider par un admin ».
+    rights.get_by_role('button', name='Créer un événement pour le groupe : Tous les membres').click()
+    pw.expect(page.get_by_text('L’événement est réservé au groupe et apparaît sur sa page.')).to_be_visible(timeout=15000)
+    pw.expect(page.get_by_role('radio', name='Tous les membres')).to_be_checked()
+    pw.expect(page.get_by_text('Un événement PUBLIC passe toujours par l’équipe de Vendredi Party', exact=False)).to_be_visible()
+    page.get_by_role('switch', name='À valider par un admin').click()
+    shot(page, 'groupes-reglages-droit.png')
+    page.get_by_role('button', name='Enregistrer').click()
+    pw.expect(page.get_by_text('RÔLES DANS LE GROUPE', exact=True)).to_be_visible(timeout=15000)
+    assert ('set_group_event_rules', {'grp': FOOT, 'need_approval': True, 'mode': 'request'}) in state['rules']
+
+    # « Inviter des personnes » → Organisateurs et admins.
+    page.get_by_test_id('group-rights').get_by_role('button', name='Inviter des personnes : Tous les membres').click()
+    page.get_by_role('radio', name='Organisateurs et admins').click(timeout=15000)
+    page.get_by_role('button', name='Enregistrer').click()
+    pw.expect(page.get_by_text('RÔLES DANS LE GROUPE', exact=True)).to_be_visible(timeout=15000)
+    assert ('set_group_right', {'grp': FOOT, 'k': 'invite', 'level': 'staff'}) in state['rules']
+
+    # Rôle d'un membre : Chloé devient Co-admin.
+    page.get_by_role('button', name='Chloé, Membre').click()
+    pw.expect(page.get_by_text('Dans le groupe depuis le 4 novembre')).to_be_visible()
+    pw.expect(page.get_by_role('button', name='Voir sa fiche')).to_be_visible()
+    shot(page, 'groupes-reglages-role.png')
+    page.get_by_role('radio', name='Co-admin').click()
+    page.wait_for_timeout(500)
+    assert ('set_group_role', {'grp': FOOT, 'member': CHLOE, 'role': 'coadmin'}) in state['rules']
+
+    # Entrée : accepter chaque nouveau membre, et la demande d'Inès.
+    page.get_by_role('switch', name='Accepter chaque nouveau membre').click()
+    page.get_by_role('button', name='Accepter', exact=True).click()
+    page.wait_for_timeout(500)
+    assert ('set_group_join_approval', {'grp': FOOT, 'approval': True}) in state['rules']
+    assert ('decide_group_join', {'grp': FOOT, 'member': INES, 'accept': True}) in state['rules']
+
+    # Transmettre le groupe à Malik.
+    page.get_by_role('button', name='Transmettre le groupe à un autre admin').click()
+    page.get_by_role('radio', name='Malik').click()
+    shot(page, 'groupes-reglages-transmettre.png')
+    page.get_by_role('button', name='Transmettre à Malik').click()
+    page.wait_for_timeout(500)
+    assert ('transfer_group', {'grp': FOOT, 'member': MALIK}) in state['rules']
+    assert not errors, errors
+
+
+def test_a_base_before_the_23_11_keeps_the_old_rules_screen(phone, events_origin):
+    """Web mis en ligne avant la migration du 23.11 : l'ancien écran des règles, sans rôles ni « Qui peut… »."""
+    page, errors = phone
+    state = group_services(page)
+    state['legacy'] = True
     signed_in(page, events_origin, f'/group/{FOOT}/settings')
     invite = page.get_by_role('switch', name='Tous les membres peuvent inviter')
     pw.expect(invite).to_be_visible(timeout=15000)
@@ -372,4 +465,89 @@ def test_the_creator_sets_who_invites_and_events_to_approve(phone, events_origin
     page.wait_for_timeout(500)
     assert ('set_group_members_invite', {'grp': FOOT, 'allowed': False}) in state['rules']
     assert ('set_group_event_rules', {'grp': FOOT, 'need_approval': True, 'mode': 'request'}) in state['rules']
+    assert not errors, errors
+
+
+def invite_link_services(page, state):
+    """Lien du groupe du foot : lu (pas encore dedans), puis rejoint (join_group_by_link)."""
+    def handle(route):
+        request = route.request
+        if request.method == 'OPTIONS':
+            return route.fulfill(status=204, headers=CORS)
+        if request.url.endswith('/rpc/join_group_by_link'):
+            state['joins'] = state.get('joins', 0) + 1
+            result = None
+        else:
+            result = {'id': FOOT, 'name': 'Les potes du foot', 'creator': 'Tom', 'members': 14, 'joined': state.get('joins', 0) > 0}
+        route.fulfill(status=200, content_type='application/json', body=json.dumps(result), headers=CORS)
+    page.route('https://gsuetixzobooggeaubvb.supabase.co/rest/v1/rpc/group_invite_info', handle)
+    page.route('https://gsuetixzobooggeaubvb.supabase.co/rest/v1/rpc/join_group_by_link', handle)
+
+
+def test_a_group_link_lands_on_the_group_page_with_a_confirmation(phone, events_origin):
+    """Recette iPhone du 28.11 (D3) : lien du groupe → connexion, profil → on arrive SUR la page du groupe (jamais
+    l'accueil des Événements), avec « Tu as rejoint le groupe « … » », comme promis par « Faisons connaissance »."""
+    page, errors = phone
+    state = group_services(page)
+    invite_link_services(page, state)
+    signed_in(page, events_origin, f'/group-invite/{TOKEN}')
+    pw.expect(page.get_by_test_id('group-joined')).to_have_text('✓ Tu as rejoint le groupe « Les potes du foot »', timeout=15000)
+    assert state['joins'] == 1
+    assert urlparse(page.url).path.endswith(f'/events/group/{FOOT}') and 'joined=1' in page.url, page.url
+    assert not errors, errors
+
+
+def test_a_group_link_opened_alone_reopens_party_on_the_group_page(phone, events_origin):
+    """Même lien ouvert seul hors du cadre (app iPhone) : Party s'ouvre sur la page du groupe et y reste ; un passage par
+    « / » juste après ne la remplace plus par l'accueil (premier départ gardé)."""
+    page, errors = phone
+    state = group_services(page)
+    invite_link_services(page, state)
+    signed_in(page, events_origin)
+    page.add_init_script("try { localStorage.removeItem('party_module_alone'); } catch (e) {}")
+    page.goto(f'{events_origin}/events/group-invite/{TOKEN}', wait_until='domcontentloaded')
+    page.wait_for_url(lambda url: 'path=' in url, timeout=15000)
+    assert parse_qs(urlparse(page.url).query).get('path') == [f'/group/{FOOT}?joined=1'], page.url
+    frame = page.frame_locator('#eventsFrame')
+    pw.expect(frame.get_by_test_id('group-joined')).to_be_visible(timeout=15000)
+    page.wait_for_timeout(1500)
+    pw.expect(frame.get_by_test_id('group-joined')).to_be_visible()
+    assert state['joins'] == 1
+    assert not errors, errors
+
+
+def test_a_received_invitation_can_be_reported_with_a_mail_fallback(phone, events_origin):
+    """Apple 1.2 (lot 21) : sous chaque invitation reçue, « 🚩 Signaler · Traité sous 24 h · support@… » ouvre la feuille
+    de signalement (type group, id du groupe) ; si la base d'avant refuse, repli par e-mail."""
+    page, errors = phone
+    state = group_services(page)
+    state['invitations'] = [{'id': 'inv-1', 'group_id': DISCO, 'group': 'Soirées du vendredi', 'emoji': '🪩', 'color': 'pink',
+                             'invited_by': 'Chloé', 'at': '2026-11-28T08:00:00Z'}]
+    sent = []
+
+    def report(route):
+        if route.request.method == 'OPTIONS':
+            return route.fulfill(status=204, headers=CORS)
+        sent.append(json.loads(route.request.post_data))
+        if len(sent) == 1:  # base sans 20261128110000 : l'invité n'est pas encore dans le groupe
+            return route.fulfill(status=400, content_type='application/json', headers=CORS,
+                                 body=json.dumps({'code': 'PT404', 'message': "not_found: ce contenu n'existe plus ou ne t'est pas visible"}))
+        route.fulfill(status=200, content_type='application/json', body=json.dumps('r-1'), headers=CORS)
+
+    page.route('**/rpc/report_content', report)
+    signed_in(page, events_origin, '/groups')
+    line = page.get_by_test_id('group-invitation-report')
+    pw.expect(line).to_be_visible(timeout=15000)
+    pw.expect(line).to_contain_text('🚩 Signaler · Traité sous 24 h · support@')
+    line.click()
+    pw.expect(page.get_by_text('Signaler le groupe « Soirées du vendredi »', exact=True)).to_be_visible()
+    page.get_by_role('radio', name='Spam').click()
+    page.get_by_role('button', name='Envoyer').click()
+    mail = page.get_by_test_id('invite-report')
+    pw.expect(mail).to_be_visible()
+    assert DISCO in (mail.get_attribute('href') or ''), mail.get_attribute('href')
+    page.get_by_role('button', name='Envoyer').click()
+    pw.expect(page.get_by_text('Merci, c’est envoyé', exact=True)).to_be_visible()
+    assert [(b['p_kind'], b['p_target']) for b in sent] == [('group', DISCO)] * 2, sent
+    shot(page, 'groupes-invitation-signaler.png')
     assert not errors, errors

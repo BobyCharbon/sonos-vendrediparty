@@ -1,5 +1,8 @@
 import Foundation
 
+// Modèles de la Musique : compilés dans la BETA seulement ; absents du binaire de l'App Store et de la BETA TestFlight
+// (décision du 16.12, 2.5.19). PartyFeatures, plus bas, sert à toute l'app.
+#if BETA
 /// État de la soirée vu par un invité (GET /api/state, app/main.py `state` + `public_sonos`).
 struct PartyState: Decodable, Equatable {
     let active: Bool
@@ -161,13 +164,17 @@ struct ZicouReaction: Decodable, Equatable {
     let kind: String
     let text: String
 }
+#endif
 
 /// GET /api/features : fonctions en bêta. Compagnon (Zicou) : allumé sur le site de test seulement. Discussions :
 /// fermées en production tant qu'Apple ne les a pas vues (onglet, « Écrire », conversations natives masqués).
 /// Absent (ancien serveur) = éteint.
 struct PartyFeatures: Decodable, Equatable {
-    let compagnon: Bool
     let discussions: Bool
+    // Zicou, bar, Agenda et Pronos : lus seulement là où ils sont compilés (BETA et recettes) ; le binaire de l'App Store
+    // et de la BETA TestFlight ne lit que les Discussions (2.5.19).
+    #if BETA || E2E_HOOKS
+    let compagnon: Bool
     /// Bar de la soirée (BAR_ENABLED, site de test seulement pour l'instant) : ses réglages de notification n'apparaissent qu'allumé.
     let bar: Bool
     /// Agenda et Pronos (AGENDA_ENABLED / PRONOS_ENABLED) : gardés en test le 19.11 ; éteints, ni entrée ni écran natif.
@@ -181,20 +188,30 @@ struct PartyFeatures: Decodable, Equatable {
         self.agenda = agenda
         self.pronos = pronos
     }
+    #endif
 
     init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
-        compagnon = try values.decodeIfPresent(Bool.self, forKey: .compagnon) ?? false
         discussions = try values.decodeIfPresent(Bool.self, forKey: .discussions) ?? false
+        #if BETA || E2E_HOOKS
+        compagnon = try values.decodeIfPresent(Bool.self, forKey: .compagnon) ?? false
         bar = try values.decodeIfPresent(Bool.self, forKey: .bar) ?? false
         agenda = try values.decodeIfPresent(Bool.self, forKey: .agenda) ?? false
         pronos = try values.decodeIfPresent(Bool.self, forKey: .pronos) ?? false
+        #endif
     }
 
-    private enum CodingKeys: String, CodingKey { case compagnon, discussions, bar, agenda, pronos }
+    private enum CodingKeys: String, CodingKey {
+        case discussions
+        #if BETA || E2E_HOOKS
+        case compagnon, bar, agenda, pronos
+        #endif
+    }
 }
 
+#if BETA
 /// Réglages › Compagnon : « Réactions de Zicou » (bandeaux dans l'app, jamais une notification).
 struct ZicouReactionsPrefs: Decodable, Equatable {
     let enabled: Bool
 }
+#endif

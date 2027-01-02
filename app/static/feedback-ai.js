@@ -7,8 +7,11 @@
 window.FeedbackAI = (() => {
   const AI_MIN = 8;  // FEEDBACK_AI_MIN_LENGTH (app/main.py)
   const KIND = { idea: "💡 Idée", bug: "🐞 Bug", other: "💬 Autre" };
-  const AREA = { music: "🎵 Musique", games: "🎲 Jeux", pet: "🐾 Zicou", events: "📅 Événements", calendar: "🗓️ Calendrier",
-    chats: "💬 Discussions", account: "⚙️ Réglages", admin: "🛠️ Retours", tv: "📺 Apple TV", general: "🌐 Général" };
+  const AREA = { music: "🎵 Musique", games: "🎲 Jeux", pet: "🐾 Zicou", events: "📅 Événements", calendar: "🗓️ Calendrier", // <store-cut/>
+  // App App Store, version 1.0 (16.12) : ni Jeux, ni Musique, ni écran de la soirée (ai_feedback.areas_for).
+  // <store> const AREA = { music: "🌐 Général", games: "🌐 Général", pet: "🌐 Général", events: "📅 Événements", calendar: "🗓️ Calendrier",
+    chats: "💬 Discussions", account: "⚙️ Réglages", admin: "🛠️ Retours", tv: "📺 Apple TV", general: "🌐 Général" }; // <store-cut/>
+  // <store>   chats: "💬 Discussions", account: "⚙️ Réglages", admin: "🛠️ Retours", tv: "🌐 Général", general: "🌐 Général" };
   const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
   let status = null;  // { configured, consent: "" | "accepted" | "declined", remaining }
   let turns = [], draft = null, context = {}, busy = false;
@@ -62,7 +65,8 @@ window.FeedbackAI = (() => {
   function stopDictation() { if (rec) rec.stop(); }
   function dictate(textarea, button, onDone) {
     if (rec) { stopDictation(); return; }
-    if (!Speech) return toast("La dictée n'est pas disponible dans ce navigateur : écris ton avis.", "err");
+    if (!Speech) return toast("La dictée n'est pas disponible dans ce navigateur : écris ton avis.", "err"); // <store-cut/>
+    // <store> if (!Speech) return toast("La dictée n'est pas disponible sur cet appareil : écris ton avis.", "err");
     rec = new Speech();
     rec.lang = "fr-CH"; rec.interimResults = true; rec.continuous = true;
     recTarget = textarea; recBase = textarea.value.trim(); recDone = onDone;
@@ -90,7 +94,8 @@ window.FeedbackAI = (() => {
   // ── Reformulation ──
   function device() {
     const ua = navigator.userAgent;
-    const where = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? "Android" : /Mac/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows" : "";
+    const where = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? "Android" : /Mac/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows" : ""; // <store-cut/>
+    // <store> const where = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Mac/.test(ua) ? "Mac" : "";
     const browser = /Edg\//.test(ua) ? "Edge" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /FxiOS|Firefox\//.test(ua) ? "Firefox" : /Safari\//.test(ua) ? "Safari" : "";
     const build = typeof siteBuild !== "undefined" && siteBuild ? String(siteBuild).slice(0, 12) : "";
     return { platform: "web", os: [where, browser].filter(Boolean).join(" "), ...(build ? { app: build } : {}) };

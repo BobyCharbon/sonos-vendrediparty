@@ -1,4 +1,5 @@
 """Réglages natifs › Notifications : chaque type de notification se choisit séparément (invité, hôte, compte)."""
+import pytest
 from fastapi.testclient import TestClient
 
 from app import main
@@ -198,6 +199,7 @@ def test_iphone_app_subscribes_as_guest_and_as_host(admin):  # noqa: F811
     main.store.remove_push(NATIVE["endpoint"])
 
 
+@pytest.mark.usefixtures("store_doors_open")  # app App Store 1.0 (16.12) : Musique / Jeux dormants, porte rouverte
 def test_host_in_the_app_hears_when_a_track_added_as_host_plays(admin, push):  # noqa: F811
     native = {"X-Party-Native": "ios"}
     assert admin.post("/api/push/subscribe", headers=native,
@@ -255,6 +257,7 @@ def test_the_moon_is_set_by_the_base_and_remembered_by_party():
     assert accounts_mod.pause_end("pas une date") == 0 and accounts_mod.pause_end(None) == 0
 
 
+@pytest.mark.usefixtures("store_doors_open")  # app App Store 1.0 (16.12) : Musique / Jeux dormants, porte rouverte
 def test_party_notifications_arrive_silently_during_the_moon_admin_included(admin, push, monkeypatch):  # noqa: F811
     guest = guest_client("guest-moon-1")
     guest.post("/api/push/subscribe", json={"guest_id": "guest-moon-1", "subscription": SUB})

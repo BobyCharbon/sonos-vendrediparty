@@ -1,3 +1,6 @@
+// Musique (soirée de l'hôte) : compilée dans la BETA seulement ; absente du binaire de l'App Store et de la BETA TestFlight (décision du 16.12, 2.5.19).
+#if BETA
+
 import Foundation
 
 /// Ce que contient un QR code de l'hôte (app/main.py : /qr.svg et le QR d'une partie) :
@@ -21,3 +24,5 @@ enum PartyLink: Equatable {
     /// 6 chiffres depuis le 25.11 (un ancien code à 4 chiffres reste valable).
     private static let codeLengths: Set<Int> = [4, 6]
 }
+
+#endif

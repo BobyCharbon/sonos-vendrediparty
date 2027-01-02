@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 
+import { insideIosApp } from '@/lib/installPrompt';
 import { supabase } from '@/lib/supabase';
 import { pressTransition } from '@/lib/motion';
 
@@ -9,7 +10,8 @@ import { ErrorText } from './ui';
 /**
  * « Ajouter à l'app Cartes Apple » (badge officiel d'Apple, en français, non modifié) sous le billet.
  * - Safari (iPhone, iPad, Mac) : le serveur prépare le .pkpass, la page l'ouvre, Safari propose de l'ajouter ;
- * - app iPhone (WKWebView, qui n'ouvre pas les .pkpass) : pont natif PassKit (window.PartyNative.wallet) ;
+ * - app iPhone (WKWebView, qui n'ouvre pas les .pkpass) : pont natif PassKit (window.PartyNative.wallet) SEULEMENT ;
+ *   sans lui (iPad : pas d'app Cartes, `available` faux), aucun badge : la vue web n'ouvrirait rien (contrôle du 23.12) ;
  * - Android, ordinateurs hors Mac : rien (pas de Wallet).
  * Masqué tant que les certificats ne sont pas installés sur le serveur (/api/wallet/status).
  */
@@ -60,7 +62,8 @@ export function WalletButton({ eventId }: { eventId: string }) {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!nativeWallet() && !appleWalletDevice()) return;
+    const native = nativeWallet();
+    if (!native && (insideIosApp() || (globalThis as { PartyNative?: unknown }).PartyNative || !appleWalletDevice())) return;
     let alive = true;
     void walletOnServer().then((ok) => { if (alive) setShown(ok); });
     return () => { alive = false; };

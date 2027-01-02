@@ -57,28 +57,53 @@ struct AppStoreReadinessTests {
         #expect(!AIEvent.needsConsent(PartyAPIError.offline))
     }
 
-    @Test("Feuille d'accord : même composant que « Ton avis », dit ce qui part chez Anthropic")
+    @Test("Feuille d'accord : un seul composant, dit ce qui part chez Anthropic ; texte de l'app sans avis ni GitHub")
     func consentCopy() {
-        #expect(AIConsentSheet.Copy.feedback.text == FeedbackAI.consentText)
         #expect(AIConsentSheet.Copy.event.text.contains("Anthropic (Claude)"))
         #expect(AIConsentSheet.Copy.event.text.contains("captures d'écran"))
-        #expect(AIConsentSheet.Copy.event.acceptID != AIConsentSheet.Copy.feedback.acceptID)
-        // Accord version 2 : un seul texte (avis, voix, captures, photos, liens, tickets), le même que la feuille web.
-        #expect(FeedbackAI.consentVersion == 2)
-        for copy in [AIConsentSheet.Copy.feedback, .event, .receipt] {
-            #expect(copy.title == "✨ Utiliser l'IA de Party ?" && copy.text == FeedbackAI.consentText)
+        #expect(AIConsentSheet.Copy.event.acceptID != AIConsentSheet.Copy.receipt.acceptID)
+        // Accord version 5 (16.12) : texte de l'app (« Créer avec l'IA », tickets du Pot commun) ; la BETA locale garde le
+        // texte du site (avis, GitHub, « Modifier avec l'IA »), le serveur distingue les deux (portée « app »).
+        #expect(AIConsent.version == 5)
+        for copy in [AIConsentSheet.Copy.event, .receipt, .settings] {
+            #expect(copy.title == "✨ Utiliser l'IA de Party ?" && copy.text == AIConsent.text && copy.footnote == AIConsent.footnote)
         }
-        for part in ["transcription de ta voix", "tes photos", "liens", "ticket du pot commun"] {
-            #expect(FeedbackAI.consentText.contains(part))
+        #if BETA
+        #expect(AIConsentSheet.Copy.feedback.text == AIConsent.text && AIConsent.text.contains("publié sur GitHub"))
+        #else
+        for part in ["Créer avec l'IA", "tes photos", "liens", "ticket du Pot commun"] {
+            #expect(AIConsent.text.contains(part))
         }
+        for gone in ["avis", "GitHub", "modifier", "Modifier"] {
+            #expect(!AIConsent.text.contains(gone) && !AIConsent.footnote.contains(gone) && !AIConsent.scope.contains(gone))
+        }
+        #endif
     }
 
     @Test("CGU : même texte que le web, sans Zicou ; contact support@vendrediparty.ch par défaut")
     func termsMatchTheWeb() {
         let all = TermsView.sections.flatMap { [$0.0] + $0.1 }.joined(separator: " ")
         #expect(!all.contains("Zicou"))
-        #expect(all.contains("réponse de jeu montrée à la table"))
+        #if BETA
+        #expect(all.contains("réponse de jeu"))  // BETA locale : le texte complet du site
+        #else
+        // Version 1.0 de l'app (16.12) : ni jeux ni réponses de jeu dans les CGU montrées par l'app.
+        #expect(all.range(of: "\\bjeux?\\b", options: .regularExpression) == nil)
+        #endif
         #expect(TermsView.supportEmail == "support@vendrediparty.ch")
+    }
+
+    @Test("Suppression du compte refusée : la connexion seulement hors ligne, sinon la phrase du serveur ou le contact")
+    func deleteRefusalNamesTheServer() {
+        let refused = "Le serveur a refusé la suppression : écris à support@vendrediparty.ch."
+        #expect(AccountStore.deleteRefusal(PartyAPIError.offline).contains("Vérifie ta connexion"))
+        // Phrase générique du serveur (400 / 500) qui accusait la connexion à tort (e2e du 27.11).
+        #expect(AccountStore.deleteRefusal(PartyAPIError.server(
+            "Ton compte n'a pas pu être supprimé. Vérifie ta connexion et réessaie.")) == refused)
+        #expect(AccountStore.deleteRefusal(PartyAPIError.server("Erreur, réessaie")) == refused)
+        let lastAdmin = "Tu es le dernier administrateur : désigne d'abord un autre administrateur actif dans Membres."
+        #expect(AccountStore.deleteRefusal(PartyAPIError.server(lastAdmin)) == lastAdmin)
+        #expect(!AccountStore.deleteRefusal(PartyAPIError.server(lastAdmin)).contains("connexion"))
     }
 
     @Test("Sans accord connu : la feuille s'ouvre ; « Pas maintenant » ou fermée d'un geste = rien n'est envoyé")
@@ -118,7 +143,8 @@ struct AppStoreReadinessTests {
         // Exigence Apple du 09.11 : identifiant de l'appareil déclaré. Contrôle du 16.11 : messages vocaux des Discussions
         // (et de la discussion d'un événement) envoyés aux autres : audio déclaré, lié au compte, pour l'app seulement.
         #expect(types.contains("NSPrivacyCollectedDataTypeDeviceID"))
-        #expect(types.contains("NSPrivacyCollectedDataTypeGameplayContent"))
+        // 16.12 : stats de jeu sorties de l'app (Jeux hors du binaire) : plus de « Gameplay Content ».
+        #expect(!types.contains("NSPrivacyCollectedDataTypeGameplayContent"))
         #expect(types.contains("NSPrivacyCollectedDataTypeAudioData"))
     }
 
@@ -132,8 +158,8 @@ struct AppStoreReadinessTests {
         #expect(!declined.accepted && declined.label.hasPrefix("Pas d'accord"))
         let old: AIConsentState = try decode(#"{"consent": "accepted"}"#)
         #expect(old.label == "Accord donné.")
-        #expect(AIConsentSheet.Copy.settings.text == FeedbackAI.consentText)
-        #expect(FeedbackAI.consentFootnote.contains("Réglages › Confidentialité"))
+        #expect(AIConsentSheet.Copy.settings.text == AIConsent.text)
+        #expect(AIConsent.footnote.contains("Réglages › Confidentialité"))
     }
 
     @Test("CGU : aucune tolérance, signalements traités sous 24 heures")
@@ -143,8 +169,9 @@ struct AppStoreReadinessTests {
         #expect(all.contains("traités sous 24 heures"))
     }
 
-    // ── Musique : limite invité ──
+    // ── Musique : limite invité ── (Musique et boîte « Retours » de l'hôte : BETA seulement, décision du 16.12)
 
+    #if BETA
     @Test("Limite invité atteinte (ou compte requis ce soir) : bouton « Créer mon compte » ; avant, la recherche")
     func guestLimitAsksForAnAccount() throws {
         let some: GuestTracks = try decode(#"{"used": 1, "limit": 3, "left": 2}"#)
@@ -171,15 +198,53 @@ struct AppStoreReadinessTests {
         let old: AdminFeedback.Item = try decode(#"{"id": "a3", "text": "x"}"#)
         #expect(old.ai == nil)
     }
+    #endif
 
     // ── Zicou : BETA seulement ──
 
     @Test("Zicou compilé dans la BETA (Debug) seulement ; l'App Store (Release) ne le compile pas")
     func zicouIsABetaBuild() {
         #if BETA
-        #expect(AppConfig.zicouBuild)
+        #expect(QuickAction.allCases == [.zicou, .gift, .addTrack])
         #else
-        #expect(!AppConfig.zicouBuild)
+        // 16.12 : plus aucune action rapide hors BETA (QuickActions.swift non compilé), Musique, Zicou et « Ton avis » absents.
+        #expect(WebModel.cutTabs(locked: false) == ["pet", "feedback"]
+                && WebModel.cutTabs(locked: true) == ["music", "games", "pet", "feedback"])
         #endif
+    }
+
+    @Test("Pont natif : le site de l'app seulement, jamais accounts.spotify.com ni Supabase (pourtant ouverts dans l'app)")
+    func bridgeOnlyForTheAppSite() throws {
+        #expect(AppConfig.mayUseBridge(AppConfig.baseURL))
+        for page in ["https://accounts.spotify.com/authorize", "https://gsuetixzobooggeaubvb.supabase.co/auth/v1", "https://evil.example"] {
+            let url = try #require(URL(string: page))
+            #if BETA
+            #expect(AppConfig.isInternal(url) == !page.contains("evil"))  // ouvertes dans l'app, sans le pont
+            #else
+            // 16.12 : la connexion Spotify de l'hôte (Musique) part dans Safari ; Supabase reste dans l'app, sans le pont.
+            #expect(AppConfig.isInternal(url) == page.contains("supabase"))
+            #endif
+            #expect(!AppConfig.mayUseBridge(url))
+        }
+        #expect(!NativeBridge.bridgeHostsJS.contains("spotify"))
+        #expect(NativeBridge.bridgeHostsJS.contains(AppConfig.baseURL.host?.lowercased() ?? "?"))
+    }
+
+    @Test("Signaler le Pot commun : une dépense ou la photo de son ticket")
+    func sharedExpenseReportTargets() {
+        #expect(ExpenseEditor.report(expense: "e1", title: " Courses ").kind.rawValue == "tc_expense")
+        #expect(ExpenseEditor.report(expense: "e1", title: " Courses ").label == "la dépense « Courses »")
+        #expect(ExpenseEditor.report(expense: "e1", title: "").label == "cette dépense")
+        #expect(ExpenseEditor.report(receipt: "e1").kind.rawValue == "tc_expense")
+    }
+
+    @Test("Signaler le Pot commun : son nom et le prénom d'un membre (27.11)")
+    func sharedPotNameReportTargets() {
+        #expect(TricountGroupView.report(pot: "g1", name: " Vacances ").kind.rawValue == "tc_group")
+        #expect(TricountGroupView.report(pot: "g1", name: " Vacances ").label == "le nom « Vacances »")
+        #expect(TricountGroupView.report(pot: "g1", name: "").label == "le nom de ce pot")
+        let m = TC.Member(id: "m1", name: "Léa", linked: true, left: false, me: false, balance_cents: 0, payment: nil)
+        #expect(TricountGroupView.report(member: m).kind.rawValue == "tc_member")
+        #expect(TricountGroupView.report(member: m).id == "m1")
     }
 }

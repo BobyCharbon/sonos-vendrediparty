@@ -88,7 +88,7 @@ export function TicketCard({ event, me, answerKey }: Props) {
             <T weight="bold" size={16}>Ton billet</T>
             <T muted size={14}>Ton billet arrivera quand l’organisateur l’aura validé.</T>
             {/* Payé ou en attente de confirmation : dit une seule fois, par la carte de paiement juste dessous. */}
-            {ticket.price_chf && !ticket.paid && !ticket.pay_pending && pay.mode === 'organizer' ? (
+            {ticket.price_chf && !ticket.paid && !ticket.pay_pending && pay.mode === 'organizer' && pay.open ? (
               <T size={12} color={colors.coralSoft}>Paie ta place : le billet arrive dès que l’organisateur a reçu ton paiement.</T>
             ) : null}
           </View>
@@ -98,7 +98,9 @@ export function TicketCard({ event, me, answerKey }: Props) {
     );
   }
 
-  const link = ticketLink(location.origin, event.id, ticket.token);
+  // EXPO_PUBLIC_QR_ORIGIN : seulement pour les visuels App Store (module construit en local, page servie par 127.0.0.1),
+  // pour que le QR montre l'adresse publique ; jamais posé ailleurs : l'adresse de la page.
+  const link = ticketLink(process.env.EXPO_PUBLIC_QR_ORIGIN || location.origin, event.id, ticket.token);
   const arrived = ticket.checked_in_at ? formatTime(ticket.checked_in_at) : null;
   const priced = ticket.price_chf != null && ticket.price_chf > 0;
   const payLine = ticket.paid ? '✓ Payé' : ticket.pay_pending ? (pay.mode === 'online' ? '✓ Payé en ligne' : 'Payé · en attente de confirmation') : `À payer : ${chf(ticket.price_chf ?? 0)}`;

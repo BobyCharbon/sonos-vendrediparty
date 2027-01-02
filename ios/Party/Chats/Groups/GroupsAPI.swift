@@ -197,9 +197,13 @@ struct GroupPage: Decodable, Equatable {
     /// Ce que la page montre, selon mes droits (mêmes règles que la page web du groupe).
     var showsSettings: Bool { member || manage }
     var showsInvite: Bool { canInvite && !group.system }
-    var showsPronos: Bool { member && !group.system }
+    #if BETA || E2E_HOOKS
+    var showsPronos: Bool { member && !group.system }  // Pronos : BETA et recettes seulement
+    #endif
     var canLeave: Bool { member && !group.system && group.createdBy != me }
     var canReportPhoto: Bool { group.photo != nil && !group.system && !manage }
+    /// « Signaler le groupe » (son nom, contrôle Apple du 26.11) : jamais Membres Vendredi Party, jamais qui le gère.
+    var canReportGroup: Bool { !group.system && !manage }
     var myName: String { members.first(where: \.me)?.name ?? "" }
 }
 
@@ -320,8 +324,11 @@ enum GroupText {
         let t = typed.trimmingCharacters(in: .whitespaces)
         let digits = t.filter(\.isNumber)
         guard t.range(of: #"^(\+|00)?[0-9][0-9 .()/\-]{6,}$"#, options: .regularExpression) != nil, digits.count >= 8 else { return nil }
-        if digits.hasPrefix("00") { return String(digits.dropFirst(2)) }
-        return digits.hasPrefix("0") && digits.count == 10 ? "41" + digits.dropFirst() : String(digits)
+        let intl: String? = digits.hasPrefix("00") ? String(digits.dropFirst(2)) : t.hasPrefix("+") ? digits : nil
+        // « +41 (0)79… », « +41 079… » : le 0 après l'indicatif tombe (comme private.search_phone).
+        if let intl { return intl.hasPrefix("410") && intl.count == 12 ? "41" + intl.dropFirst(3) : intl }
+        if digits.hasPrefix("0") && digits.count == 10 { return "41" + digits.dropFirst() }
+        return digits.count == 9 && !digits.hasPrefix("0") ? "41" + digits : digits  // « 79 123 45 67 »
     }
 
     /// Nom tapé assez long pour chercher (comme la base).
@@ -394,6 +401,34 @@ struct GroupsAPI {
 
     func setRules(_ id: String, needApproval: Bool, mode: String) async throws {
         let _: GroupAnyReply? = try await people.call("set_group_event_rules", ["grp": id, "need_approval": needApproval, "mode": mode])
+    }
+
+    // Réglages du groupe pour son admin (23.11) : la base vérifie chaque droit.
+
+    /// L'écran des réglages ; nil sur une base d'avant le 23.11 (l'écran garde alors l'ancienne forme).
+    func panel(_ id: String) async throws -> GroupPanel? {
+        // Fonction absente (base d'avant) ou panne passagère : l'écran se lit comme avant (la page du groupe, elle, dit l'erreur).
+        try? await people.call("group_admin_panel", ["grp": id], as: GroupPanel?.self)
+    }
+
+    func setRight(_ id: String, key: String, level: String) async throws {
+        let _: GroupAnyReply? = try await people.call("set_group_right", ["grp": id, "k": key, "level": level])
+    }
+
+    func setRole(_ id: String, member: String, role: String) async throws {
+        let _: GroupAnyReply? = try await people.call("set_group_role", ["grp": id, "member": member, "role": role])
+    }
+
+    func setJoinApproval(_ id: String, on: Bool) async throws {
+        let _: GroupAnyReply? = try await people.call("set_group_join_approval", ["grp": id, "approval": on])
+    }
+
+    func decideJoin(_ id: String, member: String, accept: Bool) async throws {
+        let _: GroupAnyReply? = try await people.call("decide_group_join", ["grp": id, "member": member, "accept": accept])
+    }
+
+    func transfer(_ id: String, to member: String) async throws {
+        let _: GroupAnyReply? = try await people.call("transfer_group", ["grp": id, "member": member])
     }
 
     func answer(_ invitation: String, accept: Bool) async throws {

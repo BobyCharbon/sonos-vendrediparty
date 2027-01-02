@@ -1,3 +1,8 @@
+// « Mes amis dans Party » et noms des contacts : compilé dans la BETA seulement (PARTY_SWIFT_CONDITIONS=BETA) ; absent
+// du binaire de l'App Store et de la BETA TestFlight (décision de l'admin du 16.12, 2.5.19 : ni Contacts ni
+// ContactsUI, aucune phrase d'autorisation des contacts). Le site garde la fonction.
+#if BETA
+
 import Foundation
 import UserNotifications
 
@@ -83,3 +88,5 @@ final class ContactJoinNotifier {
         return quiet ? max(0, until.timeIntervalSince(now)) : 0
     }
 }
+
+#endif

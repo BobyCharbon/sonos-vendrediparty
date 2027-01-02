@@ -155,13 +155,16 @@ export function linkSpokenNames(links: SentLink[]): Map<string, string> {
 }
 
 export function inviteLinkUrl(token: string): string {
-  const origin = typeof location !== 'undefined' ? location.origin : 'https://party.bobycharbon.ch';
+  // EXPO_PUBLIC_QR_ORIGIN : seulement pour les visuels App Store (module construit en local, page servie par 127.0.0.1),
+  // comme le QR du billet (TicketCard) ; jamais définie pour le site ni l'app.
+  const origin = process.env.EXPO_PUBLIC_QR_ORIGIN
+    || (typeof location !== 'undefined' ? location.origin : 'https://party.bobycharbon.ch');
   return `${origin}/events/invite/${token}`;
 }
 
 /** Le message prêt à envoyer (le lien seul suffit : l'aperçu montre l'événement). */
 export function inviteMessage(opts: { name?: string | null; host: string; title: string; when: string | null; url: string; nudge?: boolean }): string {
-  const hello = opts.name?.trim() ? `Hello ${opts.name.trim()} !` : 'Hello !';
+  const hello = opts.name?.trim() ? `Salut ${opts.name.trim()} !` : 'Salut !';
   const what = `« ${opts.title} »${opts.when ? `, ${opts.when}` : ''}`;
   const body = opts.nudge ? `Petit rappel : tu viens à ${what} ?` : `${opts.host} t’invite à ${what}.`;
   return `${hello} ${body} Réponds ici, sans app : ${opts.url}`;
@@ -263,6 +266,8 @@ export type InviteCard = {
   approval?: boolean; host?: string | null;
   /** 17.11 : la case « Rejoindre aussi le groupe » à proposer (décochée), ou null. */
   guest_group?: GuestGroupCard | null;
+  /** 26.11 : l'événement a un pot commun (dit sous « Je viens ! » ; base plus ancienne : absent). */
+  pot_enabled?: boolean;
 };
 export type Accepted = {
   event_id: string; status: RsvpStatus | null; title: string; starts_at: string | null; ends_at: string | null; all_day: boolean;

@@ -80,7 +80,7 @@ def test_a_new_invite_only_event_from_the_form_opens_the_invite_sheet_right_away
         fill_date(frame, 'Début', '2030-12-12', '20:00')
         frame.get_by_role('button', name='Sur invitation', exact=True).click()
         frame.get_by_role('button', name='Publier', exact=True).click()
-        pw.expect(frame.get_by_text('Choisis qui inviter : le groupe Vendredi Party, un groupe ou des personnes', exact=True)).to_have_count(0)
+        pw.expect(frame.get_by_text('choisis qui inviter : le groupe Vendredi Party, un groupe ou des personnes', exact=False)).to_have_count(0)
         pw.expect(frame.get_by_text('C’est en ligne : envoie le lien à tes invités').first).to_be_visible(timeout=10000)
         (_, row), = base.wrote('POST', 'events')
         assert (row['visibility'], row['public_link']) == ('invited', False)
@@ -151,6 +151,6 @@ def test_touching_someone_in_my_group_sends_an_invitation_instead_of_adding_him(
     page.get_by_label('Chercher une personne').fill('mal', timeout=15000)  # 22.11 : recherche, jamais de liste
     page.get_by_role('checkbox', name='Ajouter Malik').click(timeout=15000)
     page.get_by_role('button', name='Inviter Malik').click()
-    pw.expect(page.get_by_text('Malik : invitation envoyée', exact=False)).to_be_visible(timeout=10000)
+    pw.expect(page.get_by_text('Invitation envoyée à Malik', exact=False)).to_be_visible(timeout=10000)
     assert [i['member'] for i in state['invites']] == [MALIK] and not inserts, (state['invites'], inserts)
     assert not errors, errors

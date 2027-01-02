@@ -1,3 +1,6 @@
+// Musique (soirée de l'hôte) : compilée dans la BETA seulement ; absente du binaire de l'App Store et de la BETA TestFlight (décision du 16.12, 2.5.19).
+#if BETA
+
 import SwiftUI
 
 extension HostMusicStore {
@@ -170,7 +173,7 @@ struct HostPeopleView: View {
     }
 
     private func time(_ at: Double) -> String {
-        Date(timeIntervalSince1970: at).formatted(date: .omitted, time: .shortened)
+        Date(timeIntervalSince1970: at).formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: .party))
     }
 }
 
@@ -220,10 +223,13 @@ struct PartyAdminView: View {
                             .disabled(store.busy.contains("stop"))
                     }
                 }
-                Section {
-                    Button("Ouvrir l'admin du site (secours)", action: openWebAdmin)
-                } footer: {
-                    Text("Tout se fait ici et dans Musique ; la page d'admin du site reste disponible au besoin.")
+                // App App Store : le serveur refuse /admin (404), pas de bouton qui mènerait à une page vide.
+                if !AppConfig.isStoreApp {
+                    Section {
+                        Button("Ouvrir l'admin du site (secours)", action: openWebAdmin)
+                    } footer: {
+                        Text("Tout se fait ici et dans Musique ; la page d'admin du site reste disponible au besoin.")
+                    }
                 }
             }
         }
@@ -349,3 +355,5 @@ private struct HostNoticeBanner: View {
     }
 
 }
+
+#endif

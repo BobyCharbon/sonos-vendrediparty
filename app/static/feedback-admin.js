@@ -151,12 +151,14 @@
   function banner(i) {
     const id = escape(i.id), st = stageOf(i).key;
     const b = (stage, label, cls = "") => `<button type="button" class="fbx-btn ${cls}" data-fbstage="${stage}" data-id="${id}">${label}</button>`;
-    const claude = (label = "🤖 Envoyer à Claude", cls = "") => `<button type="button" class="fbx-btn ${cls}" data-fbclaude="${id}" ${claudeReady && i.claude?.state !== "pending" ? "" : "disabled"}>${label}</button>`;
+    // Sans l'accord IA de l'auteur (claude_ok), rien ne part chez Claude : ni envoi, ni prompt, ni demande d'étude.
+    const noAi = i.claude_ok === false ? `<p class="fbx-muted">🔒 L'auteur n'a pas accepté l'IA : cet avis reste chez toi, il ne part pas chez Claude.</p>` : "";
+    const claude = (label = "🤖 Envoyer à Claude", cls = "") => i.claude_ok === false ? "" : `<button type="button" class="fbx-btn ${cls}" data-fbclaude="${id}" ${claudeReady && i.claude?.state !== "pending" ? "" : "disabled"}>${label}</button>`;
     const box = (stage, head, text, btns) => `<div class="fbx-banner" style="${sc(stageByKey(stage)?.color || "#fff")}"><b>${head}</b>${text ? `<p>${text}</p>` : ""}${btns ? `<div class="fbx-btns">${btns}</div>` : ""}</div>`;
     if (st === "inbox") return box("inbox", "📥 Nouvel avis : que veux-tu en faire ?", "", b("todo", "🟢 À faire") + b("decide", "❓ À décider") + b("study", "🔬 À étudier") + claude() + b("later", "⏳ Plus tard", "ghost"));
     if (st === "decide") return box("decide", "❓ À décider", "Pose ta question dans la discussion en bas, ou tranche maintenant.", b("todo", "🟢 On le fait") + b("study", "🔬 À étudier") + b("later", "⏳ Plus tard", "ghost") + `<button type="button" class="fbx-btn ghost" data-fbout="declined" data-id="${id}">🚫 Pas retenu</button>`);
-    if (st === "study") return box("study", "🔬 Idée à étudier", "Note tes pistes dans les instructions. « Demande d'étude » l'écrit dans la discussion : Claude la lit quand il reprend les avis (étude des options, du coût, de la conformité Apple, sans rien coder) et y répond.", `<button type="button" class="fbx-btn pri" data-fbstudy="${id}">📝 Demande d'étude pour Claude</button>` + b("todo", "🟢 On le fait") + b("later", "⏳ Plus tard", "ghost") + `<button type="button" class="fbx-btn ghost" data-fbout="declined" data-id="${id}">🚫 Pas retenu</button>`);
-    if (st === "todo") return box("todo", "🟢 Prêt à faire", i.status === "blocked" ? "⛔ Marqué bloqué : il attend quelque chose avant d'être fait." : "Confie-le à Claude, ou fais-le toi-même.", claude("🤖 Envoyer à Claude", "pri") + b("doing", "🔧 Je m'en occupe"));
+    if (st === "study") return box("study", "🔬 Idée à étudier", i.claude_ok === false ? "Note tes pistes dans les instructions." + noAi : "Note tes pistes dans les instructions. « Demande d'étude » l'écrit dans la discussion : Claude la lit quand il reprend les avis (étude des options, du coût, de la conformité Apple, sans rien coder) et y répond.", (i.claude_ok === false ? "" : `<button type="button" class="fbx-btn pri" data-fbstudy="${id}">📝 Demande d'étude pour Claude</button>`) + b("todo", "🟢 On le fait") + b("later", "⏳ Plus tard", "ghost") + `<button type="button" class="fbx-btn ghost" data-fbout="declined" data-id="${id}">🚫 Pas retenu</button>`);
+    if (st === "todo") return box("todo", "🟢 Prêt à faire", i.status === "blocked" ? "⛔ Marqué bloqué : il attend quelque chose avant d'être fait." : i.claude_ok === false ? "Fais-le toi-même." + noAi : "Confie-le à Claude, ou fais-le toi-même.", claude("🤖 Envoyer à Claude", "pri") + b("doing", "🔧 Je m'en occupe"));
     if (st === "later") return box("later", "⏳ Gardé pour plus tard", "Il ne t'encombre plus, mais il reste ici. Ressors-le quand tu veux.", b("todo", "🟢 Le faire maintenant") + b("study", "🔬 À étudier") + `<button type="button" class="fbx-btn ghost" data-fbout="declined" data-id="${id}">🚫 Pas retenu</button>`);
     if (st === "doing" && i.claude?.state === "pending") return box("doing", `🤖 Claude y travaille · <a href="${escape(i.claude.url)}" target="_blank" rel="noopener">issue #${escape(i.claude.number)}</a>`, "Il passera tout seul « À vérifier » quand sa correction sera sur develop.", "");
     if (st === "check") {
@@ -206,9 +208,9 @@
         ${st.key === "todo" ? `<button type="button" class="fbx-chip ${i.status === "blocked" ? "on" : ""}" style="${sc("#ff6b6b")}" data-fbblocked="${id}" aria-pressed="${i.status === "blocked"}">⛔ Bloqué</button>` : ""}</div></div>
       <label class="fbx-fl"><span>${st.key === "study" ? "Pistes et instructions pour Claude" : "Instructions pour Claude"}</span>
         <textarea rows="3" data-fbtext="note" data-id="${id}" maxlength="2000" placeholder="${st.key === "study" ? "Ce qu'il faut creuser, les questions, les options…" : "Ce qu'il faut faire, ce qu'il ne faut pas toucher…"}">${escape(i.note || "")}</textarea></label>
-      <div class="fbx-btns"><button type="button" class="fbx-btn" data-fbclaude="${id}" ${claudeReady && i.claude?.state !== "pending" ? "" : "disabled"}>🤖 Envoyer à Claude</button>
+      ${i.claude_ok === false ? `<small class="fbx-muted">🔒 L'auteur n'a pas accepté l'IA : cet avis ne part pas chez Claude (ni envoi, ni prompt).</small>` : `<div class="fbx-btns"><button type="button" class="fbx-btn" data-fbclaude="${id}" ${claudeReady && i.claude?.state !== "pending" ? "" : "disabled"}>🤖 Envoyer à Claude</button>
         <button type="button" class="fbx-btn ghost" data-fbprompt="${id}">📋 Copier le prompt</button></div>
-      ${claudeReady ? "" : `<small class="fbx-muted">GitHub n'est pas configuré sur le serveur : copie le prompt pour le donner à Claude toi-même.</small>`}
+      ${claudeReady ? "" : `<small class="fbx-muted">GitHub n'est pas configuré sur le serveur : copie le prompt pour le donner à Claude toi-même.</small>`}`}
       <label class="fbx-fl"><span>Mot pour ${escape(i.name)}</span>
         <textarea rows="2" data-fbtext="reply" data-id="${id}" maxlength="500" placeholder="Visible par l'auteur quand l'avis est Terminé ou Pas retenu">${escape(i.reply || "")}</textarea>
         <small class="fbx-muted">L'auteur voit seulement : Envoyé, En cours, Terminé ou Pas retenu.</small></label>
@@ -420,7 +422,7 @@
   }
   async function askStudy(id) {
     const text = "Claude, étudie cette idée : les options possibles, le coût, la conformité Apple et Google, ce que tu conseilles. Ne code rien.";
-    if (await load({ ids: [id], action: "comment", text, status: "think" })) notify("📝 Demande d'étude notée dans la discussion", "ok");
+    if (await load({ ids: [id], action: "comment", text, status: "think", study: true })) notify("📝 Demande d'étude notée dans la discussion", "ok");
   }
   async function copyPrompt(id) {
     try {

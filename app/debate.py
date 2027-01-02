@@ -122,7 +122,8 @@ def waiting(g: dict) -> list[str]:
     if g["phase"] != "ask":
         return []
     here = _present(g)
-    return [v for v in S["voters"] if v in here and v not in S["votes"] and v not in S["skipped"]]
+    away = {p["id"] for p in g["players"] if p.get("away")}  # levé de la table : on ne l'attend pas
+    return [v for v in S["voters"] if v in here and v not in away and v not in S["votes"] and v not in S["skipped"]]
 
 
 def voter(g: dict) -> str | None:
@@ -340,7 +341,7 @@ def view(g: dict, gid: str, lead: bool = False) -> dict:
     left = waiting(g)
     manual = _manual(g)
     here = _present(g)
-    voters = [v for v in S["voters"] if v in here]
+    voters = [v for v in S["voters"] if v in here and not any(p["id"] == v and p.get("away") for p in g["players"])]
     q = S["q"]
     end = g["phase"] == "end"
     return {"themes": S["themes"], "count": S["count"], "counts": list(COUNTS), "public": S["public"],
@@ -358,6 +359,7 @@ def view(g: dict, gid: str, lead: bool = False) -> dict:
             "result": _result_view(g),
             "proposals": [{"id": p["id"], "by": p["by"], "text": p["text"]} for p in S["proposals"]] if lead else [],
             "my_pending": sum(1 for p in S["proposals"] if p["gid"] == gid), "queued": len(S["queue"]),
+            "propose": not S.get("store"),  # app App Store : la banque seule, aucun dilemme proposé (contrôle Apple, tour 4)
             "max_text": MAX_TEXT, "min_text": MIN_TEXT,
             "history": [_public_entry(h) for h in S["history"]] if end else [],
             "summary": summary(g) if end else None}

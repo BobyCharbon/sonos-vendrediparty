@@ -3,14 +3,16 @@ import { useEffect, useRef, useState } from 'react';
 import { Linking, View } from 'react-native';
 
 import { IdentityForm } from '@/components/IdentityForm';
+import { InviteReportLine } from '@/components/InviteReportLine';
 import { openPartyTab } from '@/components/Settings';
 import { Avatar, Button, ErrorText, Loading, Screen, T, Title } from '@/components/ui';
 import { appDownload, claimInvite, finalClaimError, forgetInvite, INVITE_TOKEN, pendingInvite, previewInvite, rememberInvite, type InvitePreview } from '@/lib/appInvite';
 import { useAuth } from '@/lib/auth';
 import { useQuery } from '@/lib/data';
 import { hasCompleteIdentity } from '@/lib/profile';
-import { discussionsOn } from '@/lib/features';
+import { discussionsOn, storeApp } from '@/lib/features';  // app App Store, version 1.0 (16.12) : ni Jeux ni Musique
 import { colors } from '@/lib/theme';
+import { discoverLabel, insideInstalledApp } from '@/lib/installPrompt';
 import { openInParty } from '@/lib/partyShell';
 
 /** Lien personnel d'invitation dans Party (/events/join/<lien>), avis 84fab3987f68 :
@@ -58,21 +60,26 @@ function Inviter({ preview }: { preview: InvitePreview }) {
 
 function Welcome({ token, preview }: { token: string; preview: InvitePreview }) {
   const download = appDownload();
+  // Déjà dans Party installée : rien ne propose de la télécharger (l'app iPhone ouvre ce lien en natif ; prudence).
+  const inApp = insideInstalledApp();
   return (
     <Screen contentStyle={{ flexGrow: 1, justifyContent: 'center', gap: 22 }}>
       <Stack.Screen options={{ title: 'Invitation' }} />
       <Inviter preview={preview} />
       <T muted style={{ textAlign: 'center' }}>
-        {discussionsOn ? 'Événements, discussions de groupe, jeux et musique de la soirée' : 'Événements, jeux et musique de la soirée'} : rejoins tes amis sur Party.
+        {storeApp ? 'Événements de la soirée' : discussionsOn ? 'Événements, discussions de groupe, jeux et musique de la soirée' : 'Événements, jeux et musique de la soirée'} : rejoins tes amis sur Party.
         Il suffit de ton numéro de téléphone.
       </T>
       <View style={{ gap: 10 }}>
-        <Button label={download.label} onPress={() => { rememberInvite(token); void Linking.openURL(download.url); }} />
-        <Button label="Continuer sur le web" variant="secondary" onPress={() => { rememberInvite(token); router.push('/sign-in'); }} />
+        {inApp ? null : <Button label={download.label} onPress={() => { rememberInvite(token); void Linking.openURL(download.url); }} />}
+        <Button label={inApp ? 'Continuer' : 'Continuer sur le web'} variant={inApp ? undefined : 'secondary'} onPress={() => { rememberInvite(token); router.push('/sign-in'); }} />
       </View>
-      <T muted size={13} style={{ textAlign: 'center' }}>
-        Après avoir installé l’app, rouvre ce lien : il t’emmène directement dans Party.
-      </T>
+      {inApp ? null : (
+        <T muted size={13} style={{ textAlign: 'center' }}>
+          Après avoir installé l’app, rouvre ce lien : il t’emmène directement dans Party.
+        </T>
+      )}
+      <InviteReportLine subject={`invitation sur Party de ${preview.inviter || 'un membre'} (lien ${token})`} />
     </Screen>
   );
 }
@@ -102,6 +109,7 @@ function Claim({ token, preview }: { token: string; preview: InvitePreview }) {
         <T muted style={{ textAlign: 'center' }}>Bienvenue sur Party ! Ton compte est prêt.</T>
       )}
       <Button label="Ouvrir Party" onPress={() => openPartyTab('events', '/')} />
+      <InviteReportLine subject={`invitation sur Party de ${preview.inviter || 'un membre'} (lien ${token})`} />
     </Screen>
   );
 }
@@ -113,7 +121,7 @@ function Unavailable({ error }: { error?: string | null }) {
       <Title>Lien indisponible</Title>
       <T muted>Ce lien d’invitation n’est plus valable : la personne qui l’a partagé l’a peut-être remplacé. Demande-lui son nouveau lien.</T>
       <ErrorText error={error ?? null} />
-      <Button label="Découvrir Party" variant="secondary" onPress={() => openInParty('/')} />
+      <Button label={discoverLabel()} variant="secondary" onPress={() => openInParty('/')} />
     </Screen>
   );
 }

@@ -112,8 +112,8 @@ class Fake:
         self.calls = []
 
     def __getattr__(self, name):
-        def call(*args):
-            self.calls.append((name, *args))
+        def call(*args, **kw):  # verify(..., note=…) : origine de l'inscription notée ou non (app App Store)
+            self.calls.append((name, *args) + ((kw,) if kw else ()))
             return {"session": {}, "storage_key": "k"} if name == "verify" else None
         return call
 

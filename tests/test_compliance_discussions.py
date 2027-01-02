@@ -109,10 +109,12 @@ def test_iphone_settings_have_the_same_switches():
     assert 'case ("message_requests", let v as Bool): p.messageRequests = v' in read("ios/Party/Settings/SettingsStore.swift")
 
 
-def test_contacts_permission_says_they_are_also_suggested_for_new_messages():
-    text = usage_texts(targets()["Party"])["NSContactsUsageDescription"]
-    assert "quand tu écris un nouveau message" in text and "empreinte chiffrée" in text
-    assert text.startswith("Pour")
+def test_no_contacts_permission_since_contacts_left_the_app():
+    """« Mes amis dans Party » et les contacts proposés dans « Nouveau message » sont sortis de l'app le 16.12 : plus de
+    phrase Contacts ; « Nouveau message » propose les personnes croisées et la recherche par nom
+    (tests/test_ios_v1_minimale.py::test_new_message_works_without_contacts)."""
+    for variant in ("STORE", "STORE_beta"):
+        assert "NSContactsUsageDescription" not in usage_texts(targets()["Party"], variant)
 
 
 def test_review_notes_describe_discussions_v2_within_4000_characters():
@@ -120,14 +122,17 @@ def test_review_notes_describe_discussions_v2_within_4000_characters():
     assert len(notes) <= 4000
     section = notes.split("DISCUSSIONS (1.2)", 1)[1].split("\n\n", 1)[0]
     for words in ("message request", "Demandes de message", "Nouveau message", "private group", "not read by admins",
-                  "mini-profile", "Signaler", "Bloquer", "last 10 messages", "Apple-test 2", "support@vendrediparty.ch"):
+                  "Signaler", "Bloquer", "Apple-test 2", "support@vendrediparty.ch"):
         assert words in section, words
+    # Contrôle Apple, tour 5 : faute de place, le mini-profil et les 10 messages joints ne sont plus que dans la partie B.
+    part_b = read("docs/app-store/notes-for-review.md").split("## PART B", 1)[1]
+    assert "mini-profile" in part_b and "Joindre les 10 messages précédents" in part_b
     assert not re.search(r"\b\d{6}\b", notes)  # jamais un code de compte de démo
 
 
 def test_app_store_checklist_keeps_the_admin_decisions_in_view():
     checklist = read("docs/app-store/checklist-envoi.md")
-    for words in ("Discussions v2 (18.11)", "Deux comptes de démo", "Apple-test 2", "rien de neuf à cocher",
+    for words in ("Discussions v2 (18.11)", "Deux comptes de démo", "Apple-test 2",  # 1.0 : plus de type Contacts
                   "Représentant légal dans l'UE** (décision de l'admin du 19.11)"):
         assert words in checklist, words
     guide = read("docs/app-store/notes-for-review.md")

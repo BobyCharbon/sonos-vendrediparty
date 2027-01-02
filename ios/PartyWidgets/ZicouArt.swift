@@ -1,4 +1,15 @@
 import SwiftUI
+
+/// Couleur 0xRRGGBB : utilisée partout dans l'app (Discussions, groupes…), compilée dans tous les builds.
+extension Color {
+    init(hex: UInt32) {
+        self.init(red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
+    }
+}
+
+// Le dessin de Zicou : compilé dans la BETA seulement (PARTY_SWIFT_CONDITIONS=BETA) ; absent du binaire de l'App Store
+// (2.5.19).
+#if BETA
 import WidgetKit
 
 /// Zicou Nuit dessiné en SwiftUI pour les widgets et la Live Activity : même silhouette et mêmes couleurs que
@@ -248,12 +259,6 @@ enum Z {
     static let day = [Color(hex: 0xF3EEFF), Color(hex: 0xE4DAFF)]
 }
 
-extension Color {
-    init(hex: UInt32) {
-        self.init(red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
-    }
-}
-
 // MARK: Formes (repère de l'icône, 1024 × 1024)
 
 private struct Segment: Shape {
@@ -390,3 +395,5 @@ private struct Facets: View {
         .offset(y: shift)
     }
 }
+
+#endif

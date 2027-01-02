@@ -139,6 +139,7 @@ struct GroupPageView: View {
                 }
             }
         }
+        #if BETA || E2E_HOOKS
         if page.showsPronos, hub?.pronos != nil {
             NavigationLink(value: GroupScreen.pronos(groupID)) {
                 GroupActionLabel(title: "Pronos et classement", systemImage: "sparkles")
@@ -146,6 +147,7 @@ struct GroupPageView: View {
             .buttonStyle(PronoKitPressStyle())
             .accessibilityIdentifier("group-pronos")
         }
+        #endif
     }
 
     @ViewBuilder private func events(_ page: GroupPage) -> some View {
@@ -268,6 +270,15 @@ struct GroupPageView: View {
                     .frame(maxWidth: .infinity, minHeight: 44)
             }
             .accessibilityIdentifier("group-report-photo")
+        }
+        if page.canReportGroup {
+            Button {
+                reporting = ReportTarget(kind: .group, id: page.group.id, label: "le groupe « \(page.group.name) »")
+            } label: {
+                Label("Signaler le groupe", systemImage: "flag").font(.subheadline).foregroundStyle(PronoTheme.t2)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+            }
+            .accessibilityIdentifier("group-report")
         }
     }
 }

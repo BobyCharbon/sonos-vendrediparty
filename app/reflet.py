@@ -1,9 +1,9 @@
 """« Le Reflet » — te vois-tu comme les autres te voient ?
 
 À tour de rôle, un joueur est « devant le miroir » : il choisit une affirmation sur lui-même parmi trois (« On me
-confie facilement ses secrets ») et parie en secret combien d'amis seront d'accord. Les autres votent oui ou non,
-anonymement, chacun sur son téléphone. La révélation : le compteur des « oui » monte, puis l'écart avec le pari.
-Ensuite, qui veut dit pourquoi. Points : pari exact 3, à un près 1. Fin après un ou deux passages devant le miroir.
+confie facilement ses secrets ») et devine en secret combien d'amis seront d'accord. Les autres votent oui ou non,
+anonymement, chacun sur son téléphone. La révélation : le compteur des « oui » monte, puis l'écart avec l'estimation.
+Ensuite, qui veut dit pourquoi. Points : estimation exacte 3, à un près 1. Fin après un ou deux passages devant le miroir.
 
 Votes toujours anonymes : seul le nombre de « oui » sort, jamais qui a voté quoi.
 
@@ -12,6 +12,7 @@ d'animateur restent dans main.py, et tout passe par le verrou unique des jeux.
 """
 import random
 
+from . import store_app
 from .masque_cards import REFLET_CARDS
 
 CHOICES = 3  # affirmations proposées à qui est devant le miroir
@@ -68,11 +69,14 @@ def start(g: dict, rng=random):
     _next_seat(g, rng)
 
 
-def _draw(S: dict, rng, k: int) -> list[int]:
-    fresh = [i for i in range(len(REFLET_CARDS)) if i not in S["used"]]
+def _draw(S: dict, rng, k: int, store=False) -> list[int]:
+    deck = list(range(len(REFLET_CARDS)))
+    if store:  # app App Store : aucune carte sur l'alcool (store_app), comme les autres banques
+        deck = store_app.clean(deck, lambda i: REFLET_CARDS[i][1])
+    fresh = [i for i in deck if i not in S["used"]]
     if len(fresh) < k:  # paquet épuisé : on le remélange
         S["used"] = []
-        fresh = list(range(len(REFLET_CARDS)))
+        fresh = deck
     picks = rng.sample(fresh, k)
     light = [i for i in fresh if REFLET_CARDS[i][0] == "leger" and i not in picks]
     if light and not any(REFLET_CARDS[i][0] == "leger" for i in picks):
@@ -87,13 +91,16 @@ def _next_seat(g: dict, rng=random):
     S = state(g)
     n = len(g["players"])
     order = [(S["seat"] + k) % n for k in range(1, n + 1)] if n else []
-    seat = next((i for i in order if S["passes"].get(g["players"][i]["id"], 0) < S["turns"]), None)
+    pending = [i for i in order if S["passes"].get(g["players"][i]["id"], 0) < S["turns"]]
+    # Les absents (« Je me lève ») sont sautés ; s'il ne reste qu'eux à passer, le premier attend devant le miroir
+    # (il joue à son retour) : la partie ne finit pas sans leurs passages.
+    seat = next((i for i in pending if not g["players"][i].get("away")), pending[0] if pending else None)
     if seat is None:
         g["phase"] = "end"
         return
     S["seat"] = seat
-    S.update(options=_draw(S, rng, CHOICES), card=None, bet=None, votes={}, skipped=[], result=None, swapped=False,
-             electors=None)
+    S.update(options=_draw(S, rng, CHOICES, g.get("store")), card=None, bet=None, votes={}, skipped=[], result=None,
+             swapped=False, electors=None)
     g["phase"] = "pick"
     g["round"] = g.get("round", 0) + 1
 
@@ -104,17 +111,19 @@ def mirror(g: dict) -> dict | None:
 
 
 def _voters(g: dict) -> list[dict]:
-    """Ceux qui votent : tous sauf le joueur devant le miroir ; une fois le pari fait, seulement ceux d'alors."""
+    """Ceux qui votent : tous sauf le joueur devant le miroir ; une fois l'estimation faite, seulement ceux d'alors."""
     S = state(g)
     m = mirror(g)
     out = [p for p in g["players"] if not m or p["id"] != m["id"]]
     if g["phase"] in ("vote", "result") and S.get("electors") is not None:
         out = [p for p in out if p["id"] in S["electors"]]
+    elif g["phase"] == "pick":
+        out = [p for p in out if not p.get("away")]  # l'estimation se fait sur les présents
     return out
 
 
 def pick(g: dict, gid: str, index, bet):
-    """Qui est devant le miroir choisit son affirmation et parie (en secret) le nombre de « oui »."""
+    """Qui est devant le miroir choisit son affirmation et devine (en secret) le nombre de « oui »."""
     S = state(g)
     m = mirror(g)
     if g["phase"] != "pick" or not m or m["id"] != gid:
@@ -124,8 +133,8 @@ def pick(g: dict, gid: str, index, bet):
     if not 0 <= index < len(S["options"]):
         raise RefletError("Choix inconnu")
     if not 0 <= bet <= len(_voters(g)):
-        raise RefletError(f"Parie entre 0 et {len(_voters(g))}")
-    # Les votants sont ceux pour qui le pari a été fait : un retardataire votera au tour suivant.
+        raise RefletError(f"Choisis un nombre entre 0 et {len(_voters(g))}")
+    # Les votants sont ceux pour qui l'estimation a été faite : un retardataire votera au tour suivant.
     S.update(card=S["options"][index], bet=bet, electors=[p["id"] for p in _voters(g)])
     g["phase"] = "vote"
 
@@ -138,7 +147,7 @@ def swap(g: dict, gid: str, lead: bool, rng=random):
         raise RefletError("Pas maintenant")
     if S["swapped"]:
         raise RefletError("Une seule fois par tour")
-    S.update(options=_draw(S, rng, CHOICES), swapped=True)
+    S.update(options=_draw(S, rng, CHOICES, g.get("store")), swapped=True)
 
 
 def vote(g: dict, gid: str, yes):
@@ -166,8 +175,19 @@ def skip(g: dict, target: str):
 
 def _maybe_settle(g: dict):
     S = state(g)
-    if all(p["id"] in S["votes"] or p["id"] in S["skipped"] for p in _voters(g)):
+    if all(p["id"] in S["votes"] or p["id"] in S["skipped"] or p.get("away") for p in _voters(g)):
         settle(g)
+
+
+def settle_away(g: dict, away: set):
+    """Absents : le miroir levé passe son tour ; le vote se règle sans les votants levés (au moins un vote)."""
+    S = state(g)
+    m = mirror(g)
+    others = [p for p in g["players"] if p["id"] not in away and S["passes"].get(p["id"], 0) < S["turns"]]
+    if g["phase"] == "pick" and m and m["id"] in away and others:
+        _next_seat(g)
+    elif g["phase"] == "vote" and S["votes"]:
+        _maybe_settle(g)
 
 
 def settle(g: dict):
@@ -177,7 +197,7 @@ def settle(g: dict):
     m = mirror(g)
     voters = len(S["votes"])
     yes = sum(1 for v in S["votes"].values() if v) if voters >= MIN_VOTES else 0
-    # Le pari se compare aux vrais votants : un absent passé compte comme « non » s'il avait été parié.
+    # L'estimation se compare aux vrais votants : un absent passé compte comme « non » s'il était compté.
     gap = abs(S["bet"] - yes)
     # Trop peu de votes (votants passés ou partis) : rien n'est publié ni compté, l'anonymat passe avant le jeu.
     hidden = voters < MIN_VOTES

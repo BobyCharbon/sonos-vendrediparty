@@ -48,7 +48,7 @@ private struct MemberRow: View {
                 } else {
                     PersonName(id: person.id, pseudo: person.displayName).font(.body.weight(.semibold))
                 }
-                Text([person.root ? "Root" : nil, person.fullName.isEmpty ? nil : person.fullName, person.beta ? "Bêta" : nil]
+                Text([person.root ? "Root" : nil, person.fullName.isEmpty ? nil : person.fullName, person.betaTag]
                     .compactMap { $0 }.joined(separator: " · "))
                     .font(.footnote).foregroundStyle(.secondary).lineLimit(1)
             }
@@ -72,7 +72,9 @@ struct MemberDetailView: View {
                 let rules = MemberRules(access: members.access, person: person)
                 identity(person, full: members.full)
                 if rules.changesRole { roles(person, rules: rules, access: members.access) }
+                #if BETA
                 if rules.setsBeta { beta(person, vipRank: members.access.vipRank) }
+                #endif
                 if rules.bans { access(person) }
                 if members.full { tools(person, rules: rules) }
                 if !rules.below && members.access.canRoles {
@@ -144,6 +146,9 @@ struct MemberDetailView: View {
         }
     }
 
+    #if BETA
+    /// BETA seulement (contrôle de la 1.0, tour 2 ; Apple 2.2) : la case ne commande plus rien depuis l'ouverture des
+    /// Événements à tous (04.11) ; le site la garde.
     private func beta(_ person: AdminMembers.Person, vipRank: Int) -> some View {
         Section {
             Toggle(isOn: Binding(get: { person.beta }, set: { on in Task { await store.setBeta(on, person) } })) {
@@ -155,11 +160,15 @@ struct MemberDetailView: View {
                  : "Voit les Événements en production avant tout le monde.")
         }
     }
+    #endif
 
     private func access(_ person: AdminMembers.Person) -> some View {
         Section {
             if person.active {
-                Button("Retirer l'accès", role: .destructive) { Task { await store.setBanned(true, person) } }
+                ConfirmedButton("Retirer l'accès", question: "Retirer l'accès de \(person.name) ?",
+                                message: "La personne ne peut plus rien voir ni faire dans Party ; tu peux la réintégrer ensuite.") {
+                    Task { await store.setBanned(true, person) }
+                }
             } else {
                 Button("Réintégrer") { Task { await store.setBanned(false, person) } }
             }

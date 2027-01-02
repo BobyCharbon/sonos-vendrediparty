@@ -23,11 +23,14 @@ type Props = {
  * les nouveaux invités croyaient que rien n'était enregistré. Le bouton confirme, puis propose en un toucher de mettre
  * les dates votées dans l'agenda, qui se met ensuite à jour tout seul quand la date est fixée.
  */
-export function ValidateDates({ event, dates, votes }: Props) {
+export function ValidateDates({ event, dates, votes, explained = false }: Props & {
+  /** La consigne est déjà au-dessus (fiche) : pas de seconde fois ici. */
+  explained?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const answered = dates.filter((d) => votes[d.id]).length;
   const missing = dates.length - answered;
-  const hint = !answered ? 'Réponds Oui, Si besoin ou Non pour chaque date, puis valide.'
+  const hint = !answered ? (explained ? null : 'Réponds Oui, Si besoin ou Non pour chaque date, puis valide.')
     : missing ? `Encore ${missing} date${missing > 1 ? 's' : ''} sans réponse : tu peux valider quand même.` : null;
   return (
     <View style={{ gap: 6 }}>

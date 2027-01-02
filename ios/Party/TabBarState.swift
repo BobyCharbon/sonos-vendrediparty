@@ -81,6 +81,20 @@ struct TabBarState: Decodable, Equatable {
                            screen: screen.flatMap { closed.contains($0) ? nil : $0 }, feedback: feedback, back: back)
     }
 
+    /// Sans les onglets coupés par l'app (WebModel.cutTabs : Jeux, Musique, Zicou) : ni bouton, ni écran natif, ni page
+    /// affichée, quoi que décrive la page (double verrou du 16.12).
+    func removing(_ cut: Set<String>) -> TabBarState {
+        guard !cut.isEmpty else { return self }
+        return TabBarState(hidden: hidden, tabs: tabs.filter { !cut.contains($0.id) }, native: native.filter { !cut.contains($0) },
+                           host: host, screen: screen.flatMap { cut.contains($0) ? nil : $0 }, feedback: feedback, back: back)
+    }
+
+    /// La page affiche un onglet coupé (onglet actif ou page en cours) : l'app la renvoie vers Événements.
+    func shows(_ cut: Set<String>) -> Bool {
+        if let screen, cut.contains(screen) { return true }
+        return activeIndex.map { cut.contains(tabs[$0].id) } ?? false
+    }
+
     /// Corps d'un message JavaScript (dictionnaire) → état ; nil si la page envoie autre chose.
     init?(message body: Any) {
         guard JSONSerialization.isValidJSONObject(body),

@@ -412,6 +412,22 @@ def compare_target(raw, mine_temperature: int, mine: dict[str, int], my_id: str)
             "rows": rows, "verdict": compare_verdict(name, mine, theirs, is_self)}
 
 
+def store_board(board: list[dict]) -> list[dict]:
+    """App App Store (et BETA) : aucun surnom d'un autre membre dans le classement (contrôle Apple du 28.11, comme
+    quiz.leaderboard(store=True)) : chaque autre membre devient « Joueur N » (dans l'ordre de la liste, sans son
+    identifiant de compte) ; soi-même garde son nom."""
+    taken = {p["name"] for p in board if p.get("me")}
+    out, n = [], 0
+    for p in board:
+        if not p.get("me"):
+            n += 1
+            while f"Joueur {n}" in taken:
+                n += 1
+            p = {**p, "id": f"joueur-{n}", "name": f"Joueur {n}"}
+        out.append(p)
+    return out
+
+
 # ── Base Supabase (fonctions brain_*), avec la session du membre ──
 
 class BrainStore:

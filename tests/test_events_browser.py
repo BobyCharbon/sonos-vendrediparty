@@ -68,11 +68,12 @@ def browser(request):
             p.stop()
 
 
-def mock_services(page, pending=False, events=1, people=(), roles=None, unread=(), rsvps=(), event_extra=None):
+def mock_services(page, pending=False, events=1, people=(), roles=None, unread=(), rsvps=(), event_extra=None, profile_extra=None):
     # Tests du module ouvert seul : pas de renvoi vers la page Party (lib/partyShell.ts, leaveIfAlone).
     page.add_init_script("try { if (window.top === window) localStorage.setItem('party_module_alone', '1'); } catch (e) {}")
     calls = []
     profile = {'id': USER, 'display_name': 'Compte de démonstration', 'phone': '41791234567', 'role': 'guest' if pending else 'admin', 'status': 'active', 'avatar_url': f'{USER}/photo.jpg', 'first_name': 'Camille', 'last_name': 'Demo', 'created_at': '2026-10-19T08:00:00Z'}
+    profile.update(profile_extra or {})  # profil incomplet, autre rôle… pour un test
     category = {'id': 'ed69d11e-34dd-43fe-b211-10d0dd158ba9', 'name': 'Soirée', 'color': '#FFB347', 'sort': 0, 'archived': False, 'icon': None}
     event = {'id': EVENT, 'title': 'Sortie de démonstration (test local)', 'description': 'Données fictives réservées aux tests.', 'created_by': USER,
              'status': 'published', 'date_mode': 'fixed', 'starts_at': '2030-11-14T18:00:00Z', 'ends_at': None,
@@ -225,6 +226,10 @@ def test_new_account_is_told_it_is_signed_in_without_join_request(browser,events
     """Première connexion SMS : plus de demande d'adhésion ; le Guest voit la confirmation et ses sorties."""
     context=browser.new_context(viewport={'width':390,'height':844})
     page=context.new_page();calls=mock_services(page,pending=True)
+    # Aucune sortie pour lui : la confirmation ne s'affiche que sur une liste vide (16.12 : plus en tête de chaque liste).
+    page.route('https://gsuetixzobooggeaubvb.supabase.co/rest/v1/events?**',lambda route:route.fulfill(status=204 if route.request.method=='OPTIONS' else 200,
+               content_type='application/json',body='' if route.request.method=='OPTIONS' else '[]',
+               headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*','Access-Control-Allow-Methods':'GET, POST, PATCH, DELETE, OPTIONS'}))
     try:
         page.goto(events_origin,wait_until='domcontentloaded')
         page.get_by_role('button',name='Événements',exact=True).click()
@@ -237,6 +242,52 @@ def test_new_account_is_told_it_is_signed_in_without_join_request(browser,events
         assert not any(path.endswith('/rpc/request_join') or path.endswith('/join_requests') for _,path,_ in calls)
     finally: context.close()
 
+
+
+def test_the_events_tab_never_keeps_the_settings_page_of_an_account_not_yet_active(browser, events_origin):
+    """iPhone Duo, 28.11 : connexion par l'onglet Réglages, profil incomplet, puis onglet Événements : le cadre gardait la
+    page Réglages du module (la page « / » demandée par Party n'était servie qu'aux comptes actifs). Il montre l'accueil
+    du compte (« Faisons connaissance »), au premier toucher comme au second, et même pendant un rechargement du module."""
+    context=browser.new_context(viewport={'width':390,'height':844})
+    page=context.new_page();mock_services(page,profile_extra={'first_name':None,'last_name':None})
+    try:
+        page.goto(events_origin+'/?tab=account',wait_until='domcontentloaded')
+        frame=page.frame_locator('#eventsFrame');login(frame)
+        settings=frame.get_by_text('Complète ton profil',exact=True)
+        pw.expect(settings).to_be_visible(timeout=15000)
+        welcome=frame.get_by_text('Faisons connaissance',exact=True)
+        # Comme l'app après la connexion : le module se recharge (accountChanged) pendant qu'on touche Événements.
+        page.evaluate("document.getElementById('eventsFrame').contentWindow.location.reload()")
+        page.evaluate("document.querySelector('#tabs [data-tab=events]').click()")
+        pw.expect(welcome).to_be_visible(timeout=15000)
+        pw.expect(settings).to_have_count(0)
+        page.evaluate("document.querySelector('#tabs [data-tab=events]').click()")  # second toucher : rechargé, même page
+        pw.expect(welcome).to_be_visible(timeout=15000)
+        pw.expect(settings).to_have_count(0)
+    finally: context.close()
+
+
+def test_the_events_tab_brings_back_the_list_when_the_module_shows_settings_party_did_not_ask_for(browser, events_origin):
+    """Captures App Store du 28.11 (compte ACTIF, connexion par Réglages, Jeux, puis Événements) : l'onglet Événements
+    gardait la page Réglages du module. Party ne renvoyait le cadre sur « / » que si SA dernière demande était /account ;
+    une page que le module a ouverte de lui-même (intention gardée, rechargement) lui échappait. Il lit la page affichée."""
+    context=browser.new_context(viewport={'width':390,'height':844})
+    page=context.new_page();mock_services(page)
+    try:
+        page.goto(events_origin,wait_until='domcontentloaded')
+        page.get_by_role('button',name='Événements',exact=True).click()
+        frame=page.frame_locator('#eventsFrame');login(frame)
+        card=frame.get_by_text('Sortie de démonstration (test local)',exact=True)
+        pw.expect(card).to_be_visible(timeout=15000)
+        # Le module part sur ses Réglages sans que Party l'ait demandé (frameAt reste « / »).
+        page.evaluate("document.getElementById('eventsFrame').contentWindow.postMessage({type:'party-shell:navigate',path:'/account'},location.origin)")
+        logout=frame.get_by_role('button',name='Se déconnecter')
+        pw.expect(logout).to_be_visible(timeout=15000)
+        page.evaluate("document.querySelector('#tabs [data-tab=games]').click()")
+        page.evaluate("document.querySelector('#tabs [data-tab=events]').click()")
+        pw.expect(card).to_be_visible(timeout=15000)
+        pw.expect(logout).to_have_count(0)
+    finally: context.close()
 
 IPHONE='Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1'
 ANDROID='Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36'
@@ -341,7 +392,7 @@ def test_times_go_by_five_minutes_and_end_starts_from_start(browser,events_origi
         login(page)
         page.get_by_role('button',name='Proposer un événement').click()
         start_day=page.get_by_label('Début : jour',exact=True);start_time=page.get_by_label('Début : heure',exact=True)
-        end_day=page.get_by_label('Fin (optionnel) : jour',exact=True);end_time=page.get_by_label('Fin (optionnel) : heure',exact=True)
+        end_day=page.get_by_label('Fin (facultatif) : jour',exact=True);end_time=page.get_by_label('Fin (facultatif) : heure',exact=True)
         pw.expect(end_day).to_be_visible(timeout=15000)
         times=start_time.locator('option:not([disabled])').evaluate_all('els => els.map((o) => o.value)')
         assert len(times)==288 and times[:3]==['00:00','00:05','00:10'] and times[-1]=='23:55'
@@ -351,13 +402,13 @@ def test_times_go_by_five_minutes_and_end_starts_from_start(browser,events_origi
         pw.expect(start_time).to_have_value('19:00')
         start_time.select_option('20:35')
         pw.expect(end_day).to_have_attribute('min','2030-11-14')
-        pw.expect(page.get_by_role('button',name='Effacer : Fin (optionnel)')).to_have_count(0)
+        pw.expect(page.get_by_role('button',name='Effacer : Fin (facultatif)')).to_have_count(0)
         end_day.focus()
         pw.expect(end_day).to_have_value('2030-11-14')
         pw.expect(end_time).to_have_value('20:35')
-        page.get_by_role('button',name='Effacer : Fin (optionnel)').click()
+        page.get_by_role('button',name='Effacer : Fin (facultatif)').click()
         pw.expect(end_day).to_have_value('')
-        pw.expect(page.get_by_role('button',name='Effacer : Fin (optionnel)')).to_have_count(0)
+        pw.expect(page.get_by_role('button',name='Effacer : Fin (facultatif)')).to_have_count(0)
     finally: context.close()
 
 
@@ -372,18 +423,18 @@ def test_event_form_simple_mode_shows_the_essentials_and_tells_about_hidden_sett
         page.get_by_role('button',name='Proposer un événement').click()
         pw.expect(page.get_by_label('Titre',exact=True)).to_be_visible(timeout=15000)
         pw.expect(page.get_by_role('tab',name='Simple')).to_have_attribute('aria-selected','true')
-        for hidden in ('Adresse','Nombre de places (vide = illimité)','Nouveau tag'):
+        for hidden in ('Adresse','Nombre de places','Nouvelle étiquette'):
             pw.expect(page.get_by_label(hidden,exact=True)).to_have_count(0)
         pw.expect(page.get_by_text('Mini-sondages',exact=True)).to_have_count(0)
         page.get_by_role('button',name='Plus d’options : passer en mode avancé').click()
         # Nouvel événement : accompagnants (+1) autorisés d'office, sans limite.
         pw.expect(page.get_by_role('switch',name='Accompagnants (+1)')).to_be_checked()
-        pw.expect(page.get_by_label('Accompagnants max par personne (vide = illimité)',exact=True)).to_have_value('')
-        # Rappels : plus choisis par l'organisateur, chacun les règle dans ses Réglages → Notifications.
+        pw.expect(page.get_by_label('Accompagnants max par personne',exact=True)).to_have_value('')
+        # Rappels : plus choisis par l'organisateur, chacun les règle dans ses Réglages › Notifications.
         for chip in ('J-7','J-1','H-2','Au début','✓ H-2','✓ Au début'):
             pw.expect(page.get_by_role('button',name=chip,exact=True)).to_have_count(0)
-        pw.expect(page.get_by_text('Les rappels avant l’événement, chacun les choisit dans ses Réglages → Notifications.',exact=True)).to_be_visible()
-        places=page.get_by_label('Nombre de places (vide = illimité)',exact=True)
+        pw.expect(page.get_by_text('Les rappels avant l’événement, chacun les choisit dans ses Réglages › Notifications.',exact=True)).to_be_visible()
+        places=page.get_by_label('Nombre de places',exact=True)
         places.fill('12')
         pw.expect(page.get_by_text('Mini-sondages',exact=True)).to_be_visible()
         page.get_by_role('tab',name='Simple').click()
@@ -717,6 +768,8 @@ def test_organizer_marks_a_guest_present_then_absent_then_removes_the_answer(bro
     lea = '5b0c7e1e-1d3a-4c8e-9a51-6f2f4b9d0a11'
     context=browser.new_context(viewport={'width':390,'height':844})
     page=context.new_page();calls=mock_services(page,people=[{'id':lea,'display_name':'Léa'}])
+    # Léa est invitée : c'est ainsi qu'elle figure dans « Ajouter quelqu'un » (noms des invités lus après la fiche, 27.11).
+    page.route('https://gsuetixzobooggeaubvb.supabase.co/rest/v1/event_invites*',lambda r:r.fulfill(status=204 if r.request.method=='OPTIONS' else 200,content_type='application/json',headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*','Access-Control-Allow-Methods':'GET, OPTIONS'},body=json.dumps([{'user_id':lea,'via_link':False}])))
     errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
     sent=lambda:[json.loads(b) for _,path,b in calls if path.endswith('/rpc/set_rsvp_for')]
     try:

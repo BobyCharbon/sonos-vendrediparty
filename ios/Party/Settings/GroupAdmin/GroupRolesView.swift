@@ -256,6 +256,14 @@ struct RoleDetailView: View {
 
 /// Journal des membres (Root, Admin) : tout, ou celui d'un membre. Lecture seule, 100 lignes par page.
 struct GroupJournalView: View {
+    /// Ce que le journal contient (pied de la liste, ligne de l'accueil) : la bêta dans la BETA seulement (contrôle de la
+    /// 1.0, tour 2 ; la case ne commande plus rien depuis le 04.11).
+    #if BETA
+    static let contents = "Inscriptions, connexions, rôles, bêta, groupes"
+    #else
+    static let contents = "Inscriptions, connexions, rôles, groupes"
+    #endif
+
     @ObservedObject var store: GroupAdminStore
     let member: String?
     let name: String?
@@ -279,7 +287,7 @@ struct GroupJournalView: View {
                         .disabled(store.busy.contains("journal"))
                 }
             } footer: {
-                Text(member == nil ? "Inscriptions, connexions, rôles, bêta, groupes, accès retirés, suppressions et consultations de la liste. Rien n'y est modifiable."
+                Text(member == nil ? "\(Self.contents), accès retirés, suppressions et consultations de la liste. Rien n'y est modifiable."
                                    : "Tout ce qui concerne \(name ?? "ce membre"). Rien n'y est modifiable.")
             }
         }

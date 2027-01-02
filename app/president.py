@@ -4,6 +4,8 @@ Les identifiants des cartes sont stables dans une donne. Seule view() sort vers
 le navigateur ; ni l'animateur ni un spectateur ne reçoit les mains adverses.
 """
 import random
+import re
+import time
 import secrets
 from functools import wraps
 
@@ -106,8 +108,66 @@ def _everyone_else_passed(s, author):
     return all(i == author or i in s["passed"] for i in _active(s))
 
 
-def _touch(s):
+def _touch(s, g=None):
+    """Nouvelle version de la table. Avec g : les « Passer » choisis d'avance partent d'abord (une seule fois, sous le
+    verrou des jeux, même si le téléphone dort) ; l'heure du tour sert au compteur de réflexion de la table."""
+    paused = (g or {}).get("paused")
+    if g is not None and not paused:  # en pause, rien ne part tout seul : « Reprendre » le rappelle (wake)
+        _fire_ahead(g, s)
+    # Le compteur repart aussi quand le même joueur rouvre un pli (il l'a fermé avec un 2 ou une famille). En pause, il
+    # part de l'heure de la pause : la reprise le décale (games.resume_game), il repart alors de zéro.
+    if s.get("turn_of") != [s.get("turn"), s.get("trick")]:
+        s["turn_of"], s["turn_at"] = [s.get("turn"), s.get("trick")], paused["at"] if paused else time.time()
     s["revision"] += 1
+
+
+@serialized
+def wake(g):
+    """Reprise d'une pause : le « Passer en avance » de celui dont c'est le tour part maintenant (relecture du 30.12)."""
+    s = g.get("president") or {}
+    if g["type"] == "president" and g["phase"] == "play" and s.get("turn") in s.get("ahead", []):
+        _touch(s, g)
+
+
+def _fire_ahead(g, s):
+    """Passer en avance (demande du 29.12, « comme au poker ») : à son tour, le joueur passe tout seul (« Pas de … »
+    sous un « … ou rien », il reste alors dans le pli). Valable pour le pli en cours seulement : un pli ramassé (il
+    faudrait ouvrir, on ne passe pas pour ouvrir) l'efface. Sous un « … ou rien », « Pas de … » est dit pour lui et la
+    case reste cochée : « Je passerai ce pli » vaut jusqu'au vrai passe."""
+    ahead = s.setdefault("ahead", [])
+    for _ in range(len(s.get("seats", [])) + 1):
+        gid = s.get("turn")
+        if g["phase"] != "play" or not s.get("pile"):
+            ahead.clear()
+            return
+        if gid not in ahead:
+            return
+        if s["pile"].get("locked"):  # « Pas de … » dit pour lui ; il reste coché : au prochain passage, vrai passe
+            _lack(g, s, gid, f"{_name(g, gid)} dit « Pas {_de(_label(s['pile']['rank']))} » (choisi d'avance)")
+        else:
+            ahead.remove(gid)
+            _pass(g, s, gid, f"{_name(g, gid)} passe (choisi d'avance)", f"{_name(g, gid)} passe (choisi d'avance) et attend le prochain pli.")
+
+
+@serialized
+def pass_ahead(g, gid, on):
+    """Coche ou décoche « Passer » d'avance, hors de son tour, pour le pli en cours (privé : seul le joueur le voit)."""
+    s = _state(g)
+    ahead = s.setdefault("ahead", [])
+    # Réglage privé : la version de la table (le jeton des coups et du saut) ne change pas, sinon le « Passer en avance »
+    # d'un joueur faisait refuser le coup d'un autre et le saut de l'animateur (relecture du 30.12).
+    if not on:
+        if gid in ahead:
+            ahead.remove(gid)
+        return
+    if g["phase"] != "play" or gid not in _active(s) or gid in s["passed"]:
+        raise PresidentError("Tu ne joues pas ce pli")
+    if not s["pile"]:
+        raise PresidentError("Le pli est vide : on ne passe pas pour l'ouvrir")
+    if s["turn"] == gid:
+        raise PresidentError("C'est ton tour : passe directement")
+    if gid not in ahead:
+        ahead.append(gid)
 
 
 def _token(s):
@@ -120,7 +180,7 @@ def _clear(g, reason="passed", cards=()):
     leader = s["pile"]["by"]
     s["closed"] = {"key": f"{s['deal']}:{s['trick']}", "reason": reason, "by": leader, "cards": list(cards)}
     s["discard"].extend(s["pile"]["cards"])
-    s["pile"], s["passed"], s["trail"] = None, [], []
+    s["pile"], s["passed"], s["trail"], s["acts"], s["ahead"] = None, [], [], {}, []
     s["turn"] = leader if leader in _active(s) else _next(s, leader)
     s["trick"] += 1
     s["notice"] = f"Pli remporté par {_name(g, leader)}. {_name(g, s['turn'])} ouvre le suivant."
@@ -146,7 +206,7 @@ def _finish_if_needed(g):
 
 
 @serialized
-def start(g, rng=random):
+def start(g, rng=None):
     if g["type"] != "president":
         raise PresidentError("Ce n'est pas une partie de Président")
     if g["phase"] not in ("lobby", "end"):
@@ -161,13 +221,13 @@ def start(g, rng=random):
     order = previous.get("finished", [])
     exchange = len(order) == len(seats) and set(order) == set(seats) and not previous.get("departed")
     cards = deck()
-    rng.shuffle(cards)
+    (rng or secrets.SystemRandom()).shuffle(cards)  # vrai hasard du système ; un random.Random(seed) reste possible pour les tests
     hands = {gid: sorted(cards[n::len(seats)], key=lambda c: (rank(c), c)) for n, gid in enumerate(seats)}
     s = {"hands": hands, "seats": seats, "names": {**previous.get("names", {}), **{p["id"]: p["name"] for p in players}},
          "pids": {p["id"]: p["pid"] for p in players}, "turn": None, "pile": None, "passed": [],
          "finished": [], "dunce": [], "departed": [], "discard": [], "scores": dict(previous.get("scores", {})),
          "roles": {gid: role(pos, len(order)) for pos, gid in enumerate(order)} if exchange else {},
-         "exchange": {}, "offered": {}, "deal": secrets.token_hex(8), "revision": 0, "trick": 1, "trail": [],
+         "exchange": {}, "offered": {}, "deal": secrets.token_hex(8), "revision": 0, "trick": 1, "trail": [], "acts": {}, "ahead": [],
          "notice": "Le 3 de trèfle donne la première main. Les jokers seuls valent des 3."}
     g["president"] = s
     g["round"] += 1
@@ -188,6 +248,7 @@ def start(g, rng=random):
         g["phase"] = "exchange"
     else:
         s["turn"] = next(gid for gid, hand in hands.items() if "3C" in hand)
+        s["turn_of"], s["turn_at"] = [s["turn"], s["trick"]], time.time()  # compteur de réflexion dès le premier tour
         g["phase"] = "play"
 
 
@@ -238,6 +299,8 @@ def play(g, gid, cards, token):
     out = gid != s["turn"]
     if out and not (completes and len(cards) == 2):
         raise PresidentError("Ce n'est pas ton tour (hors tour, on complète seulement une famille en double)")
+    if out and pile["by"] == gid:
+        raise PresidentError("On ne joue jamais sur son propre coup : attends ton tour")
     if pile and not same:
         if pile.get("locked"):
             raise PresidentError(f"{_label(pile['rank'])} ou rien : pose la même valeur, ou dis « Pas {_de(_label(pile['rank']))} »")
@@ -249,6 +312,9 @@ def play(g, gid, cards, token):
         hand.remove(c)
     s["pile"] = {"cards": list(cards), "rank": value, "by": gid, "family": family, "locked": same}
     s["trail"] = (s.get("trail", []) + [{"cards": list(cards), "rank": value, "by": gid}])[-TRAIL:]
+    s.setdefault("acts", {})[gid] = {"kind": "play", "cards": list(cards)}
+    if gid in s.get("ahead", []):  # il a posé (paire hors tour) : son « Passer » d'avance tombe
+        s["ahead"].remove(gid)
     label = _label(value)
     lock = f" {label} ou rien." if same else ""
     s["notice"] = f"{_name(g, gid)} pose {_combo(value, len(cards))}." + lock
@@ -279,7 +345,10 @@ def play(g, gid, cards, token):
                 s["notice"] = f"{notice} {s['notice']}"
         else:
             s["turn"] = _next_in_trick(s, gid)
-    _touch(s)
+            # Nouvelle occasion (la paire qui complète la famille, hors tour) : le « Passer » choisi d'avance tombe,
+            # sinon il passerait tout seul sans l'avoir vue (relecture du 30.12).
+            s["ahead"] = [i for i in s.get("ahead", []) if not _hint_out(s, i)]
+    _touch(s, g)
 
 
 @serialized
@@ -288,10 +357,10 @@ def pass_turn(g, gid, token):
     if not s["pile"]:
         raise PresidentError("Tu ouvres le pli : choisis au moins une carte")
     if s["pile"].get("locked"):
-        _lack(g, s, gid, f"{_name(g, gid)} n'a pas {_de(_label(s['pile']['rank']))}")
+        _lack(g, s, gid, f"{_name(g, gid)} dit « Pas {_de(_label(s['pile']['rank']))} »")
     else:
         _pass(g, s, gid, f"{_name(g, gid)} passe", f"{_name(g, gid)} passe et attend le prochain pli.")
-    _touch(s)
+    _touch(s, g)
 
 
 def _move_on(g, s, gid, said):
@@ -308,6 +377,7 @@ def _move_on(g, s, gid, said):
 
 def _pass(g, s, gid, said, waiting):
     s["passed"].append(gid)
+    s.setdefault("acts", {})[gid] = {"kind": "pass", "cards": []}
     if _move_on(g, s, gid, said):
         s["notice"] = waiting
 
@@ -322,7 +392,11 @@ def skip_turn(g, token):
         raise PresidentError("Aucun tour à sauter")
     if token != _token(s):
         raise PresidentError("La table a changé : ce tour est déjà passé")
-    who = f"L'animateur saute le tour {_de(_name(g, gid))}"
+    _skip(g, s, gid, f"L'animateur saute le tour {_de(_name(g, gid))}")
+    _touch(s, g)
+
+
+def _skip(g, s, gid, who, waiting=""):
     pile = s["pile"]
     if not pile:
         s["turn"] = _next(s, gid)
@@ -330,8 +404,29 @@ def skip_turn(g, token):
     elif pile.get("locked"):
         _lack(g, s, gid, who)
     else:
-        _pass(g, s, gid, who, f"{who}, qui attend le prochain pli.")
-    _touch(s)
+        _pass(g, s, gid, who, waiting or f"{who}, qui attend le prochain pli.")
+
+
+@serialized
+def settle(g, away):
+    """Absents (« Je me lève ») : à leur tour, ils passent tout seuls (« Pas de … » sous un « … ou rien ») ; s'ils
+    devaient ouvrir, le suivant ouvre ; à l'échange, leurs cartes à donner partent d'office (les plus faibles).
+    Tout le monde absent : la table attend."""
+    s = g.get("president") or {}
+    if g["phase"] == "exchange":
+        for gid, job in list(s.get("exchange", {}).items()):
+            if gid in away and gid not in s["offered"] and not job["best"]:
+                exchange_cards(g, gid, exchange_hint(s["hands"][gid], job["count"]), s["deal"])  # jamais un joker ni un 2
+                if g["phase"] != "exchange":
+                    break
+        if g["phase"] == "exchange":
+            return
+    for _ in range(4 * len(s.get("seats", []))):
+        turn = s.get("turn")
+        if g["phase"] != "play" or turn not in away or all(i in away for i in _active(s)):
+            return
+        _skip(g, s, turn, f"{_name(g, turn)} est absent·e", f"{_name(g, turn)} est absent·e : le jeu passe pour ce pli.")
+        _touch(s, g)
 
 
 def _hint_out(s, gid):
@@ -351,10 +446,13 @@ def _hint_out(s, gid):
 
 def _hint(s, gid):
     """Coup conseillé, encadré chez le joueur dont c'est le tour : la famille complétée, sinon la plus petite valeur
-    qui passe sans casser une paire ni laisser que des 2 (les 2 et les jokers en dernier) ; aucun coup possible : « Passer ». Rien quand il ouvre le pli."""
+    qui passe sans casser une paire ni laisser que des 2 (les 2 et les jokers en dernier) ; aucun coup possible : « Passer ».
+    À l'ouverture : la plus petite valeur entière, ou les 2 d'abord quand il ne resterait sinon que des 2 (piège du débutant)."""
     hand, pile = s["hands"][gid], s["pile"]
-    if not pile or gid in s["passed"]:
+    if gid in s["passed"]:
         return None
+    if not pile:
+        return _open_hint(hand)
     n, jokers, groups = len(pile["cards"]), [c for c in hand if c.startswith("JK")], {0: []}
     for c in hand:
         if not c.startswith("JK"):
@@ -384,11 +482,45 @@ def _hint(s, gid):
     return {"pass": True, **({"last_two": True} if last_two else {}), **({"joker": True} if joker else {})}
 
 
+def _open_hint(hand):
+    """Ouverture (retour du débutant, 29.12) : on peut poser ce qu'on veut, mais ouvrir avec sa dernière valeur ordinaire
+    laisse une main de 2, et on ne finit pas sur un 2. Les 2 d'abord dans ce cas : ils ferment le pli, on rouvre."""
+    groups = {}
+    for c in hand:
+        if not c.startswith("JK"):
+            groups.setdefault(rank(c), []).append(c)
+    twos, others = groups.pop(TWO, []), sorted(groups.items())
+    if twos and not others and not any(c.startswith("JK") for c in hand):  # plus que des 2 : on finira sur un 2, quoi qu'on joue
+        return {"cards": twos, "open": True, "stuck": True}
+    if twos and len(others) <= 1:
+        return {"cards": twos, "open": True, "twos": True}
+    if others:
+        return {"cards": others[0][1], "open": True}
+    return {"cards": [c for c in hand if c.startswith("JK")], "open": True} if hand else None
+
+
+def _did(act):
+    """Ce que le joueur a fait dans le pli en cours (montré sous sa place) : posé telles cartes, passé, « Pas de … »."""
+    if not act:
+        return None
+    return {"kind": act["kind"], "cards": [card_view(c) for c in act["cards"]],
+            **({"label": _label(act["rank"])} if act["kind"] == "lack" else {})}
+
+
+def exchange_hint(hand, count):
+    """Échange au choix (Président, Vice-président) : les plus petites cartes, jamais un joker ni un 2 tant qu'il reste
+    autre chose (retour du débutant, 29.12 : un joker donné sans mise en garde)."""
+    pick = sorted((c for c in hand if not c.startswith("JK") and rank(c) != TWO), key=rank)[:count]
+    rest = [c for c in hand if c not in pick]
+    return pick + sorted(rest, key=lambda c: (c.startswith("JK"), rank(c)))[:count - len(pick)]
+
+
 def _lack(g, s, gid, said):
     """« … ou rien » ne vise que le joueur suivant. S'il n'a pas la valeur, il le dit (ce n'est pas un vrai passe,
     il reste dans le pli) et la contrainte tombe : le suivant pose ce qu'il veut, la même valeur ou au-dessus."""
     pile = s["pile"]
     pile["locked"] = False
+    s.setdefault("acts", {})[gid] = {"kind": "lack", "cards": [], "rank": pile["rank"]}
     if _move_on(g, s, gid, said):
         s["notice"] = f"{said} : {_name(g, s['turn'])} pose {_combo(pile['rank'], len(pile['cards']))} ou plus fort."
 
@@ -420,7 +552,7 @@ def exchange_cards(g, gid, cards, token):
         s["exchange"], s["offered"] = {}, {}
         s["notice"] = f"Échanges terminés. {_name(g, s['turn'])} ouvre le premier pli."
         g["phase"] = "play"
-    _touch(s)
+    _touch(s, g)
 
 
 @serialized
@@ -452,7 +584,7 @@ def leave(g, gid):
             s["notice"] = f"{said}. {_name(g, s['turn'])} ouvre le pli."
         elif s["turn"]:
             s["notice"] = f"{said}. À {_name(g, s['turn'])} de jouer."
-    _touch(s)
+    _touch(s, g)
 
 
 def _swap_view(g, s, gid, pid):
@@ -467,6 +599,35 @@ def _swap_view(g, s, gid, pid):
             "from": next((_name(g, a) for a, b, _ in swap["moves"] if b == gid), "")}
 
 
+# L'annonce de la table racontée à celui qui lit (retour du 30.12) : « Tu poses un 3 », « Pli remporté par toi ».
+MINE = [(r"Pli remporté par {n}\b", "Pli remporté par toi"), (r"L'animateur saute le tour (?:de |d'){n}\b", "L'animateur saute ton tour"),
+        (r"À {n} de jouer", "À toi de jouer"), (r" : {n} pose ", " : à toi, pose "), (r"(^|\. ){n} finit sur un 2 : interdit, il sera", r"\1Tu finis sur un 2 : interdit, tu seras"),
+        (r"(^|[.!] |, ){n} (pose|passe|ferme|complète|ouvre)\b", r"\1Tu \2s"), (r"(^|[.!] ){n} n'a pas\b", r"\1Tu n'as pas"),
+        (r"(^|\. ){n} quitte la manche ; ses cartes", r"\1Tu quittes la manche ; tes cartes"), (r"(^|\. ){n} quitte\b", r"\1Tu quittes"),
+        (r"(^|\. ){n} est absent·e : le jeu passe pour ce pli", r"\1Tu es absent·e : le jeu passe pour toi"), (r"(^|\. ){n} est absent·e\b", r"\1Tu es absent·e"),
+        (r"(^|[.!] ){n} dit « Pas", r"\1Tu dis « Pas"), (r" : {n} ouvre\b", " : tu ouvres"),
+        (r"saute ton tour, qui attend", "saute ton tour : tu attends")]
+
+
+def _reader(g, s, gid):
+    """Prénom du lecteur pour _mine, ou "" quand un autre joueur porte ce prénom, ou un prénom qui le contient (deux
+    « Léa », « Jean » et « Jean Paul ») : l'annonce reste alors à la 3e personne, jamais « Tu » pour le mauvais."""
+    if gid not in s.get("seats", []):
+        return ""
+    name = _name(g, gid)
+    word = re.compile(r"(?<![\w-])" + re.escape(name) + r"(?![\w-])")
+    return "" if any(word.search(_name(g, i)) for i in s["seats"] if i != gid) else name
+
+
+def _mine(text, name):
+    if not text or not name:
+        return text
+    n = r"(?<![\w-])" + re.escape(name) + r"(?![\w-])"
+    for pat, rep in MINE:
+        text = re.sub(pat.replace("{n}", n), rep, text)
+    return re.sub(r"\bTu (pose|passe|ferme|complète)s([^.!]*?) et (termine|attend)\b", r"Tu \1s\2 et \3s", text)
+
+
 @serialized
 def view(g, gid):
     s = g.get("president", {})
@@ -477,10 +638,10 @@ def view(g, gid):
     for i in s.get("seats", []):
         place = order.index(i) + 1 if i in order else None
         seats.append({"pid": pid(i), "name": _name(g, i), "count": len(s.get("hands", {}).get(i, [])),
-                      "dunce": i in s.get("dunce", []),
+                      "dunce": i in s.get("dunce", []), "away": bool((live.get(i) or {}).get("away")),
                       "me": i == gid, "turn": s.get("turn") == i, "passed": i in s.get("passed", []),
                       "place": place, "departed": i in s.get("departed", []), "role": s.get("roles", {}).get(i),
-                      "points": s.get("scores", {}).get(i, 0)})
+                      "points": s.get("scores", {}).get(i, 0), "did": _did(s.get("acts", {}).get(i))})
     pile = s.get("pile")
     out = {"seats": seats, "hand": [card_view(c) for c in s.get("hands", {}).get(gid, [])] if gid in live else [],
            "turn": pid(s.get("turn")), "my_turn": g["phase"] == "play" and s.get("turn") == gid,
@@ -494,7 +655,8 @@ def view(g, gid):
            "swap": _swap_view(g, s, gid, pid),
            "closed": {"key": c["key"], "reason": c["reason"], "pid": pid(c["by"]), "name": _name(g, c["by"]),
                       "cards": [card_view(x) for x in c["cards"]]} if (c := s.get("closed")) else None,
-           "notice": s.get("notice", ""), "exchange": None,
+           "notice": _mine(s.get("notice", ""), _reader(g, s, gid)), "exchange": None, "ahead": gid in s.get("ahead", []),
+           "turn_secs": int(((g.get("paused") or {}).get("at") or time.time()) - s["turn_at"]) if g["phase"] == "play" and s.get("turn") and s.get("turn_at") else 0,
            "hint": (_hint(s, gid) if s.get("turn") == gid else _hint_out(s, gid)) if g["phase"] == "play" and gid in live else None,
            "ranking": [{"pid": pid(i), "name": _name(g, i), "me": i == gid, "place": pos + 1,
                         "role": role(pos, len(order)), "points": s.get("scores", {}).get(i, 0), "dunce": i in s.get("dunce", []),
@@ -504,6 +666,7 @@ def view(g, gid):
         job = s["exchange"].get(gid)
         out["exchange"] = {"count": job["count"] if job else 0, "to": _name(g, job["to"]) if job else "",
                            "automatic": bool(job and job["best"]), "sent": gid in s["offered"], "token": s["deal"],
+                           "hint": exchange_hint(s["hands"].get(gid, []), job["count"]) if job and not job["best"] and gid not in s["offered"] else [],
                            "cards": [card_view(c) for c in s["offered"].get(gid, [])] if gid in live else [],
                            "pending": ["toi" if i == gid else _name(g, i) for i in s["exchange"] if i not in s["offered"]]}
     return out

@@ -23,10 +23,14 @@ def test_the_bridge_offers_the_agreed_contract():
     bridge = read("ios/Party/Agenda/AgendaBridge.swift")
     for method in ("status", "requestAccess", "calendars", "setCalendar", "events", "syncBusy", "addToPhone"):
         assert f"{method}: function" in bridge
-    assert "agenda: \\(AgendaBridge.script)" in read("ios/Party/NativeBridge.swift")
-    assert "AgendaBridge(model: model), contentWorld: .page, name: AgendaBridge.handler" in read("ios/Party/NativeBridge.swift")
+    native = read("ios/Party/NativeBridge.swift")
+    # BETA : le contrat ; app App Store (storeLocked) : pont à null et aucun gestionnaire (contrôle du 26.11).
+    assert 'private static let agendaScript = AppConfig.storeLocked ? "null" : AgendaBridge.script' in native
+    assert "agenda: \\(agendaScript)" in native
+    assert ("if !AppConfig.storeLocked {\n            controller.addScriptMessageHandler(AgendaBridge(model: model), "
+            "contentWorld: .page, name: AgendaBridge.handler)") in native
     # Feuille d'iOS sans autorisation ; seule la page interne parle au pont.
-    assert "EKEventEditViewController" in bridge and "AppConfig.isInternal(message.frameInfo.securityOrigin.url)" in bridge
+    assert "EKEventEditViewController" in bridge and "AppConfig.mayUseBridge(message.frameInfo.securityOrigin.url)" in bridge
 
 
 def test_only_rounded_busy_ranges_leave_the_iphone():
@@ -57,14 +61,17 @@ def test_the_booking_requests_switch():
 
 
 def test_the_calendar_sentence_says_what_leaves_the_iphone():
-    project = read("ios/project.yml")
-    lines = [line for line in project.splitlines() if "NSCalendars" in line]
-    assert len(lines) == 2
-    # 19.11 : l'Agenda est éteint dans la version envoyée à Apple (AGENDA_ENABLED absent en prod) : la phrase ne décrit que
-    # l'usage réel (dates d'un sondage), Apple 5.1.1. Le jour où l'Agenda ouvre, elle dira aussi le partage des dispos.
-    for line in lines:
-        assert "sondage" in line and "ne lit que les entrées qu'elle a ajoutées" in line and "ne quitte ton iPhone" in line
-        assert "dispo" not in line and "Agenda" not in line
+    from tests.test_compliance_1411 import targets, usage_texts
+    party = targets()["Party"]
+    beta, store = usage_texts(party, "STORE_beta"), usage_texts(party)
+    keys = ("NSCalendarsFullAccessUsageDescription", "NSCalendarsUsageDescription")
+    # 24.11 : l'Agenda ouvre (BETA) ; la phrase dit l'usage réel (Apple 5.1.1) : lecture des rendez-vous de l'iPhone,
+    # dates d'un sondage, et, seulement si on partage ses dispos, les heures prises arrondies, jamais titre, lieu ni notes.
+    # 28.11 : la BETA est la copie exacte de l'app App Store (sans Agenda) : même phrase.
+    assert all(beta[k] == store[k] for k in keys)
+    # App App Store (contrôle du 26.11) : pas d'Agenda ; seulement les dates d'un sondage, rien ne quitte l'iPhone.
+    for line in (store[k] for k in keys):
+        assert "sondage" in line and "Agenda" not in line and "rien ne quitte ton iPhone" in line
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="Node absent")

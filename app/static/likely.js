@@ -8,25 +8,31 @@ GAME_RULES.likely = `
   <h3>Sans téléphone ?</h3>
   <p>L'animateur peut ajouter des participants sans téléphone : son écran dit à qui passer son téléphone. La personne touche « C'est moi », vote, et l'écran se cache aussitôt. Quelqu'un est absent ? L'animateur le passe.</p>
   <h3>La révélation</h3>
-  <p>Quand tout le monde a voté, le téléphone révèle le plus désigné et le nombre de voix de chacun, <b>jamais qui a voté pour qui</b>. Il prend un point ; avec l'option alcool, il boit ses gorgées. En cas d'égalité, tous les ex æquo sont désignés.</p>
+  <p>Quand tout le monde a voté, le téléphone révèle le plus désigné et le nombre de voix de chacun, <b>jamais qui a voté pour qui</b>. Il prend un point ; avec l'option alcool, il boit ses gorgées. En cas d'égalité, tous les ex æquo sont désignés.</p> <!-- store-cut -->
+  <!-- <store> <p>Quand tout le monde a voté, le téléphone révèle le plus désigné et le nombre de voix de chacun, <b>jamais qui a voté pour qui</b>. Il prend un point. En cas d'égalité, tous les ex æquo sont désignés.</p> -->
   <h3>Les questions</h3>
   <ul>
     <li><b>👨‍👩‍👧 Tous publics</b> : 365 questions, à jouer aussi avec les parents et les ados.</li>
-    <li><b>😏 Entre amis</b> : en plus, une centaine de questions plus piquantes (soirées, ex, petits secrets), jamais sexuelles.</li>
+    <li><b>😏 Entre amis</b> : en plus, une centaine de questions plus piquantes (soirées, ex, petits secrets), jamais sexuelles.</li> <!-- store-cut -->
   </ul>
   <p>Aucune question ne revient dans la partie. Avant le premier vote, l'animateur peut en tirer une autre (🔀).</p>
   <h3>La fin</h3>
-  <p>Après 10, 20 ou 30 questions, le podium désigne « le plus susceptible de la soirée ». Personne n'est obligé de boire de l'alcool : un verre d'eau compte aussi.</p>`;
+  <p>Après 10, 20 ou 30 questions, le podium désigne « le plus susceptible de la soirée ». Personne n'est obligé de boire de l'alcool : un verre d'eau compte aussi.</p> <!-- store-cut -->
+  <!-- <store> <p>Après 10, 20 ou 30 questions, le podium désigne « le plus susceptible de la soirée ».</p> -->
+  `;
 
 // App App Store : ni option gorgées, ni paquet « Entre amis » (refusés par le serveur, store_app).
+// <store-cut> (dans l'app, ces textes ne sont pas servis du tout)
 if (STORE) GAME_RULES.likely = GAME_RULES.likely.replace(" ; avec l'option alcool, il boit ses gorgées", "")
   .replace(/\s*<li><b>😏 Entre amis<\/b>[^<]*<\/li>/, "");
+// </store-cut>
 
 let lkReadyKey = "";  // le votant a touché « C'est moi » : la grille des prénoms s'affiche pour lui
 let lkSeen = "";
 
 const lkVoterKey = (g) => `${g.id}:${g.likely.n}:${g.likely.voter?.pid || ""}`;
-const lkStake = (g) => g.options?.sips ? `boit ${sipWord(g.options.sips)}` : "prend 1 point";
+const lkStake = (g) => g.options?.sips ? `boit ${sipWord(g.options.sips)}` : "prend 1 point"; // <store-cut/>
+// <store> const lkStake = () => "prend 1 point";
 
 // Clé d'animation propre à la question en cours (les animations ne se rejouent pas à chaque rafraîchissement).
 const lkKey = (g, part) => `lk:${g.id}:${g.likely.n}:${part}`;
@@ -42,15 +48,18 @@ function lkDots(v, key = "") {
 }
 
 function lkSettingsHtml(g) {
-  const v = g.likely, sips = g.options?.sips || 0;
+  const v = g.likely, sips = g.options?.sips || 0; // <store-cut/>
+  // <store> const v = g.likely;
   const packs = v.pack_list.map((p) => `<button type="button" class="${v.packs.includes(p.id) ? "on" : ""}" data-lk-pack="${p.id}" aria-pressed="${v.packs.includes(p.id)}">${esc(p.label)} <small>${p.size}</small></button>`).join("");
   const counts = v.counts.map((n) => `<button type="button" class="${v.count === n ? "on" : ""}" data-lk-count="${n}" aria-pressed="${v.count === n}">${n}</button>`).join("");
+  // <store-cut> réglage des gorgées : jamais servi à l'app App Store
   const stakes = [0, ...Array.from({ length: v.max_sips }, (_, i) => i + 1)].map((n) =>
     `<button type="button" class="${sips === n ? "on" : ""}" data-lk-sips="${n}" aria-pressed="${sips === n}">${n ? `🍻 ${sipWord(n)}` : "⭐ 1 point"}</button>`).join("");
+  // </store-cut>
   return `<div class="lk-setup">
     <div class="g-label">Questions</div><div class="lk-chips">${packs}</div>
     <div class="g-label">Nombre de questions</div><div class="lk-chips">${counts}</div>
-    ${STORE ? "" : `<div class="g-label">Le plus désigné…</div><div class="lk-chips">${stakes}</div>`}
+    ${STORE ? "" : `<div class="g-label">Le plus désigné…</div><div class="lk-chips">${stakes}</div>`} <!-- store-cut -->
   </div>`;
 }
 
@@ -123,7 +132,8 @@ function lkScoresHtml(g, limit) {
 
 function lkRevealHtml(g) {
   const v = g.likely, w = v.result?.winners || [];
-  const each = g.options?.sips ? `boivent ${sipWord(g.options.sips)} chacun` : "prennent 1 point chacun";
+  const each = g.options?.sips ? `boivent ${sipWord(g.options.sips)} chacun` : "prennent 1 point chacun"; // <store-cut/>
+  // <store>   const each = "prennent 1 point chacun";
   const verdict = !w.length ? `<div class="lk-win-t">Personne n'a voté</div><p class="artist">Pas de point pour cette question.</p>`
     : `<div class="lk-win-k">${w.length > 1 ? "Égalité !" : "Le plus désigné"}</div><div class="lk-win-t">🫵 ${w.map((x) => esc(x.name)).join(" & ")}</div>
        <p class="lk-win-s">${w.length > 1 ? each : lkStake(g)}</p>`;
@@ -203,6 +213,6 @@ document.addEventListener("click", (ev) => {
   }
   const count = ev.target.closest("[data-lk-count]");
   if (count) return pressed(count, gameAction("lkset", { settings: { count: +count.dataset.lkCount } }));
-  const sips = ev.target.closest("[data-lk-sips]");
-  if (sips) return pressed(sips, gameAction("lkset", { settings: { sips: +sips.dataset.lkSips } }));
+  const sips = ev.target.closest("[data-lk-sips]"); // <store-cut/>
+  if (sips) return pressed(sips, gameAction("lkset", { settings: { sips: +sips.dataset.lkSips } })); // <store-cut/>
 });

@@ -99,7 +99,7 @@
         o.onended = () => { o.disconnect(); g.disconnect(); };
         o.start(t); o.stop(t + 0.14);
       }
-    } catch { /* audio refusé par le navigateur : le jeu reste jouable */ }
+    } catch {} // audio refusé par le navigateur : le jeu reste jouable
   }
   const buzz = (pattern) => { if (typeof haptic === "function") haptic(pattern); };
 

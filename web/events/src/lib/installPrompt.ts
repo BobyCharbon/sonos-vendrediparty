@@ -33,10 +33,16 @@ export async function installWebApp(): Promise<boolean> {
   return choice?.outcome !== 'dismissed';
 }
 
-/** Déjà dans Party installée (app iPhone : pont PartyNative ; app web sur l'écran d'accueil), y compris depuis le
- * cadre de la page Party : rien ne propose d'installer l'app (recette réelle du 10.11.2026, simulateur iPhone). */
+/** App iPhone (vue web) : son User-Agent porte « PartyApp-iOS/x.y », même avant (ou sans) le pont PartyNative. */
+export function insideIosApp(): boolean {
+  return typeof navigator !== 'undefined' && navigator.userAgent.includes('PartyApp-iOS/');
+}
+
+/** Déjà dans Party installée (app iPhone : pont PartyNative ou User-Agent ; app web sur l'écran d'accueil), y compris
+ * depuis le cadre de la page Party : rien ne propose d'installer l'app (recette réelle du 10.11.2026, simulateur iPhone). */
 export function insideInstalledApp(): boolean {
   if (typeof window === 'undefined') return false;
+  if (insideIosApp()) return true;
   const frames: Window[] = [window];
   try { if (window.parent && window.parent !== window) frames.push(window.parent); } catch { /* Autre origine. */ }
   return frames.some((w) => {
@@ -46,4 +52,9 @@ export function insideInstalledApp(): boolean {
         || w.matchMedia?.('(display-mode: standalone)').matches === true;
     } catch { return false; }
   });
+}
+
+/** Fin d'un parcours d'invitation : « Découvrir Party » ouvre l'app ; déjà dans l'app, on y voit ses événements. */
+export function discoverLabel(): string {
+  return insideInstalledApp() ? 'Voir mes événements' : 'Découvrir Party';
 }

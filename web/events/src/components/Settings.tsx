@@ -62,7 +62,9 @@ export function Settings({ topInset = false }: { topInset?: boolean }) {
       {/* Profil incomplet : le formulaire reste ici, c'est la seule chose à faire. */}
       {!complete ? (
         <Section title="Complète ton profil">
-          <T muted size={14}>Ton surnom et ta photo apparaîtront dans les jeux et les événements.</T>
+          <T muted size={14}>{storeApp  // version 1.0 de l'app App Store (16.12) : ni Jeux ni Musique
+            ? 'Ton surnom et ta photo apparaîtront dans les événements.'
+            : 'Ton surnom et ta photo apparaîtront dans les jeux et les événements.'}</T>
           <IdentityForm profile={profile} submitLabel="Enregistrer" />
         </Section>
       ) : null}
@@ -75,7 +77,9 @@ export function Settings({ topInset = false }: { topInset?: boolean }) {
       </Section>
 
       {/* Inviter des amis dans Party (avis 84fab3987f68) : tout rôle qui a le droit « Inviter dans Party ». */}
-      {complete && can('members.invite') ? <AppInviteCard /> : null}
+      {/* Lien personnel « X t'invite sur Party » : « Mes amis dans Party », absent de l'app App Store (manifeste de la 1.0 ;
+          recette de la BETA 240 : la carte restait dans la page derrière les Réglages natifs). */}
+      {complete && can('members.invite') && !storeApp ? <AppInviteCard /> : null}
 
       {/* Autres apps (17.11) : ce ne sont pas des réglages mais des apps de Party, à part (iOS : SettingsView, même section). */}
       {active && (agendaOn || pronosOn) ? (
@@ -117,15 +121,24 @@ export function Settings({ topInset = false }: { topInset?: boolean }) {
         ) : null}
         {can('party.admin') && can('party.settings') ? (
           <>
-            {/* Page de Party (hors du module) : ce qui concerne toute la soirée, pas seulement la musique. */}
-            <LinkRow icon="👥" tint="#0A84FF" label="Invités, messages et notifications" hint="Messages des invités, invités, bannis, notifications de l’hôte" onPress={() => openPartyTab('host')} />
-            <RowDivider />
+            {/* Page de Party (hors du module) : ce qui concerne toute la soirée, pas seulement la musique.
+                App App Store, version 1.0 (16.12) : ni Musique ni Jeux, ni leur admin (gérés sur le site). */}
+            {storeApp ? null : (
+              <>
+                <LinkRow icon="👥" tint="#0A84FF" label="Invités, messages et notifications" hint="Messages des invités, invités, bannis, notifications de l’hôte" onPress={() => openPartyTab('host')} />
+                <RowDivider />
+              </>
+            )}
             {/* Avis eb710b132330 : un message pour tout le monde (maintenance, information, annonce), sur tous les onglets. */}
             <LinkRow icon="📣" tint="#FF9F0A" label="Annonce et maintenance" hint="Un message pour tout le monde, sur tous les onglets" onPress={() => openPartyTab('notice')} />
             <RowDivider />
             {/* Page admin de Party (hors du module) : entrée avec le compte, sans code PIN. Gardée en secours. */}
-            <LinkRow icon="🎛️" tint="#636366" label="Admin de la soirée" hint="Musique, enceintes, joueurs, jeux et réglages du site" onPress={() => { window.top!.location.href = '/admin'; }} />
-            <RowDivider />
+            {storeApp ? null : (
+              <>
+                <LinkRow icon="🎛️" tint="#636366" label="Admin de la soirée" hint="Musique, enceintes, joueurs, jeux et réglages du site" onPress={() => { window.top!.location.href = '/admin'; }} />
+                <RowDivider />
+              </>
+            )}
           </>
         ) : null}
         {/* Page de Party (hors du module) : un onglet par jeu (Purify Test pour commencer), à montrer si on veut. */}
@@ -137,8 +150,9 @@ export function Settings({ topInset = false }: { topInset?: boolean }) {
           </>
         )}
         {/* « Ton avis » : Guest+ et au-dessus (droit « Écrire un avis »), et l’hôte (« Retours »). Sorti de la barre
-            d’onglets le 4.11 (onglet Zicou) : la pastille des avis à traiter / réponses reçues est sur cette ligne. */}
-        {can('feedback.write') || feedback?.allowed ? (
+            d’onglets le 4.11 (onglet Zicou) : la pastille des avis à traiter / réponses reçues est sur cette ligne. Sorti de
+            l’app App Store le 16.12 (le serveur refuse /api/feedback* à l’app) : jamais dans l’app. */}
+        {!storeApp && (can('feedback.write') || feedback?.allowed) ? (
           <>
             <LinkRow icon="💬" tint="#30D158" label={feedback?.label ?? 'Ton avis'}
               hint={feedback?.label === 'Retours' ? 'Les idées et bugs des invités ; ton avis aussi' : 'Une idée, un bug ? Écris à l’organisateur'}

@@ -5,12 +5,17 @@ import Testing
 
 /// « Ajouter à l'app Cartes Apple » : l'app ne télécharge que les billets préparés par le serveur Party.
 struct WalletTests {
-    @Test("Lien de billet Party accepté", arguments: [
-        "https://party.bobycharbon.ch/api/wallet/pass/AbC-12_x.pkpass",
-        "https://partytest.bobycharbon.ch/api/wallet/pass/xyz.pkpass",
-    ])
-    func acceptsPartyPass(link: String) throws {
-        #expect(NativeWallet.isPassURL(try #require(URL(string: link))))
+    @Test("Lien de billet Party accepté")
+    func acceptsPartyPass() throws {
+        #expect(NativeWallet.isPassURL(try #require(URL(string: "https://party.bobycharbon.ch/api/wallet/pass/AbC-12_x.pkpass"))))
+    }
+
+    /// Le site de test n'est « interne » que dans la BETA (AppConfig.internalHosts, contrôle du 26.11) : l'app App Store
+    /// (Release, identifiant sans « .beta ») refuse ses billets ; avant, ce cas échouait dès que les tests tournaient en Release.
+    @Test("Billet du site de test : seulement dans la BETA")
+    func testSitePassOnlyInTheBeta() throws {
+        let link = try #require(URL(string: "https://partytest.bobycharbon.ch/api/wallet/pass/xyz.pkpass"))
+        #expect(NativeWallet.isPassURL(link) == AppConfig.isBetaBundle)
     }
 
     @Test("Tout autre lien refusé", arguments: [

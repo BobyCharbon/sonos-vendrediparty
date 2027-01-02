@@ -1,3 +1,6 @@
+// Zicou : compilé dans la BETA seulement (PARTY_SWIFT_CONDITIONS=BETA) ; absent du binaire de l'App Store (2.5.19).
+#if BETA
+
 import Foundation
 
 /// Rythme de vie du Compagnon, en points par heure : copie des constantes de app/pet.py (FOOD_RATE…), vérifiée par
@@ -151,3 +154,5 @@ enum PetForecast {
 
     private static func clamp(_ x: Double) -> Double { min(PetRates.full, max(0, x)) }
 }
+
+#endif

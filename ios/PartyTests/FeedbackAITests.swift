@@ -1,3 +1,7 @@
+// Compilé dans la BETA seulement : « Ton avis », « Mes amis dans Party » (contacts) et l'extension « Partager » sont
+// sortis de l'app App Store et de la BETA TestFlight (décision de l'admin du 16.12, 2.5.19).
+#if BETA
+
 import Foundation
 import Testing
 import UIKit
@@ -67,6 +71,12 @@ struct FeedbackAITests {
 
     @Test("Feuille d'accord : le texte exact demandé par l'admin")
     func consentText() {
-        #expect(FeedbackAI.consentText.contains("Anthropic (Claude)") && FeedbackAI.consentText.hasSuffix("pour un ticket du pot commun, sa photo."))
+        #expect(AIConsent.text.contains("Anthropic (Claude)") && AIConsent.text.contains("pour un ticket du pot commun, sa photo.")
+                && AIConsent.text.hasSuffix("sans ton prénom ni ton numéro."))
+        // Contrôle Apple, tour 3 : ce que l'assistant des événements envoie vraiment.
+        #expect(AIConsent.text.contains("ton surnom, les noms de tes groupes, les catégories et étiquettes")
+                && AIConsent.text.contains("sous un alias (P1, P2…), jamais leur nom"))
     }
 }
+
+#endif

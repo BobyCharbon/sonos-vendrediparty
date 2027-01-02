@@ -1,3 +1,6 @@
+// Musique (soirée de l'hôte) : compilée dans la BETA seulement ; absente du binaire de l'App Store et de la BETA TestFlight (décision du 16.12, 2.5.19).
+#if BETA
+
 import Combine
 import Foundation
 import UIKit
@@ -378,3 +381,5 @@ final class HostMusicStore: ObservableObject {
         if let url = api.url("/api/admin/spotify/login") { web?.openInPage(url) }
     }
 }
+
+#endif

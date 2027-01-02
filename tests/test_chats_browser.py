@@ -186,6 +186,9 @@ def test_announcement_is_highlighted_on_top_and_an_admin_removes_it_with_a_long_
     assert frame.get_by_text('📣 ANNONCE').first.is_visible()  # la carte de l'annonce dans le fil
     banner.click(delay=900)  # appui long
     frame.get_by_role('button', name='Retirer l’annonce').click()
+    # Retirer pour tout le monde : toujours confirmé (règle de l'admin), rien n'est retiré avant.
+    assert not any(c[0] == 'pin' for c in state['rpc'])
+    frame.get_by_role('button', name='Oui, retirer').click()
     pw.expect(banner).to_have_count(0)
     assert ('pin', {'msg': 'a0000000-0000-4000-8000-000000000002', 'pin': False}) in state['rpc']
     # Un membre annonce à son tour : sa bulle s'affiche en annonce aussitôt, la base l'épingle.
@@ -225,6 +228,9 @@ def test_an_organizer_announces_and_removes_announcements(phone, events_origin):
     banner = frame.get_by_role('button', name='Annonce : Tom, Soirée samedi 20h chez Léa')
     banner.click(delay=900)
     frame.get_by_role('button', name='Retirer l’annonce').click()
+    # Retirer pour tout le monde : toujours confirmé (règle de l'admin), rien n'est retiré avant.
+    assert not any(c[0] == 'pin' for c in state['rpc'])
+    frame.get_by_role('button', name='Oui, retirer').click()
     pw.expect(banner).to_have_count(0)
     assert ('pin', {'msg': 'a0000000-0000-4000-8000-000000000002', 'pin': False}) in state['rpc']
     assert not errors, errors
@@ -244,17 +250,18 @@ def test_everyone_tag_reserved_by_the_group_hides_it_and_warns(phone, events_ori
     assert not errors, errors
 
 
-def test_group_admin_names_an_organizer_and_chooses_who_writes_everyone(phone, events_origin):
+def test_group_info_leads_to_the_same_group_settings(phone, events_origin):
+    """Avis du 23.11 : depuis la discussion, l'admin trouve les mêmes réglages du groupe (rôles, « Qui peut… »)."""
     page, errors = phone
     frame, state = open_chats(page, events_origin, admin=True)
     frame.get_by_role('button', name='Discussion Les amis').click()
     frame.get_by_role('button', name='Infos du groupe').click()
-    pw.expect(frame.get_by_text('@tout dans ce groupe', exact=True)).to_be_visible(timeout=15000)
-    frame.get_by_text('Admins et organisateurs', exact=True).click()
-    frame.get_by_label('Organisateur', exact=True).first.click()
-    page.wait_for_timeout(500)
-    assert ('set_group_everyone_tag', {'grp': GROUP, 'who': 'staff'}) in state['rpc']
-    assert any(k == 'set_group_organizer' and b['organizer'] is True for k, b in state['rpc'])
+    go = frame.get_by_role('button', name='Réglages du groupe (rôles, droits, membres)')
+    pw.expect(go).to_be_visible(timeout=15000)
+    pw.expect(frame.get_by_text('@tout dans ce groupe', exact=True)).to_have_count(0)
+    pw.expect(frame.get_by_label('Organisateur', exact=True)).to_have_count(0)
+    go.click()
+    page.wait_for_function("(g) => [...document.querySelectorAll('iframe')].some((f) => { try { return f.contentWindow.location.pathname.endsWith('/group/' + g + '/settings'); } catch (e) { return false; } })", arg=GROUP, timeout=15000)
     assert not errors, errors
 
 

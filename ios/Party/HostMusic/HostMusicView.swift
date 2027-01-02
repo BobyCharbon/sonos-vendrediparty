@@ -1,3 +1,6 @@
+// Musique (soirée de l'hôte) : compilée dans la BETA seulement ; absente du binaire de l'App Store et de la BETA TestFlight (décision du 16.12, 2.5.19).
+#if BETA
+
 import SwiftUI
 
 /// « Gérer la soirée » en natif : tout ce que contient la page admin de la musique, rangé en sections repliables.
@@ -234,3 +237,5 @@ struct HostMusicView: View {
     }
 
 }
+
+#endif

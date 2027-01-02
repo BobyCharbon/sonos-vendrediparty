@@ -3,9 +3,15 @@ import { Modal, ScrollView, StyleSheet, View } from 'react-native';
 
 import { SheetBackdrop, SheetTop, useSheetDrag, useSheetTop } from './SheetGesture';
 import { Button, ErrorText, T, Title } from './ui';
+import { storeApp } from '@/lib/features';
 import { useTerms } from '@/lib/moderation';
 import { TERMS_SECTIONS, TERMS_UPDATED } from '@/lib/terms';
 import { colors, radius } from '@/lib/theme';
+
+/** « Plus tard » touché : dire pourquoi rien ne s'est passé et comment rouvrir les conditions (jamais un bouton muet). */
+export function termsLater(what: string, button?: string): string {
+  return `Pour ${what}, accepte d’abord les conditions d’utilisation de Party : touche ${button ? `« ${button} »` : 'à nouveau le bouton'} pour les relire.`;
+}
 
 /** Conditions d'utilisation à accepter avant le PREMIER contenu (message, surnom, nom de groupe ; Google UGC) :
  * Titre selon le moment (recette UX du 14.11) : « Avant de publier » par défaut, « Avant de commencer » au premier
@@ -20,6 +26,8 @@ export function useTermsGate(title = 'Avant de publier') {
   const answer = useRef<((ok: boolean) => void) | null>(null);
   const card = useRef<View>(null);
   const overlay = useRef<View>(null);
+  const scroller = useRef<ScrollView>(null);
+  const fullY = useRef(0);
   const sheetTop = useSheetTop();
   useSheetDrag(open, () => finish(false), card, overlay);   // glisser vers le bas = « Plus tard »
 
@@ -38,6 +46,12 @@ export function useTermsGate(title = 'Avant de publier') {
     setReadAll(false);
     answer.current?.(ok);
     answer.current = null;
+  }
+
+  // Déplié par le bas fixe : onLayout le fait défiler à l'écran ; déjà déplié, on y retourne.
+  function readTerms() {
+    if (!readAll) setReadAll(true);
+    else scroller.current?.scrollTo({ y: fullY.current, animated: true });
   }
 
   async function accept() {
@@ -61,7 +75,7 @@ export function useTermsGate(title = 'Avant de publier') {
         <SheetBackdrop onPress={() => finish(false)} />
         <View ref={card} style={st.sheet} accessibilityViewIsModal accessibilityLabel="Conditions d’utilisation">
           <SheetTop onClose={() => finish(false)} />
-          <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ gap: 16, paddingBottom: 4 }}>
+          <ScrollView ref={scroller} style={{ flexShrink: 1 }} contentContainerStyle={{ gap: 16, paddingBottom: 4 }}>
             <Title size={28} level={2}>{title}</Title>
             <T size={17} muted>Accepte une seule fois les conditions d’utilisation de Party, puis tu continues tout de suite.</T>
             {POINTS.map(([icon, line]) => (
@@ -70,13 +84,12 @@ export function useTermsGate(title = 'Avant de publier') {
                 <T size={16} style={{ flex: 1 }}>{line}</T>
               </View>
             ))}
-            <View style={st.adult}>
-              <T size={16} weight="bold">Party est réservée aux 18 ans et plus : en touchant « J’accepte », tu confirmes avoir 18 ans ou plus.</T>
-            </View>
             <Button small variant="ghost" label={readAll ? 'Masquer les conditions complètes' : 'Lire les conditions complètes'}
               onPress={() => setReadAll(!readAll)} />
             {readAll ? (
-              <View style={{ gap: 12 }} testID="terms-full">
+              // Déplié : la feuille défile jusqu'au texte (recette du 27.11 : il s'ouvrait sous les boutons, hors de vue).
+              <View style={{ gap: 12 }} testID="terms-full"
+                onLayout={(e) => { fullY.current = e.nativeEvent.layout.y; scroller.current?.scrollTo({ y: fullY.current, animated: true }); }}>
                 <T size={13} muted>Version du {TERMS_UPDATED}</T>
                 {TERMS_SECTIONS.map((section) => (
                   <View key={section.title} style={{ gap: 6 }}>
@@ -87,9 +100,21 @@ export function useTermsGate(title = 'Avant de publier') {
               </View>
             ) : null}
           </ScrollView>
+          {/* Hors du défilement, juste au-dessus des boutons : toujours visible sans défiler (390×844, recette du 27.11). */}
+          <View style={st.adult} testID="terms-adult">
+            <T size={15} weight="bold">Party est réservée aux 18 ans et plus : en touchant « J’accepte », tu confirmes avoir 18 ans ou plus.</T>
+          </View>
           <ErrorText error={error} />
           <Button label="J’accepte les conditions" loading={busy} onPress={() => void accept()} />
-          <Button variant="secondary" label="Plus tard" onPress={() => finish(false)} />
+          {/* Le lien des conditions complètes reste dans ce bas fixe (petit écran : celui du texte défile hors de vue,
+              contrôle Apple tour 6 ; comme la feuille iPhone, terms-read-all-bottom). */}
+          <View style={st.bottom}>
+            <View testID="terms-read-all-bottom"><Button small variant="ghost" label="Lire les conditions" onPress={readTerms} /></View>
+            <View style={{ flex: 1 }}><Button variant="secondary" label="Plus tard" onPress={() => finish(false)} /></View>
+          </View>
+          <T muted size={12} style={{ textAlign: 'center' }}>{storeApp  // app App Store, version 1.0 (16.12) : ni Jeux ni Musique
+            ? 'Écrire, publier ou choisir ton surnom te les redemanderont.'
+            : 'Sans elles, tu gardes les jeux. Écrire, publier ou choisir ton surnom te les redemanderont.'}</T>
         </View>
       </View>
     </Modal>
@@ -101,14 +126,16 @@ export function useTermsGate(title = 'Avant de publier') {
 
 const POINTS: [string, string][] = [
   ['🤝', 'On se respecte : ni harcèlement, ni propos haineux, ni contenu sexuel.'],
-  ['🚫', 'Pas d’arnaque ni de vente. Les objets du jeu n’ont aucune valeur en argent.'],
+  ['🚫', storeApp ? 'Pas d’arnaque ni de vente.' : 'Pas d’arnaque ni de vente. Les points des jeux n’ont aucune valeur en argent.'],
+  ['⛔', 'Tolérance zéro : un contenu choquant est retiré et son auteur peut être banni.'],
   ['🚩', 'Tout contenu peut être signalé ; un modérateur peut le masquer, avertir, suspendre ou bannir un compte.'],
   ['💸', 'Party ne vend rien et ne touche jamais d’argent.'],
 ];
 
 const st = StyleSheet.create({
   overlay: { flex: 1, backgroundColor: 'rgba(10,6,22,0.94)', alignItems: 'center', padding: 16, overflowY: 'auto' } as object,
+  bottom: { flexDirection: 'row', gap: 10, alignItems: 'center' },
   point: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
-  adult: { padding: 14, borderRadius: radius.md, backgroundColor: 'rgba(255,79,154,0.14)' },
+  adult: { paddingVertical: 10, paddingHorizontal: 14, borderRadius: radius.md, backgroundColor: 'rgba(255,79,154,0.14)' },
   sheet: { width: '100%', maxWidth: 520, maxHeight: '100%', marginVertical: 'auto', gap: 12, padding: 22, borderRadius: radius.lg, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.lineStrong },
 });

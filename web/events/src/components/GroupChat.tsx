@@ -1,4 +1,4 @@
-import { router, Stack } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View, type TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -21,9 +21,10 @@ import { GroupChatSettings } from './GroupChatSettings';
 import { GroupJoinNote } from './GuestGroup';
 import { MentionSuggestions } from './MentionSuggestions';
 import { ReportSheet } from './ReportSheet';
-import { useTermsGate } from './TermsSheet';
+import { SouvenirsChatBanner } from './souvenirs/SouvenirsChatBanner';
+import { termsLater, useTermsGate } from './TermsSheet';
 import { usePersonText } from './PersonName';
-import { Button, Input, Loading, s, Toast } from './ui';
+import { Button, ConfirmButton, Input, Loading, s, Toast } from './ui';
 import { useMe } from '@/lib/auth';
 import { useContactNames } from '@/lib/contactNames';
 import { chatTimeline, directAsGroupMessage, EVENT_TAGS, eventChatPrefs, eventTag, firstUnread, insertMention, isAnnouncement, markEventChatRead,
@@ -33,15 +34,14 @@ import { chatTimeline, directAsGroupMessage, EVENT_TAGS, eventChatPrefs, eventTa
   type TimelineRow, type VoiceRecording, CHAT_FOR_GUESTS } from '@/lib/chats';
 import { trackRead } from '@/lib/chatList';
 import { useLivePing, useQuery, useRealtime, type RealtimeRow } from '@/lib/data';
-import { discussionsOn } from '@/lib/features';
+import { discussionsOn, souvenirsOn } from '@/lib/features';
 import { groupEmoji, groupName } from '@/lib/groups';
 import { useMiniProfile } from '@/lib/miniProfile';
 import { openNativeDirect } from '@/lib/nativeChat';
 import { saveRsvp } from '@/lib/rsvp';
 import { must, supabase } from '@/lib/supabase';
-import { roleRank, siteAdminRank } from '@/lib/roles';
 import { enter, pressTransition } from '@/lib/motion';
-import { dbMessage, type ReportTarget } from '@/lib/moderation';
+import { blocksChanged, dbMessage, onBlocksChanged, type ReportTarget } from '@/lib/moderation';
 
 const PAGE = 150;
 /** Annonces et messages épinglés lus à part : le bandeau du haut les garde même au-delà des derniers messages. */
@@ -62,6 +62,8 @@ const SEEN_EVERY = 15_000;
 export type ChatKind = 'group' | 'direct' | 'event';
 type Profile = { id: string; display_name: string; avatar_url: string | null; member?: boolean; rsvp?: string | null; organizer?: boolean; invited?: boolean };
 type ChatGroup = { id: string; name: string; created_by: string | null; everyone_tag?: EveryoneBy; member_group_members: { user_id: string }[];
+  /** « Qui peut… » du groupe (23.11) : écrire, épingler ; absents sur une base d'avant. */
+  who_write?: 'admins' | 'staff' | 'members'; who_pin?: 'admins' | 'staff' | 'members';
   emoji?: string | null; color?: string | null; photo_path?: string | null; system_key?: string | null };
 /** Discussion d'un événement : en-tête, notifications, qui écrit (migration 20261117190000). */
 type EventExtras = {
@@ -319,6 +321,7 @@ function unreadByCount(messages: GroupMessage[], unread: number, me: string): st
  * attachEvent : soirée à joindre au prochain message (« Envoyer à un ami », /chats/<id>?event=<id>). */
 export function GroupChat({ id, direct = false, event = false, attachEvent = null }: { id: string; direct?: boolean; event?: boolean; attachEvent?: string | null }) {
   const kind: ChatKind = event ? 'event' : direct ? 'direct' : 'group';
+  const { from: fromChats } = useLocalSearchParams<{ from?: string }>();
   const me = useMe();
   const mini = useMiniProfile();
   const [text, setText] = useState('');
@@ -422,6 +425,8 @@ export function GroupChat({ id, direct = false, event = false, attachEvent = nul
   ] : [{ table: 'messages', filter: `event_id=eq.${id}` }], reload, onRow);
   // Événement : réactions, messages retirés, épingles, réglages : signal de la base (migration 20261116140000).
   useLivePing(event ? id : null, reload);
+  // Bloquer depuis un mini-profil (26.11) : les messages de la personne disparaissent aussitôt, sans attendre le temps réel.
+  useEffect(() => onBlocksChanged(() => { void reload(); }), [reload]);
 
   const ev = data?.event ?? null;
   const level: NotifyLevel = prefs?.level ?? ev?.level ?? 'mentions';
@@ -431,6 +436,10 @@ export function GroupChat({ id, direct = false, event = false, attachEvent = nul
   // Admins et organisateurs du groupe (organisation d'un événement) : annonces et leur retrait ; @tout selon le groupe.
   const isStaff = event ? isAdmin : isAdmin || (member && Boolean(data?.organizers.has(me.id)));
   const everyone = data?.group.everyone_tag ?? 'all';
+  // « Qui peut… » du groupe (23.11) : la base refuse de toute façon ; l'écran le dit au lieu d'un envoi raté.
+  const allowed = (lvl?: 'admins' | 'staff' | 'members') => !lvl || lvl === 'members' ? member : lvl === 'staff' ? isStaff : isAdmin;
+  const groupWrite = kind !== 'group' || allowed(data?.group.who_write);
+  const groupPin = isAdmin || (kind === 'group' && data?.group.who_pin !== undefined && data.group.who_pin !== 'admins' && allowed(data.group.who_pin));
   const canEveryone = kind === 'group' && (everyone === 'all' || isStaff);
   const dstate = data?.directState ?? null;
   const requestIn = direct && dstate?.status === 'request' && dstate.requestedBy !== me.id;
@@ -585,7 +594,7 @@ export function GroupChat({ id, direct = false, event = false, attachEvent = nul
 
   // Saisie : fermée pour un bloqué, une demande reçue (accepter d'abord) et une demande envoyée (un seul message).
   const mySent = shown.some((m) => m.user_id === me.id);
-  const canCompose = member && !data?.blocked && !requestIn && !(requestOut && mySent);
+  const canCompose = member && groupWrite && !data?.blocked && !requestIn && !(requestOut && mySent);
   const requestDraft = Boolean(requestOut && !mySent);
 
   // « écrit… » : jamais dans une demande, ni envers une personne bloquée (dans un groupe : pas de signal si j'y ai bloqué
@@ -675,7 +684,7 @@ export function GroupChat({ id, direct = false, event = false, attachEvent = nul
     if ((!body && !photoPath && !audio && !attached) || sendingRef.current) return;
     sendingRef.current = true;
     try {
-      if (!terms.accepted && !(await terms.ensure())) return;
+      if (!terms.accepted && !(await terms.ensure())) return setError(termsLater('écrire dans la discussion'));
       typing.stop();
       deliver(body, photoPath, audio);
     } finally {
@@ -870,12 +879,23 @@ export function GroupChat({ id, direct = false, event = false, attachEvent = nul
       out.push({ key: 'copy', label: 'Copier', icon: 'copy', run: () => { void navigator.clipboard?.writeText(withoutAnnounceTag(m.body)).catch(() => {}); } });
     }
     if (mine && canCompose && editable(m)) out.push({ key: 'edit', label: 'Modifier', icon: 'pencil', run: () => startEdit(m) });
+    // Retirer une annonce / désépingler retire pour tout le monde : confirmé comme une suppression.
+    const unpinAsk = (yes: string) => () => setMenu({ m, actions: [
+      { key: 'unpin-yes', label: yes, icon: 'pin', danger: true, run: () => void pin(m.id, false) },
+      { key: 'unpin-no', label: 'Garder', icon: 'x', run: () => {} },
+    ] });
     if (announced) {
-      if (isStaff) out.push({ key: 'pin', label: 'Retirer l’annonce', icon: 'pin', run: () => void pin(m.id, false) });
-    } else if (direct ? !requestIn && !requestOut : isAdmin) {
-      out.push({ key: 'pin', label: m.pinned ? 'Désépingler' : 'Épingler', icon: 'pin', run: () => void pin(m.id, !m.pinned) });
+      if (isStaff) out.push({ key: 'pin', label: 'Retirer l’annonce', icon: 'pin', run: unpinAsk('Oui, retirer l’annonce') });
+    } else if (direct ? !requestIn && !requestOut : groupPin) {
+      out.push(m.pinned
+        ? { key: 'pin', label: 'Désépingler', icon: 'pin', run: unpinAsk('Oui, désépingler ce message') }
+        : { key: 'pin', label: 'Épingler', icon: 'pin', run: () => void pin(m.id, true) });
     }
-    if (mine || isAdmin) out.push({ key: 'delete', label: 'Supprimer', icon: 'trash', danger: true, run: () => void remove(m.id) });
+    // Règle de l'admin : toute suppression demande une confirmation ; le menu se rouvre avec la question.
+    if (mine || isAdmin) out.push({ key: 'delete', label: 'Supprimer', icon: 'trash', danger: true, run: () => setMenu({ m, actions: [
+      { key: 'delete-yes', label: 'Oui, supprimer ce message', icon: 'trash', danger: true, run: () => void remove(m.id) },
+      { key: 'delete-no', label: 'Garder', icon: 'x', run: () => {} },
+    ] }) });
     if (!mine) out.push({ key: 'report', label: 'Signaler', icon: 'flag', danger: true, run: () => report(m) });
     return out;
   }
@@ -925,6 +945,7 @@ export function GroupChat({ id, direct = false, event = false, attachEvent = nul
       <Stack.Screen options={{ title, headerShown: false }} />
       <ChatHeader title={title} subtitle={subtitle} typing={typers.length > 0} look={look} unread={unreadElsewhere}
         onBack={() => (router.canGoBack() ? router.back() : router.replace(event ? `/event/${id}` : '/chats'))}
+        backLabel={event && fromChats !== 'chats' ? 'Retour à la fiche' : undefined}
         whoLabel={direct ? `${title}. Ouvrir son profil` : event ? `${title}, ${subtitle ?? ''}, infos de la discussion` : `Groupe ${title} : voir les membres`}
         onWho={() => (direct && data?.other ? mini.open(data.other) : setShowInfo((v) => !v))}
         // Discussion d'un événement : la cloche des notifications (Tout / Mentions seulement / Rien, sourdine), à droite.
@@ -949,8 +970,7 @@ export function GroupChat({ id, direct = false, event = false, attachEvent = nul
       <SafeAreaView style={[s.screen, { backgroundColor: C.bg }]} edges={['top', 'bottom']}>
         {header}
         <GroupChatSettings groupId={id} notify={data.chat?.notify ?? 'mentions'} member={member}
-          canNameAdmins={data.group.created_by === me.id || roleRank(me.role) >= siteAdminRank()}
-          isAdmin={isAdmin} everyone={everyone}
+          isAdmin={isAdmin}
           members={inside.map((u) => ({ id: u, name: shownName(u), photo: people.get(u)?.avatar_url ?? null,
             admin: data.admins.has(u), organizer: data.organizers.has(u), creator: u === data.group.created_by, phone: data.phones.get(u) ?? null }))}
           onChanged={reload} />
@@ -987,6 +1007,8 @@ export function GroupChat({ id, direct = false, event = false, attachEvent = nul
         <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={90}>
           {/* Entré par sa réponse à un événement (17.11) : d'où il vient et « Quitter », à la première ouverture. */}
           {direct || event ? null : <GroupJoinNote groupId={id} me={me.id} onLeft={reload} />}
+          {/* Souvenirs dévoilés (24.11) : la story s'ouvre d'ici pendant ses 24 h. */}
+          {event && souvenirsOn ? <SouvenirsChatBanner eventId={id} /> : null}
           {requestIn && other ? (
             <RequestBanner side="incoming" name={otherName} userId={other} photo={people.get(other)?.avatar_url ?? null}
               onProfile={() => mini.open(other)}
@@ -1003,6 +1025,7 @@ export function GroupChat({ id, direct = false, event = false, attachEvent = nul
               onBlock={async () => {
                 const { error } = await supabase.rpc('set_direct_block', { target: other, blocked: true });
                 if (error) throw new Error('Le blocage n’a pas pu être enregistré.');
+                blocksChanged(other, true);
                 router.replace('/chats');
               }}
               onReport={() => (requestMessage ? report(requestMessage) : setReportTarget({ kind: 'profile', id: other, label: otherName }))} />
@@ -1041,8 +1064,9 @@ export function GroupChat({ id, direct = false, event = false, attachEvent = nul
               </Pressable>
               {bannerMenu && canUnpinBanner ? (
                 <View style={[s.row, { marginHorizontal: 12, marginTop: 6 }, enter('drop')]}>
-                  <Button small variant="secondary" label={banner.announcement ? 'Retirer l’annonce' : 'Désépingler'}
-                    onPress={() => { setBannerMenu(false); void pin(banner.id, false); }} />
+                  <ConfirmButton small label={banner.announcement ? 'Retirer l’annonce' : 'Désépingler'}
+                    confirmLabel={banner.announcement ? 'Oui, retirer' : 'Oui, désépingler'}
+                    onConfirm={() => { setBannerMenu(false); void pin(banner.id, false); }} />
                   <Button small variant="ghost" label="Annuler" onPress={() => setBannerMenu(false)} />
                 </View>
               ) : null}
@@ -1265,6 +1289,10 @@ export function GroupChat({ id, direct = false, event = false, attachEvent = nul
             </View>
           ) : staffOnly ? (
             <Note icon text="Seule l’organisation peut écrire dans cette discussion." />
+          ) : member && !groupWrite ? (
+            <Note icon text={data?.group.who_write === 'staff'
+              ? 'Dans ce groupe, seuls les organisateurs et les admins écrivent. Tu lis, tu réagis et tu signales.'
+              : 'Dans ce groupe, seuls l’admin et les co-admins écrivent. Tu lis, tu réagis et tu signales.'} />
           ) : event ? (
             <Note text="Tu peux lire la discussion ; tu pourras écrire une fois l’événement publié et ta place confirmée." />
           ) : null}

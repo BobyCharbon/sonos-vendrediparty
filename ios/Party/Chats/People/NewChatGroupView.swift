@@ -10,10 +10,17 @@ struct NewChatGroupView: View {
     /// Groupe créé : la vue qui m'a ouvert ferme tout et ouvre la discussion.
     let done: (String) -> Void
 
+    #if BETA
     /// Mêmes listes que la base (member_groups_emoji_check / _color_check) et que web/events/src/lib/groups.ts.
     static let emojis = ["👯", "🎉", "🪩", "⚽", "🏡", "🎲", "🥾", "🎸", "🍕", "🍻", "🍷", "🎂", "🌴", "🎮", "🎤", "🏀"]
     /// Proposés au choix : dans l'app App Store, jamais 🍻 ni 🍷 (refus Apple 1.4.3, 25.11 ; le serveur les montre en 🎉).
     static var pickable: [String] { AppConfig.isStoreApp ? emojis.filter { $0 != "🍻" && $0 != "🍷" } : emojis }
+    #else
+    /// Binaire distribué : la liste de la base moins les deux emojis de boisson, absents même du code (contrôle de la 1.0,
+    /// tour 2) ; un groupe qui les garde en base arrive en 🎉 (le serveur les remplace pour l'app, à l'aller comme au retour).
+    static let emojis = ["👯", "🎉", "🪩", "⚽", "🏡", "🎲", "🥾", "🎸", "🍕", "🎂", "🌴", "🎮", "🎤", "🏀"]
+    static var pickable: [String] { emojis }
+    #endif
     static let colors: [(key: String, name: String)] = [("pink", "Rose"), ("coral", "Orange"), ("mint", "Vert"),
                                                        ("sky", "Bleu"), ("lavender", "Lavande"), ("lemon", "Citron")]
     static let maxName = 40
@@ -51,7 +58,11 @@ struct NewChatGroupView: View {
         .navigationTitle("Nouveau groupe")
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $askTerms) {
-            if let people { TermsAcceptSheet(store: people.moderation) { accepted in if accepted { create() } } }
+            if let people {
+                TermsAcceptSheet(store: people.moderation) { accepted in
+                    if accepted { create() } else { error = TermsLater.message("créer le groupe", button: "Créer le groupe") }
+                }
+            }
         }
         .alert("Groupe créé", isPresented: Binding(get: { refused != nil }, set: { if !$0, let r = refused { refused = nil; done(r.group) } })) {
             Button("OK") {}

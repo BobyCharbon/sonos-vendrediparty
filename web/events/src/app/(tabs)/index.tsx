@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { EventCard } from '@/components/EventCard';
@@ -37,10 +37,14 @@ export default function Home() {
   const { can } = useAuth();
   const isAdmin = can('events.approve');
   // App iPhone et droit « Utiliser l'assistant IA » : l'événement se décrit à voix haute dans un écran natif.
-  const native = (globalThis as { PartyNative?: { ai?: { createEvent?: () => void } } }).PartyNative;
+  const native = (globalThis as { PartyNative?: { ai?: { createEvent?: () => void }; settings?: { openSubscriptions?: () => void } } }).PartyNative;
   // « + Proposer » seulement avec le droit de créer (campagne des bots : Membres et Guests remplissaient tout pour rien).
   const canPropose = can('events.create');
   const aiEvent = can('ai.use') && can('events.create') && native?.ai?.createEvent ? () => native.ai!.createEvent!() : null;
+  // « Choisir mes abonnements » : la page web des notifications (texte de navigateur) ne s'ouvre jamais dans l'app App
+  // Store ; l'écran natif seulement, si l'app en donne le pont (aucun dans la 1.0 : le bouton n'apparaît pas).
+  const chooseSubscriptions = !storeApp ? () => router.push('/settings/notifications?topics=1')
+    : native?.settings?.openSubscriptions ? () => native.settings!.openSubscriptions!() : null;
   const [tab, setTab] = useState<Tab>('upcoming');
   const [filter, setFilter] = useState<Filter>({ kind: 'all' });
   const [search, setSearch] = useState('');
@@ -48,6 +52,11 @@ export default function Home() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   // « + Proposer » s’efface en descendant dans la liste et revient dès qu’on remonte (comme Mail ou Photos).
   const [fabAway, setFabAway] = useState(false);
+  // Haut de la liste : « + » dans l'en-tête (le bouton flottant recouvrait « Absent » de la première carte, 27.11).
+  const [atTop, setAtTop] = useState(true);
+  // Très petit écran avec « 📅 Agenda » : l'en-tête n'a pas la place, le bouton flottant reste (320 px).
+  const { width } = useWindowDimensions();
+  const headerPropose = canPropose && atTop && !(agendaOn && width - side.left - side.right < 360);
   const lastY = useRef(0);
 
   const { data, error, loading, reload } = useQuery(async () => {
@@ -157,11 +166,13 @@ export default function Home() {
     <SafeAreaView style={s.screen} edges={['left', 'right']}>
       <ScrollView
         style={{ flex: 1, minHeight: 0 }}
-        contentContainerStyle={[s.content, { paddingBottom: 96 }]}
+        // La liste finit au-dessus de TOUS les boutons flottants (« + Proposer » et « ✨ Avec l'IA » une fois défilé).
+        contentContainerStyle={[s.content, { paddingBottom: (aiEvent && canPropose) ? 158 : 96 }]}
         refreshControl={<RefreshControl refreshing={loading && !!data} onRefresh={reload} tintColor={colors.accent} />}
         scrollEventThrottle={32}
         onScroll={(e) => {
           const y = e.nativeEvent.contentOffset.y;
+          if ((y < FAB_SCROLL_START) !== atTop) setAtTop(y < FAB_SCROLL_START);
           const dy = y - lastY.current;
           if (Math.abs(dy) < FAB_SCROLL_SLOP) return;
           lastY.current = y;
@@ -175,7 +186,19 @@ export default function Home() {
           important={important}
           onBell={() => router.push('/activity')}
           agendaPending={agendaPending}
+          onPropose={headerPropose ? () => router.push('/event/new') : null}
         />
+
+        {/* Recette iPhone du 27.11 : en haut de la liste, « ✨ Avec l'IA » flottant couvrait « Absent » de la première carte.
+            Il est ici, sous l'en-tête ; il redevient flottant dès qu'on a défilé (comme « + Proposer »). */}
+        {aiEvent && atTop ? (
+          <Pressable accessibilityRole="button" testID="home-ai"
+            accessibilityLabel="Créer un événement avec l'IA, en le décrivant à voix haute"
+            onPress={aiEvent}
+            style={({ pressed }) => [st.fab, st.fabAI, st.fabInline, enter('pop'), pressTransition, pressed && { opacity: 0.85 }]}>
+            <T color={colors.text} style={{ ...font.bold, fontSize: 15 }}>✨ Avec l’IA</T>
+          </Pressable>
+        ) : null}
 
         {data && !searchOpen ? <GroupBubbles groups={data.groups.filter((g) => g.member)} /> : null}
 
@@ -240,7 +263,7 @@ export default function Home() {
           </Pressable>
         ) : null}
 
-        {!can('events.view') ? (
+        {!can('events.view') && data && visible.length === 0 && !search.trim() ? (
           <SignedIn note={storeApp ? 'Tu vois ici les événements publics et ceux où on t’invite.' : 'Tu vois ici les événements publics et ceux où on t’invite. Les jeux et la musique sont ouverts avec ton compte.'} />
         ) : null}
 
@@ -270,8 +293,8 @@ export default function Home() {
                 : tab === 'past' ? 'Les événements passés apparaîtront ici.'
                 : 'Le groupe attend son premier événement. Lance une idée !'}
             </Empty>
-            {filter.kind === 'subscribed' ? (
-              <Button label="Choisir mes abonnements" variant="secondary" onPress={() => router.push('/settings/notifications?topics=1')} />
+            {filter.kind === 'subscribed' && chooseSubscriptions ? (
+              <Button label="Choisir mes abonnements" variant="secondary" onPress={chooseSubscriptions} />
             ) : null}
             {search.trim() || filter.kind !== 'all' ? (
               <Button label="Effacer la recherche et les filtres" variant="ghost" onPress={() => { setSearch(''); setFilter({ kind: 'all' }); }} />
@@ -292,14 +315,14 @@ export default function Home() {
         ))}
       </ScrollView>
 
-      {canPropose || aiEvent ? (
+      {(canPropose && !headerPropose) || (aiEvent && !atTop) ? (
       <View pointerEvents="box-none" style={[st.fabWrap, { left: side.left, right: side.right }]}>
         {/* Effacé : hors de l'arbre d'accessibilité aussi (VoiceOver « activer » touchait ce qu'il y a derrière). */}
         <View pointerEvents={fabAway ? 'none' : 'box-none'} aria-hidden={fabAway || undefined} accessibilityElementsHidden={fabAway}
           importantForAccessibility={fabAway ? 'no-hide-descendants' : 'auto'}
           style={[st.fabColumn, transition('transform, opacity', duration.base, ease.out),
           fabAway && { opacity: 0, transform: [{ translateY: 24 }, { scale: 0.9 }] }]}>
-        {aiEvent ? (
+        {aiEvent && !atTop ? (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Créer un événement avec l'IA, en le décrivant à voix haute"
@@ -311,7 +334,7 @@ export default function Home() {
             <T color={colors.text} style={{ ...font.bold, fontSize: 15 }}>✨ Avec l’IA</T>
           </Pressable>
         ) : null}
-        {canPropose ? (
+        {canPropose && !headerPropose ? (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Proposer un événement"
@@ -362,6 +385,8 @@ const st = StyleSheet.create({
   fabWrap: { position: 'absolute', left: 0, right: 0, bottom: 16, alignItems: 'center' },
   fabColumn: { width: '100%', maxWidth: 640, alignItems: 'flex-end', paddingRight: 16, gap: 10 },
   fabAI: { backgroundColor: colors.surface2, borderWidth: 1, borderColor: colors.accent },
+  // Sous l'en-tête (haut de la liste) : même pilule, sans ombre portée, calée à droite.
+  fabInline: { alignSelf: 'flex-end', height: 44, shadowOpacity: 0, elevation: 0 },
   fab: {
     height: 52, paddingHorizontal: 22, borderRadius: radius.pill,
     backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center',

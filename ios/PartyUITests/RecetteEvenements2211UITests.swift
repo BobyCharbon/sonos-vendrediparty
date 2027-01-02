@@ -2,7 +2,8 @@ import XCTest
 
 /// Recette RÉELLE des décisions du 22.11.2026 (événements publics, validation, rôle Modérateur), dans le simulateur en
 /// configuration Release : serveur Party local branché sur la base de TEST, réglages de la prod (validation obligatoire).
-/// Comptes à code fixe : QA Cinq (0790000005), QA Six (0790000006, futur Modérateur), Admin test (0790000004).
+/// Comptes à code fixe (TestPhones) : QA Cinq (0790000401 ; 0790000005 n'a PAS de code fixe : un vrai SMS partirait),
+/// QA Six (0790000006, futur Modérateur), Admin test (0790000004). Tout autre numéro est refusé avant d'être tapé.
 /// Préparé avant (script de recette) : profils complets, CGU acceptées, « [QA] Sondage 22.11 » (RECETTE_POLL) et
 /// « [QA] Payant covoit 22.11 » (RECETTE_PAY, QA Cinq Présent), une proposition de QA Cinq en attente (RECETTE_PENDING2).
 /// Chaque test se lance seul, dans l'ordre (l'état passe par la base) :
@@ -12,9 +13,9 @@ final class RecetteEvenements2211UITests: XCTestCase {
     private let env = ProcessInfo.processInfo.environment
     private var dir: URL!
     private var app: XCUIApplication!
-    /// Créateur de l'événement : QA Cinq par défaut ; RECETTE_CREATOR=0790000006:QA Six si le code fixe de 0790000005 manque.
-    private var creatorPhone: String { String((env["RECETTE_CREATOR"] ?? "0790000005:QA Cinq").split(separator: ":")[0]) }
-    private var creatorName: String { String((env["RECETTE_CREATOR"] ?? "0790000005:QA Cinq").split(separator: ":")[1]) }
+    /// Créateur de l'événement : QA Cinq par défaut (profil préparé par le script de recette) ; RECETTE_CREATOR=numéro:nom.
+    private var creatorPhone: String { String((env["RECETTE_CREATOR"] ?? "0790000401:QA Cinq").split(separator: ":")[0]) }
+    private var creatorName: String { String((env["RECETTE_CREATOR"] ?? "0790000401:QA Cinq").split(separator: ":")[1]) }
 
     override func setUpWithError() throws {
         guard let path = env["RECETTE_DIR"] else { throw XCTSkip("Recette à la demande (RECETTE_DIR)") }
@@ -79,6 +80,7 @@ final class RecetteEvenements2211UITests: XCTestCase {
 
     /// Réglages › « Se connecter » avec un numéro de test (code fixe 123456) ; déconnecte d'abord un autre compte.
     private func signIn(_ phone: String, as name: String) {
+        guard TestPhones.check(phone) else { return }
         let tab = app.tabBars.buttons.matching(NSPredicate(format: "label IN {'Réglages', 'Se connecter'}")).firstMatch
         XCTAssertTrue(tab.waitForExistence(timeout: 40), "onglet Réglages")
         tab.tap()

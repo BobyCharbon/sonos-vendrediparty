@@ -5,27 +5,34 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#15102a">
   <title>Vendredi Party</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&display=swap">
+  <link rel="stylesheet" href="/static/fonts/fonts.css">
   <script src="/static/ios-app.js"></script>
   <!-- Maintenance / information / annonce pour tout le monde, et « Mise à jour en cours » pendant un redémarrage. -->
   <script src="/static/notice.js"></script>
   <link rel="stylesheet" href="/static/notice.css">
   <link rel="stylesheet" href="/static/style.css">
-  <link rel="stylesheet" href="/static/president.css">
-  <link rel="stylesheet" href="/static/neon.css">
-  <link rel="stylesheet" href="/static/island.css">
-  <link rel="stylesheet" href="/static/heist.css">
+  <link rel="stylesheet" href="/static/president.css"> <!-- store-cut -->
+  <link rel="stylesheet" href="/static/poker.css"> <!-- store-cut -->
+  <link rel="stylesheet" href="/static/blackjack.css"> <!-- store-cut -->
+  <link rel="stylesheet" href="/static/neon.css"> <!-- store-cut -->
+  <link rel="stylesheet" href="/static/island.css"> <!-- store-cut -->
+  <link rel="stylesheet" href="/static/heist.css"> <!-- store-cut -->
+  <!-- <store-cut> : jeu caché dans l'app App Store (app/store_static.py) -->
   <link rel="stylesheet" href="/static/purity.css">
-  <link rel="stylesheet" href="/static/likely.css">
+  <!-- </store-cut> -->
+  <link rel="stylesheet" href="/static/likely.css"> <!-- store-cut -->
+  <!-- <store-cut> : jeu caché dans l'app App Store (app/store_static.py) -->
   <link rel="stylesheet" href="/static/beerpong.css">
-  <link rel="stylesheet" href="/static/debate.css">
-  <link rel="stylesheet" href="/static/psy.css">
+  <!-- </store-cut> -->
+  <link rel="stylesheet" href="/static/debate.css"> <!-- store-cut -->
+  <link rel="stylesheet" href="/static/psy.css"> <!-- store-cut -->
+  <!-- <store-cut> : jeu caché dans l'app App Store (texte écrit, 28.11 ; app/store_static.py) -->
   <link rel="stylesheet" href="/static/masque.css">
+  <!-- </store-cut> -->
   <link rel="stylesheet" href="/static/ui.css">
-  <link rel="stylesheet" href="/static/music.css">
-  <link rel="stylesheet" href="/static/games.css">
-  <link rel="stylesheet" href="/static/brain/brain.css">
+  <link rel="stylesheet" href="/static/music.css"> <!-- store-cut -->
+  <link rel="stylesheet" href="/static/games.css"> <!-- store-cut -->
+  <link rel="stylesheet" href="/static/brain/brain.css"> <!-- store-cut -->
   <!-- compagnon -->
   <link rel="stylesheet" href="/static/pet/pet.css">
   <link rel="stylesheet" href="/static/pet/collection.css">
@@ -46,8 +53,10 @@
 </head>
 <body>
   <header class="top-head">
-    <h1 id="appTitle" class="app-title">Musique</h1>
-    <button type="button" id="nameChip" class="name-chip-top hidden" aria-label="Changer de prénom"></button>
+    <h1 id="appTitle" class="app-title">Musique</h1> <!-- store-cut -->
+    <!-- <store> <h1 id="appTitle" class="app-title">Événements</h1> -->
+    <!-- Version 1.0 de l'app App Store (16.12) : ni Jeux ni Musique, donc ni leur prénom en haut à droite. -->
+    <button type="button" id="nameChip" class="name-chip-top hidden" aria-label="Changer de prénom"></button> <!-- store-cut -->
     <!-- compagnon -->
     <!-- Pastille Zicou (pet/zicou-home.js) : sa petite tête, humeur en couleur ; toucher = onglet Zicou. -->
     <button type="button" id="zicouChip" class="zc-chip hidden" aria-label="Zicou"><span class="zc-head" aria-hidden="true"></span><i class="zc-dot hidden" aria-hidden="true"></i></button>
@@ -56,8 +65,10 @@
   <!-- compagnon -->
   <button type="button" id="zicouFloat" class="zc-chip zc-float hidden" aria-label="Zicou"><span class="zc-head" aria-hidden="true"></span><i class="zc-dot hidden" aria-hidden="true"></i></button>
   <!-- /compagnon -->
-  <div id="navBar" class="nav-bar" aria-hidden="true"><span id="navBarTitle">Musique</span></div>
+  <div id="navBar" class="nav-bar" aria-hidden="true"><span id="navBarTitle">Musique</span></div> <!-- store-cut -->
+  <!-- <store> <div id="navBar" class="nav-bar" aria-hidden="true"><span id="navBarTitle">Événements</span></div> -->
 
+  <!-- <store-cut> : Musique, hors de l'app App Store depuis la version 1.0 (décision de l'admin du 16.12) -->
   <section data-view="music">
   <div id="musicAdmin" class="admin-only"></div>
   <div id="pin" class="hidden">
@@ -87,6 +98,7 @@
 
     <div id="warn" class="warn hidden"></div>
     <div id="blocked" class="warn hidden"></div>
+    <button type="button" class="secondary music-leave hidden" id="musicLeave">🚪 Quitter la soirée</button>
     <p id="guestTracks" class="sub guest-tracks hidden" aria-live="polite"></p>
 
     <div class="card now" id="now"></div>
@@ -129,6 +141,7 @@
   <section data-view="games" class="hidden">
     <div id="gamesRoot"></div>
   </section>
+  <!-- </store-cut> -->
 
   <!-- compagnon -->
   <!-- Onglet Zicou : le panneau du Compagnon (pet/pet.js), dans la page, la barre d'onglets reste visible. -->
@@ -136,6 +149,7 @@
   <!-- /compagnon -->
 
   <!-- Réglages → « Invités, messages et notifications » (compte admin) : concerne toute la soirée. -->
+  <!-- <store-cut> : soirée Musique (invités, messages), hors de l'app App Store (16.12) -->
   <section data-view="host" class="nav-screen hidden" aria-labelledby="hostTitle">
     <header class="nav-head">
       <button type="button" class="nav-back" data-host-back aria-label="Retour aux Réglages"><svg viewBox="0 0 12 21" aria-hidden="true"><path d="M10.5 1.5 1.5 10.5l9 9"/></svg><span>Réglages</span></button>
@@ -144,6 +158,7 @@
     <div id="peopleAdmin" class="admin-only"></div>
     <div id="auditAdmin" class="admin-only"></div>
   </section>
+  <!-- </store-cut> -->
 
   <!-- Réglages → « Annonce et maintenance » (compte admin) : un message pour tout le monde, sur tous les onglets. -->
   <section data-view="notice" class="nav-screen hidden" aria-labelledby="noticeTitleHead">
@@ -155,19 +170,22 @@
   </section>
 
   <!-- Réglages → « Mes stats de jeu » : un onglet par jeu (Purify Test, Méninges) ; Méninges marche aussi sans compte. -->
+  <!-- <store-cut> : stats des jeux, hors de l'app App Store (16.12) -->
   <section data-view="stats" class="nav-screen hidden" aria-labelledby="statsTitle">
     <header class="nav-head">
       <button type="button" class="nav-back" data-host-back aria-label="Retour aux Réglages"><svg viewBox="0 0 12 21" aria-hidden="true"><path d="M10.5 1.5 1.5 10.5l9 9"/></svg><span>Réglages</span></button>
     </header>
     <h1 class="screen-title" id="statsTitle">Mes stats de jeu</h1>
     <div class="seg stats-tabs" role="tablist" aria-label="Jeux">
-      <button type="button" role="tab" class="on" aria-selected="true" aria-controls="purityStats" data-stats-tab="purity">😈 Purify Test</button>
+      <button type="button" role="tab" class="on" aria-selected="true" aria-controls="purityStats" data-stats-tab="purity">😈 Purify Test</button> <!-- store-cut -->
       <button type="button" role="tab" aria-selected="false" aria-controls="brainStats" data-stats-tab="brain">🧠 Méninges</button>
     </div>
-    <div id="purityStats" class="g-pu pu-stats" role="tabpanel" data-stats-panel="purity"></div>
+    <div id="purityStats" class="g-pu pu-stats" role="tabpanel" data-stats-panel="purity"></div> <!-- store-cut -->
     <div id="brainStats" class="brs hidden" role="tabpanel" data-stats-panel="brain" aria-label="Stats Méninges"></div>
   </section>
+  <!-- </store-cut> -->
 
+  <!-- <store-cut> : « Ton avis » et la boîte « Retours », hors de l'app App Store (version 1.0, 16.12) -->
   <!-- Réglages → « Ton avis » / « Retours » (sorti de la barre d'onglets le 4.11 pour l'onglet Zicou). -->
   <section data-view="feedback" class="nav-screen hidden" aria-labelledby="fbScreenTitle">
     <header class="nav-head">
@@ -189,7 +207,8 @@
       </div>
       <!-- Mode vocal mis en avant (feedback-ai.js) : la dictée remplit le champ, toucher à nouveau envoie. -->
       <button type="button" id="fbMic" class="fb-mic hidden" aria-pressed="false"><span aria-hidden="true">🎙️</span> <span data-mic-label>Dis-le à voix haute</span></button>
-      <textarea id="fbText" name="feedback" maxlength="1000" aria-label="Ton message" placeholder="Ex. : un mode d'équipe au Quiz, plus de cartes au Divan…"></textarea>
+      <textarea id="fbText" name="feedback" maxlength="1000" aria-label="Ton message" placeholder="Ex. : un mode d'équipe au Quiz, plus de cartes au Divan…"></textarea> <!-- store-cut -->
+      <!-- <store> <textarea id="fbText" name="feedback" maxlength="1000" aria-label="Ton message" placeholder="Ex. : une idée pour les événements, un bug à corriger…"></textarea> -->
       <!-- Compte admin : l'avis est classé dès l'envoi (statut, priorité, zone…), champs fournis par feedback-admin.js. -->
       <div id="fbClassify" class="hidden"></div>
       <div class="row" style="margin-top:8px">
@@ -220,6 +239,7 @@
     <div id="fbMine" class="list"></div>
     </div>
   </section>
+  <!-- </store-cut> -->
 
   <section data-view="events chats account" class="events-panel hidden" aria-label="Événements du groupe">
     <p class="sub" id="eventsLoading" role="status">Ouverture des événements…</p>
@@ -228,8 +248,8 @@
   </section>
 
   <nav id="tabs" class="tabs">
-    <button type="button" data-tab="music"><svg class="tab-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg><span>Musique</span></button>
-    <button type="button" data-tab="games"><svg class="tab-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h4M8 9v4"/><path d="M15 12h.01M18 10h.01"/><path d="M17.3 5H6.7a4 4 0 0 0-3.96 3.43L2 14.5A3 3 0 0 0 7.2 17l1.3-1.5h7l1.3 1.5a3 3 0 0 0 5.2-2.5l-.74-6.07A4 4 0 0 0 17.3 5z"/></svg><span>Jeux</span><i id="gameDot" class="badge hidden">●</i></button>
+    <button type="button" data-tab="music"><svg class="tab-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg><span>Musique</span></button> <!-- store-cut -->
+    <button type="button" data-tab="games"><svg class="tab-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h4M8 9v4"/><path d="M15 12h.01M18 10h.01"/><path d="M17.3 5H6.7a4 4 0 0 0-3.96 3.43L2 14.5A3 3 0 0 0 7.2 17l1.3-1.5h7l1.3 1.5a3 3 0 0 0 5.2-2.5l-.74-6.07A4 4 0 0 0 17.3 5z"/></svg><span>Jeux</span><i id="gameDot" class="badge hidden">●</i></button> <!-- store-cut -->
     <!-- compagnon -->
     <button type="button" data-tab="pet"><svg class="tab-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5v17M5.2 7h13.6M5.2 17h13.6"/><path d="M12 3.5c-2.6 2.3-3.8 5.1-3.8 8.5s1.2 6.2 3.8 8.5M12 3.5c2.6 2.3 3.8 5.1 3.8 8.5s-1.2 6.2-3.8 8.5"/></svg><span>Zicou</span><i id="petBadge" class="badge hidden">●</i></button>
     <!-- /compagnon -->
@@ -271,26 +291,28 @@
     <div id="iArrows" aria-hidden="true"></div>
   </div>
 
+  <!-- <store-cut> : feuille d'accord de « Ton avis », hors de l'app App Store (16.12) -->
   <!-- Accord avant le 1er envoi à l'IA (Apple 5.1.2(i)) : enregistré par compte, révocable sous « Ton avis ». -->
   <div id="fbAiConsent" class="i-modal hidden" role="dialog" aria-modal="true" aria-labelledby="fbAiConsentTitle" data-nav="sheet" data-nav-surface=".i-sheet" data-nav-close="#fbAiNo">
     <div class="i-sheet fb-ai-sheet">
       <div class="i-title" id="fbAiConsentTitle">✨ Utiliser l'IA de Party ?</div>
-      <p>Quand tu utilises l'IA, Party envoie ce que tu lui confies à Anthropic (Claude) : le texte de ton avis (et la transcription de ta voix) ; avec l'assistant des événements, ta description, tes captures d'écran, tes photos et les liens que tu donnes ; pour un ticket du pot commun, sa photo. Pour corriger l'app, ton avis peut aussi être publié sur GitHub, où tout le monde peut le lire, puis lu par Claude, sans ton prénom ni ton numéro.</p>
+      <p>Quand tu utilises l'IA, Party envoie ce que tu lui confies à Anthropic (Claude) : le texte de ton avis (et la transcription de ta voix) ; avec l'assistant des événements, ta description, tes captures d'écran, tes photos et les liens que tu donnes, ainsi que ton surnom, les noms de tes groupes, les catégories et étiquettes des événements et les personnes déjà choisies, sous un alias (P1, P2…), jamais leur nom ; pour modifier un événement avec l'IA, aussi son contenu actuel (titre, description, date, lieu, sondages, qui amène quoi, prix et infos de paiement) ; pour un ticket du pot commun, sa photo. Pour corriger l'app, ton avis peut aussi être publié sur GitHub, où tout le monde peut le lire, puis lu par Claude, sans ton prénom ni ton numéro.</p>
       <p class="artist">Jamais ton numéro. Un seul accord pour toute l'IA de Party, que tu peux retirer à tout moment dans Réglages › Confidentialité. Sans accord, tout marche sans l'IA.</p>
       <button type="button" id="fbAiYes">J'accepte</button>
       <button type="button" id="fbAiNo" class="secondary">Écrire sans l'IA</button>
     </div>
   </div>
+  <!-- </store-cut> -->
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
 <script src="/static/motion.js"></script>
 <script src="/static/nav.js"></script>
-<script src="/static/feedback-ai.js"></script>
+<script src="/static/feedback-ai.js"></script> <!-- store-cut -->
 <script src="/static/segmented.js"></script>
 <script src="/static/list-motion.js"></script>
 <script src="/static/toast.js"></script>
-<script src="/static/now-progress.js"></script>
+<script src="/static/now-progress.js"></script> <!-- store-cut -->
 <script src="/static/push.js"></script>
 <script src="/static/events-shell.js"></script>
 <script src="/static/native-tabs.js"></script>
@@ -311,7 +333,12 @@ let registered = false;  // l'invité s'est présenté au serveur (il apparaît 
 async function api(path, opts = {}) {
   const r = await fetch(path, { headers: { "Content-Type": "application/json" }, ...opts });
   const data = await r.json().catch(() => ({}));
-  if (r.status === 401 && path !== "/api/join") { show("pin"); throw new Error("Code d'accès requis"); }
+  if (r.status === 401 && path !== "/api/join") { // <store-cut/>
+  // <store> if (r.status === 401) {
+    show("pin"); // <store-cut/>
+    if (path.startsWith("/api/state")) setMusicIn(false);  // code changé, invité déconnecté : plus dans la soirée // <store-cut/>
+    throw new Error("Code d'accès requis");
+  }
   if (!r.ok) {
     // Détail objet (« compte requis » : app/guest_gate.py) : son message, et le détail pour GuestGate.
     const e = new Error(typeof data.detail === "string" ? data.detail : data.detail?.message || "Erreur");
@@ -321,6 +348,7 @@ async function api(path, opts = {}) {
   return data;
 }
 
+// <store-cut> : soirée Musique et prénom des jeux, hors de l'app App Store (version 1.0, décision de l'admin du 16.12)
 const img = (src, lazy = true) => src
   ? `<img src="${esc(src)}" alt="" ${lazy ? 'loading="lazy"' : ""} onerror="this.removeAttribute('src')">`
   : `<img alt="">`;
@@ -359,7 +387,13 @@ async function refresh() {
   let s;
   try { s = await api("/api/state?guest_id=" + encodeURIComponent(guestId)); } catch { return; }
   stateAt = Date.now();
-  if (!s.active) return show("closed");
+  setMusicIn(!!s.active && !s.removed);  // app App Store : l'onglet Musique suit la soirée (serveur seul juge)
+  musicOut = !s.active ? "Pas de soirée Musique en cours pour le moment." : s.removed ? s.blocked || "L'hôte t'a retiré l'accès." : "";
+  if (!s.active) {
+    // App App Store : soirée arrêtée = soirée quittée ; la suivante redemandera le code (l'onglet ne revient pas tout seul).
+    if (STORE_APP && !fbIsAdmin()) api("/api/leave", { method: "POST", body: JSON.stringify({ guest_id: guestId }) }).catch(() => {});
+    return show("closed");
+  }
   if (!guestName) { if ($("hello").classList.contains("hidden")) show("hello"); return; }
   // Le serveur fait foi pour le prénom (l'hôte a pu le changer) : on le reprend AVANT de se présenter,
   // sinon l'ancien prénom gardé sur le téléphone écraserait le renommage.
@@ -460,16 +494,25 @@ async function changeName() {
   if (account) { showTab("account"); return toast("✏️ Ton surnom se change dans ton profil"); }
   const name = (prompt("Ton prénom :", guestName) || "").trim().slice(0, 30);
   if (!name || name === guestName) return;
+  // Le serveur vérifie d'abord le prénom (filtre commun ; app App Store : ni boisson ni drogue) : refusé, l'ancien reste.
+  let r;
+  try {
+    r = await fetch("/api/presence", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ guest_id: guestId, name, game: typeof myGame === "string" ? myGame : "" }) });
+  } catch { return toast("Pas de réseau : ton prénom n'a pas changé. Réessaie.", "err"); }
+  if (!r.ok) {
+    const data = await r.json().catch(() => null);
+    return toast(typeof data?.detail === "string" ? `${data.detail} Ton prénom n'a pas changé.` : "Ton prénom n'a pas changé. Réessaie.", "err");
+  }
   guestName = name; store("vp_name", guestName);
   renderNameChip();
   // Musique (si le code a été saisi) et jeux : le nouveau prénom est envoyé partout.
   api("/api/hello", { method: "POST", body: JSON.stringify({ guest_id: guestId, guest_name: guestName }) }).catch(() => {});
-  fetch("/api/presence", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ guest_id: guestId, name: guestName }) }).catch(() => {});
   toast(`C'est noté, ${guestName} !`, "ok");
   refresh();
   if (typeof refreshGame === "function") refreshGame();
 }
 $("nameChip").addEventListener("click", changeName);
+// </store-cut>
 
 // Pages des Réglages : elles s'empilent par-dessus les Réglages (‹ Réglages, glisser depuis le bord, retour).
 // « Ton avis » / « Retours » : sorti de la barre d'onglets (onglet Zicou, 4.11), c'est une page des Réglages.
@@ -481,28 +524,55 @@ const discussionsOn = document.documentElement.dataset.discussions !== "off";
 // Ouverture de l'app (web, iPhone, Android plus tard) : toujours l'onglet Événements (avis fb95d317cb64, 13.11),
 // sauf au milieu d'une partie (onglet Jeux quitté avec une partie en cours : on y revient, la partie en plein écran).
 function startTab() {
-  return store("vp_tab") === "games" && store("vp_game") ? "games" : "events";
+  return store("vp_tab") === "games" && store("vp_game") ? "games" : "events"; // <store-cut/>
+  // <store> return "events";
 }
-// App App Store (décision de l'admin du 25.11) : l'onglet Musique est caché (barre web et barre native, qui ne décrit
-// que les boutons visibles : native-tabs.js). On rejoint la soirée Musique depuis Jeux, par le champ « Code » (6 chiffres,
-// games.js joinByCode) ou le QR de l'hôte (?pin=) ; Musique ne s'ouvre qu'une fois la soirée rejointe, sinon c'est Jeux.
-const STORE_APP = document.documentElement.classList.contains("party-store");
+// App App Store (décision de l'admin du 27.11) : l'onglet Musique n'existe que pendant la soirée rejointe (barre web et
+// barre native, qui ne décrit que les boutons visibles : native-tabs.js). On la rejoint depuis Jeux, par le champ « Code »
+// (6 chiffres, games.js joinByCode) ou le QR de l'hôte (?pin=) ; l'onglet apparaît, puis part dès que la personne n'est
+// plus dans la soirée (« Quitter la soirée », soirée arrêtée, code changé, déconnectée ou retirée par l'hôte, relancement
+// sans session). Seul /api/state en décide (setMusicIn, depuis refresh) ; vp_music_joined n'est qu'un indice de démarrage.
+// Version 1.0 de l'app App Store et de sa BETA (décision de l'admin du 16.12) : ni Jeux ni Musique. La page servie à
+// l'app n'a ni leurs onglets, ni leurs écrans, ni leurs scripts ; tout lien, code, QR ou notification qui y menait
+// ouvre Événements (showTab). Le site et Android gardent tout.
+const STORE_APP = document.documentElement.classList.contains("party-store"); // <store-cut/>
+// <store> const STORE_APP = true;
+// <store> function setMusicIn() {}
+// <store-cut>
 if (STORE_APP) document.querySelector('#tabs [data-tab="music"]').classList.add("hidden");
 let musicJoined = STORE_APP && store("vp_music_joined") === "1";
+let musicOut = "";  // pourquoi on n'est pas (ou plus) dans la soirée, d'après le dernier /api/state
+function setMusicIn(on) {
+  if (!STORE_APP) return;
+  const was = musicJoined;
+  musicJoined = on;
+  try { on ? localStorage.setItem("vp_music_joined", "1") : localStorage.removeItem("vp_music_joined"); } catch {}
+  document.querySelector('#tabs [data-tab="music"]').classList.toggle("hidden", !on);
+  document.getElementById("gMusicBack")?.classList.toggle("hidden", !on);
+  $("musicLeave")?.classList.toggle("hidden", !on);
+  if (!on && document.body.dataset.tab === "music" && !(typeof fbIsAdmin === "function" && fbIsAdmin())) {
+    showTab("games");
+    if (was) toast("🎵 Tu n'es plus dans la soirée Musique");
+  }
+}
+// </store-cut>
 const HOME_TAB = STORE_APP ? "events" : "music";  // repli d'un onglet inconnu ou fermé
 // Les événements utilisent leur compte SMS ; les accès musique/jeux restent indépendants.
 function showTab(tab, eventTarget) {
   if (!["music", "games", "pet", "events", "chats", "feedback", "account", "host", "notice", "stats"].includes(tab)) tab = HOME_TAB;
+  // <store> if (["music", "games", "stats", "host", "feedback"].includes(tab)) tab = "events";  // « Ton avis » aussi (16.12)
   if (tab === "notice" && !fbIsAdmin()) tab = "account";
   if (tab === "pet" && !compagnonOn) tab = HOME_TAB;
   // « Ton avis » : réservé à l'hôte et aux comptes qui ont le droit d'écrire un avis (liens profonds compris).
   if (tab === "feedback" && !fbAllowed()) tab = account ? "account" : HOME_TAB;
   if (tab === "chats" && !discussionsOn) tab = HOME_TAB;
+  // <store-cut>
   // App App Store : Musique seulement après le code de la soirée (action rapide « Ajouter un titre », notification…).
   if (tab === "music" && STORE_APP && !musicJoined && !(typeof fbIsAdmin === "function" && fbIsAdmin())) {
     tab = "games";
     setTimeout(() => { const c = document.getElementById("gCode"); if (c) { c.scrollIntoView({ block: "center" }); toast("🎵 Entre le code à 6 chiffres de la soirée (ou scanne le QR de l'hôte)"); } }, 300);
   }
+  // </store-cut>
   const under = SUB_SCREENS[tab], starting = !document.body.dataset.tab, previous = document.body.dataset.tab;
   if (document.body.dataset.tab === "chats" && tab !== "chats") refreshChatsBadge();  // messages lus entre-temps
   document.querySelectorAll("[data-view]").forEach((el) => {
@@ -520,24 +590,28 @@ function showTab(tab, eventTarget) {
   // Une partie en plein écran ne vaut que dans l'onglet Jeux : en partant (« Se connecter » d'un jeu, lien…), la page
   // quitte le plein écran (barre d'onglets, native comprise, de retour ; mini-barre pour revenir). Sinon : écran vide
   // sans barre, il fallait relancer l'app (avis 8d5ec90f63da, Purify Test, 11.11).
-  if (typeof syncGameChrome === "function") syncGameChrome();
-  $("appTitle").textContent = ({ music: "Musique", games: "Jeux", pet: "Zicou", events: "Événements", chats: "Discussions", feedback: fbIsAdmin() ? "Retours" : "Ton avis", account: account ? "Réglages" : "Se connecter", host: "Invités et messages", notice: "Annonce et maintenance", stats: "Mes stats de jeu" })[tab];
+  if (typeof syncGameChrome === "function") syncGameChrome(); // <store-cut/>
+  $("appTitle").textContent = ({ music: "Musique", games: "Jeux", pet: "Zicou", events: "Événements", chats: "Discussions", feedback: fbIsAdmin() ? "Retours" : "Ton avis", account: account ? "Réglages" : "Se connecter", host: "Invités et messages", notice: "Annonce et maintenance", stats: "Mes stats de jeu" })[tab]; // <store-cut/>
+  // <store> $("appTitle").textContent = ({ events: "Événements", chats: "Discussions", account: account ? "Réglages" : "Se connecter", notice: "Annonce et maintenance" })[tab];
   $("navBarTitle").textContent = $("appTitle").textContent;
   store("vp_tab", tab);
   // Un autre onglet : l'adresse oublie l'événement partagé (un rechargement ne ramène plus dessus).
   if (tab !== "events" && location.search) history.replaceState(null, "", location.pathname);
-  if (tab === "games") refreshGame();
+  if (tab === "games") refreshGame(); // <store-cut/>
   // Onglet Zicou : le panneau du Compagnon s'affiche dans la page (pet/pet.js) ; en partant, il s'arrête.
   if (tab === "pet") window.Pet?.openTab?.($("petTab"));
   else if (previous === "pet") window.Pet?.leaveTab?.();
-  window.ZicouHome?.tabChanged?.(tab);
-  if (tab === "feedback") loadFeedback();
-  if (tab === "music" && musicAdminMounted && fbIsAdmin()) MusicAdmin.show();
-  if (tab === "host" && musicAdminMounted) { MusicAdmin.refresh(); window.AuditAdmin?.refresh(); }
-  if (tab === "stats") showStats();
+  window.ZicouHome?.tabChanged?.(tab); // <store-cut/>
+  if (tab === "feedback") loadFeedback(); // <store-cut/>
+  if (tab === "music" && musicAdminMounted && fbIsAdmin()) MusicAdmin.show(); // <store-cut/>
+  if (tab === "music" && !$("hello").classList.contains("hidden")) maybeInstallSheet(); // <store-cut/>
+  if (tab === "host" && musicAdminMounted) { MusicAdmin.refresh(); window.AuditAdmin?.refresh(); } // <store-cut/>
+  if (tab === "stats") showStats(); // <store-cut/>
   if (tab === "notice") window.NoticeAdmin?.refresh();
   // Événements et Réglages partagent le même module (une seule connexion) : on change juste de page dedans.
-  if (tab === "events") frameRoute(eventTarget || (frameAt === "/account" || frameAt?.startsWith("/chats") ? "/" : null));
+  // Page des Réglages ou des Discussions : demandée par Party (frameAt) OU affichée par le module de lui-même (intention
+  // gardée, rechargement après la connexion) ; sinon l'onglet Événements la gardait (captures App Store du 28.11).
+  if (tab === "events") frameRoute(eventTarget || ([frameAt, frameShown()].some(notEventsPage) ? "/" : null));
   // Discussions de groupe (avis n°10) : mêmes connexion et module, page /chats.
   if (tab === "chats") frameRoute(eventTarget || "/chats");
   if (tab === "account" || under) frameRoute("/account");
@@ -558,11 +632,13 @@ function tabTransition(tab) {
     .filter((el) => !(document.body.classList.contains("pyr-full") && el.dataset.view === "games"));
   Nav.tabIn(content, document.querySelector(`#tabs [data-tab="${tab}"] .tab-ico`));
 }
+// <store-cut> : stats des jeux, hors de l'app App Store (16.12)
 // 🏆 Mes stats de jeu : un onglet par jeu ; chaque jeu enregistre son affichage dans STATS_TABS (purity.js…).
 const STATS_TABS = {};
-// App App Store : pas de Purify Test (alcool, drogue : Apple 1.4.3) ; les stats n'ont que Méninges.
-if (STORE_APP) document.querySelector('[data-stats-tab="purity"]')?.remove();
-let statsTab = STORE_APP ? "brain" : "purity";
+// App App Store : pas de Purify Test (Apple 1.4.3, purity.js n'y est pas chargé) ; les stats n'ont que Méninges.
+if (STORE_APP) document.querySelector('[data-stats-tab="purity"]')?.remove(); // <store-cut/>
+let statsTab = STORE_APP ? "brain" : "purity"; // <store-cut/>
+// <store> let statsTab = "brain";
 function showStats(name = statsTab) {
   statsTab = name;
   document.querySelectorAll("[data-stats-tab]").forEach((b) => {
@@ -574,6 +650,7 @@ function showStats(name = statsTab) {
   STATS_TABS[name]?.();  // pas encore chargé au démarrage : le jeu l'affiche en s'enregistrant
 }
 document.addEventListener("click", (ev) => { const t = ev.target.closest("[data-stats-tab]"); if (t) showStats(t.dataset.statsTab); });
+// </store-cut>
 // Boutons d'onglet seulement : le <body> porte aussi data-tab (sinon chaque toucher ramène en haut de page).
 document.addEventListener("click", (ev) => {
   const t = ev.target.closest("button[data-tab]");
@@ -604,6 +681,18 @@ window.PartyBack = {
     if (PartyBack.can()) $("eventsFrame").contentWindow.postMessage({ type: "party-shell:back" }, location.origin);
   },
 };
+// Souvenirs (24.11) : l'app iPhone appelle window.PartySouvenirs.changed(eventId) dans la page principale quand son
+// appareil photo ou sa story se referme ; la fiche est dans le module Événements (cadre) : elle relit son état.
+window.PartySouvenirs = {
+  changed(eventId) {
+    try { $("eventsFrame").contentWindow.PartySouvenirs?.changed(eventId); } catch (e) { /* module pas encore chargé */ }
+  },
+};
+// Page affichée dans le cadre (même origine), telle que le routeur du module l'a posée.
+function frameShown() {
+  try { return $("eventsFrame").contentWindow.location.pathname.replace(/^\/events(?=\/|$)/, "") || "/"; } catch { return null; }
+}
+const notEventsPage = (p) => p === "/account" || !!p?.startsWith("/settings") || !!p?.startsWith("/chats");
 function frameRoute(path) {
   const frame = $("eventsFrame");
   if (!path && frame.hasAttribute("src")) return;
@@ -667,8 +756,9 @@ function freshToken() {
 // « Ton avis » : réservé à l'hôte et aux comptes qui ont le droit « Écrire un avis » (Guest+ et au-dessus).
 // Un Guest ou un non connecté ne voit plus l'onglet (la barre native suit : bouton masqué = absent).
 function fbAllowed() {
-  try { return fbIsAdmin() || !!account?.feedback; }
-  catch { return !!account?.feedback; }  // tout début du chargement : fbIsAdmin n'est pas encore définie
+  try { return fbIsAdmin() || !!account?.feedback; } // <store-cut/>
+  catch { return !!account?.feedback; }  // tout début du chargement : fbIsAdmin n'est pas encore définie // <store-cut/>
+  // <store> return false;  // « Ton avis » sorti de l'app App Store (16.12) : ni onglet ni ligne, l'hôte compris
 }
 // Sorti de la barre (4.11) : une ligne des Réglages (module Événements et Réglages natifs, voir fbShare).
 function fbSyncAccess() {
@@ -682,7 +772,8 @@ let fbCount = 0, hostUnread = 0;
 window.fbInfo = () => {
   let admin = false;
   try { admin = fbIsAdmin(); } catch { /* tout début du chargement */ }
-  return { allowed: fbAllowed(), label: admin ? "Retours" : "Ton avis", badge: fbCount ? String(fbCount > 99 ? "99+" : fbCount) : null };
+  return { allowed: fbAllowed(), label: admin ? "Retours" : "Ton avis", badge: fbCount ? String(fbCount > 99 ? "99+" : fbCount) : null }; // <store-cut/>
+  // <store> return { allowed: false, label: "", badge: null };
 };
 function fbShare() {
   const frame = $("eventsFrame");
@@ -715,13 +806,13 @@ function showAccount() {
   pic.classList.toggle("hidden", !account?.photo);
   if (account?.photo && pic.getAttribute("src") !== account.photo) pic.src = account.photo;
   if (document.body.dataset.tab === "account") $("appTitle").textContent = account ? "Réglages" : "Se connecter";
-  window.ZicouHome?.accountChanged?.();   // pastille et accueil de Zicou (pet/zicou-home.js)
+  window.ZicouHome?.accountChanged?.();   // pastille et accueil de Zicou (pet/zicou-home.js) // <store-cut/>
 }
 function useIdentity(id, name) {
   const changed = id !== guestId || (name && name !== guestName);
   guestId = id; store("vp_guest", id);
   if (name) { guestName = name; store("vp_name", name); }
-  if (changed) { registered = false; refresh(); if (typeof refreshGame === "function") refreshGame(); }
+  if (changed) { registered = false; refresh(); if (typeof refreshGame === "function") refreshGame(); } // <store-cut/>
 }
 let linkedAt = 0, adminSession = false, adminRenewal = null, adminFailedAt = 0;
 const ADMIN_RETRY = 30000;  // après un refus : pas de nouvelle demande avant 30 s (jamais de boucle)
@@ -763,14 +854,16 @@ async function linkAccount() {
     const a = await api("/api/account/link", { method: "POST", body: JSON.stringify({ token, guest_id: guestId }) });
     if (!guestId.startsWith("acct-")) store("vp_guest_anon", guestId);
     account = a; store("vp_account", JSON.stringify({ name: a.name, photo: a.photo, beta: a.beta, admin: a.admin, group_admin: a.group_admin, feedback: a.feedback }));
-    if (a.admin) { adminFailedAt = 0; renewAdmin().then((ok) => { if (ok && typeof refreshGame === "function") refreshGame(); }); }
+    if (a.admin) { adminFailedAt = 0; renewAdmin().then((ok) => { if (ok && typeof refreshGame === "function") refreshGame(); }); } // <store-cut/>
+    // <store> if (a.admin) { adminFailedAt = 0; renewAdmin(); }
     else if (adminSession) { adminSession = false; fbSyncRole(); }  // droits admin retirés au compte
     useIdentity(a.guest_id, a.name);
-    window.GuestGate?.accountLinked();  // compte créé depuis « Crée ton compte » : retour dans la partie
-    eventPass(token);
+    window.GuestGate?.accountLinked();  // compte créé depuis « Crée ton compte » : retour dans la partie // <store-cut/>
+    eventPass(token); // <store-cut/>
   } catch { /* hors ligne : on garde l'identité actuelle */ }
   showAccount();
 }
+// <store-cut> : soirée Musique liée à un événement, hors de l'app App Store (16.12)
 // Soirée liée à un événement : noté « Présent », on entre sans le code. Revérifié régulièrement :
 // noté absent entre-temps, le serveur retire cet accès (le code reste possible).
 const EVENT_PASS_EVERY = 120000;
@@ -789,6 +882,7 @@ async function eventPass(token) {
   } catch { /* hors ligne : on garde l'accès actuel */ }
 }
 setInterval(() => { if (supabaseToken()) freshToken().then((token) => token && eventPass(token)); }, EVENT_PASS_EVERY);
+// </store-cut>
 // Pastille de l'onglet Discussions : messages non lus de tous mes groupes (la barre native la reprend).
 function setChatsBadge(unread) {
   const badge = $("chatsBadge");
@@ -845,7 +939,8 @@ linkAccount();
 document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - linkedAt > 10000) linkAccount(); });
 
 // 💬 Ton avis : idées et bugs pour l'organisateur (sans code de soirée), avec le jeu en cours comme contexte.
-let fbKind = "idea", fbTab = "music";
+let fbKind = "idea", fbTab = "music"; // <store-cut/>
+// <store> let fbKind = "idea", fbTab = "events";
 const FB_STATUS = { new: "Envoyé", progress: "🔧 En cours de correction", done: "✅ Terminé", declined: "🚫 Pas retenu" };
 // Compte admin (session admin établie) : l'onglet devient « Retours » et gère les retours de tous les invités
 // (statuts, Claude…), sans passer par /admin. Un invité y voit son formulaire et le statut de ses envois.
@@ -875,7 +970,8 @@ function fbBadge() {
 // Rôle du compte (admin ou non) : onglet Retours, et pilotage de la musique dans l'onglet Musique.
 // Les outils admin sont chargés en bas de page : une session admin obtenue avant (réseau rapide) attend qu'ils
 // soient là, sinon ils ne se montaient jamais et le compte admin restait sans outils (bug du 26.10).
-const adminToolsReady = () => !!(window.MusicAdmin && window.PeopleAdmin && window.GamesAdmin && window.AuditAdmin && window.FeedbackAdmin && window.NoticeAdmin);
+const adminToolsReady = () => !!(window.MusicAdmin && window.PeopleAdmin && window.GamesAdmin && window.AuditAdmin && window.FeedbackAdmin && window.NoticeAdmin); // <store-cut/>
+// <store> const adminToolsReady = () => !!window.NoticeAdmin;  // « Retours » (feedback-admin.js) : hors de l'app (16.12)
 // Message pour tout le monde (notice.js) : l'admin garde la main pendant une maintenance (bandeau + « Gérer »).
 window.partyIsAdmin = () => fbIsAdmin();
 window.partyOpenNotice = () => showTab("notice");
@@ -887,6 +983,7 @@ function fbSyncRole() {
   if (!adminToolsReady()) return;
   if (admin && !musicAdminMounted) {
     musicAdminMounted = true;
+    // <store-cut> : soirée Musique et jeux de l'hôte, gérés sur le site (app App Store, 16.12)
     // Musique + messages / invités / bannis : un seul état partagé (chaque action de l'un met l'autre à jour).
     PeopleAdmin.mount($("peopleAdmin"), {
       onState: (s) => MusicAdmin.render(s),
@@ -896,14 +993,18 @@ function fbSyncRole() {
     // Jeux : parties en cours de toute la soirée (en haut de l'onglet Jeux).
     GamesAdmin.mount($("gamesAdmin"), { onState: (s) => MusicAdmin.render(s) });
     AuditAdmin.mount($("auditAdmin"));
+    // </store-cut>
     NoticeAdmin.mount($("noticeAdmin"));
-    MusicAdmin.mount($("musicAdmin"), { onState: (s) => { PeopleAdmin.render(s); GamesAdmin.render(s); } });
+    MusicAdmin.mount($("musicAdmin"), { onState: (s) => { PeopleAdmin.render(s); GamesAdmin.render(s); } }); // <store-cut/>
   }
   if (!admin && hostUnread) { hostUnread = 0; accountBadge(); }
   window.PartyNotice?.render();
+  // <store-cut> : « Ton avis » et la boîte « Retours », hors de l'app App Store (16.12)
   $("fbScreenTitle").textContent = admin ? "Retours" : "Ton avis";
   if (document.body.dataset.tab === "feedback") $("appTitle").textContent = admin ? "Retours" : "Ton avis";
+  // </store-cut>
   fbShare();
+  // <store-cut> : « Ton avis » et la boîte « Retours », hors de l'app App Store (16.12)
   $("fbSwitch").classList.toggle("hidden", !admin);
   const showAdmin = admin && fbView === "admin";
   $("fbAdmin").classList.toggle("hidden", !showAdmin);
@@ -915,8 +1016,10 @@ function fbSyncRole() {
   }
   $("fbClassify").classList.toggle("hidden", !admin);
   loadFeedback(false);
+  // </store-cut>
   fbBadge();
 }
+// <store-cut> : « Ton avis » (liste, modification, lecture), hors de l'app App Store (16.12)
 // Ses avis : l'auteur peut réécrire un avis encore ouvert, à tout moment (retour de l'admin, 08.11).
 let fbMineItems = [];
 const fbWhen = (t) => new Date(t * 1000).toLocaleString("fr-CH", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -990,7 +1093,9 @@ document.addEventListener("click", (ev) => {
   fbSyncRole();
   loadFeedback();
 });
+// </store-cut>
 fbSyncRole();  // au chargement : rôle (compte admin déjà connu) et pastille des retours terminés
+// <store-cut> : « Ton avis » (formulaire, envoi, IA des avis), hors de l'app App Store (16.12)
 document.addEventListener("click", (ev) => {
   const k = ev.target.closest("[data-fb-kind]");
   if (!k) return;
@@ -1040,7 +1145,9 @@ async function fbPost(text, kind, context, ai) {
   toast("Merci ! Ton message est bien arrivé 🙏", "ok");
 }
 FeedbackAI.mount();
+// </store-cut>
 
+// <store-cut> : soirée Musique, hors de l'app App Store (version 1.0, 16.12)
 // 🔔 Notifications : l'invité choisit d'être prévenu quand son titre passe.
 async function initNotifications() {
   if (!Push.supported()) {
@@ -1175,13 +1282,9 @@ async function join(pin) {
     $("pinInput").value = "";
     registered = false;  // se représenter : un invité déconnecté réapparaît dans la liste de l'hôte
     if (source) listen();
-    if (STORE_APP) {  // app App Store : la soirée rejointe (code de Jeux ou QR) ouvre Musique, sans onglet
-      musicJoined = true;
-      store("vp_music_joined", "1");
-      document.getElementById("gMusicBack")?.classList.remove("hidden");
-      showTab("music");
-    }
-    await refresh();
+    await refresh();  // app App Store : l'onglet Musique apparaît si le serveur confirme la soirée (setMusicIn)
+    if (STORE_APP && musicJoined) showTab("music");
+    else if (STORE_APP && musicOut) toast(musicOut, "err");  // pas de soirée en cours, retiré par l'hôte : on dit pourquoi
   } catch (e) {
     $("pinInput").value = "";
     show("pin");
@@ -1197,15 +1300,30 @@ $("pinInput").addEventListener("input", () => {
 // App App Store : champ « Code » de Jeux, 6 chiffres (games.js joinByCode) ; « Revenir à la soirée Musique ».
 window.joinMusicByCode = (pin) => join(pin);
 document.addEventListener("click", (ev) => { if (ev.target.closest("#gMusicBack")) showTab("music"); });
-if (musicJoined) document.getElementById("gMusicBack")?.classList.remove("hidden");
+// « Quitter la soirée » (app App Store) : le serveur révoque l'accès de ce téléphone, l'onglet Musique part.
+async function leaveMusic() {
+  try { await api("/api/leave", { method: "POST", body: JSON.stringify({ guest_id: guestId }) }); }
+  catch (e) { return toast(e.message, "err"); }
+  registered = false;
+  setMusicIn(false);
+  show("pin");
+  toast("👋 Tu as quitté la soirée Musique", "ok");
+}
+$("musicLeave").addEventListener("click", leaveMusic);
+// App iPhone : l'écran Musique natif (Quitter, code saisi ou QR scanné) demande à la page de relire la soirée.
+window.PartyMusic = { check: () => refresh(), leave: leaveMusic };
+// </store-cut>
+// <store> window.joinMusicByCode = () => {};
+// <store> window.PartyMusic = { check() {}, leave() {} };
 
 addEventListener("DOMContentLoaded", async () => {
-  renderNameChip();
+  renderNameChip(); // <store-cut/>
   // QR code : le code est dans l'URL, on entre directement puis on le retire de la barre d'adresse.
+  // App App Store (16.12) : code de jeu, QR de la soirée (?pin=), Musique ou Jeux d'une notification → Événements.
   const params = new URLSearchParams(location.search);
-  $("gameDot").classList.toggle("hidden", !myGame);
+  $("gameDot").classList.toggle("hidden", !myGame); // <store-cut/>
   if (params.has("game")) {
-    setGame(params.get("game").replace(/\D/g, "").slice(0, 4)); autoJoin = true;
+    setGame(params.get("game").replace(/\D/g, "").slice(0, 4)); autoJoin = true; // <store-cut/>
     history.replaceState(null, "", location.pathname);
     showTab("games");
   } else if (params.get("tab") === "music") {
@@ -1257,23 +1375,34 @@ addEventListener("DOMContentLoaded", async () => {
   if (params.has("pin")) {
     const pin = params.get("pin");
     history.replaceState(null, "", location.pathname);
-    await join(pin);
+    await join(pin); // <store-cut/>
   } else {
-    await refresh();
+    await refresh(); // <store-cut/>
   }
   listen();
   // Filet de sécurité si le flux en direct est coupé.
-  setInterval(() => { if ($("pin").classList.contains("hidden")) refresh(); if (myGame) refreshGame(); }, 15000);
+  setInterval(() => { if ($("pin").classList.contains("hidden")) refresh(); if (myGame) refreshGame(); }, 15000); // <store-cut/>
 });
 
 // Proposition d'ajout à l'écran d'accueil (iOS : explication, Android/Chrome : vrai bouton).
 // App installée sur l'écran d'accueil ? iPhone : navigator.standalone ; Android et autres : le mode d'affichage du manifeste.
 const standalone = ["standalone", "fullscreen", "minimal-ui"].some((m) => matchMedia(`(display-mode: ${m})`).matches) || navigator.standalone === true;
-const android = /Android/i.test(navigator.userAgent);
+const android = /Android/i.test(navigator.userAgent); // <store-cut/>
+// <store> const android = false;
 const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 let installEvent = null;
+// Jamais par-dessus une feuille du module (conditions d'utilisation…) ni sur Événements avant la fin de l'inscription
+// (recette du 27.11 : « Installe Party ! » couvrait la feuille des conditions) : on réessaie plus tard.
+function installWait() {
+  return document.documentElement.classList.contains("events-sheet")
+    || (["events", "account", "chats"].includes(document.body.dataset.tab) && !account?.name);
+}
 function offerInstall() {
+  // Dans l'app iPhone (vue web de l'app native), rien ne propose d'installer Party (recette du 10.11 ; tour 3 du 23.12 :
+  // le bandeau pouvait s'ouvrir sur l'écran « Annonce et maintenance »).
+  if (window.PartyNative || /PartyApp-iOS\//.test(navigator.userAgent)) return;
   if (standalone || store("vp_install_dismissed")) return;
+  if (installWait()) return void setTimeout(offerInstall, 5000);
   if (!$("installSheet").classList.contains("hidden")) return;  // guide déjà ouvert : le bandeau masquerait la flèche
   if (ios) {
     $("installHelp").innerHTML = `Touche ici : on te montre comment, en 10 secondes.`;
@@ -1328,11 +1457,13 @@ function installSteps() {
   const v = safariVersion(), pos = barPos();
   const where = pos === "top" ? "en haut de l'écran" : pos === "bottom" ? "en bas de l'écran" : "en haut ou en bas, selon où est ta barre d'adresse";
   const step = (icon, html) => `<li><span class="i-ico">${ICONS[icon]}</span><span>${html}</span></li>`;
+  // <store-cut> instructions pour Android (jamais dans l'app App Store)
   if (android) return [
     step("menu", `Touche le menu du navigateur (<b>⋮</b> ou <b>≡</b>), en haut ou en bas à droite.`),
     step("add", `Touche <b>« Installer l'application »</b> ou <b>« Ajouter à l'écran d'accueil »</b>.`),
     step("app", `Confirme avec <b>Installer</b> : « Party ! » apparaît avec tes applis.`),
   ];
+  // </store-cut>
   if (chrome || firefox) return [
     step("share", `Touche <b>Partager</b> à côté de la barre d'adresse (${where}).`),
     step("add", `Touche <b>« Ajouter à l'écran d'accueil »</b>.`),
@@ -1396,6 +1527,8 @@ function openInstallSheet() {
 async function maybeInstallSheet() {
   // Une fois par visite, au moment où l'on demande le prénom, seulement dans le navigateur (pas dans l'app installée).
   if (!(ios || android) || standalone || store("vp_install_dismissed")) return;
+  // Seulement dans Musique, là où l'on demande le prénom (l'écran « hello » se prépare aussi derrière les autres onglets).
+  if (document.body.dataset.tab !== "music" || installWait()) return;
   // Android : l'app est peut-être déjà installée alors qu'on est dans Chrome (déclarée dans le manifeste).
   try { if ((await navigator.getInstalledRelatedApps?.())?.length) return; } catch {}
   try { if (sessionStorage.getItem("vp_install_sheet")) return; sessionStorage.setItem("vp_install_sheet", "1"); } catch {}
@@ -1456,9 +1589,10 @@ function listen() {
   if (source) source.close();
   source = new EventSource("/api/events");
   // Message : « site|musique|parties ». On ne recharge que ce qui a changé pour cet invité.
-  let lastMusic = "", lastGameKey = "";
+  let lastMusic = "", lastGameKey = ""; // <store-cut/>
   source.onmessage = (ev) => {
     checkBuild(ev.data);
+    // <store-cut> : app App Store (16.12) : ni Musique ni Jeux à relire, seulement la version du site et les annonces
     const [, music = "", stamp = ""] = String(ev.data).split("|");
     const mine = (code) => code ? (stamp.split(",").find((x) => x.startsWith(code + ":")) || "fin") : "";
     const gameKey = mine(myGame) + "/" + mine(typeof myRoom === "string" ? myRoom : "");
@@ -1467,38 +1601,49 @@ function listen() {
     if (!musicChanged && !gameChanged) return;
     clearTimeout(refreshTimer);
     refreshTimer = setTimeout(() => { if (musicChanged) refresh(); if (gameChanged && myGame) refreshGame(); }, 60);
+    // </store-cut>
   };
   // Message pour tout le monde (notice.js) : nouveau message aussitôt ; flux coupé (serveur qui redémarre) : on vérifie.
   source.addEventListener("notice", (ev) => window.PartyNotice?.seen(ev.data));
   source.onerror = () => { window.PartyNotice?.probe(); source.close(); setTimeout(listen, 3000); };
 }
 </script>
-<script src="/static/president.js"></script>
-<script src="/static/president-fx.js"></script>
-<script src="/static/neon.js"></script>
-<script src="/static/island.js"></script>
-<script src="/static/heist.js"></script>
-<script src="/static/game-audio.js"></script>
-<script src="/static/games.js"></script>
-<script src="/static/guest-gate.js"></script>
-<script src="/static/profile-card.js"></script>
-<script src="/static/feedback-admin.js"></script>
-<script src="/static/music-admin.js"></script>
-<script src="/static/guest-gate-admin.js"></script>
-<script src="/static/people-admin.js"></script>
-<script src="/static/audit-admin.js"></script>
+<script src="/static/president.js"></script> <!-- store-cut -->
+<script src="/static/president-fx.js"></script> <!-- store-cut -->
+<script src="/static/poker.js"></script> <!-- store-cut -->
+<script src="/static/poker-victory.js"></script> <!-- store-cut -->
+<script src="/static/poker-fx.js"></script> <!-- store-cut -->
+<script src="/static/blackjack.js"></script> <!-- store-cut -->
+<script src="/static/neon.js"></script> <!-- store-cut -->
+<script src="/static/island.js"></script> <!-- store-cut -->
+<script src="/static/heist.js"></script> <!-- store-cut -->
+<script src="/static/game-audio.js"></script> <!-- store-cut -->
+<script src="/static/games.js"></script> <!-- store-cut -->
+<script src="/static/guest-gate.js"></script> <!-- store-cut -->
+<script src="/static/profile-card.js"></script> <!-- store-cut -->
+<script src="/static/feedback-admin.js"></script> <!-- store-cut -->
+<script src="/static/music-admin.js"></script> <!-- store-cut -->
+<script src="/static/guest-gate-admin.js"></script> <!-- store-cut -->
+<script src="/static/people-admin.js"></script> <!-- store-cut -->
+<script src="/static/audit-admin.js"></script> <!-- store-cut -->
 <script src="/static/notice-admin.js"></script>
-<script src="/static/games-admin.js"></script>
-<script src="/static/quiz.js"></script>
+<script src="/static/games-admin.js"></script> <!-- store-cut -->
+<script src="/static/quiz.js"></script> <!-- store-cut -->
+<!-- <store-cut> : jeu caché dans l'app App Store (app/store_static.py) -->
 <script src="/static/purity.js"></script>
-<script src="/static/likely.js"></script>
-<script src="/static/debate.js"></script>
-<script src="/static/psy.js"></script>
+<!-- </store-cut> -->
+<script src="/static/likely.js"></script> <!-- store-cut -->
+<script src="/static/debate.js"></script> <!-- store-cut -->
+<script src="/static/psy.js"></script> <!-- store-cut -->
+<!-- <store-cut> : jeu caché dans l'app App Store (texte écrit, 28.11 ; app/store_static.py) -->
 <script src="/static/masque.js"></script>
-<script src="/static/reflet.js"></script>
+<!-- </store-cut> -->
+<script src="/static/reflet.js"></script> <!-- store-cut -->
+<!-- <store-cut> : jeu caché dans l'app App Store (app/store_static.py) -->
 <script src="/static/beerpong.js"></script>
-<script src="/static/brain/core.js"></script>
-<script src="/static/brain/stats.js"></script>
+<!-- </store-cut> -->
+<script src="/static/brain/core.js"></script> <!-- store-cut -->
+<script src="/static/brain/stats.js"></script> <!-- store-cut -->
 <!-- compagnon -->
 <script src="/static/pet/skin.js"></script>
 <script src="/static/pet/acc-a.js"></script>

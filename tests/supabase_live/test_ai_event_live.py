@@ -34,7 +34,8 @@ def test_the_confirmed_draft_becomes_a_real_published_event(live):
         row = httpx.get(f"{TEST_URL}/rest/v1/events?id=eq.{out['id']}&select=status,title,location_address,pot_enabled,payment_info,allow_plus_ones,bring_items(label),polls(question,poll_options(label))",
                         headers=who.headers, timeout=30).json()[0]
         assert row["status"] == out["status"] == "published" and row["title"] == "Raclette IA (test)"
-        assert row["location_address"].startswith("Rue du Lac") and row["pot_enabled"]
+        # L'IA n'allume jamais le pot commun (contrôle Apple du 26.11), même si le brouillon le demande (READY : pot).
+        assert row["location_address"].startswith("Rue du Lac") and row["pot_enabled"] is False
         assert sorted(b["label"] for b in row["bring_items"]) == ["Salade", "Vin"]
         assert row["payment_info"] == "TWINT" and row["allow_plus_ones"] is False and out["problems"] == []
         assert row["polls"][0]["question"] == "Tu prends quoi ?"

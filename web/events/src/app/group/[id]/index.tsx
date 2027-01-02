@@ -50,7 +50,7 @@ function PhotoCover({ group }: { group: Row }) {
 }
 
 export default function GroupPage() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, joined } = useLocalSearchParams<{ id: string; joined?: string }>();
   const me = useMe();
   const { can, rank } = useAuth();
   const insets = useSafeAreaInsets();
@@ -106,7 +106,8 @@ export default function GroupPage() {
   const members = memberIds.map((uid) => people.get(uid)).filter((m): m is Person => !!m)
     .sort((a, b) => Number(b.id === group.created_by) - Number(a.id === group.created_by) || a.display_name.localeCompare(b.display_name, 'fr'));
   const faces = members.filter((m) => m.id !== me.id).slice(0, 5).map((m) => ({ id: m.id, name: m.display_name, avatar_url: m.avatar_url }));
-  const canCreate = member && can('events.create');
+  // « Créer un événement pour le groupe » (23.11) : le droit du groupe aussi (my_groups_overview.events, la base décide).
+  const canCreate = member && can('events.create') && (overview?.events ?? true);
   const back = () => (router.canGoBack() ? router.back() : router.replace('/groups'));
 
   return (
@@ -140,6 +141,14 @@ export default function GroupPage() {
         <View style={st.body}>
           <View style={[st.tileWrap, enter('pop')]}><GroupTile group={group} size={84} /></View>
           <Text role="heading" aria-level={1} style={st.name}>{name}</Text>
+          {/* Arrivée par le lien du groupe (recette iPhone du 28.11) : on le dit, comme promis par « Faisons connaissance ». */}
+          {joined === '1' && member ? (
+            <Reveal>
+              <View style={[st.joined, { borderColor: `${p.main}88` }]} testID="group-joined" role="status">
+                <T size={15} weight="bold" style={{ textAlign: 'center' }}>✓ Tu as rejoint le groupe « {name} »</T>
+              </View>
+            </Reveal>
+          ) : null}
           <View style={st.metaRow}>
             {faces.length ? <FaceStack faces={faces} total={Math.max(members.length - (member ? 1 : 0), faces.length)} size={28} /> : null}
             <T size={14} color={colors.textSoft} style={{ flex: 1 }}>
@@ -226,6 +235,11 @@ export default function GroupPage() {
             <Button small variant="ghost" label={allMembers ? 'Moins de membres' : `Voir les ${members.length} membres`} onPress={() => setAllMembers(!allMembers)} />
           ) : null}
           <T muted size={12} style={{ textAlign: 'center' }}>{createdLine(false, group.created_at, null).replace('Événement', 'Groupe')}</T>
+          {/* Le nom d'un groupe est un contenu (Apple 1.2) : on le signale comme sa photo (type « group », cible = le groupe). */}
+          {!system && !manage ? (
+            <Button small variant="ghost" label="Signaler le groupe"
+              onPress={() => setReport({ kind: 'group', id: group.id, label: 'le groupe' })} />
+          ) : null}
           {group.photo_path && !system && !manage ? (
             <Button small variant="ghost" label="Signaler la photo du groupe"
               onPress={() => setReport({ kind: 'group_photo', id: group.id, label: 'la photo du groupe' })} />
@@ -265,6 +279,7 @@ const st = StyleSheet.create({
     borderWidth: 1, borderColor: colors.lineStrong, alignItems: 'center', justifyContent: 'center' },
   sectionHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 14 },
   label: { letterSpacing: 0.8 },
+  joined: { padding: 14, borderRadius: radius.lg, borderWidth: 1, backgroundColor: colors.surface },
   empty: { alignItems: 'center', gap: 6, padding: 20, borderRadius: radius.lg, borderWidth: 1, borderStyle: 'dashed', backgroundColor: colors.surface },
   members: { borderRadius: radius.lg, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, paddingHorizontal: 12 },
   member: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 58 },

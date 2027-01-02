@@ -6,13 +6,14 @@ import { Button, Chip, Empty, ErrorText, Reveal, Screen, T, Title } from '@/comp
 import { Announcements } from '@/components/Announcements';
 import { CLOSE, Icon } from '@/components/HomeHeader';
 import { GroupRequests } from '@/components/GroupRequests';
-import { BADGE_RED, HIDDEN_KIND, isImportant } from '@/lib/activityBadge';
+import { BADGE_RED, HIDDEN_KIND, isImportant, STORE_HIDDEN_KINDS } from '@/lib/activityBadge';
 import { useMe } from '@/lib/auth';
 import { useQuery } from '@/lib/data';
 import { formatMessageTime } from '@/lib/format';
 import { refreshPending } from '@/lib/pending';
 import { duration, ease, pressTransition, transition } from '@/lib/motion';
 import { storeApp } from '@/lib/features';
+import { DRINK_RE } from '@/lib/storeEvents';
 import { must, supabase } from '@/lib/supabase';
 import { colors, radius } from '@/lib/theme';
 
@@ -34,10 +35,14 @@ export default function Activity() {
       .from('notifications')
       .select('id, kind, title, body, event_id, created_at, read_at, data')
       .neq('kind', HIDDEN_KIND);
-    // App App Store (refus Apple 1.4.3) : le bar y est caché, ses notifications (« 🍹 Barman… ») aussi.
-    if (storeApp) q = q.not('kind', 'like', 'bar_%');
+    // App App Store et BETA : bar (refus 1.4.3, « 🍹 Barman… »), Zicou, Pronos, Agenda et Souvenirs y sont absents,
+    // leurs notifications aussi (contrôle Apple du 16.12 ; send-push fait de même).
+    if (storeApp) for (const kind of STORE_HIDDEN_KINDS) q = q.not('kind', 'like', kind);
     const res = await q.order('created_at', { ascending: false }).limit(100);
-    return must(res) as Item[];
+    const items = must(res) as Item[];
+    // Même règle que send-push : dans l'app App Store, un texte qui parle de boisson devient neutre (1.4.3).
+    return storeApp ? items.map((n) => (DRINK_RE.test(`${n.title} ${n.body}`)
+      ? { ...n, title: 'Party', body: 'Nouvelle activité : touche pour la voir.' } : n)) : items;
   }, [me.id]);
   // null = choix automatique : « Importantes » s'il y en a de non lues, sinon « Tout ».
   const [picked, setPicked] = useState<Filter | null>(null);

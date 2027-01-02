@@ -263,7 +263,7 @@ def test_no_ticket_for_someone_not_present(browser, origin):
 
 
 def test_the_organizer_scans_a_code_then_sees_already_scanned_and_ticks_paid(browser, origin):
-    context, page, frame, state, errors, _ = launch(browser, origin, [LEA_YES])
+    context, page, frame, state, errors, _ = launch(browser, origin, [LEA_YES], extra={'tickets_enabled': True})
     try:
         frame.get_by_text('Sortie de démonstration (test local)', exact=True).click()
         frame.get_by_role('button', name='📷 Scanner les billets', exact=True).click()
@@ -309,7 +309,7 @@ def test_the_phone_camera_opens_the_ticket_link_and_checks_the_guest_in(browser,
 
 
 def test_native_iphone_scanner_is_used_when_the_app_provides_it(browser, origin):
-    context, page, frame, state, errors, _ = launch(browser, origin, [LEA_YES],
+    context, page, frame, state, errors, _ = launch(browser, origin, [LEA_YES], extra={'tickets_enabled': True},
                                                     native_scan=f'https://party.example/?tab=events&event={EVENT}&ticket={TOKEN}')
     try:
         frame.get_by_text('Sortie de démonstration (test local)', exact=True).click()
@@ -434,7 +434,7 @@ def test_on_site_shows_the_price_without_any_button(browser, origin):
 
 
 def test_the_organizer_confirms_a_declared_payment_on_the_event_and_at_the_entry(browser, origin):
-    context, page, frame, state, errors, _ = launch(browser, origin, [LEA_YES])
+    context, page, frame, state, errors, _ = launch(browser, origin, [LEA_YES], extra={'tickets_enabled': True})
     state['pending'] = True
     try:
         frame.get_by_text('Sortie de démonstration (test local)', exact=True).click()
@@ -490,7 +490,10 @@ def test_the_organizer_marks_a_guest_as_paid_from_the_event(browser, origin, mod
         frame.get_by_text('ONT PAYÉ · 1', exact=True).scroll_into_view_if_needed()
         page.wait_for_timeout(700)
         shot(page, f'organisateur-note-paye-{mode}-apres')
-        frame.get_by_role('button', name='Annuler', exact=True).click()
+        # Retirer un paiement noté se confirme (16.12) : l'invité en est prévenu.
+        frame.get_by_role('button', name='Annuler le paiement', exact=True).click()
+        assert state['paid_calls'] == [True]
+        frame.get_by_role('button', name='Oui, pas payé', exact=True).click()
         pw.expect(frame.get_by_text('PAS ENCORE PAYÉ · 1', exact=True)).to_be_visible(timeout=10000)
         assert state['paid_calls'] == [True, False]
         assert not errors

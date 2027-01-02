@@ -11,6 +11,7 @@ struct TricountGroupView: View {
     @State private var showMembers = false
     @State private var showSettings = false
     @State private var confirmLeave = false
+    @State private var reporting: ReportTarget?
     @Environment(\.dismiss) private var dismiss
 
     enum Tab: String, CaseIterable, Identifiable {
@@ -37,6 +38,7 @@ struct TricountGroupView: View {
         .task { await store.open(id) }
         .refreshable { await store.open(id) }
         .overlay(alignment: .bottom) { TCNotice(text: $store.notice) }
+        .tcTermsGate(store)
     }
 
     private func content(_ g: TC.Group) -> some View {
@@ -84,8 +86,16 @@ struct TricountGroupView: View {
                     }
                     Button { showMembers = true } label: { Label("Membres", systemImage: "person.2") }
                     Button { showSettings = true } label: { Label("Réglages du pot commun", systemImage: "gearshape") }
+                    // Signaler le nom du pot (contrôle Apple du 27.11, 1.2) ; caché pour son créateur (la base le refuse).
+                    if !Self.createdByMe(g) {
+                        Button { reporting = Self.report(pot: g.id, name: g.name) } label: {
+                            Label("Signaler le nom du pot", systemImage: "flag")
+                        }
+                        .accessibilityIdentifier("tc-report-pot")
+                    }
                     Button(role: .destructive) { confirmLeave = true } label: { Label("Quitter ce pot commun", systemImage: "rectangle.portrait.and.arrow.right") }
                 } label: { Image(systemName: "ellipsis.circle") }
+                .accessibilityLabel("Plus d'options")
                 .accessibilityIdentifier("tc-menu")
             }
         }
@@ -93,6 +103,7 @@ struct TricountGroupView: View {
             ExpenseEditor(store: store, group: g, draft: box.draft)
         }
         .sheet(item: $paying) { t in PaySheet(store: store, group: g, transfer: t) }
+        .sheet(item: $reporting) { ReportSheet(store: store.moderation, target: $0) }
         .sheet(isPresented: $showMembers) { MembersSheet(store: store) }
         .sheet(isPresented: $showSettings) { GroupSettingsSheet(store: store, group: g) }
         .confirmationDialog("Quitter ce pot commun ?", isPresented: $confirmLeave, titleVisibility: .visible) {
@@ -100,6 +111,31 @@ struct TricountGroupView: View {
         } message: {
             Text("Tes dépenses restent dans le pot commun. Tu pourras revenir avec le lien.")
         }
+    }
+
+    /// Créateur du pot : la base ne donne pas created_by ; un pot créé à la main (tc_create) a son créateur en premier
+    /// membre (membres triés par date d'arrivée, lui seul à la création). Pot d'un événement : organisateur et présents
+    /// arrivent ensemble, l'ordre n'y dit rien ; le menu reste (la base refuse alors avec sa phrase).
+    static func createdByMe(_ g: TC.Group) -> Bool {
+        g.event == nil && g.members.first?.me == true
+    }
+
+    /// « C'est remboursé » : seulement le payeur ou le receveur du virement ; un membre ajouté à la main (sans compte) ne
+    /// peut pas le noter lui-même, alors tout membre le peut pour lui (sinon personne ne pourrait solder ce virement).
+    static func maySettle(_ t: TC.Settle, in g: TC.Group) -> Bool {
+        guard let me = g.me else { return false }
+        if t.from == me || t.to == me { return true }
+        return g.member(t.from)?.linked != true || g.member(t.to)?.linked != true
+    }
+
+    /// Signaler (contrôle Apple du 27.11) : le nom du pot (type tc_group) ou le prénom d'un membre (tc_member).
+    static func report(pot id: String, name: String) -> ReportTarget {
+        let n = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return ReportTarget(kind: .tcGroup, id: id, label: n.isEmpty ? "le nom de ce pot" : "le nom « \(n) »")
+    }
+
+    static func report(member: TC.Member) -> ReportTarget {
+        ReportTarget(kind: .tcMember, id: member.id, label: "le prénom « \(member.name) »")
     }
 
     // ── En-tête : total et mon solde ──
@@ -158,6 +194,20 @@ struct TricountGroupView: View {
                         ForEach(days[day] ?? []) { e in
                             Button { if !g.archived { editing = TricountDraft(expense: e, group: g) } } label: { ExpenseRow(store: store, expense: e, group: g) }
                                 .buttonStyle(PressableStyle(scale: 0.98))
+                                // Signaler (contrôle Apple du 26.11) : aussi dans un pot archivé, où la dépense ne s'ouvre plus.
+                                .contextMenu {
+                                    // Pas sur sa propre dépense : la base refuse de signaler son propre contenu (recette de nuit).
+                                    if !e.isTransfer && e.reportable(me: g.me) {
+                                        Button { reporting = ExpenseEditor.report(expense: e.id, title: e.title) } label: {
+                                            Label("Signaler la dépense", systemImage: "flag")
+                                        }
+                                    }
+                                    if e.receipt_url != nil && e.reportable(me: g.me) {
+                                        Button { reporting = ExpenseEditor.report(receipt: e.id) } label: {
+                                            Label("Signaler la photo du ticket", systemImage: "flag")
+                                        }
+                                    }
+                                }
                                 .motionTransition()
                             if e.id != days[day]?.last?.id { Divider().padding(.leading, 62) }
                         }
@@ -182,7 +232,9 @@ struct TricountGroupView: View {
         VStack(spacing: 10) {
             ForEach(g.members.filter { $0.left != true || $0.balance_cents != 0 }) { m in
                 HStack(spacing: 12) {
-                    Text(m.name + (m.me ? " (toi)" : "")).font(.subheadline.weight(.semibold)).frame(width: 110, alignment: .leading).lineLimit(1)
+                    // « Personne bloquée » (blocage, 27.11) tenait mal sur une ligne : deux lignes, puis plus petit (recette du 27.11).
+                    Text(m.name + (m.me ? " (toi)" : "")).font(.subheadline.weight(.semibold)).lineLimit(2).minimumScaleFactor(0.75)
+                        .frame(width: 110, alignment: .leading)
                     GeometryReader { geo in
                         let half = geo.size.width / 2
                         let w = half * CGFloat(abs(m.balance_cents)) / CGFloat(biggest)
@@ -221,9 +273,11 @@ struct TricountGroupView: View {
                             if t.from == g.me {
                                 Button { paying = t } label: { Label("Rembourser", systemImage: "arrow.uturn.left") }.buttonStyle(.borderedProminent)
                             }
-                            Button { Haptics.tap(); Task { await store.settle(t) } } label: { Label("C'est remboursé", systemImage: "checkmark") }
-                                .buttonStyle(.bordered)
-                                .disabled(g.archived || store.busy)
+                            if Self.maySettle(t, in: g) {
+                                Button { Haptics.tap(); Task { await store.settle(t) } } label: { Label("C'est remboursé", systemImage: "checkmark") }
+                                    .buttonStyle(.bordered)
+                                    .disabled(g.archived || store.busy)
+                            }
                         }
                         .controlSize(.small)
                     }
@@ -347,11 +401,11 @@ struct PaySheet: View {
                     }
                     let links = pay.links.sorted { $0.key < $1.key }
                     if !links.isEmpty {
-                        Section("Paiement rapide") {
+                        Section("Rembourser rapidement") {
                             ForEach(links, id: \.key) { kind, value in
                                 if kind == "twint" {
                                     Button { UIPasteboard.general.string = value } label: { Label("Twint : \(value) (copier)", systemImage: "iphone") }
-                                } else if let url = URL(string: value) {
+                                } else if let url = Self.payURL(value) {
                                     Button { openURL(url) } label: { Label(Self.label(kind), systemImage: "arrow.up.right.square") }
                                 }
                             }
@@ -366,7 +420,7 @@ struct PaySheet: View {
                 }
                 Section {
                     Button {
-                        Task { await store.settle(transfer); dismiss() }
+                        Task { await store.settle(transfer); if !store.needsTerms { dismiss() } }
                     } label: { Label("J'ai remboursé \(transfer.to_name)", systemImage: "checkmark.circle.fill") }
                 }
             }
@@ -375,10 +429,17 @@ struct PaySheet: View {
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fermer") { dismiss() } } }
         }
         .presentationDetents([.medium, .large])
+        .tcTermsGate(store) { await store.settle(transfer) }
+    }
+
+    /// Lien de paiement ouvert seulement en https (le serveur le garantit déjà ; double sécurité, contrôle Apple du 28.11).
+    static func payURL(_ value: String) -> URL? {
+        guard let url = URL(string: value), url.scheme?.lowercased() == "https", url.host?.isEmpty == false else { return nil }
+        return url
     }
 
     static func label(_ kind: String) -> String {
-        ["revolut": "Payer avec Revolut", "paypal": "Payer avec PayPal", "lydia": "Payer avec Lydia", "other": "Ouvrir le lien de paiement"][kind] ?? kind
+        ["revolut": "Rembourser avec Revolut", "paypal": "Rembourser avec PayPal", "lydia": "Rembourser avec Lydia", "other": "Ouvrir le lien de paiement"][kind] ?? kind
     }
 }
 
@@ -389,6 +450,11 @@ struct MembersSheet: View {
     @State private var newName = ""
     @State private var renaming: TC.Member?
     @State private var renameText = ""
+    /// Règle de l'admin : tout retrait demande une confirmation (contrôle Apple tour 7).
+    @State private var removing: TC.Member?
+    @State private var reporting: ReportTarget?
+    /// Nouveau lien : l'ancien cesse de marcher pour tout le monde, donc demandé d'abord (contrôle final).
+    @State private var renewing = false
 
     var body: some View {
         NavigationStack {
@@ -403,16 +469,33 @@ struct MembersSheet: View {
                                         .font(.caption).foregroundStyle(.secondary)
                                 }
                                 Spacer()
-                                if !(m.payment?.isEmpty ?? true) { Image(systemName: "creditcard.fill").foregroundStyle(TCColor.owed) }
+                                if !(m.payment?.isEmpty ?? true) { Image(systemName: "arrow.uturn.left.circle.fill").foregroundStyle(TCColor.owed)
+                                    .accessibilityLabel("Montre comment le rembourser") }
                             }
                             .swipeActions {
                                 if !m.me {
-                                    Button(role: .destructive) { Task { await store.removeMember(m.id) } } label: { Label("Retirer", systemImage: "trash") }
+                                    Button { removing = m } label: { Label("Retirer", systemImage: "trash") }.tint(.red)
                                 }
                                 Button { renaming = m; renameText = m.name } label: { Label("Renommer", systemImage: "pencil") }.tint(.blue)
                             }
+                            // Tout membre renomme tout membre : on peut aussi signaler son propre prénom.
+                            .contextMenu {
+                                Button { reporting = TricountGroupView.report(member: m) } label: {
+                                    Label("Signaler ce prénom", systemImage: "flag")
+                                }
+                            }
                         }
-                    } footer: { Text("Glisse une ligne pour renommer ou retirer. Une personne qui a des dépenses reste dans les comptes.") }
+                    } footer: { Text("Glisse une ligne pour renommer ou retirer, appuie longtemps pour signaler un prénom. Une personne qui a des dépenses reste dans les comptes.") }
+                    if let on = store.myShowPayment {
+                        Section {
+                            Toggle("Montrer mes moyens de paiement dans ce pot", isOn: Binding(
+                                get: { on }, set: { value in Task { await store.setShowPayment(value) } }))
+                                .disabled(store.busy)
+                                .accessibilityIdentifier("tc-show-payment")
+                        } footer: {
+                            Text("Les membres de ce pot verront ton IBAN et tes liens de paiement (Revolut, TWINT…) pour te rembourser. Éteint, ils ne voient rien.")
+                        }
+                    }
                     Section("Ajouter quelqu'un") {
                         HStack {
                             TextField("Prénom", text: $newName)
@@ -429,20 +512,32 @@ struct MembersSheet: View {
                             ShareLink(item: link, message: Text("Rejoins mon pot commun « \(g.name) » dans l'app Party : ")) {
                                 Label("Partager le lien pour rejoindre", systemImage: "square.and.arrow.up")
                             }
-                            Button { Task { await store.renewLink() } } label: { Label("Nouveau lien (l'ancien ne marchera plus)", systemImage: "arrow.clockwise") }
+                            Button { renewing = true } label: { Label("Nouveau lien (l'ancien ne marchera plus)", systemImage: "arrow.clockwise") }
                         }
                     }
                 }
             }
             .navigationTitle("Membres")
+            .sheet(item: $reporting) { ReportSheet(store: store.moderation, target: $0) }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("OK") { dismiss() } } }
+            .confirmationDialog(removing.map { "Retirer \($0.name) du pot ?" } ?? "",
+                                isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
+                                titleVisibility: .visible, presenting: removing) { m in
+                Button("Retirer", role: .destructive) { Task { await store.removeMember(m.id) } }
+                Button("Annuler", role: .cancel) {}
+            } message: { _ in Text("Une personne qui a des dépenses reste dans les comptes.") }
+            .confirmationDialog("Créer un nouveau lien ?", isPresented: $renewing, titleVisibility: .visible) {
+                Button("Nouveau lien", role: .destructive) { Task { await store.renewLink() } }
+                Button("Annuler", role: .cancel) {}
+            } message: { Text("L'ancien lien ne marchera plus pour personne.") }
             .alert("Renommer", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
                 TextField("Prénom", text: $renameText)
                 Button("Annuler", role: .cancel) {}
                 Button("OK") { if let m = renaming { Task { await store.renameMember(m.id, renameText) } } }
             }
         }
+        .tcTermsGate(store)
     }
 }
 
@@ -474,7 +569,7 @@ struct GroupSettingsSheet: View {
                 } footer: { Text("Les montants déjà saisis gardent leur monnaie ; les totaux s'affichent dans la monnaie du pot commun.") }
                 Section {
                     Button(group.archived ? "Désarchiver" : "Archiver (lecture seule)") {
-                        Task { await store.update(archived: !group.archived); dismiss() }
+                        Task { await store.update(archived: !group.archived); if !store.needsTerms { dismiss() } }
                     }
                 }
             }
@@ -483,10 +578,13 @@ struct GroupSettingsSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Annuler") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Enregistrer") { Task { await store.update(name: name, emoji: emoji, currency: currency); dismiss() } }
+                    Button("Enregistrer") {
+                        Task { await store.update(name: name, emoji: emoji, currency: currency); if !store.needsTerms { dismiss() } }
+                    }
                 }
             }
             .onAppear { name = group.name; emoji = group.emoji; currency = group.currency }
         }
+        .tcTermsGate(store)
     }
 }

@@ -1,3 +1,8 @@
+// « Mes amis dans Party » et noms des contacts : compilé dans la BETA seulement (PARTY_SWIFT_CONDITIONS=BETA) ; absent
+// du binaire de l'App Store et de la BETA TestFlight (décision de l'admin du 16.12, 2.5.19 : ni Contacts ni
+// ContactsUI, aucune phrase d'autorisation des contacts). Le site garde la fonction.
+#if BETA
+
 import CryptoKit
 import Foundation
 
@@ -70,24 +75,4 @@ enum PhoneNumbers {
     }
 }
 
-/// « Nom du contact · pseudo » : le nom du répertoire en principal, le pseudo Party en plus petit.
-struct PersonLabel: Equatable {
-    let primary: String
-    /// Pseudo Party, quand un nom de contact le remplace (et qu'il est différent).
-    let secondary: String?
-
-    init(contact: String?, pseudo: String) {
-        let name = contact?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let nick = pseudo.trimmingCharacters(in: .whitespacesAndNewlines)
-        if name.isEmpty {
-            primary = nick
-            secondary = nil
-        } else {
-            primary = name
-            secondary = nick.isEmpty || nick.compare(name, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame ? nil : nick
-        }
-    }
-
-    /// Texte sur une ligne (« Marie Dupont · Mimi »), pour la voix et les textes simples.
-    var text: String { secondary.map { "\(primary) · \($0)" } ?? primary }
-}
+#endif

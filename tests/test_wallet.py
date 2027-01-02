@@ -167,6 +167,18 @@ def test_arrival_and_payment_show_on_the_pass_with_a_change_message():
     assert aux["pay"]["value"] == "Payé ✓" and "%@" in aux["pay"]["changeMessage"]
 
 
+def test_a_place_noted_paid_online_says_so_on_the_pass_never_to_pay():
+    """Paiement en ligne (19.11) : « J'ai payé » noté → « Payé en ligne » comme la fiche, plus « À payer » (contrôle Apple
+    du 16.12). « On me paie » noté mais pas reçu : toujours « À payer ». Base qui ne rend pas encore ces champs : inchangé."""
+    pay = lambda event, ticket: fields(wl.ticket_pass(origin="https://p.ch", event=event, user_id=ME, holder="Léa",  # noqa: E731
+                                                      ticket=ticket), "auxiliaryFields")["pay"]
+    assert pay({**EVENT_ROW, "payment_mode": "online"}, {**TICKET, "pay_pending": True}) == "Payé en ligne"
+    assert pay({**EVENT_ROW, "payment_mode": "organizer"}, {**TICKET, "pay_pending": True}) == "À payer : 20 CHF"
+    assert pay({**EVENT_ROW, "payment_mode": "online"}, {**TICKET, "pay_pending": False}) == "À payer : 20 CHF"
+    assert pay({**EVENT_ROW, "payment_mode": "online"}, {**TICKET, "paid": True, "pay_pending": False}) == "Payé ✓"
+    assert pay(EVENT_ROW, TICKET) == "À payer : 20 CHF"
+
+
 def test_pass_without_https_origin_does_not_promise_updates():
     data = wl.ticket_pass(origin="http://127.0.0.1:8000", event=EVENT_ROW, user_id=ME, holder="Léa", ticket=TICKET, auth_token=PASS_AUTH)
     assert "webServiceURL" not in data and "authenticationToken" not in data
@@ -281,6 +293,16 @@ def test_build_uses_the_member_session_only(tmp_path):
     assert fields(pass_json, "auxiliaryFields")["holder"] == "Léa"
     assert {auth for _, _, auth, _ in base.seen} == {"Bearer good"}
     assert ("POST", "/rest/v1/rpc/wallet_pass_issue", "Bearer good", {"e": EVENT}) in base.seen
+
+
+def test_the_ticket_never_shows_the_bar_even_if_the_base_sends_it(tmp_path):
+    # Contrôle Apple du 26.11 (1.4.3) : ni « À REMBOURSER », ni « À SERVIR », ni « Bar de la soirée » dans un billet.
+    bar = {"balance": 10.56, "pending": 2, "payee": "Léa", "method": "Revolut", "repay_by": "2026-11-23", "currency": "CHF"}
+    data = tickets_for(tmp_path, FakeBase(issue={**payload(), "bar": bar})).build("good", EVENT, "https://p.ch")
+    pass_json, _, _ = open_pass(data)
+    text = json.dumps(pass_json, ensure_ascii=False)
+    assert "bar_" not in text and "REMBOURSER" not in text and "SERVIR" not in text and "Bar de la soirée" not in text
+    assert fields(pass_json, "primaryFields") == {"event": pass_json["eventTicket"]["primaryFields"][0]["value"]}
 
 
 @pytest.mark.parametrize("issue", [400, payload(valid=False)])

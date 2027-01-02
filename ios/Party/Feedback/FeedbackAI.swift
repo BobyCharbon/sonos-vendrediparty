@@ -1,3 +1,7 @@
+// « Ton avis » : compilé dans la BETA seulement (PARTY_SWIFT_CONDITIONS=BETA) ; absent du binaire de l'App Store et de la
+// BETA TestFlight (décision de l'admin du 16.12, 2.5.19 : « Ton avis » sorti de l'app, le site le garde).
+#if BETA
+
 import Foundation
 import UIKit
 
@@ -89,17 +93,18 @@ enum FeedbackAI {
     enum Step: Equatable { case none, loading, question(String), ready, correcting }
 
     static let minimumLength = 8  // FEEDBACK_AI_MIN_LENGTH (app/main.py)
-    /// Accord unique pour toute l'IA de Party, version 3 (CONSENT_VERSION de app/ai_feedback.py, feuille #fbAiConsent
-    /// de index.html) : un accord d'une version plus ancienne revient « à demander » et la feuille se rouvre.
-    static let consentVersion = 3
-    static let consentTitle = "✨ Utiliser l'IA de Party ?"
-    static let consentText = "Quand tu utilises l'IA, Party envoie ce que tu lui confies à Anthropic (Claude) : le texte de ton avis (et la transcription de ta voix) ; avec l'assistant des événements, ta description, tes captures d'écran, tes photos et les liens que tu donnes ; pour un ticket du pot commun, sa photo. Pour corriger l'app, ton avis peut aussi être publié sur GitHub, où tout le monde peut le lire, puis lu par Claude, sans ton prénom ni ton numéro."
-    static let consentFootnote = "Jamais ton numéro. Un seul accord pour toute l'IA de Party, que tu peux retirer à tout moment dans Réglages › Confidentialité. Sans accord, tout marche sans l'IA."
+    // Texte et version de l'accord : AIConsent (Party/Assistant/AIConsentSheet.swift), le même pour toute l'app.
 
     static let kinds = ["idea": "💡 Idée", "bug": "🐞 Bug", "other": "💬 Autre"]
+    #if BETA
     static let areas = ["music": "🎵 Musique", "games": "🎲 Jeux", "pet": "🐾 Zicou", "events": "📅 Événements",
                         "calendar": "🗓️ Calendrier", "chats": "💬 Discussions", "account": "⚙️ Réglages",
                         "admin": "🛠️ Retours", "tv": "📺 Apple TV", "general": "🌐 Général"]
+    #else
+    // Jeux, Musique, Zicou, Apple TV et outils de l'hôte hors de cette app (décision du 16.12) : zones qu'elle peut montrer.
+    static let areas = ["events": "📅 Événements", "calendar": "🗓️ Calendrier", "chats": "💬 Discussions",
+                        "account": "⚙️ Réglages", "general": "🌐 Général"]
+    #endif
 
     /// Appareil rempli par l'app (jamais par l'IA) : « iPhone · iOS 26.1 · app 2.4 (51) » côté serveur.
     static func deviceContext(info: [String: Any]? = Bundle.main.infoDictionary,
@@ -142,3 +147,5 @@ extension PartyAPI {
         return list.mine
     }
 }
+
+#endif

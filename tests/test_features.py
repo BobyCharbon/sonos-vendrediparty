@@ -212,6 +212,7 @@ def test_tracks_added_from_sonos_app_are_tagged(admin, monkeypatch):
     assert q[1]["service"] == "YouTube Music" and q[0].get("service") is None
 
 
+@pytest.mark.usefixtures("store_doors_open")  # app App Store 1.0 (16.12) : Musique / Jeux dormants, porte rouverte
 def test_host_sees_and_removes_his_host_added_tracks_from_the_native_app(admin):
     # App iOS (Live Activity « Ton titre arrive », retrait) : un titre ajouté par l'hôte (guest_id HOST_ID) est
     # « le sien » quand il est connecté depuis l'app ; la page web de l'hôte, elle, ne change pas.

@@ -1,6 +1,6 @@
 // deno test supabase/functions/send-push/apns_test.ts : envoi APNs de l'app native, sans réseau (fetch simulé).
 import { assert, assertEquals } from 'jsr:@std/assert@1';
-import { apnsConfig, apsFor, categoryFor, sendApns, storeAppSkips, tapPath, threadFor } from './apns.ts';
+import { apnsConfig, apsFor, categoryFor, sendApns, storeAppSkips, storeAppText, STORE_NEUTRAL, tapPath, threadFor } from './apns.ts';
 
 const TOKEN = 'apns:' + 'ab'.repeat(32);
 
@@ -34,6 +34,8 @@ Deno.test("le toucher ouvre l'événement, sinon l'activité", () => {
   assertEquals(tapPath({ kind: 'booking_request', booking_id: '../admin' }), '/?tab=events&activity=1');
   assertEquals(tapPath({ kind: 'prono_result', prono_id: '11111111-2222-3333-4444-555555555555' }), '/?tab=events&prono=11111111-2222-3333-4444-555555555555');
   assertEquals(tapPath({ kind: 'prono_new', prono_id: '../x' }), '/?tab=events&activity=1');
+  assertEquals(tapPath({ kind: 'souvenirs_revealed', event_id: '11111111-2222-3333-4444-555555555555' }), '/?tab=events&event=11111111-2222-3333-4444-555555555555&souvenirs=1');
+  assertEquals(tapPath({ kind: 'souvenir_reported', event_id: '11111111-2222-3333-4444-555555555555' }), '/?tab=events&event=11111111-2222-3333-4444-555555555555&souvenirs=review');
 });
 
 Deno.test('envoi signé ES256 vers le bon appareil, avec titre, texte et adresse', async () => {
@@ -124,9 +126,30 @@ Deno.test('thread-id et catégorie : data.thread, sinon déduits du message ; ri
   assertEquals(categoryFor({ kind: 'group_message', group_id: EVENT }), null);
 });
 
-Deno.test('app App Store : aucune notification du bar ; la BETA les garde', () => {
+Deno.test('app App Store et BETA : aucune notification du bar', () => {
   assertEquals(storeAppSkips('ch.bobycharbon.party', 'bar_served'), true);
   assertEquals(storeAppSkips('ch.bobycharbon.party', 'bar_refund_declared'), true);
   assertEquals(storeAppSkips('ch.bobycharbon.party', 'event_changed'), false);
-  assertEquals(storeAppSkips('ch.bobycharbon.party.beta', 'bar_served'), false);
+  assertEquals(storeAppSkips('ch.bobycharbon.party.beta', 'bar_served'), true);
+  assertEquals(storeAppSkips('ch.bobycharbon.party.other', 'bar_served'), false);
+});
+
+Deno.test('app App Store et BETA : ni Zicou, ni Pronos, ni Agenda, ni Souvenirs (contrôle Apple du 16.12), ni lien personnel', () => {
+  for (const kind of ['pet_daily', 'pet_alert', 'pet_gift', 'pet_streak', 'pet_bar', 'prono_new', 'prono_result', 'prono_due',
+    'prono_soon', 'prono_contest', 'booking_request', 'booking_cancelled', 'souvenirs_revealed', 'souvenir_reported',
+    'referral_join']) {
+    assertEquals(storeAppSkips('ch.bobycharbon.party.beta', kind), true);
+    assertEquals(storeAppSkips('ch.bobycharbon.party', kind), true);
+    assertEquals(storeAppSkips('ch.bobycharbon.party.other', kind), false);
+  }
+  for (const kind of ['event_changed', 'reminder', 'message', 'group_message', 'direct_message', 'ticket_issued', 'poll_new']) {
+    assertEquals(storeAppSkips('ch.bobycharbon.party', kind), false);
+  }
+});
+
+Deno.test('app App Store et BETA : texte neutre quand la notification parle de boisson', () => {
+  assertEquals(storeAppText('ch.bobycharbon.party', 'Soirée', 'Le nouveau lieu de l\'événement est Bar du Port.'), STORE_NEUTRAL);
+  assertEquals(storeAppText('ch.bobycharbon.party', '🍻 Apéro', 'Demain'), STORE_NEUTRAL);
+  assertEquals(storeAppText('ch.bobycharbon.party', 'Soirée jeux', 'Demain 20:00'), { title: 'Soirée jeux', body: 'Demain 20:00' });
+  assertEquals(storeAppText('ch.bobycharbon.party.beta', 'Apéro', 'Bar'), STORE_NEUTRAL);
 });

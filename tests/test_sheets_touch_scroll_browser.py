@@ -423,3 +423,62 @@ def test_the_invitation_qr_and_the_report_window_close_by_pulling_down(browser, 
         assert not errors, errors
     finally:
         context.close()
+
+
+# ── iPhone Duo, écran extérieur : barre d'onglets VERTICALE du système à droite (SystemTabBar) ──────────────────────
+# Elle loge dans la colonne de la barre d'état, la zone sûre de droite (env(safe-area-inset-right) de la page Party,
+# simulée ici par Chrome). Captures du 28.11 (Duo 07) : « Fermer » et « Nouveau QR » du billet passaient dessous.
+DUO_OUTER = {**IPHONE, 'viewport': {'width': 466, 'height': 678}, 'screen': {'width': 466, 'height': 678}}
+DUO_BAR = 84  # bord droit du contenu du module sur la capture Duo (1145 px sur 1398 à 3x)
+
+
+def right_inset(px: int):
+    def setup(page):
+        page.context.new_cdp_session(page).send('Emulation.setSafeAreaInsetsOverride', {'insets': {'top': 0, 'left': 0, 'bottom': 0, 'right': px}})
+    return setup
+
+
+def right_edge(target) -> float:
+    box = target.bounding_box()
+    return box['x'] + box['width']
+
+
+@pytest.mark.parametrize('bar', [DUO_BAR, 0], ids=['duo-barre-verticale', 'autre-iphone'])
+def test_every_sheet_keeps_clear_of_the_vertical_tab_bar_of_the_duo(browser, v2_origin, bar):  # noqa: F811
+    """Billet (✕, Fermer, Nouveau QR) et feuille « Inviter » (✕, Partager le lien…) : rien sous la barre verticale ;
+    sur un autre iPhone (aucune zone sûre à droite), les feuilles gardent toute la largeur."""
+    context, page, frame, errors = open_app(browser, v2_origin, DUO_OUTER, True, people=PEOPLE,
+                                            setup=[right_inset(bar), ticket_setup, mock_invites])
+    limit = DUO_OUTER['viewport']['width'] - DUO_BAR
+    try:
+        frame.get_by_text(TITLE, exact=True).click()
+        show = frame.get_by_role('button', name='Afficher ton billet à montrer à l’entrée', exact=True)
+        pw.expect(show).to_be_attached(timeout=15000)
+        show.scroll_into_view_if_needed()
+        show.click()
+        ticket = frame.get_by_label('Ton billet', exact=True)
+        pw.expect(ticket.get_by_label('QR code de ton billet', exact=True)).to_be_visible(timeout=5000)
+        page.wait_for_timeout(600)
+        shot(page, f'duo-billet-{bar}')
+        close = ticket.get_by_role('button', name='Fermer', exact=True)
+        rights = [right_edge(b) for b in (ticket.get_by_role('button', name='Fermer la fenêtre'), close,
+                                          ticket.get_by_role('button', name='Nouveau QR (l’ancien ne marchera plus)'))]
+        if bar:
+            assert max(rights) <= limit, f'billet sous la barre verticale : bords droits {rights}, barre à {limit}'
+        else:
+            assert max(rights) > limit, f'autre iPhone : la feuille a perdu sa largeur ({rights})'
+        close.click()
+        pw.expect(ticket).to_have_count(0)
+        frame.get_by_role('button', name='Inviter', exact=True).click()  # déjà sur la fiche
+        dialog = frame.get_by_role('dialog', name=f'Inviter à {TITLE}', exact=True)
+        sheet = dialog.get_by_test_id('invite-sheet')
+        pw.expect(sheet.get_by_text('🔗 Envoyer le lien', exact=True)).to_be_visible(timeout=15000)
+        page.wait_for_timeout(600)
+        shot(page, f'duo-inviter-{bar}')
+        rights = [right_edge(b) for b in (dialog.get_by_role('button', name='Fermer', exact=True).first,
+                                          sheet.get_by_role('button', name='Partager le lien…'))]
+        if bar:
+            assert max(rights) <= limit, f'« Inviter » sous la barre verticale : bords droits {rights}, barre à {limit}'
+        assert not errors, errors
+    finally:
+        context.close()

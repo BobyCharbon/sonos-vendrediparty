@@ -1,3 +1,6 @@
+// Jeux, Musique et Zicou : compilés dans la BETA seulement (décision du 16.12) ; ces tests aussi.
+#if BETA
+
 import Foundation
 import Testing
 @testable import Party
@@ -31,3 +34,5 @@ struct BrainCompareTests {
         #expect(try decode(#"{"board": [], "target": null}"#).target == nil)
     }
 }
+
+#endif

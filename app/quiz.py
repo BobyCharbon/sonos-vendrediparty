@@ -13,9 +13,12 @@ requête (tick), et la bonne réponse n'est jamais envoyée avant la révélatio
 
 import json
 import random
+import re
 import threading
 import time
 from pathlib import Path
+
+from functools import lru_cache
 
 from . import quizbank as qb
 from . import store_app
@@ -138,7 +141,7 @@ def _count(g: dict, gid: str, qid: str, ok: bool):
 
 def _active(g: dict) -> list[str]:
     """Joueurs qui jouent la question en cours (pas les éliminés de la Survie, ni ceux qui attendent)."""
-    return [p["id"] for p in g["players"] if not p.get("waiting") and not _sc(g, p["id"])["out"]]
+    return [p["id"] for p in g["players"] if not p.get("waiting") and not p.get("away") and not _sc(g, p["id"])["out"]]
 
 
 # --- Déroulement ---
@@ -252,7 +255,7 @@ def _over(g: dict) -> bool:
     Q = g["quiz"]
     s = Q["settings"]
     if s["mode"] == "survival":
-        alive = [p for p in g["players"] if not _sc(g, p["id"])["out"]]
+        alive = [p for p in g["players"] if not _sc(g, p["id"])["out"] and not p.get("away")]  # un absent ne « survit » pas
         return len(alive) == 0 or (len(g["players"]) > 1 and len(alive) <= 1)
     return Q["n"] >= s["count"]
 
@@ -289,7 +292,13 @@ def tick(g: dict, rng=random) -> bool:
     if g["phase"] == "q":
         c = Q["cur"]
         act = _active(g)
-        done = all(x in c["answers"] or x in c["locked"] for x in act)
+        if not act and any(p.get("away") and not _sc(g, p["id"])["out"] for p in g["players"]):
+            # Tout le monde s'est levé : la question attend (son temps reprend au premier retour).
+            c.setdefault("left", max(0.0, c["end"] - now))
+            c["end"] = now + c["left"]
+            return changed
+        c.pop("left", None)
+        done = bool(act) and all(x in c["answers"] or x in c["locked"] for x in act)
         if now >= c["end"] or done or (Q["settings"]["mode"] == "speed" and c["winner"]):
             _reveal(g)
             changed = True
@@ -431,7 +440,14 @@ def _personal_tick(g: dict, rng) -> bool:
             _finish(g)
             return True
         return changed
+    away = {p["id"] for p in g["players"] if p.get("away")}
     for gid, P in Q["personal"].items():
+        # Levé de la table (« Je me lève ») : son chrono s'arrête et reprend à son retour, sans tomber.
+        if gid in away and not P["done"] and P.get("q") and not P.get("between"):
+            P.setdefault("left", max(0.0, P["q"]["end"] - now))
+            P["q"]["end"] = now + P["left"]
+            continue
+        P.pop("left", None)
         if P.get("between"):
             if not P.get("paused") and now >= P["between"]:
                 P.update(between=None, paused=False)
@@ -445,7 +461,8 @@ def _personal_tick(g: dict, rng) -> bool:
             P["last"] = {"qid": P["q"]["qid"], "choices": P["q"]["choices"], "c": None, "ans": P["q"]["ans"], "ok": False, "at": now}
             P.update(done=True, fell=True, level=safe)  # le gain retombe au palier assuré ; les points gagnés restent
             changed = True
-    if Q["personal"] and all(x["done"] for x in Q["personal"].values()):
+    if Q["personal"] and all(x["done"] or gid in away for gid, x in Q["personal"].items()) \
+            and any(x["done"] for x in Q["personal"].values()):
         _finish(g)
         changed = True
     return changed
@@ -498,18 +515,19 @@ def record(g: dict):
     if not rows:
         return
     mode = Q["settings"]["mode"]
+    humans = sum(not p["id"].startswith("bot:") for p, _ in rows)  # bots (app/bots) : hors du classement général
     with _stats_lock:
         data = _load_stats()
         P = data.setdefault("players", {})
         for rank, (p, s) in enumerate(rows):
-            if not s["n"]:
+            if not s["n"] or p["id"].startswith("bot:"):
                 continue
             st = P.setdefault(_stat_key(p), {"name": p["name"], "pts": 0, "games": 0, "wins": 0, "ok": 0, "n": 0, "best_streak": 0,
                                                 "records": {}, "themes": {}})
             st["name"] = p["name"]
             st["pts"] += s["pts"]
             st["games"] += 1
-            st["wins"] += 1 if rank == 0 and len(rows) > 1 else 0
+            st["wins"] += 1 if rank == 0 and humans > 1 else 0
             st["ok"] += s["ok"]
             st["n"] += s["n"]
             st["best_streak"] = max(st["best_streak"], s["best"])
@@ -566,19 +584,62 @@ def forget_player(gid: str) -> bool:
         return True
 
 
-def leaderboard(limit: int = 20) -> dict:
-    """Classement général et records par mode, pour l'écran d'accueil du quiz."""
+GUEST_KEEP = 183 * 86400  # s : prénoms d'invités (sans compte) gardés 6 mois au classement général
+
+
+def purge_guests(now: float | None = None) -> int:
+    """Classement général : un joueur sans compte (appareil d'invité, participant sans téléphone) qui n'a plus joué depuis
+    6 mois en sort, avec son prénom (politique de confidentialité). Les comptes partent avec leur suppression."""
+    limit = (now or time.time()) - GUEST_KEEP
+    with _stats_lock:
+        data = _load_stats()
+        players = data.get("players", {})
+        kept = {k: v for k, v in players.items() if k.startswith("acct-") or (v.get("last") or 0) >= limit}
+        if len(kept) == len(players):
+            return 0
+        _save_stats({**data, "players": kept})
+        return len(players) - len(kept)
+
+
+@lru_cache(maxsize=4096)
+def store_name(name: str) -> str:
+    """Prénom montré dans l'app App Store (contrôle du 26.11) : « Joueur » s'il contient un mot de boisson, de drogue
+    ou une insulte, ou un mot refusé dans l'app (STORE_ONLY ; prénom venu du web ou d'avant le filtre)."""
+    if not isinstance(name, str) or not name:
+        return name
+    return "Joueur" if store_app.name_refused(name) else name
+
+
+def leaderboard(limit: int = 20, store: bool = False, me: str = "") -> dict:
+    """Classement général et records par mode, pour l'écran d'accueil du quiz. App App Store : aucun prénom tapé par un
+    autre joueur (contrôle Apple du 15.12 : montrés à tous sans « Signaler »), chacun son numéro, « Joueur 1 »,
+    « Joueur 2 »… comme brain.store_board ; `me` (clé du joueur qui regarde) garde le sien s'il passe le filtre de l'app."""
     data = _load_stats()
-    ps = list(data.get("players", {}).values())
-    top = sorted(ps, key=lambda x: -x["pts"])[:limit]
-    records = {}
+    items = list(data.get("players", {}).items())
+    top = sorted(items, key=lambda kv: -kv[1]["pts"])[:limit]
+    best = {}
     for m in MODES:
-        best = max(ps, key=lambda x: x.get("records", {}).get(m, 0), default=None)
-        if best and best.get("records", {}).get(m):
-            records[m] = {"name": best["name"], "value": best["records"][m]}
-    return {"top": [{"name": x["name"], "pts": x["pts"], "games": x["games"], "wins": x["wins"],
-                     "rate": round(100 * x["ok"] / x["n"]) if x["n"] else 0, "streak": x["best_streak"]} for x in top],
-            "records": records}
+        b = max(items, key=lambda kv: kv[1].get("records", {}).get(m, 0), default=None)
+        if b and b[1].get("records", {}).get(m):
+            best[m] = b
+    numbered = re.compile(r"Joueur \d+")  # prénom déjà renommé dans une partie de l'app : renuméroté ici aussi
+    aliases, taken = {}, {x["name"] for _, x in items if not numbered.fullmatch(x["name"])}
+
+    def shown(key, x):
+        if not store or (key == me and store_name(x["name"]) == x["name"] and not numbered.fullmatch(x["name"])):
+            return x["name"]
+        if key not in aliases:
+            n = len(aliases) + 1
+            while f"Joueur {n}" in taken:
+                n += 1
+            aliases[key] = f"Joueur {n}"
+            taken.add(aliases[key])
+        return aliases[key]
+
+    rows = [{"name": shown(k, x), "pts": x["pts"], "games": x["games"], "wins": x["wins"],
+             "rate": round(100 * x["ok"] / x["n"]) if x["n"] else 0, "streak": x["best_streak"]} for k, x in top]
+    records = {m: {"name": shown(k, x), "value": x["records"][m]} for m, (k, x) in best.items()}
+    return {"top": rows, "records": records}
 
 
 # --- Vue ---
@@ -610,7 +671,7 @@ def view(g: dict, gid: str) -> dict:
         out["catalog"] = {"themes": [{"id": t, "name": n, "icon": i, "count": len(qb.BANK[t])} for t, (n, i) in qb.THEMES.items() if qb.BANK[t]],
                           "modes": [{"id": m, "name": n, "icon": i} for m, (n, i) in MODES.items()], "diffs": DIFFS}
     if g["phase"] in ("lobby", "end"):
-        out["leaderboard"] = leaderboard()
+        out["leaderboard"] = leaderboard(store=bool(g.get("store")), me=_stat_key(me) if me else "")
     c = Q["cur"]
     if g["phase"] in ("q", "rev") and c:
         mine = c["answers"].get(gid)

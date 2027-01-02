@@ -166,8 +166,8 @@ def test_new_badge_marks_only_this_game_on_the_home_cards(phones):
     show_game_cards(alice.page)
     badge = alice.page.locator('#gHome .gcard:has([data-create="debate"]) .g-new')
     expect(badge).to_be_visible()
-    expect(badge).to_have_text('NEW')
-    expect(alice.page.locator('#gHome .g-new')).to_have_count(7)  # Compagnon, Méninges, Le Masque, Le Reflet, Qui es-tu vraiment ?, Pour ou contre et Beer pong
+    expect(badge).to_have_text('Nouveau')
+    expect(alice.page.locator('#gHome .g-new')).to_have_count(8)  # Compagnon, Méninges, Le Masque, Le Reflet, Qui es-tu vraiment ?, Pour ou contre, Beer pong et Poker
     # En haut à droite de la carte, sans masquer le bouton « ? » des règles.
     card = alice.page.locator('#gHome .gcard:has([data-create="debate"])').bounding_box()
     b = badge.bounding_box()
@@ -193,13 +193,14 @@ def test_home_and_game_room_list_games_by_category(phones):
     expect(page.locator('#gHome .g-cat[data-cat="talk"] [data-create="divan"]')).to_have_count(1)
     expect(page.locator('#gHome .g-cat[data-cat="cards"] [data-create="pyramid"]')).to_have_count(1)
     # Chaque jeu une seule fois ; ceux qui se jouent aussi avec alcool portent l'étiquette 🍻.
-    expect(page.locator('#gHome .gcard:not(.g-room-card)')).to_have_count(24)  # beer pong, Masque, Reflet, Méninges et Compagnon compris
+    expect(page.locator('#gHome .gcard:not(.g-room-card)')).to_have_count(25)  # beer pong, Masque, Reflet, Méninges, Compagnon et Poker compris
     expect(page.locator('#gHome .g-cat[data-cat="cards"] .gcard:has([data-create="pyramid"]) .g-drink')).to_be_visible()
     expect(page.locator('#gHome .g-cat[data-cat="drinks"] .g-drink')).to_have_count(0)
     # Créer une salle : tous les jeux à plusieurs y sont, par catégorie.
     page.locator('#gHome [data-create="room"]').click()
     expect(page.locator('#gamePlay')).to_be_visible()
-    expect(page.locator('.g-room-cat-h')).to_have_text(['🍻 Alcool', '🎮 Jeux 3D', '💞 Parler vrai', '🃏 Jeux de cartes', '🎉 Ambiance'])
-    expect(page.locator('.g-room-cat[data-cat="talk"] [data-room-pick]')).to_have_count(6)
+    # Coups de cœur en tête (01.01.2027) : Divan, Pyramide, Président et Poker n'y sont plus répétés dans leur catégorie.
+    expect(page.locator('.g-room-cat-h')).to_have_text(['❤️ Coups de cœur', '🍻 Alcool 7', '🎮 Jeux 3D 3', '💞 Parler vrai 5', '🃏 Jeux de cartes 1', '🎉 Ambiance 3'])  # nombre de jeux (filtres du 01.01)
+    expect(page.locator('.g-room-cat[data-cat="talk"] [data-room-pick]')).to_have_count(5)
     page.locator('.g-room-cat[data-cat="talk"] [data-room-pick="debate"]').click()
     expect(page.locator('.g-room-sheet [data-create="debate"]')).to_be_visible()

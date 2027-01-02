@@ -176,6 +176,14 @@ class GroupChats:
             return None
         return note if isinstance(note, dict) else None
 
+    def _rights(self, token: str, group_id: str) -> dict | None:
+        """Mes droits dans le groupe (« Qui peut… », 23.11 : écrire, épingler) ; base sans la migration : None (comme avant)."""
+        try:
+            rights = self.admin._rpc(token, "group_my_rights", {"grp": group_id})
+        except AccountError:
+            return None
+        return rights if isinstance(rights, dict) else None
+
     def _people(self, token: str, group_id: str, ids: set[str] | None) -> dict[str, dict]:
         """Membres du groupe (ids=None) ou personnes choisies : surnom et photo, via group_chat_people."""
         rows = self.admin._rpc(token, "group_chat_people", {"grp": group_id}, "Les membres n'ont pas pu être lus.") or []
@@ -216,6 +224,12 @@ class GroupChats:
         notify = (got["settings"] or [{}])[0].get("notify") or "all"
         blocked = any(b.get("blocked_id") == other for b in got["blocks"] or [])
         messages, reactions = self._split_reactions(list(reversed(got["messages"])), "direct_message_reactions", token)
+        if blocked:
+            # Même règle que les groupes (App Store 1.2) : la personne bloquée a ses messages masqués aussitôt
+            # (texte, photo, vocal), ses épinglés retirés ; débloquer les rend.
+            messages = [{**m, "body": BLOCKED_TEXT, "photo_path": None, "audio_path": None, "audio_seconds": None} if m.get("user_id") == other else m
+                        for m in messages]
+            got["highlights"] = [m for m in got["highlights"] or [] if m.get("user_id") != other]
         people = {p["id"]: p for p in got["profiles"] or []}
         photos = self._cached_sign("chat-photos", [p for m in messages if not m.get("deleted_at")
                                                    for p in (m.get("photo_path"), m.get("audio_path"))],
@@ -266,6 +280,7 @@ class GroupChats:
             "admins": POOL.submit(self._rows, f"/rest/v1/group_admins?select=user_id&group_id=eq.{group_id}", token),
             "organizers": POOL.submit(self._organizers, token, group_id),
             "join_note": POOL.submit(self._join_note, token, group_id) if take_note else None,
+            "rights": POOL.submit(self._rights, token, group_id),
             # Annonces (@annonce) et messages épinglés : le bandeau du haut, même au-delà des derniers messages.
             "highlights": POOL.submit(self._rows, f"/rest/v1/group_messages?select=*&group_id=eq.{group_id}&pinned=is.true"
                                                   f"&deleted_at=is.null&order=created_at.desc&limit={HIGHLIGHTS}", token),
@@ -283,7 +298,7 @@ class GroupChats:
         hidden = {b.get("blocked_id") for b in got["blocks"] or []}
         joined = "group_message_reactions" in (got["messages"][0] if got["messages"] else {})
         rows, embedded = self._split_reactions(list(reversed(got["messages"])), "group_message_reactions", token, fetch=False)
-        messages = [{**m, "body": BLOCKED_TEXT, "photo_path": None, "audio_path": None} if m.get("user_id") in hidden else m
+        messages = [{**m, "body": BLOCKED_TEXT, "photo_path": None, "audio_path": None, "audio_seconds": None} if m.get("user_id") in hidden else m
                     for m in rows]
         got["highlights"] = [m for m in got["highlights"] or [] if m.get("user_id") not in hidden]
         admins = {a["user_id"] for a in got["admins"]}
@@ -322,6 +337,7 @@ class GroupChats:
                        "announcement": bool(m.get("announcement"))}
                       for m in reversed(got["highlights"] or []) if m.get("pinned") and not m.get("deleted_at")]
         admin = bool(chat.get("admin"))
+        rights = got["rights"] if bool(chat.get("member")) else None
         return {
             "id": group_id, "name": group[0].get("name") or "Groupe", "me": me["me"],
             "member": bool(chat.get("member")), "admin": admin, "notify": chat.get("notify") or "mentions",
@@ -335,6 +351,8 @@ class GroupChats:
             "messages": out,
             "highlights": highlights,
             "join_note": got["join_note"],
+            # « Qui peut… » du groupe (23.11) : écrire et épingler ; absents sur une base d'avant (l'app fait comme avant).
+            **({"can_write": bool(rights.get("write")), "can_pin": bool(rights.get("pin"))} if rights else {}),
         }
 
     @staticmethod

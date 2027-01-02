@@ -50,6 +50,10 @@ struct DuoTests {
         NativeTabBar.refresh(items, with: tabs)
         #expect(items.map(\.title) == ["Jeux", "Événements"])
         #expect(items[0].badgeValue == "" && items[0].badgeColor == nil)
+        #if BETA
         #expect(items[1].badgeValue == "Bientôt" && items[1].badgeColor == .systemGray)
+        #else
+        #expect(items[1].badgeValue == "3")  // 16.12 : plus de « Bientôt » hors BETA (fin du 04.11), la pastille seule
+        #endif
     }
 }

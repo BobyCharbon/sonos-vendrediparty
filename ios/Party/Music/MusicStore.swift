@@ -14,10 +14,14 @@ protocol WebStorage: AnyObject {
     func guestIdentity() async -> GuestIdentity?
     func readLocal(_ key: String) async -> String?
     func writeLocal(_ key: String, _ value: String?)
-    /// Copie la session pour l'extension « Partager ».
+    #if BETA
+    /// Copie la session pour l'extension « Partager » (BETA seulement : l'app App Store n'embarque plus l'extension).
     func shareSession() async
-    /// La page recalcule la pastille de « Ton avis » (retours vus ou envoyés depuis l'écran natif).
+    #endif
+    #if BETA
+    /// La page recalcule la pastille de « Ton avis » (retours vus ou envoyés depuis l'écran natif ; BETA seulement).
     func refreshFeedbackBadge()
+    #endif
     /// Ouvre une adresse du site dans la page (QR code d'une partie de jeu…).
     func openInPage(_ url: URL)
     /// Jeton de session du compte (Supabase), renouvelé par la page s'il expire ; nil : pas connecté.
@@ -28,6 +32,18 @@ protocol WebStorage: AnyObject {
     func storeSession(key: String, json: String) async
     /// Déconnexion native : la page oublie la session (module Événements compris) et reprend l'identité d'invité.
     func clearSession() async
+    #if BETA
+    /// La soirée Musique a changé pour ce téléphone (rejointe, quittée, fermée) : la page relit /api/state et
+    /// montre ou retire l'onglet Musique de l'app App Store (index.html setMusicIn, décision du 27.11).
+    func musicChanged()
+    #endif
+}
+
+// Musique : compilée dans la BETA seulement ; absente du binaire de l'App Store et de la BETA TestFlight (décision du
+// 16.12, 2.5.19). GuestIdentity et WebStorage, plus haut, servent à toute l'app.
+#if BETA
+extension WebStorage {
+    func musicChanged() {}
 }
 
 /// Onglet Musique natif : état de la soirée en direct, recherche, ajout, messages à l'hôte.
@@ -155,7 +171,7 @@ final class MusicStore: ObservableObject {
     }
     #endif
 
-    func reload() async {
+    func reload(retryCode: Bool = true) async {
         #if DEBUG
         if demo { return }
         #endif
@@ -164,7 +180,7 @@ final class MusicStore: ObservableObject {
         do {
             let state = try await api.state(guestID: me.id)
             receivedAt = Date()
-            phase = state.active ? .ready(state) : .closed
+            settle(state.active ? .ready(state) : .closed)
             if state.active { TrackActivities.sync(state, receivedAt: receivedAt) }  // « Ton titre arrive »
             if let serverName = state.name, !serverName.isEmpty, serverName != me.name { remember(name: serverName) }
             if trackWanted == nil { trackWanted = (try? await api.notifyPrefs(guestID: me.id))?.prefs["track"] }
@@ -172,14 +188,40 @@ final class MusicStore: ObservableObject {
             notifyWhenPlaying = subscribed && trackWanted == true
             await web?.shareSession()
         } catch PartyAPIError.needsCode {
-            phase = .needsCode
+            // Code saisi dans la page juste avant (Jeux › Code) : le cookie de la vue web arrive parfois une fraction de
+            // seconde après l'ouverture de l'écran (simulateur, 27.11) ; un seul nouvel essai avant de redemander le code.
+            if retryCode, phase.kind != "ready" {
+                try? await Task.sleep(for: .seconds(1))
+                return await reload(retryCode: false)
+            }
+            settle(.needsCode)
         } catch {
             if case .ready = phase { return }  // une coupure brève ne fait pas disparaître la soirée affichée
             phase = .offline(error.localizedDescription)
         }
     }
 
+    /// Nouvel état ; entrer dans la soirée ou en sortir (code, fermeture, retrait) prévient la page, qui décide de
+    /// l'onglet Musique (la barre native suit sa description).
+    private func settle(_ next: Phase) {
+        let was = phase.kind, now = next.kind
+        phase = next
+        if was != now, was == "ready" || now == "ready" { web?.musicChanged() }
+    }
+
     // MARK: Actions
+
+    /// « Quitter la soirée » (app App Store) : le serveur révoque l'accès de ce téléphone ; l'onglet Musique part.
+    func leave() async {
+        do {
+            let me = await currentIdentity()
+            try await api.leave(guestID: me?.id ?? "")
+            settle(.needsCode)
+            web?.musicChanged()
+        } catch {
+            show(error)
+        }
+    }
 
     func join(code: String) async {
         let code = code.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -344,7 +386,8 @@ final class MusicStore: ObservableObject {
     }
 
     private func show(_ error: Error) {
-        if case PartyAPIError.needsCode = error { phase = .needsCode; return }
+        if case PartyAPIError.needsCode = error { settle(.needsCode); return }
         notice = Notice(text: error.localizedDescription, isError: true)
     }
 }
+#endif

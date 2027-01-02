@@ -9,6 +9,7 @@ import { formatMessageTime } from '@/lib/format';
 import { check, supabase } from '@/lib/supabase';
 import { colors } from '@/lib/theme';
 import { roleName, roleRank } from '@/lib/roles';
+import { storeApp } from '@/lib/features';
 
 type Entry = { id: number; at: string; action: string; actor: string | null; actor_name: string | null; target: string | null; target_name: string | null; details: Record<string, unknown> | null };
 
@@ -27,7 +28,9 @@ function describe(e: Entry): string {
     case 'account.deleted': return d.by === 'self' ? `${target} a supprimé son compte` : `${who} a supprimé le compte de ${target}${d.phone_end ? ` (numéro …${d.phone_end})` : ''}`;
     case 'member.role': return `${who} a passé ${target} de ${role(d.from)} à ${role(d.to)}`;
     case 'member.status': return `${who} : ${target} ${status(d.from)} → ${status(d.to)}`;
-    case 'member.beta': return `${who} a ${d.enabled ? 'ajouté' : 'retiré'} ${target} ${d.enabled ? 'aux' : 'des'} bêta-testeurs`;
+    case 'member.beta': return storeApp  // réglage mort (04.11), jamais « bêta » dans l'app App Store (contrôle du 23.12)
+      ? `${who} a ${d.enabled ? 'donné' : 'retiré'} l’accès anticipé aux Événements à ${target}`
+      : `${who} a ${d.enabled ? 'ajouté' : 'retiré'} ${target} ${d.enabled ? 'aux' : 'des'} bêta-testeurs`;
     case 'group.add': return `${who} a ajouté ${target} au groupe « ${d.group ?? '?'} »`;
     case 'group.remove': return `${who} a retiré ${target} du groupe « ${d.group ?? '?'} »`;
     case 'role.created': return `${who} a créé le rôle « ${d.label ?? '?'} »`;
@@ -74,7 +77,7 @@ export default function Journal() {
 
   return (
     <Screen edges={[]}>
-      <T muted size={14}>{member ? `Tout ce qui concerne ${name || 'ce membre'}.` : 'Inscriptions, connexions, rôles, bêta, groupes, accès retirés, suppressions et consultations de la liste.'} Rien n’y est modifiable.</T>
+      <T muted size={14}>{member ? `Tout ce qui concerne ${name || 'ce membre'}.` : (storeApp ? 'Inscriptions, connexions, rôles, groupes, accès retirés, suppressions et consultations de la liste.' : 'Inscriptions, connexions, rôles, bêta, groupes, accès retirés, suppressions et consultations de la liste.')} Rien n’y est modifiable.</T>
       <ErrorText error={error ?? olderError} />
       {error ? <Button label="Réessayer" variant="secondary" onPress={reload} /> : null}
       {loading && !data ? <T muted>Chargement du journal…</T> : null}

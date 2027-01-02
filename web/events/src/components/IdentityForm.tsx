@@ -2,13 +2,14 @@ import { useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import { useAuth } from '@/lib/auth';
+import { storeApp } from '@/lib/features';  // app App Store, version 1.0 (16.12) : ni Jeux ni Musique
 import { PROFILE_PHOTOS, uploadProfilePhoto } from '@/lib/photos';
 import { NICKNAME_MAX, hasCompleteIdentity } from '@/lib/profile';
 import { check, supabase } from '@/lib/supabase';
 import type { Profile } from '@/lib/types';
-import { dbMessage } from '@/lib/moderation';
+import { dbMessage, isTermsError } from '@/lib/moderation';
 import { ProfilePhotoField } from './ProfilePhotoField';
-import { useTermsGate } from './TermsSheet';
+import { termsLater, useTermsGate } from './TermsSheet';
 import { Button, ErrorText, Field, T } from './ui';
 
 /** Surnom déjà choisi dans les jeux de Party (même origine) : il pré-remplit un profil qui n'en a pas encore, coupé à la
@@ -46,14 +47,25 @@ export function IdentityForm({ profile, submitLabel, onSaved }: { profile: Profi
     saving.current = true;
     if (identity.display_name !== profile.display_name && !terms.accepted && !(await terms.ensure())) {
       saving.current = false;
-      return;
+      return setError(termsLater('choisir ton surnom', submitLabel));
     }
     setBusy(true);
     setError(null);
     let uploaded: string | null = null;
     try {
       if (photo) uploaded = await uploadProfilePhoto(profile.id, photo);
-      check(await supabase.from('profiles').update({ ...identity, avatar_url: uploaded ?? profile.avatar_url }).eq('id', profile.id).select('id').single());
+      const write = async () => check(await supabase.from('profiles').update({ ...identity, avatar_url: uploaded ?? profile.avatar_url }).eq('id', profile.id).select('id').single());
+      try {
+        await write();
+      } catch (e) {
+        // La base exige les conditions (jamais acceptées, ou nouvelle version) : on les ouvre, puis un seul nouvel essai.
+        if (!(e instanceof Error && isTermsError(e.message))) throw e;
+        if (!(await terms.ensure())) {
+          if (uploaded) await supabase.storage.from(PROFILE_PHOTOS).remove([uploaded]).catch(() => {});
+          return setError(termsLater('choisir ton surnom', submitLabel));
+        }
+        await write();
+      }
       if (uploaded && profile.avatar_url) await supabase.storage.from(PROFILE_PHOTOS).remove([profile.avatar_url]).catch(() => {});
       await refreshProfile();
       setPhoto(null);
@@ -82,7 +94,7 @@ export function IdentityForm({ profile, submitLabel, onSaved }: { profile: Profi
         </View>
       </View>
       <T muted size={13}>🔒 Ton prénom et ton nom ne sont visibles que par toi et les admins.</T>
-      <Field label="Surnom" hint={`👀 Ce que tout le monde voit : jeux, événements, discussions. ${nickname.length} / ${NICKNAME_MAX}`} value={nickname} onChangeText={(v) => { setNickname(v); setSaved(false); }} maxLength={NICKNAME_MAX} editable={!busy} />
+      <Field label="Surnom" hint={`👀 Ce que tout le monde voit : ${storeApp ? 'événements, discussions' : 'jeux, événements, discussions'}. ${nickname.length} / ${NICKNAME_MAX}`} value={nickname} onChangeText={(v) => { setNickname(v); setSaved(false); }} maxLength={NICKNAME_MAX} editable={!busy} />
       <ProfilePhotoField userId={profile.id} name={nickname} currentPhoto={profile.avatar_url} photo={photo} onChange={(uri) => { setPhoto(uri); setSaved(false); }} disabled={busy} />
       <ErrorText error={error} />
       {saved && !changed ? <T size={14} weight="semibold">✓ Enregistré</T> : null}

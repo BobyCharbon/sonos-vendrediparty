@@ -26,17 +26,17 @@ NAME = "Vendredi Party"
 TAGLINE = "Musique, jeux et soirées"
 
 # (fichier de sortie, capture brute, titre (« *mot* » = en couleur), sous-titre, couleur d'ambiance)
-SHOTS = [  # ordre d'affichage sur l'App Store (les 3 premières : résultats de recherche)
-    ("01-evenements", "brut-evenements", "Toute la soirée *sur ton téléphone*", "Tes événements, tes groupes et tes invitations", "#FF4F9A"),
-    ("02-fiche", "brut-fiche", "Une fiche claire, *tout est dedans*", "Qui vient, la date, le lieu et l’itinéraire", "#B9A7FF"),
-    ("03-jeux", "brut-jeux", "Une salle de jeux *pour tout le groupe*", "Un code, tout le monde rejoint et on vote", "#FFB347"),
-    ("04-discussion-evenement", "brut-discussion-evenement", "Discute avec *ceux qui viennent*", "La discussion de la soirée, entre invités", "#6CC7FF"),
-    ("05-ia", "brut-ia", "Décris ta soirée, *l’IA prépare tout*", "Tu vérifies, tu invites et tu publies", "#B9A7FF"),
-    ("06-sondage", "brut-sondage-2", "Fixe la date *avec ta bande*", "Chacun vote : oui, si besoin ou non", "#5BE3A6"),
-    ("07-billet", "brut-billet", "Ton billet *dans ta poche*", "Un QR scanné à l’entrée par l’organisateur", "#FF4F9A"),
-    ("08-discussions", "brut-discussions", "Groupes, messages *et soirées*", "Toutes tes conversations au même endroit", "#B9A7FF"),
-    ("09-musique", "brut-musique", "La musique de la soirée, *ensemble*", "Chacun propose ses titres, ils rejoignent la file", "#6CC7FF"),
-    ("10-pot-commun", "brut-pot", "Les comptes *sans prise de tête*", "Pot commun : qui a payé quoi, qui doit combien", "#FFB347"),
+SHOTS = [  # ordre d'affichage sur l'App Store (les 3 premières : résultats de recherche) ; version 1.0 : ni jeu ni musique
+    ("01-evenements", "brut-evenements", "Toutes tes soirées *au même endroit*", "Tes événements, tes groupes et tes invitations", "#FF4F9A"),
+    ("02-fiche", "brut-fiche", "Réponds *en un geste*", "La date, le lieu, ton agenda et ta réponse", "#B9A7FF"),
+    ("03-ia", "brut-ia", "Décris ta soirée, *l’IA prépare tout*", "Tu vérifies, tu invites et tu publies", "#6CC7FF"),
+    ("04-inviter", "brut-inviter-qr", "Invite avec *un simple lien*", "Un lien ou un code à scanner\u00a0: on répond sans l’app", "#FFB347"),
+    ("05-sondage", "brut-sondage-2", "Trouvez la date *ensemble*", "Chacun vote\u00a0: oui, si besoin ou non", "#5BE3A6"),
+    ("06-billet", "brut-billet", "Ton billet *dans ta poche*", "Ton code, scanné à l’entrée par l’organisateur", "#FF4F9A"),
+    ("07-discussion-evenement", "brut-discussion-evenement", "Toute la soirée *se prépare ici*", "La discussion de l’événement, entre ceux qui viennent", "#6CC7FF"),
+    ("08-discussion-groupe", "brut-conversation", "Discute avec *tes groupes*", "Tes groupes et tes messages privés au même endroit", "#B9A7FF"),
+    ("09-groupe", "brut-groupe", "Tes groupes, *leurs événements*", "Une page par groupe, ses prochains événements", "#5BE3A6"),
+    ("10-pot-commun", "brut-pot-soldes", "Qui a payé quoi, *sans calcul*", "Pot commun\u00a0: les soldes et qui rembourse qui", "#FFB347"),
 ]
 
 
@@ -78,10 +78,22 @@ SHOT_HTML = """<!doctype html><html><head><meta charset="utf-8"><style>%(css)s
 .screen{width:100%%;height:100%%;border-radius:%(sr)dpx;background:url('%(shot)s') center/cover;overflow:hidden}
 </style></head><body><div class="sky"></div><div class="grid"></div>%(stars)s
 <div class="title">%(title)s</div><div class="sub">%(sub)s</div>
-<div class="phone"><div class="screen"></div></div></body></html>"""
+<div class="phone"><div class="screen"></div></div>
+<script>
+// Sous-titre posé sous le titre tel qu'il est vraiment rendu (une ou deux lignes), puis le téléphone, en entier, dessous.
+document.fonts.ready.then(() => {
+const T = document.querySelector('.title'), S = document.querySelector('.sub'), P = document.querySelector('.phone');
+S.style.top = (T.getBoundingClientRect().bottom + 40) + 'px';
+const top = S.getBoundingClientRect().bottom + 130, bz = %(bz)d, sw = %(sw)d, sh = %(sh)d;
+const pw = Math.min(1040, Math.round((%(h)d - top - 60 - 2 * bz) * sw / sh) + 2 * bz), ph = Math.round((pw - 2 * bz) * sh / sw) + 2 * bz;
+Object.assign(P.style, {top: top + 'px', width: pw + 'px', height: ph + 'px', borderRadius: Math.round(pw * 0.144) + 'px'});
+P.firstElementChild.style.borderRadius = Math.round(pw * 0.123) + 'px';
+document.body.dataset.ready = '1';
+});
+</script></body></html>"""
 
 STARS = "".join(f'<div class="star" style="left:{x}%;top:{y}%;transform:scale({s})"></div>'
-                for x, y, s in [(8, 4, .6), (91, 6, .9), (4, 22, .5), (96, 18, .5), (12, 40, .4), (90, 46, .6)])
+                for x, y, s in [(8, 4, .6), (93, 2.5, .9), (4, 22, .5), (96, 18, .5), (12, 40, .4), (90, 46, .6)])
 
 BANNER_HTML = """<!doctype html><html><head><meta charset="utf-8"><style>%(css)s
 .wrap{position:absolute;inset:0;display:flex;align-items:center;gap:%(gap)dpx;padding:0 %(pad)dpx;flex-direction:%(dir)s;
@@ -120,23 +132,20 @@ def shots(pg, raw: Path, caps: Path, font: str, size: tuple[int, int]):
     dh = round(1320 * h / w)
     pg.set_viewport_size({"width": 1320, "height": dh})
     caps.mkdir(parents=True, exist_ok=True)
+    for old in caps.glob("*.png"):  # une capture retirée de SHOTS (ex. 09-musique) ne repart jamais vers Apple
+        old.unlink()
     for name, src, title, sub, accent in SHOTS:
         shot = raw / f"{src}.png"
         if not shot.exists():
             print("absente :", shot)
             continue
         sw, sh = Image.open(shot).size
-        lines = 2 if len(title.replace("*", "")) > 17 else 1
-        subtop = 150 + lines * 118 + 40
-        top = subtop + 190
         bz = 22
-        # Le téléphone tient en entier sous le titre (écran étroit du 6,9" comme écran plus large de l'iPhone Duo).
-        pw = min(1040, round((dh - top - 60 - 2 * bz) * sw / sh) + 2 * bz)
-        ph = round((pw - 2 * bz) * sh / sw) + 2 * bz
         css = BASE_CSS % {"font": font, "w": 1320, "h": dh, "accent": accent}
         pg.set_content(SHOT_HTML % {"css": css, "title": rich(title), "sub": sub, "shot": data_url(shot), "stars": STARS,
-                                    "subtop": subtop, "phonetop": top, "pw": pw, "ph": ph, "pr": round(pw * 0.144), "bz": bz,
-                                    "sr": round(pw * 0.123), "accent": accent})
+                                    "subtop": 0, "phonetop": 0, "pw": 0, "ph": 0, "pr": 0, "bz": bz, "sr": 0, "sw": sw, "sh": sh,
+                                    "h": dh, "accent": accent})
+        pg.wait_for_selector("body[data-ready='1']", state="attached")
         pg.wait_for_timeout(250)
         target = caps / f"{name}.png"
         pg.screenshot(path=str(target))

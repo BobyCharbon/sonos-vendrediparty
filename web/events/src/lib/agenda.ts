@@ -120,6 +120,9 @@ export function shortDay(key: DayKey): string {
   return `${cap(DAYS_SHORT[isoWeekday(key) - 1])} ${d} ${MONTHS_SHORT[m - 1]}`;
 }
 /** « sam. 28 » */
+/** « de Léa », « d’Agenda » : élision devant une voyelle ou un h (muet le plus souvent). */
+export const deName = (name: string) => (/^[aeiouyhàâäéèêëîïôöùûü]/i.test(name.trim()) ? `d’${name}` : `de ${name}`);
+
 export function tinyDay(key: DayKey): string {
   return `${DAYS_SHORT[isoWeekday(key) - 1]} ${splitKey(key).d}`;
 }
@@ -227,6 +230,10 @@ export type DeviceEvent = { id: string; calendarId: string; title: string; locat
 export type Prefs = {
   welcome_seen?: boolean; view?: View; week_numbers?: boolean; show_declined?: boolean; show_polls?: boolean;
   free_group?: string; free_mode?: 'evening' | 'day'; share_hint_dismissed?: boolean; native_denied_seen?: boolean;
+  /** Tutoriel (23.11) : « Ne plus me le rappeler ». `welcome_seen` (ancienne carte) ne cache plus rien. */
+  tutorial_off?: boolean;
+  /** Carte « Configurer mon agenda en 3 étapes » masquée par la personne. */
+  setup_off?: boolean;
 };
 export type View = 'day' | 'week' | 'month';
 
@@ -439,10 +446,10 @@ export type GroupFree = {
 };
 
 export type FreeMode = 'evening' | 'day';
-/** Moments comparés : le soir 19 h – 23 h (barre 18 h → 1 h), la journée 9 h – 23 h (barre 8 h → minuit). */
-export const MODES: Record<FreeMode, { core: [number, number]; bar: [number, number]; whole: string }> = {
-  evening: { core: [19 * 60, 23 * 60], bar: [18 * 60, 25 * 60], whole: 'toute la soirée' },
-  day: { core: [9 * 60, 23 * 60], bar: [8 * 60, 24 * 60], whole: 'toute la journée' },
+/** Moments comparés (avis du 23.11) : le soir 18 h – 23 h (barre 18 h → minuit), la journée 8 h – 17 h (barre 8 h → 18 h). */
+export const MODES: Record<FreeMode, { core: [number, number]; bar: [number, number]; whole: string; label: string; ticks: string[] }> = {
+  evening: { core: [18 * 60, 23 * 60], bar: [18 * 60, 24 * 60], whole: 'toute la soirée', label: '18 h – 23 h', ticks: ['18 h', '21 h', '0 h'] },
+  day: { core: [8 * 60, 17 * 60], bar: [8 * 60, 18 * 60], whole: 'toute la journée', label: '8 h – 17 h', ticks: ['8 h', '13 h', '18 h'] },
 };
 
 type Span = [number, number];

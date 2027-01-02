@@ -1,3 +1,6 @@
+// Musique (soirée de l'hôte) : compilée dans la BETA seulement ; absente du binaire de l'App Store et de la BETA TestFlight (décision du 16.12, 2.5.19).
+#if BETA
+
 import SwiftUI
 
 /// Code et QR des invités, invités connectés (avec leurs actions), nouveau code, événement lié.
@@ -96,7 +99,7 @@ struct HostAccessSection: View {
         let parser = ISO8601DateFormatter()
         parser.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         let date = parser.date(from: iso) ?? ISO8601DateFormatter().date(from: iso)
-        return date?.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)) ?? ""
+        return date?.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).locale(.party)) ?? ""
     }
 }
 
@@ -108,6 +111,7 @@ struct GuestRow: View {
     @State private var renaming = false
     @State private var newName = ""
     @State private var confirmBan = false
+    @State private var confirmPurge = false
 
     var body: some View {
         HStack(spacing: 10) {
@@ -129,7 +133,7 @@ struct GuestRow: View {
                     Button(role: .destructive) { confirmBan = true } label: { Label("Bannir", systemImage: "nosign") }
                 }
                 if guest.queued > 0 && !usesSpotify {
-                    Button(role: .destructive) { act("purge") } label: { Label("Retirer ses titres en attente", systemImage: "trash") }
+                    Button(role: .destructive) { confirmPurge = true } label: { Label("Retirer ses titres en attente", systemImage: "trash") }
                 }
             } label: {
                 Image(systemName: "ellipsis.circle").font(.title3).frame(width: 36, height: 36)
@@ -149,17 +153,21 @@ struct GuestRow: View {
         .confirmationDialog("Bannir \(guest.name) ?", isPresented: $confirmBan, titleVisibility: .visible) {
             Button("Bannir", role: .destructive) { act("ban") }
         } message: { Text("Il ne pourra plus ajouter de titres ni rejoindre les jeux.") }
+        .confirmationDialog("Retirer les titres en attente de \(guest.name) ?", isPresented: $confirmPurge, titleVisibility: .visible) {
+            Button("Retirer", role: .destructive) { act("purge") }
+            Button("Annuler", role: .cancel) {}
+        }
     }
 
     private var detail: String {
-        let joined = Date(timeIntervalSince1970: guest.joinedAt).formatted(date: .omitted, time: .shortened)
+        let joined = Date(timeIntervalSince1970: guest.joinedAt).formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: .party))
         var parts = ["arrivé à \(joined)"]
         if guest.via.contains("music") {
             parts.append("\(guest.total) titre\(guest.total > 1 ? "s" : "")")
             parts.append("\(guest.queued) " + (usesSpotify ? "envoi(s) Spotify" : "en attente"))
         }
         if let ban = guest.ban {
-            parts.append(ban.until == 0 ? "⛔ banni" : "⏸ bloqué jusqu'à \(Date(timeIntervalSince1970: ban.until).formatted(date: .omitted, time: .shortened))")
+            parts.append(ban.until == 0 ? "⛔ banni" : "⏸ bloqué jusqu'à \(Date(timeIntervalSince1970: ban.until).formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: .party)))")
         }
         return parts.joined(separator: " · ")
     }
@@ -264,3 +272,5 @@ struct HostModeSection: View {
         }
     }
 }
+
+#endif
