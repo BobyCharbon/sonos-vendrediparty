@@ -94,7 +94,7 @@ GAME_THEME.president = "g-pr";
 GAME_ICONS.poker = Poker.icon; // <store-cut/>
 GAME_THEME.poker = "g-pk"; // <store-cut/>
 // Jeux récents : étiquette « Nouveau » sur leur carte et leur tuile dans la salle de jeux (retirer le type pour l'enlever).
-const NEW_GAMES = ["pet", "brain", "masque", "reflet", "psy", "debate", "beerpong"]; // <store-cut/>
+const NEW_GAMES = ["pet", "brain", "masque", "reflet", "psy", "debate", "beerpong", "poker"]; // <store-cut/>
 // <store> const NEW_GAMES = ["pet", "brain", "masque", "reflet", "psy", "debate"];
 const newBadge = (type) => NEW_GAMES.includes(type) ? `<span class="g-new" aria-label="Nouveau jeu">Nouveau</span>` : "";
 // Catégories de l'écran Jeux et de la salle de jeux : [id, titre, jeux dans l'ordre d'affichage].
@@ -107,7 +107,7 @@ const PET_ON = document.documentElement.dataset.compagnon !== "off";
 // BLOQUÉS pour la 1.0.0). Le serveur refuse aussi ces jeux et ces parties (app/store_app.py HIDDEN_GAMES) ; le site, l'app
 // BETA et Android gardent tout.
 const STORE = document.documentElement.classList.contains("party-store");
-const STORE_HIDDEN = STORE ? ["casino", "blackjack", "beerpong", "biskit", "purity", "pyramid", "never", "whoof", "roulette"] : []; // <store-cut/>
+const STORE_HIDDEN = STORE ? ["casino", "blackjack", "beerpong", "biskit", "purity", "pyramid", "never", "whoof", "roulette", "poker"] : []; // <store-cut/>
 // <store> const STORE_HIDDEN = [];  // jeux cachés : absents de cette page et retirés par le serveur (catalogue de la salle)
 // « ⭐ Mode points » (gorgées converties en points, Pyramide en points) : ÉTEINT pour la 1.0.0 (décision du 25.11). Il ne
 // reviendra que dans une mise à jour décrite à Apple : le code reste en place, inactif tant que STORE_POINTS est faux.
@@ -164,6 +164,16 @@ const GAME_CATEGORIES = [
 const DRINK_TAG_GAMES = ["pyramid", "blackjack", "quiz", "likely"]; // <store-cut/>
 const drinkTag = (type) => !STORE && DRINK_TAG_GAMES.includes(type) ? `<span class="g-drink" title="Se joue aussi avec de l'alcool" aria-label="Se joue aussi avec de l'alcool">🍻</span>` : ""; // <store-cut/>
 // <store> const drinkTag = () => "";
+// Coups de cœur (demande de l'admin, 01.01.2027) : en tête de la salle de jeux, en grand, avec une phrase tirée des règles ;
+// chacun n'y apparaît qu'une fois (roomCatalogHtml le retire de sa catégorie). App App Store : seulement les jeux qu'elle a.
+const FAV_GAMES = ["divan", "pyramid", "president", "poker"]; // <store-cut/>
+// <store> const FAV_GAMES = ["divan", "president"];
+const FAV_HOOKS = {
+  divan: "Chacun passe sur le divan et répond à une vraie question.",
+  pyramid: "4 cartes à retenir, du bluff, puis la pyramide se dévoile.", // <store-cut/>
+  president: "Vide ta main le premier et prends la présidence.",
+  poker: "Texas Hold'em entre amis, jetons fictifs et sans valeur.", // <store-cut/>
+};
 const helpBtn = (type, inGame = false) => `<button type="button" class="g-help" data-rules="${type}" ${inGame ? "data-ingame" : ""} aria-label="Règles du jeu">?</button>`;
 
 // Règles détaillées, ouvertes par le « ? » de chaque jeu.
@@ -523,8 +533,8 @@ document.getElementById("gamesRoot").innerHTML = `
           <div class="g-meta"><div class="g-title">Salle de jeux</div><div class="g-tag">Multijoueurs · un seul code pour toute la soirée</div></div>
           ${helpBtn("room")}
         </div>
-        <p class="g-desc">Crée la salle ou rejoins celle de tes amis. Dedans, l'animateur passe d'un jeu à l'autre : personne n'a besoin de quitter.</p>
-        <div class="g-chips"><span>✨ Recommandé</span><span>Tous les jeux à plusieurs</span><span>Tableau de la soirée</span></div>
+        <p class="g-desc">Partage le code avec tes amis. Ils votent, tu lances le jeu et tout le monde reste dans la salle.</p>
+        <div class="g-chips"><span>Votes en direct</span><span>Classement de la soirée</span></div>
         <label class="g-opt"><span>Je joue aussi</span><input type="checkbox" class="switch" data-opt="plays" checked></label>
         <button class="g-go" data-create="room">Créer une salle</button>
         <div class="g-sep"><span>ou rejoindre</span></div>
@@ -570,6 +580,7 @@ document.getElementById("gamesRoot").innerHTML = `
       </div>
       <!-- <store-cut> -->
       <div class="gcard g-pk">
+        ${newBadge("poker")}
         <div class="g-head">
           <div class="g-icon">${GAME_ICONS.poker}</div>
           <div class="g-meta"><div class="g-title">Poker</div><div class="g-tag">Texas Hold'em, Omaha. Jetons fictifs.</div></div>
@@ -1359,7 +1370,7 @@ function morphNode(x, y) {
   for (const { name, value } of [...y.attributes]) if (x.getAttribute(name) !== value && !(field && name === "value")) x.setAttribute(name, value);
   if (!field) morphKids(x, y);
 }
-const STEP_FADE = ["undercover", "whoof", "never", "blackjack", "roulette", "divan", "tmc", "casino"];  // étapes en fondu // <store-cut/>
+const STEP_FADE = ["undercover", "whoof", "never", "roulette", "divan", "tmc", "casino"];  // étapes en fondu // <store-cut/>
 // <store> const STEP_FADE = ["undercover", "divan", "tmc"];
 const QUESTION_TYPES = ["whoof", "never"];  // jeux à questions (« Qui de nous ? », « Je n'ai jamais ») // <store-cut/>
 // <store> const QUESTION_TYPES = [];
@@ -1418,6 +1429,7 @@ function renderGame(g) {
   if (g?.type !== "heist" || !pyrFull || g.kicked || g.excluded) Heist.stop();
   if (g?.type !== "island" || !pyrFull || g.kicked || g.excluded) Island.stop();
   if (g?.type !== "poker" || !pyrFull || g.kicked || g.excluded || !gamesTabShown()) Poker.stop(); // <store-cut/>
+  if (g?.type !== "blackjack" || !pyrFull || g.kicked || g.excluded || !gamesTabShown()) Blackjack.stop(); // <store-cut/>
   game = g;
   if (g) botSeen(g);  // « … est un bot » une fois, dans tout jeu où un bot s'assoit (lobby du poker, partie en cours…)
   window.ZicouHome?.gameSeen?.(g);   // invité sans compte : « Adopte ton Zicou » une fois, après sa 1re partie // <store-cut/>
@@ -1436,7 +1448,7 @@ function renderGame(g) {
   // Didacticiel de « Je me lève » : une seule fois par appareil, au premier jeu qui le prend ; au Président, jamais
   // sur la main à la distribution ni à son tour (retours du 29.12), seulement en attendant, après le premier pli.
   let tipLater = false;  // jeu où le conseil couvrirait toujours quelque chose d'utile : il reste dans ☰
-  tipLater = g.type === "poker"; // <store-cut/>
+  tipLater = g.type === "poker" || isBJ(g); // <store-cut/>
   const pr = g.type === "president" && g.president;
   if (g.away_ok && g.me && !g.me.away && g.phase !== "lobby" && g.type !== "room" && !myTurnKey(g) && !tipLater && (!pr || (!pr.my_turn && pr.trick > 1))) {
     try { if (!localStorage.getItem("vp-away-tip")) { localStorage.setItem("vp-away-tip", "1"); toast("☕ Besoin de t'absenter ? ☰ › « Je me lève » : ta place t'attend, le jeu passe pour toi."); } } catch {}
@@ -1467,7 +1479,7 @@ function renderGame(g) {
   } else if (g.type === "casino") { // <store-cut/>
     body = casinoStatusHtml(g); // <store-cut/>
   } else if (isBJ(g)) { // <store-cut/>
-    body = bjTableHtml(g); // <store-cut/>
+    // Le plateau persistant est monté ci-dessous. // <store-cut/>
   // <store-cut> jeu caché dans l'app App Store
   } else if (g.type === "roulette") {
     body = g.is_host
@@ -1540,6 +1552,8 @@ function renderGame(g) {
     Island.mount(g);
   } else if (g.type === "poker") { // <store-cut/>
     if (gamesTabShown()) Poker.mount(g); // aucune scène ni minuterie quand l'onglet Jeux est caché // <store-cut/>
+  } else if (isBJ(g)) { // <store-cut/>
+    if (gamesTabShown()) Blackjack.mount(g); // <store-cut/>
   } else if (g.type === "neon") {
     Neon.mount(g);
   } else if (g.type === "quiz") {
@@ -1586,7 +1600,6 @@ function renderGame(g) {
   if (input && !input._vp) { input._vp = 1; input.value = guessDraft; input.addEventListener("input", () => { guessDraft = input.value; }); }
   renderRoulette(g); // <store-cut/>
   renderHud(g);
-  bjOutcomeFx(g); // <store-cut/>
   renderGameHost(g);
   bumpCounters(g.id);
   const joinCode = g.room || g.code;  // dans une salle : on invite à rejoindre la salle (puis le jeu suit)
@@ -1676,30 +1689,6 @@ function resultsHtml(g) {
 // <store-cut> jeu caché dans l'app App Store
 // 🎆 Animation de fin de main, seulement sur l'écran du joueur concerné.
 let fxSeen = "";
-function bjOutcomeFx(g) {
-  if (!isBJ(g) || !g.me) return;
-  const h = g.bj.seats.find((x) => x.pid === g.me.pid)?.hand;
-  const key = g.id + ":" + g.round;
-  if (!h || fxSeen === key) return;
-  // Sauté (plus de 21) : le joueur sait déjà qu'il a perdu, on l'affiche tout de suite (une seule fois par main).
-  if (g.phase === "play" && h.status === "bust") {
-    fxSeen = key;
-    return playFx("bust", drinks(g) ? `🍻 Bois ${sipWord(h.bet)}` : `-${h.bet} jetons`);
-  }
-  if (g.phase !== "results" || !h.result) return;
-  fxSeen = key;
-  // Page en arrière-plan, ou main terminée depuis longtemps (page rechargée) : pas d'animation en différé.
-  if (document.hidden || (g.bj.finished_age ?? 0) > 12) return;
-  const kind = h.status === "bust" ? "bust" : h.result;
-  const sub = drinks(g)
-    ? { win: `🎉 Distribue ${sipWord(h.sips)}`, blackjack: `🃏 Distribue ${sipWord(h.sips)}`, push: "Personne ne boit",
-        lose: `🍻 Bois ${sipWord(-h.sips)}`, bust: `🍻 Bois ${sipWord(-h.sips)}` }[kind]
-    : { win: `+${h.delta} jetons`, blackjack: `+${h.delta} jetons`, push: "Mise rendue", lose: `${h.delta} jetons`, bust: `${h.delta} jetons` }[kind];
-  // Main tout juste finie (blackjack du croupier dès la donne…) : on laisse d'abord les cartes se retourner.
-  const wait = Math.max(0, FX_AFTER_DEAL - (g.bj.finished_age ?? 0) * 1000);
-  setTimeout(() => { if (game?.id === g.id && game.round === g.round) playFx(kind, sub); }, wait);
-}
-const FX_AFTER_DEAL = 700;  // ms
 function playFx(kind, sub) {
   GameAudio.play(["win", "blackjack", "jackpot"].includes(kind) ? "win" : ["lose", "bust"].includes(kind) ? "lose" : "reveal"); // <store-cut/>
   // <store>   GameAudio.play(["win", "jackpot"].includes(kind) ? "win" : ["lose", "bust"].includes(kind) ? "lose" : "reveal");
@@ -1798,53 +1787,6 @@ function bjResultText(g, h) {
   return { lose: `Perdu (${h.delta})`, win: `Gagné (+${h.delta})`, blackjack: `Blackjack ! (+${h.delta})`, push: "Égalité (mise rendue)" }[h.result];
 }
 const betLabel = (g, n) => drinks(g) ? `🍻 ${sipWord(n)}` : `${n}`;
-let bjTurnSeen = "";
-function bjTableHtml(g) {
-  const t = g.bj, me = g.me, mine = t.seats.find((x) => x.pid === me?.pid), h = mine?.hand;
-  const turnName = t.seats.find((x) => x.pid === t.turn)?.name;
-  const dealer = t.dealer.length ? `<div class="bj-dealer"><div class="artist">Croupier ${t.dealer_total != null ? `· <b>${t.dealer_total}</b>` : t.dealer_up != null ? `· ${t.dealer_up} + ?` : ""}</div>
-    <div class="bj-cards">${t.dealer.map((c) => cardHtml(c)).join("")}</div></div>` : "";
-  let status = "", zone = "";
-  if (g.phase === "lobby") status = g.is_host ? "Ouvre la table quand tout le monde est assis." : "La table va ouvrir…";
-  else if (g.phase === "bet") status = "Faites vos jeux !";
-  else if (g.phase === "play") status = t.my_turn ? "À toi de jouer !" : `Au tour de ${esc(turnName || "…")}`;
-  else if (g.phase === "results") status = "Résultats de la main";
-  if (!me) {
-    zone = `<button data-gact="join" style="width:100%;margin-top:12px">S'asseoir à la table</button>`;
-  } else if (g.phase === "bet") {
-    const amounts = drinks(g) ? Array.from({ length: t.max_bet }, (_, i) => i + 1)
-      : [5, 10, 25, 50].filter((a) => a <= mine.chips).concat(mine.chips >= t.min_bet ? [mine.chips] : []);
-    zone = `<div class="artist">${drinks(g) ? "Perdu : tu bois ta mise · gagné : tu distribues le double · blackjack : le triple"
-        : `Tes jetons : <b>${mine.chips}</b>${mine.rebuys ? ` · rechargé ${mine.rebuys}×` : ""}`}</div>
-      <div class="artist" style="margin-top:6px">${h ? `Mise : <b>${betLabel(g, h.bet)}</b> ✓ — en attente des autres (tu peux changer)` : "Ta mise :"}</div>
-      <div class="chips" style="margin-top:8px">${[...new Set(amounts)].map((a) => `<button class="${h?.bet === a ? "" : "secondary"}" data-gact="bet" data-amount="${a}">${drinks(g) ? `🍻 ${a}` : a === mine.chips && a > 50 ? `Tapis (${a})` : a}</button>`).join("")}</div>
-      ${!drinks(g) && mine.chips < t.min_bet ? `<button data-gact="rebuy" style="width:100%;margin-top:8px">Recharger ${t.start_chips} jetons</button>` : ""}`;
-  } else if (h && h.cards.length) {
-    zone = `<div class="bj-me"><div class="artist">Ta main · <b>${h.total}</b> · mise ${betLabel(g, h.bet)}${h.doubled ? " (doublée)" : ""}</div>
-      <div class="bj-cards big">${h.cards.map((c) => cardHtml(c)).join("")}</div>
-      ${h.status === "bust" && g.phase === "play" ? `<div class="title">Plus de 21 !</div>` : ""}
-      ${h.status === "blackjack" && g.phase === "play" ? `<div class="title">Blackjack ! 🃏</div>` : ""}
-      ${g.phase === "results" ? `<div class="bj-result ${h.result}">${bjResultText(g, h)}</div>` : ""}</div>
-      ${t.my_turn ? `<div class="bj-actions"><button data-gact="hit">Carte</button><button class="secondary" data-gact="stand">Rester</button>
-        ${h.cards.length === 2 && (drinks(g) || mine.chips >= h.bet) ? `<button class="secondary" data-gact="double">Doubler</button>` : ""}</div>` : ""}`;
-  } else if (g.phase === "play" || g.phase === "results") {
-    zone = `<div class="artist" style="margin-top:10px">Tu joues à la prochaine main.</div>`;
-  }
-  // Tout le monde voit la main du joueur en cours, carte par carte.
-  const current = t.seats.find((x) => x.pid === t.turn);
-  const spot = g.phase === "play" && current && !t.my_turn && current.hand
-    ? `<div class="bj-spot"><div class="artist">🎯 Au tour de <b>${esc(current.name)}</b> · mise ${betLabel(g, current.hand.bet)}</div>
-        <div class="bj-cards big">${current.hand.cards.map((c) => cardHtml(c)).join("")}<span class="bj-total">${current.hand.total}</span></div></div>` : "";
-  return `<div class="title">${status}</div>${dealer}${spot}${zone}${bjLogHtml(t)}`;
-}
-let bjLogSeen = 0;
-function bjLogHtml(t) {
-  const log = (t.log || []).slice(-3).reverse();
-  if (!log.length) return "";
-  const fresh = log[0].n > bjLogSeen;
-  bjLogSeen = Math.max(bjLogSeen, log[0].n);
-  return `<div class="bj-log">${log.map((e, i) => `<div class="${i === 0 ? "last" : ""} ${i === 0 && fresh ? "fresh" : ""}"><b>${esc(e.name)}</b> ${esc(e.text)}</div>`).join("")}</div>`;
-}
 function renderBJHost(g, btn) {
   const t = g.bj, bets = t.seats.filter((x) => x.hand).length, turnName = t.seats.find((x) => x.pid === t.turn)?.name;
   const turnBot = g.players.find((p) => p.pid === t.turn && p.bot);
@@ -1852,7 +1794,7 @@ function renderBJHost(g, btn) {
     lobby: btn("start", "▶︎ Ouvrir la table", "grow", g.players.length ? "" : "disabled"),
     bet: btn("deal", `🃏 Distribuer (${bets}/${g.players.filter((p) => !p.away).length} mises)`, "grow", bets ? "" : "disabled"),
     // Un bot joue tout seul : pas de ⏭ pendant son tour (sauf bot en panne), le serveur le refuse aussi.
-    play: turnName && (!turnBot || turnBot.bot_stuck) ? btn("skip", `⏭ Passer le tour de ${esc(turnName)}`, "secondary grow") : "",
+    play: turnName && !t.my_turn && (!turnBot || turnBot.bot_stuck) ? btn("skip", `⏭ Passer le tour de ${esc(turnName)}`, "secondary grow") : "",
     results: btn("next", "▶︎ Main suivante", "grow"),
   }[g.phase] || "";
   patch.gameHost = `
@@ -3122,25 +3064,59 @@ function lobbyInviteFull(g) {
 
 // ── Salle de jeux ──
 // Tuile d'un jeu de la salle : l'animateur la touche pour lancer le jeu ; un participant, pour voter (un seul choix).
-// En haut à gauche : le compteur de votes (vu de tous), sinon « Nouveau » ; en haut à droite : « ? », les règles du jeu, pour
-// savoir ce que c'est avant de voter (avis de l'admin, 10.11). Le « ? » est à côté de la tuile, jamais dedans (un bouton
-// dans un bouton) : le toucher ouvre les règles sans voter.
-function roomTileHtml(c, R = {}, lead = false) {
+// Le bouton des règles reste indépendant du vote. Les coups de cœur ajoutent une description.
+function roomTileHtml(c, R = {}, lead = false, fav = false) {
   const n = (R.votes || {})[c.type] || 0, mine = R.my_vote === c.type;
   const action = lead ? `data-room-pick="${c.type}"` : `data-room-vote="${c.type}" aria-pressed="${mine}"`;
   const help = GAME_RULES[c.type] ? `<button type="button" class="g-room-help" data-rules="${esc(c.type)}" aria-label="Règles : ${esc(c.name)}">?</button>` : "";
-  return `<div class="g-room-cell"><button type="button" class="g-room-tile ${GAME_THEME[c.type] || ""} ${mine ? "voted" : ""} ${(R.top || []).includes(c.type) ? "top" : ""}" ${action}
-      aria-label="${esc(c.name)}${n ? `, ${n} vote${n > 1 ? "s" : ""}` : ""}${mine ? ", ton vote" : ""}">${n ? `<i class="g-room-votes" data-bump="room-${esc(c.type)}" aria-hidden="true">${n}</i>` : newBadge(c.type)}
-    <span class="g-room-tile-i">${GAME_ICONS[c.type] || ""}</span><b>${esc(c.name)}${drinkTag(c.type)}</b></button>${help}</div>`;
+  const count = n ? `<i class="g-room-votes" data-bump="room-${esc(c.type)}" aria-hidden="true">${n}</i>` : "";
+  const label = `${esc(c.name)}${n ? `, ${n} vote${n > 1 ? "s" : ""}` : ""}${mine ? ", ton vote" : ""}`;
+  const state = `${GAME_THEME[c.type] || ""} ${mine ? "voted" : ""} ${(R.top || []).includes(c.type) ? "top" : ""}`;
+  const hook = fav ? FAV_HOOKS[c.type] : "";
+  const badge = newBadge(c.type);
+  return `<div class="g-room-cell${fav ? " g-fav-cell" : ""}">
+    <button type="button" class="g-cover ${fav ? "g-fav" : "g-room-tile"} ${state}" ${action}
+      aria-label="${label}${badge ? ", nouveau jeu" : ""}${hook ? ". " + esc(hook) : ""}">
+      <img class="g-cover-art" src="/static/gallery/${encodeURIComponent(c.type)}.webp" alt="" loading="${fav ? "eager" : "lazy"}" decoding="async">
+      <span class="g-cover-flags">${mine ? '<span class="g-my-vote">✓ Mon vote</span>' : ""}${badge}</span>
+      <b>${esc(c.name)}${drinkTag(c.type)}</b>
+      ${hook ? `<span class="g-fav-hook">${esc(hook)}</span>` : ""}
+      <span class="g-cover-count" aria-hidden="true">${count ? count + (n > 1 ? " votes" : " vote") : "0 vote"}</span>
+    </button>${help}</div>`;
 }
 // Tuiles groupées par catégorie, dans le même ordre que l'écran Jeux ; un jeu sans catégorie va à la fin.
-function roomCatalogHtml(catalog, R = {}, lead = false) {
+let roomFilter = { code: null, category: "all" };
+function roomCatalogHtml(catalog, R = {}, lead = false, code = "") {
   const byType = new Map(catalog.filter((c) => !STORE_HIDDEN.includes(c.type)).map((c) => [c.type, c]));
   const known = new Set(GAME_CATEGORIES.flatMap(([, , types]) => types));
-  const groups = [...GAME_CATEGORIES.map(([id, label, types]) => [id, label, types.filter((t) => byType.has(t)).map((t) => byType.get(t))]),
+  const favs = FAV_GAMES.filter((t) => byType.has(t)).map((t) => byType.get(t));
+  const groups = [...GAME_CATEGORIES.map(([id, label, types]) => [id, label, types.filter((t) => byType.has(t) && !FAV_GAMES.includes(t)).map((t) => byType.get(t))]),
     ["other", "Autres jeux", catalog.filter((c) => !known.has(c.type) && !STORE_HIDDEN.includes(c.type))]];
-  return groups.filter(([, , list]) => list.length).map(([id, label, list]) => `<div class="g-room-cat" data-cat="${id}">
-      <div class="g-room-cat-h">${label}</div><div class="g-room-grid">${list.map((c) => roomTileHtml(c, R, lead)).join("")}</div></div>`).join("");
+  const visible = groups.filter(([, , list]) => list.length);
+  if (!visible.length && !favs.length) return '<p class="g-room-sub">Aucun jeu disponible dans cette salle.</p>';
+  if (roomFilter.code !== code || !visible.some(([id]) => id === roomFilter.category)) {
+    roomFilter = { code, category: "all" };
+  }
+  const selected = roomFilter.category;
+  const filters = visible.length < 2 ? "" : `<div class="g-room-filters" role="group" aria-label="Filtrer les jeux">
+    ${[["all", "Tous"], ...visible].map(([id, label]) => `<button type="button" data-room-filter="${id}" aria-pressed="${selected === id}">${esc(label)}</button>`).join("")}</div>`;
+  const top = favs.length ? `<div class="g-room-cat g-room-favs" data-cat="coeur"><div class="g-room-cat-h">❤️ Coups de cœur</div>
+      <div class="g-fav-grid">${favs.map((c) => roomTileHtml(c, R, lead, true)).join("")}</div></div>` : "";
+  // Coups de cœur toujours visibles, au-dessus des filtres (un filtre ne les cache jamais).
+  return top + filters + visible.map(([id, label, list]) => `<div class="g-room-cat" data-cat="${id}" ${selected !== "all" && selected !== id ? "hidden" : ""}>
+      <div class="g-room-cat-h">${esc(label)} <small>${list.length}</small></div><div class="g-room-grid">${list.map((c) => roomTileHtml(c, R, lead)).join("")}</div></div>`).join("");
+}
+function filterRoomGames(button) {
+  const panel = button.closest(".g-room-launcher");
+  if (!panel) return;
+  const category = button.dataset.roomFilter;
+  roomFilter.category = category;
+  panel.querySelectorAll("[data-room-filter]").forEach((el) => {
+    el.setAttribute("aria-pressed", String(el.dataset.roomFilter === category));
+  });
+  panel.querySelectorAll(".g-room-cat:not(.g-room-favs)").forEach((el) => {
+    el.hidden = category !== "all" && el.dataset.cat !== category;
+  });
 }
 function roomHtml(g) {
   const R = g.room_info || {}, lead = g.is_host;
@@ -3164,10 +3140,11 @@ function roomBestHtml(g) {
 }
 // Les jeux par catégorie, avec les votes : l'animateur lance, un participant vote.
 function roomPickHtml(g, R, lead, cur, votes, named) {
-  return !cur ? `<div class="g-room-block"><div class="g-room-h">${lead ? "Lancer un jeu pour la salle" : "Vote pour le prochain jeu"}</div>
-      ${lead ? `<div class="g-room-sub">${votes ? `${votes} vote${votes > 1 ? "s" : ""} des participants` : "Les participants votent pour leur jeu préféré : tu vois les votes ici."}</div>`
-        : `<div class="g-room-sub">${R.my_vote ? `Ton vote : <b>${esc(named(R.my_vote))}</b> · touche un autre jeu pour changer` : "Touche le jeu que tu veux jouer (un seul choix)"} · ${esc(g.host_name || "L'animateur")} lance le jeu</div>`}
-      ${roomCatalogHtml(R.catalog || [], R, lead)}</div>` : "";
+  // data-key : gardé quand la case « Le plus voté » apparaît au-dessus (sinon toutes les tuiles étaient recréées à chaque vote).
+  return !cur ? `<div class="g-room-block g-room-launcher" data-key="room-pick"><h2 class="g-gallery-title">${lead ? "Lancer un jeu pour la salle" : "On joue à quoi ?"}</h2>
+      ${lead ? `<div class="g-room-sub">${votes ? `${votes} vote${votes > 1 ? "s" : ""} des participants` : "Choisis un jeu pour le configurer."}</div>`
+        : `<div class="g-room-sub">${R.my_vote ? `Ton vote : <b>${esc(named(R.my_vote))}</b> · touche un autre jeu pour changer` : "Touche un jeu pour voter"} · ${esc(g.host_name || "L'animateur")} lance le jeu</div>`}
+      ${roomCatalogHtml(R.catalog || [], R, lead, g.code)}</div>` : "";
 }
 // Jeu en cours à rejoindre, tableau de la soirée et jeux déjà joués.
 function roomTallyHtml(R, resume) {
@@ -3258,6 +3235,8 @@ function closeRoomSheet(now = false) {
   setTimeout(() => w.remove(), 260);
 }
 document.addEventListener("click", (ev) => {
+  const filter = ev.target.closest("[data-room-filter]");
+  if (filter) return filterRoomGames(filter);
   const t = ev.target.closest("[data-room-pick]");
   if (t) return openRoomSheet(t.dataset.roomPick);
   const v = ev.target.closest("[data-room-vote]");

@@ -759,7 +759,7 @@ def bot_tight(me_, rng, s):
 BOTS = [bot_random, bot_station, bot_shove, bot_aggro, bot_tight]
 
 CONFIGS = []
-for fmt in ("libre", "tournoi", "eclair"):
+for fmt in ("libre", "tournoi", "eclair", "sprint"):
     for variant, structs in (("nlhe", ("nl", "pl", "fl")), ("plo", ("pl", "nl")), ("pine", ("nl", "fl"))):
         for structure in structs:
             for discard_at in (("flop", "preflop") if variant == "pine" else ("flop",)):
@@ -799,7 +799,7 @@ def tweak(g, rng):
     key, val = rng.choice([("think", rng.choice([0, 20, 30, 45, 60])), ("bank", rng.choice([0, 30, 60, 120])),
                            ("open_showdown", rng.random() < .5), ("confirm_allin", rng.random() < .5),
                            ("entry", rng.choice(["post", "wait"])), ("help", rng.choice(["all", "name", "serious"])),
-                           ("size", rng.randint(max(2, seated), 6 if s["format"] == "eclair" else 9)),
+                           ("size", rng.randint(max(2, seated), poker.CAP.get(s["format"], 9))),
                            ("blinds", rng.choice(["5/10", "10/20", "25/50"]))])
     try:
         poker.configure(g, {key: val})
@@ -832,7 +832,7 @@ def play_game(seed, monkeypatch, hands_wanted, probe_every=3):
     rng = random.Random(seed)
     fmt, variant, structure, discard_at = CONFIGS[seed % len(CONFIGS)]
     clock = Clock(monkeypatch)
-    top = 6 if fmt == "eclair" else 9
+    top = poker.CAP.get(fmt, 9)
     n = rng.randint(2, top)
     g = games.new_game("poker", host=gid(0), name="P0")
     poker.RNG = rigged_rng(seed, g, rng, share=.15)

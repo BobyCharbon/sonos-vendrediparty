@@ -27,7 +27,10 @@ LADDER = [(10, 20), (15, 30), (25, 50), (50, 100), (75, 150), (100, 200), (150, 
           (400, 800), (600, 1200), (800, 1600), (1000, 2000), (1500, 3000), (2000, 4000)]
 SPEED = {"fast": 1.0, "normal": 1.5, "long": 2.0}
 VARIANTS = {"nlhe": ("Texas Hold'em", 2), "plo": ("Omaha", 4), "pine": ("Pineapple", 3)}
-FORMATS = {"libre": "Partie libre", "tournoi": "Tournoi", "eclair": "Éclair"}
+FORMATS = {"libre": "Partie libre", "tournoi": "Tournoi", "eclair": "Éclair", "sprint": "Sprint à 3"}
+KO = ("eclair", "sprint")  # petits tournois : ni arrivée en cours ni recharge
+CAP = {"eclair": 6, "sprint": 3}
+LEVEL_SECS = 120  # Sprint à 3 : un niveau toutes les 2 min de jeu (la pause de games.py décale `level_at`)
 BLINDS = {"5/10": (5, 10), "10/20": (10, 20), "25/50": (25, 50)}
 SIZES = range(2, 10)
 FACES = {"J": "Valet", "Q": "Dame", "K": "Roi", "A": "As"}
@@ -61,6 +64,7 @@ PRESETS = {
     "limite_fixe": _preset("libre", "nlhe", "fl", 1000, 0, 0, "all", True),
     "tournoi": _preset("tournoi", "nlhe", "nl", 1500, 45, 60, "name", False, rebuy=1),
     "eclair": _preset("eclair", "nlhe", "nl", 500, 30, 30, "name", False, speed="fast", rebuy=0),
+    "sprint": _preset("sprint", "nlhe", "nl", 500, 15, 15, "name", False, speed="fast", rebuy=0),
     "omaha": _preset("libre", "plo", "pl", 1000, 0, 0, "all", True),
     "crazy_pineapple": _preset("libre", "pine", "nl", 1000, 0, 0, "all", True),
 }
@@ -103,6 +107,9 @@ def _defaults(fmt: str = "libre") -> dict:
     if fmt == "eclair":
         base.update(sb=10, bb=20, start_stack=500, rebuy_max=0, think=45, bank=60, random_seats=True, size=6,
                     speed="fast")
+    if fmt == "sprint":
+        base.update(sb=10, bb=20, start_stack=500, rebuy_max=0, think=15, bank=15, random_seats=True, size=3,
+                    speed="fast")
     return base
 
 
@@ -123,7 +130,8 @@ def init(g: dict):
     s = _defaults()
     s.update(seats=[{"gid": None} for _ in range(s["size"])], people={}, names={}, pids={}, waitlist=[], offer=None,
              busted=[], hand_no=0, deal="00000000", act=0, removed=0, log=[], seq=0, notice="", scores={},
-             ranking=None, stood=[], offered=[], room_size=s["size"], next_settings={}, finish_at=None)
+             ranking=None, stood=[], offered=[], room_size=s["size"], next_settings={}, finish_at=None,
+             level_at=None)
     s.update(_fresh_hand())
     g["poker"] = s
 
@@ -441,6 +449,13 @@ def _stand_up(g, s, gid, by="self"):
 
 def _level_up(s):
     if not _tourney(s):
+        return
+    if s["format"] == "sprint":  # au temps : entre deux mains, une fois l'échéance passée
+        if s["level_at"] is not None and _now() >= s["level_at"] and s["level"] < len(LADDER) - 1:
+            s["level"] += 1
+            s["level_at"] = _now() + LEVEL_SECS
+            s["sb"], s["bb"] = LADDER[s["level"]]
+            _log(s, "level", level=s["level"] + 1, sb=s["sb"], bb=s["bb"], ante=0)
         return
     served = max(2, len(s["dealt"]) or 2)
     if s["hands_in_level"] >= math.ceil(SPEED.get(s["speed"], 1.5) * served) and s["level"] < len(LADDER) - 1:
@@ -1370,7 +1385,7 @@ def _sit_refusal(g, s, gid):
         return "La partie est finie"
     if st and (st["status"] == "busted" or st["quit"] or st.get("held")):
         return "Tu n'as plus de jetons dans cette partie"
-    if g["phase"] == "play" and (s["format"] == "eclair" or s["format"] == "tournoi" and not _late_open(s)):
+    if g["phase"] == "play" and (s["format"] in KO or s["format"] == "tournoi" and not _late_open(s)):
         return "Les inscriptions sont fermées"
     if g["phase"] == "play" and s["format"] == "tournoi" and not st and s["busted"]:
         # une place annoncée (« Léa sort 4e ») ne change plus : après la 1re élimination, plus de nouvel inscrit
@@ -1609,7 +1624,7 @@ def rebuy(g, gid, target=""):
     if target == "off":
         st["rebuy_pending"] = False
         return
-    if s["format"] == "eclair" or not _can_rebuy_now(s, st):
+    if s["format"] in KO or not _can_rebuy_now(s, st):
         raise PokerError("Recharge impossible maintenant")
     if gid in _live(s) and s["street"] not in ("between", "idle"):
         st["rebuy_pending"] = True
@@ -1834,7 +1849,7 @@ def _expand_preset(g, s, settings):
     if not isinstance(name, str) or name not in PRESETS:
         raise PokerError("Table inconnue")
     seated = len([x for x in s["seats"] if x["gid"]])
-    room = min(s["room_size"], 6) if PRESETS[name]["format"] == "eclair" else s["room_size"]
+    room = min(s["room_size"], CAP.get(PRESETS[name]["format"], 9))
     return {**PRESETS[name], "size": max(room, seated), **{k: v for k, v in settings.items() if k != "preset"}}
 
 
@@ -1848,8 +1863,7 @@ def _validate(g, s, settings):
         for k in ("sb", "bb", "start_stack", "rebuy_max", "think", "bank", "random_seats", "speed", "level"):
             new[k] = d[k]
         new["format"] = settings["format"]
-        if new["format"] == "eclair":
-            new["size"] = min(new["size"], 6)
+        new["size"] = min(new["size"], CAP.get(new["format"], 9))
     for k, v in settings.items():
         if k == "format":
             continue
@@ -1877,7 +1891,7 @@ def _validate(g, s, settings):
             new["sb"], new["bb"] = BLINDS[v]
         elif k == "start_stack":
             ok = {"libre": {50 * new["bb"], 100 * new["bb"], 200 * new["bb"]}, "tournoi": {1000, 1500, 2000},
-                  "eclair": {500}}[new["format"]]
+                  "eclair": {500}, "sprint": {500}}[new["format"]]
             if isinstance(v, bool) or v not in ok:
                 raise PokerError("Tapis de départ non valable")
             new[k] = v
@@ -1886,7 +1900,7 @@ def _validate(g, s, settings):
                 raise PokerError("Vitesse inconnue")
             new[k] = v
         elif k == "rebuy_max":
-            ok = {"libre": (0, 1, 3, 5), "tournoi": (0, 1), "eclair": (0,)}[new["format"]]
+            ok = {"libre": (0, 1, 3, 5), "tournoi": (0, 1), "eclair": (0,), "sprint": (0,)}[new["format"]]
             if isinstance(v, bool) or v not in ok:
                 raise PokerError("Nombre de recharges non valable")
             new[k] = v
@@ -1895,11 +1909,13 @@ def _validate(g, s, settings):
                 raise PokerError("Choix inconnu")
             new[k] = v
         elif k == "think":
-            if isinstance(v, bool) or v not in ((0, 20, 30, 45, 60) if new["format"] == "libre" else (20, 30, 45, 60)):
+            ok = (0, 20, 30, 45, 60) if new["format"] == "libre" else (15, 20, 30, 45, 60) if new["format"] == "sprint" \
+                else (20, 30, 45, 60)
+            if isinstance(v, bool) or v not in ok:
                 raise PokerError("Temps de parole non valable")
             new[k] = v
         elif k == "bank":
-            if isinstance(v, bool) or v not in (0, 30, 60, 120):
+            if isinstance(v, bool) or v not in ((0, 15, 30, 60, 120) if new["format"] == "sprint" else (0, 30, 60, 120)):
                 raise PokerError("Réserve non valable")
             new[k] = v
         elif k == "help":
@@ -1916,6 +1932,9 @@ def _validate(g, s, settings):
     # contrôles sur l'état combiné : configure() lit les clés dans l'ordre
     if new["structure"] == "fl" and new["variant"] == "plo":
         raise PokerError("Limite fixe : Hold'em et Pineapple seulement")
+    seated = len([x for x in s["seats"] if x["gid"]])
+    if new["format"] == "sprint" and max(new["size"], seated) > 3:
+        raise PokerError("3 joueurs au plus à cette table")
     if new["format"] == "eclair" and new["size"] > 6:
         raise PokerError("Éclair : 6 places au plus")
     if new["size"] < len([x for x in s["seats"] if x["gid"]]):
@@ -2042,8 +2061,7 @@ def seat_room(g, rng=None):
     people = [p for p in g["players"] if not p.get("manual")]
     n = len(people)
     size = next((x for x in (2, 5, 6, 7, 9) if x > n), 9) if n < 9 else 9
-    if s["format"] == "eclair":
-        size = min(size, 6)
+    size = min(size, CAP.get(s["format"], 9))
     s["room_size"] = size
     if size != s["size"]:
         s["size"] = size
@@ -2076,6 +2094,7 @@ def start(g, rng=None):
     g["phase"] = "play"
     for gid in seated:
         s["people"][gid]["status"] = "in"
+    s["level_at"] = _now() + LEVEL_SECS if s["format"] == "sprint" else None
     _new_hand(g, rng)
 
 
@@ -2280,12 +2299,15 @@ def _advice(s, gid, tc):
     return {"short": short, "full": full}
 
 
-def _table(s):
+def _table(s, now):
     lvl = None
     if _tourney(s):
         served = max(2, len(s["dealt"]) or 2)
         left = max(0, math.ceil(SPEED.get(s["speed"], 1.5) * served) - s["hands_in_level"])
         lvl = {"n": s["level"] + 1, "sb": s["sb"], "bb": s["bb"], "ante": 0, "hands_left": left}
+        if s["format"] == "sprint":  # niveau au temps : secondes avant la montée (à la main qui suit l'échéance)
+            lvl["hands_left"] = None
+            lvl["secs_left"] = max(0, round(s["level_at"] - now)) if s["level_at"] is not None else LEVEL_SECS
     return {"variant": s["variant"], "variant_label": _variant_label(s), "structure": s["structure"],
             "format": s["format"], "size": s["size"], "unit": s["unit"], "start_stack": s["start_stack"],
             "blinds": {"sb": s["sb"], "bb": s["bb"], "ante": 0}, "level": lvl,
@@ -2347,7 +2369,7 @@ def view(g, gid):
     collected = [{"id": i, "amount": p["amount"], "seats": [_seat_of(s, q) for q in p["eligible"]]}
                  for i, p in enumerate(s["pots"])] if in_hand else []
     out = {
-        "table": _table(s),
+        "table": _table(s, g["paused"]["at"] if g.get("paused") else now),
         "lobby": {"can_start": len([x for x in s["seats"] if x["gid"]]) >= 2,
                   "why": None if len([x for x in s["seats"] if x["gid"]]) >= 2 else "Il faut au moins 2 joueurs assis"}
         if g["phase"] == "lobby" else None,
@@ -2432,7 +2454,7 @@ def view(g, gid):
         "can_skip": is_lead and bool(p_to_act) and p_to_act != gid and now - (s["turn_at"] or now) >= SKIP_AFTER,
         "can_show": s["street"] == "between" and gid in s["dealt"] and gid not in s["shown"] and bool(s["hole"].get(gid)),
         "discard": disc,
-        "can_rebuy": s["format"] != "eclair" and _can_rebuy_now(s, st) and not st["rebuy_pending"],
+        "can_rebuy": s["format"] not in KO and _can_rebuy_now(s, st) and not st["rebuy_pending"],
         "rebuy_pending": st["rebuy_pending"], "rebuys_left": max(0, s["rebuy_max"] - st["rebuys"]),
         "stand_after": st["stand_after"],
         "net": st["stack"] + s["hand_commit"].get(gid, 0) - st["given"],

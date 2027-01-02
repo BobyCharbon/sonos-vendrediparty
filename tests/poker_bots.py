@@ -46,7 +46,7 @@ ENGINE_SHA = hashlib.sha1((ROOT / "app" / "poker.py").read_bytes()).hexdigest()[
 _ORACLE_FILE = ROOT / "tests" / "poker_oracle.py"
 ORACLE_SHA = hashlib.sha1(_ORACLE_FILE.read_bytes()).hexdigest()[:12] if _ORACLE_FILE.exists() else None
 
-FORMATS = ("libre", "tournoi", "eclair")
+FORMATS = ("libre", "tournoi", "eclair", "sprint")
 VARIANTS = ("nlhe", "plo", "pine")
 
 
@@ -104,9 +104,10 @@ def custom_settings(rng, fmt, variant, structure, discard_at, size):
     else:
         out["start_stack"] = rng.choice((1000, 1500, 2000)) if fmt == "tournoi" else 500
         out["speed"] = rng.choice(("fast", "normal", "long"))
-    out["rebuy_max"] = rng.choice({"libre": (0, 1, 3, 5), "tournoi": (0, 1), "eclair": (0,)}[fmt])
-    out["think"] = rng.choice((0, 20, 30, 45, 60) if fmt == "libre" else (20, 30, 45, 60))
-    out["bank"] = rng.choice((0, 30, 60, 120))
+    out["rebuy_max"] = rng.choice({"libre": (0, 1, 3, 5), "tournoi": (0, 1), "eclair": (0,), "sprint": (0,)}[fmt])
+    out["think"] = rng.choice((0, 20, 30, 45, 60) if fmt == "libre" else (15, 20, 30, 45, 60) if fmt == "sprint"
+                              else (20, 30, 45, 60))
+    out["bank"] = rng.choice((0, 15, 30, 60, 120) if fmt == "sprint" else (0, 30, 60, 120))
     out["help"] = rng.choice(("all", "name", "serious"))
     out["open_showdown"] = rng.random() < .5
     out["confirm_allin"] = rng.random() < .7
@@ -146,7 +147,7 @@ def make_spec(seed, quick=False, preset=None, combo=None, size=None, n=None):
             combo = COMBOS[(seed // 3 * 2 + seed % 3 - 1) % len(COMBOS)]
     if preset is not None:
         fmt = poker.PRESETS[preset]["format"]
-        n = n or rng.randint(2, 6 if fmt == "eclair" else 9)
+        n = n or rng.randint(2, poker.CAP.get(fmt, 9))
         if quick and fmt != "libre":
             n = min(n, rng.randint(2, 4))
         settings = {"preset": preset}
@@ -155,7 +156,7 @@ def make_spec(seed, quick=False, preset=None, combo=None, size=None, n=None):
                  poker.PRESETS[preset]["discard_at"])
     else:
         fmt = combo[0]
-        size = size or rng.randint(2, 6 if fmt == "eclair" else 9)
+        size = size or rng.randint(2, poker.CAP.get(fmt, 9))
         n = min(n or rng.randint(2, size), size)
         if quick and fmt != "libre":
             n = min(n, rng.randint(2, 4))
@@ -233,7 +234,7 @@ class Run:
                 self.find("reglage", f"{k} : {got!r} au lieu de {v!r} après configure", settings=spec["settings"])
         if "preset" in spec["settings"]:
             seated = len([x for x in s["seats"] if x["gid"]])
-            room = min(s["room_size"], 6) if want["format"] == "eclair" else s["room_size"]
+            room = min(s["room_size"], poker.CAP.get(want["format"], 9))
             if s["size"] != max(room, seated):
                 self.find("reglage", f"préréglage : {s['size']} places au lieu de {max(room, seated)}")
         for j in range(spec["extra"]):
@@ -667,7 +668,16 @@ class Run:
             self.stats["log.gap"] += 1
             self.fl = None  # suivi perdu jusqu'à la prochaine main
         for e in new:
+            if e["k"] == "hand" and e["hand_no"] == 1:
+                self.level_t = e["t"]  # 1re donne : l'horloge des niveaux part
             if e["k"] == "level":
+                self.stats["log.level"] += 1
+                s = self.g["poker"]
+                if s["format"] == "sprint":  # niveaux au temps : au moins LEVEL_SECS (hors pause) entre deux montées
+                    start = getattr(self, "level_t", e["t"] - poker.LEVEL_SECS)
+                    if e["t"] - start < poker.LEVEL_SECS - 1e-6:
+                        self.find("niveau", f"Sprint : niveau {e['level']} après {e['t'] - start:.1f} s")
+                    self.level_t = e["t"]
                 if e["n"] <= self.last_seq:  # un numéro d'ordre ne recule jamais
                     self.stats["log.level_n_clobbered"] += 1
                     self.find("journal", f"entrée « level » : son champ n = {e['n']} (niveau) écrase le numéro du "

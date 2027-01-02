@@ -127,7 +127,7 @@ window.PokerFx = (() => {
 
   // ── Piles : celles de la vue retenue (mises, pots) + celles qui volent ─────────────────────────────────────
   // Mouvement réduit : rien ne vole, la pile reste où elle est pendant une attente de même durée, puis change en fondu.
-  const hideKey = (k) => { if (!reduced()) hide.add(k); };
+  const hideKey = (k) => { if (!reduced()) { hide.add(k); fixed = null; } };
   function staticPiles() {
     if (!v || !root) return [];
     const out = [];
@@ -136,22 +136,26 @@ window.PokerFx = (() => {
     pots.forEach((x, k) => { if (!hide.has("p" + x.id) && !hide.has("pots")) out.push({ key: "p" + x.id, amount: x.amount, ...anchor("pot", 0, k), lift: 0, alpha: 1 }); });
     return out;
   }
+  // Les points fixes ne changent pas pendant le vol. Éviter de mesurer chaque
+  // mise et le pot à chaque image, notamment sur une table de neuf joueurs.
+  let fixed = null;
   function paint() {
     if (!root) return;
     // Au-delà de 5 jetons, la pile se range en colonnes côte à côte (pot, tapis poussé) : on voit les piles se former.
-    const piles = [...staticPiles(), ...flying, ...(pre?.pile ? [pre.pile] : [])].flatMap((p) => {
+    if (!fixed) fixed = { piles: staticPiles(), width: cardW() };
+    const piles = [...fixed.piles, ...flying, ...(pre?.pile ? [pre.pile] : [])].flatMap((p) => {
       const chips = chipsOf(p.amount), cols = Math.min(3, Math.ceil(chips.length / 5));
       if (cols < 2) return [{ ...p, chips }];
       // Mise et pot : les colonnes s'alignent vers l'extérieur (dir), jamais sous la pastille du montant ; en vol, centrées.
       return [...Array(cols)].map((_, k) => ({ ...p, key: p.key + ":" + k, x: p.x + (p.dir ? p.dir * k : k - (cols - 1) / 2) * 23, y: p.y + (k % 2) * 3,
         chips: chips.filter((_, j) => j % cols === k) }));
     });
-    (stage || stage2d).draw(piles, cards, cardW());
+    (stage || stage2d).draw(piles, cards, fixed.width);
   }
   function loop(now) {
     frame = 0;
     for (const tw of [...tweens]) {
-      const t = Math.min(1, (now - tw.t0) / tw.ms);
+      const t = Math.max(0, Math.min(1, (now - tw.t0) / tw.ms));
       tw.fn(tw.ease(t));
       if (t >= 1) { tweens.delete(tw); tw.done(); }
     }
@@ -347,8 +351,12 @@ window.PokerFx = (() => {
 
   // ── Une séquence par entrée ────────────────────────────────────────────────────────────────────────────────
   const sfx = (k) => { try { window.GameAudio?.sfx?.(k); } catch {} };
-  const draw = () => { window.Poker?.draw(v); paint(); };
-  const redraw = () => window.Poker?.draw(v);
+  const redraw = () => {
+    fixed = null;
+    window.Poker?.draw(v);
+    stage?.focus();
+  };
+  const draw = () => { redraw(); paint(); };
   async function run(e, speed) {
     const ms = (x) => x / speed, me = bottom(), mine = e.seat === me && seated();
     const matchPre = pre && e.seat === pre.seat && ["call", "bet", "raise"].includes(e.k);
@@ -818,24 +826,30 @@ window.PokerFx = (() => {
   function webglOk() { try { const c = document.createElement("canvas"); return !!(c.getContext("webgl2") || c.getContext("webgl")); } catch { return false; } }
   async function load3d(my) {
     if (!webglOk() || new URLSearchParams(location.search).has("pk2d")) return;
+    let canvas;
     try {
-      const { createScene } = await import("/static/poker-scene.js?v=3");
+      const { createScene } = await import("/static/poker-scene.js?v=4");
       if (my !== mountId || !root) return;
-      const canvas = document.createElement("canvas");
+      canvas = document.createElement("canvas");
       canvas.className = "pk-canvas"; canvas.setAttribute("aria-hidden", "true");
+      canvas.hidden = true;
       table.prepend(canvas);
-      const sc = await createScene(canvas, table, root.querySelector(".pk-felt"), { lost: () => fallback(), slow: () => fallback() });
+      const sc = await createScene(canvas, table, root.querySelector(".pk-felt"), { lost: () => { if (my === mountId) fallback(); }, slow: () => fallback() });
       if (my !== mountId || !root || !sc) { sc?.dispose(); canvas.remove(); return; }
-      stage = sc; root.classList.add("pk-3d"); root.querySelector(".pk-chips2d").hidden = true;
+      canvas.hidden = false;
+      stage = sc; root.classList.add("pk-3d");
+      stage.layout();
+      fixed = null;
+      root.querySelector(".pk-chips2d").hidden = true;
       stage2d.draw([], [], 40);
       window.__pkMode = "3d";
       paint();
-    } catch (err) { console.info("Poker : repli 2D", err?.message || err); }
+    } catch (err) { canvas?.remove(); if (my === mountId) fallback(); console.info("Poker : repli 2D", err?.message || err); }
   }
   function fallback() {
     if (!stage || !root) return;
     try { stage.dispose(); } catch {}
-    stage = null; root.classList.remove("pk-3d"); root.querySelector(".pk-chips2d").hidden = false;
+    stage = fixed = null; root.classList.remove("pk-3d"); root.querySelector(".pk-chips2d").hidden = false;
     root.querySelector(".pk-canvas")?.remove(); window.__pkMode = "2d"; paint();
   }
   // Un toucher sur la table pendant un palier ou une plaque les termine (jamais les cartes, le verdict ni le pot).
@@ -858,10 +872,10 @@ window.PokerFx = (() => {
     table?.removeEventListener("pointerdown", onTap);
     try { stage?.dispose(); } catch {}
     try { stage2d?.dispose(); } catch {}
-    stage = stage2d = null; root = table = null; queue = []; flying = []; cards = []; v = null; running = false; pre = null;
+    fixed = null; stage = stage2d = null; root = table = null; queue = []; flying = []; cards = []; v = null; running = false; pre = null;
     shown = { gid: "", seq: -1 };
   }
-  function layout() { stage?.layout(); if (v) paint(); }
+  function layout() { fixed = null; stage?.layout(); if (v) paint(); }
   const once = (k) => (seen.has(k) ? false : (seen.add(k), true));
   document.addEventListener("visibilitychange", () => { if (document.hidden) { token++; queue = []; tweens.forEach((t) => t.done()); tweens.clear(); cancelAnimationFrame(frame); frame = 0; skipFn?.(); } });
 

@@ -229,7 +229,6 @@ details[open] > summary h2::after { content: " ▾"; }
 .g-new { position: absolute; top: -9px; right: 16px; z-index: 1; padding: 3px 10px; border-radius: 999px; pointer-events: none;
   font: 900 .72rem/1.2 system-ui, sans-serif; letter-spacing: .08em; color: #3a1800;
   background: linear-gradient(135deg, #ffe27a, #ff9f43); box-shadow: 0 4px 12px rgba(255, 159, 67, .45), 0 0 0 2px rgba(0, 0, 0, .18); }
-.g-room-tile .g-new { top: -7px; right: auto; left: 0; padding: 2px 7px; font-size: .62rem; }
 /* Salle de jeux : « ? » en haut à droite de chaque jeu (règles), « Nouveau » / votes en haut à gauche (avis du 10.11). */
 .g-room-cell { position: relative; display: grid; }
 .g-room-help { position: absolute; top: -8px; right: -2px; z-index: 2; width: 26px; height: 26px; min-width: 0; min-height: 0; padding: 0; margin: 0; border: 0; border-radius: 50%; line-height: 1;
@@ -247,7 +246,7 @@ details[open] > summary h2::after { content: " ▾"; }
 .g-drink { display: inline-block; margin-left: 8px; font-size: .8em; vertical-align: .1em; }
 .g-room-cat + .g-room-cat { margin-top: 14px; }
 .g-room-cat-h { margin: 0 2px 8px; font-size: .85rem; font-weight: 800; opacity: .85; }
-.g-room-tile .g-drink { margin-left: 4px; font-size: .9em; }
+.g-cover .g-drink { margin-left: 4px; font-size: .9em; }
 .g-icon { width: 56px; height: 56px; border-radius: 18px; background: var(--g-accent); color: var(--g-ink); display: flex; align-items: center; justify-content: center; flex: none; }
 .g-icon svg { width: 34px; height: 34px; }
 .g-meta { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
@@ -1301,22 +1300,11 @@ body.pyr-full #game.g-rm { background: transparent; border: 0; padding: 0; box-s
 .g-room-block { margin-top: 14px; padding: 14px; border-radius: 22px; background: rgba(255, 255, 255, .05);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), inset 0 0 0 1px rgba(255, 255, 255, .05); }
 .g-room-h { font: 800 .78rem system-ui; letter-spacing: .12em; text-transform: uppercase; color: #b9c4e8; margin: 0 2px 10px; }
-.g-room-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; }
-.g-room-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 92px; padding: 10px 6px;
-  border-radius: 18px; color: #fff; text-align: center; background: linear-gradient(160deg, var(--g-chip, #2a2142), var(--g-bg, #17112a));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12), 0 8px 18px rgba(0, 0, 0, .35); }
-.g-room-tile b { font-size: .8rem; line-height: 1.15; letter-spacing: -0.005em; }
 .g-room-tile-i { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; color: var(--g-ink, #fff);
   background: var(--g-accent, var(--accent)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 3px 8px rgba(0, 0, 0, .3); }
 .g-room-tile-i svg { width: 24px; height: 24px; }
-.g-room-tile:not(:disabled):active { transform: scale(.94); }
-/* Votes de la salle : compteur en haut à gauche de chaque jeu, son propre vote entouré, le plus voté en or. */
-.g-room-votes { position: absolute; top: -8px; left: -6px; min-width: 26px; height: 26px; padding: 0 7px; border-radius: 13px;
-  display: grid; place-items: center; font: 900 .85rem system-ui; font-style: normal; color: #1a1020; background: #ffd84d;
-  box-shadow: 0 4px 10px rgba(0, 0, 0, .4); animation: room-vote-pop .35s var(--spring); }
+.g-room-votes { display:inline-block; animation:room-vote-pop .35s var(--spring); }
 @keyframes room-vote-pop { from { transform: scale(.3); } to { transform: scale(1); } }
-.g-room-tile.voted { box-shadow: inset 0 0 0 3px #ffd84d, 0 8px 18px rgba(0, 0, 0, .35); }
-.g-room-tile.top .g-room-votes { background: linear-gradient(135deg, #ffe680, #ffb347); }
 .g-room-sub { margin: -4px 2px 12px; color: var(--muted); font-size: .86rem; line-height: 1.35; }
 .g-room-sub b { color: #ffd84d; }
 .g-room-best { margin: 0 0 14px; padding: 12px; border-radius: 18px; background: rgba(255, 216, 77, .1); box-shadow: inset 0 0 0 1px rgba(255, 216, 77, .35); }
@@ -1473,7 +1461,7 @@ img { height: auto; }
 /* Survol (souris uniquement) : un léger éclaircissement, plus marqué qu'au repos */
 @media (hover: hover) and (pointer: fine) {
   button:not(:disabled):hover { filter: brightness(1.08); }
-  .g-room-tile:hover, .qz-theme:hover, .qz-mode:hover { transform: translateY(-2px); }
+  .qz-theme:hover, .qz-mode:hover { transform: translateY(-2px); }
 }
 
 /* ── Finitions (impeccable) ── */
@@ -1994,3 +1982,68 @@ html.native-tabs body.has-mini[data-tab="events"] .events-panel, html.native-tab
 .g-away-banner .g-go { flex: none; width: auto; margin: 0; min-height: 44px; padding: 0 14px; background: #2b1a00; color: #ffd27a; white-space: nowrap; }
 .g-away-btn { width: 100%; margin: 0 0 14px; }
 .g-away-tag { display: inline-block; padding: 1px 7px; border-radius: 999px; background: rgba(255, 210, 122, .2); color: #ffd27a; font-size: .78rem; font-weight: 700; }
+
+/* Salle de jeux : les couleurs propres à chaque jeu restent sur son icône. */
+.gcard.g-room-card {
+  background: radial-gradient(ellipse at 98% 0%, #41387988, transparent 46%),
+    linear-gradient(145deg,#172e51,#10182e 70%);
+  color: #f7fbff; border: 1px solid #98caff38;
+}
+.g-room-card .g-go {
+  min-height: 50px; background: linear-gradient(115deg,#55ffe0,#72ccff);
+  color: #071d33; box-shadow: 0 6px 18px #25e3d326; font-weight: 850;
+}
+.g-room-card .g-opt { background:#091a3277; border-radius:14px; padding:10px 12px; }
+.g-room-filters { display:flex; flex-wrap:wrap; justify-content:center; gap:6px; margin:14px 0 16px; }
+.g-room-filters button {
+  flex:0 1 auto; min-height:44px; width:auto; padding:8px 9px; margin:0;
+  border:1px solid #ffffff30; border-radius:22px; background:#26132f;
+  color:#e4eeff; font-size:.84rem; font-weight:700; line-height:1.2;
+}
+.g-room-filters button[aria-pressed="true"] { color:white; background:#c90068; border-color:transparent; }
+.g-room-launcher button:focus-visible { outline:3px solid #fff; outline-offset:3px; }
+.g-room-launcher .g-room-cat[hidden] { display:none; }
+.g-room-launcher .g-room-cat-h { margin:18px 0 14px; opacity:1; font-size:.98rem; }
+.g-room-cat-h small { display:inline-block; padding:2px 7px; color:#b8d5ff; background:#ffffff12; border-radius:9px; }
+/* Galerie de la salle. Le texte reste dans le flux pour les titres longs et le zoom. */
+.g-room-block.g-room-launcher {
+  background:radial-gradient(ellipse 85% 350px at 50% 0%, #60155888, transparent), #160b20;
+  padding:18px 10px; color:white;
+}
+.g-room-launcher .g-gallery-title { margin:0 0 9px; font:800 1.75rem/1.1 "Bricolage Grotesque",system-ui,sans-serif;
+  text-align:center; text-transform:none; letter-spacing:-.035em; color:white; }
+.g-room-launcher .g-room-sub { text-align:center; text-wrap:balance; color:#f8e3f6; }
+.g-room-grid, .g-fav-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.g-room-cell { min-width:0; container-type:inline-size; }
+.g-cover {
+  position:relative; isolation:isolate; display:flex; flex-direction:column; justify-content:flex-end;
+  align-items:flex-start; gap:4px; padding:68% 10px 8px; width:100%; min-width:0; margin:0;
+  border:1px solid #ffffff3d; border-radius:18px; overflow:hidden; background:#23152c; color:white;
+  text-align:left; overflow-wrap:anywhere; box-shadow:0 6px 16px #08011080;
+}
+.g-cover-art { position:absolute; inset:0; width:100%; height:94%; object-fit:cover; z-index:-2; }
+.g-cover::before { content:""; position:absolute; inset:0; z-index:-1;
+  background:linear-gradient(transparent 28%,#10051a77 47%,#110519f5 72%,#0e0615 94%); }
+.g-cover b { font:800 clamp(1.05rem,12cqi,1.42rem)/1.08 "Bricolage Grotesque",system-ui,sans-serif;
+  text-shadow:0 1px 5px #000; letter-spacing:-.025em; text-wrap:balance; }
+.g-fav-hook { font:500 .78rem/1.24 system-ui; color:#f6ecfa; text-shadow:0 1px 3px #000; }
+.g-cover-flags { position:absolute; top:8px; left:8px; display:flex; flex-direction:column; align-items:start; gap:4px; }
+.g-cover .g-new, .g-my-vote { position:static; padding:4px 8px; border-radius:18px; font:800 .69rem/1.15 system-ui; }
+.g-my-vote { background:#cc0063; color:white; box-shadow:0 1px 6px #27022088; }
+.g-cover-count { font:650 .83rem/1.4 system-ui; min-height:22px; padding-right:32px; }
+.g-cover.top .g-cover-count { color:#ffda78; }
+.g-cover.top .g-cover-count::before { content:"♛ "; }
+.g-cover.voted { border-color:white; box-shadow:0 0 0 2px #ff1384,0 0 15px #ff0087ac; }
+.g-room-cell .g-room-help { top:auto; bottom:9px; right:9px; background:#100718cc; box-shadow:inset 0 0 0 2px #fff; color:white; }
+@media (prefers-reduced-motion:no-preference) {
+  .g-cover-art { transition:transform .28s ease-out; }
+  .g-cover:active .g-cover-art { transform:scale(1.07); }
+  .g-cover.voted::after { content:""; position:absolute; inset:0; pointer-events:none;
+    background:linear-gradient(110deg, transparent 35%,#fff5,transparent 65%); animation:room-glint .65s ease-out both; }
+  @keyframes room-glint { from { transform:translateX(-100%); } to { transform:translateX(100%); } }
+}
+@media (prefers-reduced-motion:reduce) { .g-room-votes { animation:none; } }
+@media (prefers-reduced-motion:no-preference) {
+  .g-room-filters button { transition:transform .14s ease-out; }
+  .g-room-filters button:active { transform:scale(.96); }
+}

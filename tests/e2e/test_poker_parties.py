@@ -335,11 +335,12 @@ PRESETS = {
     "fl": {"format": "libre", "variant": "nlhe", "structure": "fl", "think": 0, "help": "all", "open_showdown": True},
     "tournoi": {"format": "tournoi", "variant": "nlhe", "structure": "nl", "start_stack": 1500, "think": 45, "help": "name"},
     "eclair": {"format": "eclair", "variant": "nlhe", "start_stack": 500, "speed": "fast", "rebuy_max": 0, "think": 30},
+    "sprint": {"format": "sprint", "variant": "nlhe", "start_stack": 500, "rebuy_max": 0, "think": 15, "bank": 15, "size": 3},
     "omaha": {"format": "libre", "variant": "plo", "structure": "pl", "help": "all", "open_showdown": True},
     "pine": {"format": "libre", "variant": "pine", "discard_at": "flop", "help": "all", "open_showdown": True},
 }
 SUMMARY = {"decouverte": "Hold'em · 5/10 · Partie libre", "classique": "Hold'em · 5/10 · Partie libre", "fl": "Hold'em · Limite fixe · 5/10",
-           "tournoi": "Hold'em · Tournoi · départ 10/20", "eclair": "Hold'em · Éclair · départ 10/20", "omaha": "Omaha · 5/10 · Partie libre",
+           "tournoi": "Hold'em · Tournoi · départ 10/20", "eclair": "Hold'em · Éclair · départ 10/20", "sprint": "Hold'em · Sprint à 3 · départ 10/20", "omaha": "Omaha · 5/10 · Partie libre",
            "pine": "Crazy Pineapple · 5/10 · Partie libre"}
 
 
@@ -546,18 +547,27 @@ def test_a_board_straight_for_both_says_for_everyone_once_and_the_next_hand_come
         g.launch()
         g.play(calm, hand_over(1), timeout=60)
         made, nxt, later = set(), 0, 0
+        split_seen = False
         end = time.monotonic() + 25
         while time.monotonic() < end and g.p(lea).get("hand_no") == 1:
             for p in (lea, hugo):
                 made.add(p.page.evaluate("() => document.querySelector('.pk-made')?.firstElementChild?.textContent || ''"))
             row = lea.page.evaluate("() => [...document.querySelectorAll('.pk-actions [data-pk=\"next\"]')].filter((b) => b.offsetParent).length")
             nxt += row
-            later += lea.page.get_by_text("Prochaine main dans").locator("visible=true").count()
+            if lea.page.get_by_text("Prochaine main dans").locator("visible=true").count():
+                later += 1
+                split_seen |= lea.page.evaluate("""() => {
+                  const banner = document.querySelector('.pk-banner.pk-result')?.textContent || '';
+                  return ['Pot partagé', 'Hugo', 'Toi'].every(t => banner.includes(t)) &&
+                    document.querySelectorAll('.pk-win').length === 2 &&
+                    document.querySelectorAll('.pk-share b').length === 2;
+                }""")
             time.sleep(0.25)
         assert g.p(lea).get("hand_no") == 2, "la main suivante part toute seule"
         assert any("à tous" in m for m in made), made
         assert all(m.count("à tous") <= 1 for m in made), made
         assert nxt == 0, "« Donne suivante » montrée après un abattage (le serveur la refuserait)"
+        assert split_seen, "Les deux gagnants et leurs parts restent visibles pendant le décompte"
         assert later, "« Prochaine main dans N s » jamais affiché"
         plaques = [x["v"][0] for p in (lea, hugo) for x in g.events(p) if x["k"] == "plaque"]
         assert not any("contre" in x for x in plaques), plaques

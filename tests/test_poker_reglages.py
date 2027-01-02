@@ -82,14 +82,14 @@ KEYS = sorted(poker.LOBBY_KEYS - {"blinds"}) + ["sb", "bb", "level"]
 
 @pytest.mark.parametrize("name", sorted(poker.PRESETS))
 def test_every_preset_sets_every_value_and_starts(name):
-    for n in (2, 3, 5, 6):
+    want = poker.PRESETS[name]
+    for n in (2, 3, 5, 6)[:2 if want["format"] == "sprint" else 4]:
         g = make(n, start=False)
         poker.configure(g, {"preset": name})
         s = g["poker"]
-        want = poker.PRESETS[name]
         for k, v in want.items():
             assert (f"{s['sb']}/{s['bb']}" if k == "blinds" else s[k]) == v, (name, n, k)
-        assert s["size"] >= n and (s["size"] <= 6 or want["format"] != "eclair")
+        assert s["size"] >= n and s["size"] <= poker.CAP.get(want["format"], 9)
         assert all(p["stack"] == want["start_stack"] for p in s["people"].values())
         games.start(g)
         invariants(g)
@@ -98,7 +98,7 @@ def test_every_preset_sets_every_value_and_starts(name):
 def test_a_preset_then_another_is_the_other_on_a_fresh_room():
     for a in poker.PRESETS:
         for b in poker.PRESETS:
-            for n in (2, 5):
+            for n in (2, 5) if "sprint" not in (a, b) else (2, 3):
                 g, f = make(n, start=False), make(n, start=False)
                 poker.configure(g, {"preset": a})
                 poker.configure(g, {"preset": b})
@@ -801,7 +801,7 @@ def test_bots_play_every_preset(clock, name):
             {"entry": "wait"}, {"size": 6}, {"blinds": "10/20"}]
     for seed in range(4):
         rng = random.Random(seed)
-        n = rng.randint(2, 6)
+        n = rng.randint(2, min(6, poker.CAP.get(poker.PRESETS[name]["format"], 9)))
         g = make(n, seed=seed, start=False)
         poker.configure(g, {"preset": name})
         games.start(g)

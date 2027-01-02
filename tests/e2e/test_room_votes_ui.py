@@ -54,7 +54,7 @@ def test_players_vote_and_the_host_launches_the_favourite(phones):
 
 
 def test_a_participant_reads_the_rules_of_a_game_before_voting(phones):
-    """Avis de l'admin (10.11) : « ? » en haut à droite de chaque jeu de la salle (règles, sans voter), « NEW » à gauche."""
+    """Avis de l'admin (10.11) : « ? » en bas à droite de chaque jeu de la salle (règles, sans voter), « NEW » à gauche."""
     boby = phones('Boby')
     code = boby.create('room')
     lea = phones('Lea')
@@ -64,7 +64,9 @@ def test_a_participant_reads_the_rules_of_a_game_before_voting(phones):
     expect(help_btn).to_be_visible()
     tile = lea.page.locator('#gamePlay [data-room-vote="undercover"]').bounding_box()
     box = help_btn.bounding_box()
-    assert box['x'] + box['width'] / 2 > tile['x'] + tile['width'] / 2 and box['y'] < tile['y'] + 10  # en haut à droite
+    # La cible tactile s'étend de 9 px autour du cercle, entièrement dans la couverture.
+    assert 8 <= tile['x'] + tile['width'] - box['x'] - box['width'] <= 10
+    assert 8 <= tile['y'] + tile['height'] - box['y'] - box['height'] <= 10
     help_btn.click()
     expect(lea.page.locator('#rulesModal')).to_be_visible()
     expect(lea.page.locator('#rulesTitle')).to_have_text("L'Intrus")

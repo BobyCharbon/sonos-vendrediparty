@@ -54,7 +54,8 @@ window.Poker = (() => {
   const HEIGHT_K = (size) => (size <= 5 ? 0.8 : size === 6 ? 0.9 : size <= 7 ? 0.95 : 1.05);
   const DID = { check: "Parole", call: "Suit", bet: "Mise", raise: "Relance", allin: "Tapis", fold: "Couché", post: "" };
   const BLIND = { sb: "PB", bb: "GB", entry: "GB", ante: "Ante" };
-  const FORMATS = { libre: "Partie libre", tournoi: "Tournoi", eclair: "Éclair" };
+  const FORMATS = { libre: "Partie libre", tournoi: "Tournoi", eclair: "Éclair", sprint: "Sprint à 3" };
+  const CAP = { eclair: 6, sprint: 3 };  // places au plus (app/poker.py, CAP)
 
   let root = null, code = "", g = null, view = null, got = 0, timer = 0, sheetOpen = "", confirm = null, armUntil = 0, turnArm = 0, lastMode = "";
   let raise = null;  // réglage de la relance ouvert : { to, preset }
@@ -148,7 +149,7 @@ window.Poker = (() => {
     const t = root.querySelector(".pk-table"), felt = root.querySelector(".pk-felt");
     const W = t.clientWidth, H = t.clientHeight, side = W >= 600 ? 30 : 14, fw = W - 2 * side;
     // Écran haut : le tapis prend la hauteur libre (jusqu'à 1,3 × sa largeur) au lieu de laisser une bande vide au-dessus.
-    const top = 24, fh = Math.max(120, Math.min(H - top, Math.max(HEIGHT_K(g.poker.table.size), g.poker.table.size >= 7 ? 1.6 : 1.3) * fw));  // 7 à 9 places : sièges moins serrés
+    const top = W >= 2400 ? 56 : W >= 1000 ? 34 : 24, fh = Math.max(120, Math.min(H - top, Math.max(HEIGHT_K(g.poker.table.size), g.poker.table.size >= 7 ? 1.6 : 1.3) * fw));  // 7 à 9 places : sièges moins serrés
     const y = Math.max(top, H - fh);
     felt.style.top = y + "px"; felt.style.height = fh + "px";
     t.style.setProperty("--felt-y", y + "px"); t.style.setProperty("--felt-h", fh + "px");
@@ -177,7 +178,7 @@ window.Poker = (() => {
     const seatsL = root.querySelector(".pk-seats"), betsL = root.querySelector(".pk-bets");
     if (lastSize !== n || lastBottom !== bottomSeat(p)) {
       lastSize = n; lastBottom = bottomSeat(p);
-      seatsL.innerHTML = sl.map((s) => `<div class="pk-seat pk-${sideOf(s.x, s.y, crowd)[0]}" data-seat="${s.seat}" style="left:${s.x}%;top:${s.y}%"></div>`).join("");
+      seatsL.innerHTML = sl.map((s) => `<div class="pk-seat pk-${sideOf(s.x, s.y, crowd)[0]}" data-seat="${s.seat}" style="--seat-hue:${(s.seat * 137 + 164) % 360};left:${s.x}%;top:${s.y}%"></div>`).join("");
       // Mise sur un anneau intérieur, dans l'axe du siège : devant son joueur, jamais sur la mise du voisin. À 7 places et
       // plus, les places du milieu des côtés sont à hauteur du tableau : leur mise passe au-dessus de leur avatar, ses
       // jetons à côté d'elle (data-side), jamais vers le tableau.
@@ -188,7 +189,7 @@ window.Poker = (() => {
       seatEls = [...seatsL.children]; betEls = [...betsL.children];
       layout();
     }
-    const turnSeat = p.turn?.seat, sd = !!v.win?.length && !!v.five?.length;
+    const turnSeat = v.win?.length || v.hand_no !== p.hand_no ? null : p.turn?.seat, sd = !!v.win?.length && !!v.five?.length;
     seatEls.forEach((el) => {
       const i = +el.dataset.seat, s = v.seats[i] || { empty: true }, live = p.seats[i] || {};
       if (el._empty && !s.empty) el._takenAt = performance.now();  // place prise sous les yeux (voir « who »)
@@ -217,14 +218,18 @@ window.Poker = (() => {
     set($r(".pk-line"), lineHtml(v), "html");
     drawMe(v);
     fitBets();
+    // Dès la dernière carte retournée, rendre les commandes sans attendre le prochain tick.
+    if (lagShown && !sceneLag(p)) tick();
+    else updateBanner(p);
   }
   // Une mise et sa pile (posée côté centre, ancre « bet » de poker-fx) ne couvrent jamais le tableau ni le pot : si
   // elles les touchent, elles reculent vers leur joueur.
   function fitBets() {
     const f = $r(".pk-felt").getBoundingClientRect(), cy = f.top + f.height / 2;
     const zones = [".pk-board", ".pk-pot"].map((q) => $r(q).getBoundingClientRect()).filter((z) => z.width > 0);
-    betEls.forEach((el) => {
-      el.style.translate = "";
+    // Une seule passe de mesure, sans réintercaler de mutations entre deux sièges.
+    for (const el of betEls) el.style.translate = "";
+    const offsets = betEls.map((el) => {
       // Largeur fixe (celle d'un « GB 100 ») : le décalage ne change pas quand le montant s'écrit, la pile en vol atterrit où elle reste.
       const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, w = Math.max(r.width, 72), h = Math.max(r.height, 20);
       const up = y < cy, pile = el.dataset.side ? 0 : 36;
@@ -233,8 +238,9 @@ window.Poker = (() => {
         const top = y - h / 2 + dy - (up ? 0 : pile), bot = y + h / 2 + dy + (up ? pile : 0);
         if (x + w / 2 > z.left && x - w / 2 < z.right && bot > z.top && top < z.bottom) dy += up ? z.top - bot : z.bottom - top;
       }
-      if (dy) el.style.translate = `0 ${Math.round(dy)}px`;
+      return Math.round(dy);
     });
+    offsets.forEach((dy, i) => { if (dy) betEls[i].style.translate = `0 ${dy}px`; });
   }
   function set(el, val, how) {
     if (!el) return;
@@ -377,7 +383,7 @@ window.Poker = (() => {
     const p = g.poker, b = bottomSeat(p), s = v.seats[b] || {}, me = p.me || {}, mine = me.seat != null;
     const who = $r(".pk-who");
     who.classList.toggle("pk-spec", !mine);
-    who.classList.toggle("pk-turn", !!me.my_turn);
+    who.classList.toggle("pk-turn", mine ? myTurn(p, me) : p.to_act === b && !v.win?.length);
     who.classList.toggle("pk-lead", !!v.lead?.includes(b));
     who.classList.toggle("pk-win", !!v.win?.includes(b));
     set(who.querySelector(".pk-nm"), mine ? `Toi · ${s.name || ""}` : s.empty ? "Spectateur" : s.name || "");
@@ -420,7 +426,7 @@ window.Poker = (() => {
 
   // Bilan d'après la pile DESSINÉE (le pot qui glisse encore n'est pas compté avant d'arriver).
   const netText = (n) => `${n >= 0 ? "+" : ""}${fmt(n)} depuis ton arrivée`;
-  // Décompte recalculé à chaque tick ; seulement une fois le pot ramassé à l'écran, et seulement dans le bandeau.
+  // Décompte recalculé à chaque tick ; seulement une fois le pot ramassé à l'écran, et sans remplacer le résultat.
   const nextIn = (p) => (p.next_in != null && p.street === "between" && !window.PokerFx?.busy ? Math.max(0, Math.ceil(p.next_in - (performance.now() - got) / 1000)) : null);
   // La scène rejoue les coups avec du retard : tant que les cartes du serveur ne sont pas retournées à l'écran (ou que
   // le pot n'est pas donné), ni « À toi de jouer » ni « Main terminée ». Plafond : 4 s pendant les rues ; à l'abattage,
@@ -439,13 +445,53 @@ window.Poker = (() => {
     return performance.now() - lagSince < cap;
   }
   const myTurn = (p, me) => !!me.my_turn && !sceneLag(p);
+  // Le serveur peut avoir fini la main avant la river à l'écran. Seule la scène
+  // peut dévoiler les gagnants, d'abord pot par pot, puis pour toute la main.
+  function payouts(v) {
+    const totals = new Map();
+    for (const pot of v.results?.pots || []) {
+      for (const w of pot.winners || []) totals.set(w.seat, (totals.get(w.seat) || 0) + w.amount);
+    }
+    return totals;
+  }
+  function updateBanner(p) {
+    const el = $r(".pk-banner"), me = p.me || {}, v = view;
+    const winners = v?.win || [];
+    const result = winners.length > 0;
+    el.classList.toggle("pk-result", result);
+    el.classList.toggle("pk-mine", !result && myTurn(p, me));
+    el.classList.toggle("pk-watching", !result && !me.my_turn && p.to_act != null);
+    if (!result) {
+      if (p.to_act != null && !me.my_turn && el.dataset.actor !== String(p.to_act)) live(`Au tour de ${nameAt(p.to_act)}`);
+      if (el.dataset.actor !== String(p.to_act)) el.dataset.actor = String(p.to_act);
+      set(el, bannerHtml(p, me), "html");
+      return;
+    }
+    delete el.dataset.actor;
+    const totals = payouts(v), i = winners[0], mine = i === me.seat;
+    if (winners.length > 1) {
+      const shared = !v.results || v.results.pots.every(pot => pot.winners.length === winners.length);
+      const names = winners.map(j => j === me.seat ? "Toi" : wonBy(j)).join(" · ");
+      set(el, `<b>♛ ${shared ? "Pot partagé" : "Pots attribués"}</b><span>${esc(names)}</span>`, "html");
+      return;
+    }
+    const prize = totals.has(i) ? `<strong>${fmt(totals.get(i))} jetons</strong>` : "";
+    set(el, `<b>♛</b><span>${mine ? "Tu" : esc(wonBy(i))}</span><b>${mine ? "gagnes" : "gagne"}</b>${prize}`, "html");
+  }
   function bannerHtml(p, me) {
     if (me.my_turn && sceneLag(p)) return `<span>Les cartes arrivent…</span>`;
-    if (me.my_turn) return `<span class="pk-bell" aria-hidden="true">🔔</span><span>À toi de jouer <small>· ${me.to_call ? `${fmt(me.to_call)} à suivre` : "rien à suivre"}</small></span>`;
+    if (me.my_turn) {
+      const left = secsOf(p.turn);
+      return `<span class="pk-bell" aria-hidden="true">🔔</span><span>À toi de jouer <small>· ${me.to_call ? `${fmt(me.to_call)} à suivre` : "Parole"}</small></span>${left != null ? `<b class="pk-seconds">${left} s</b>` : ""}`;
+    }
     if (g.phase === "lobby") return `<span>${g.is_host ? "Choisis ta table, puis lance-la" : "Salle d'attente · touche une place"}</span>`;
     if (g.phase === "end") return `<span>Partie terminée</span>`;
     if (p.street === "discard") return `<span>Chacun jette une carte</span>`;
-    if (p.to_act != null) return `<span>${esc(nameAt(p.to_act))} réfléchit…</span>`;
+    if (p.to_act != null) {
+      const left = secsOf(p.turn);
+      return `<b>Au tour de</b><span>${esc(nameAt(p.to_act))}</span>${left != null ? `<small>${left} s</small>` : ""}`;
+    }
+    if (p.street === "between" && sceneLag(p)) return "<span>Fin de la main…</span>";
     const n = nextIn(p);
     return n ? `<span>Prochaine main dans ${n} s</span>` : p.street === "between" && p.notice ? `<span>${esc(p.notice)}</span>` : `<span>Main ${p.hand_no || ""}</span>`;
   }
@@ -464,6 +510,7 @@ window.Poker = (() => {
     { id: "classique", sym: "♣", name: "Classique", tag: "Pour les habitués", txt: "1 000 jetons, 30 s pour jouer, sans conseil.", s: { ...S7, think: 30, bank: 60, help: "name", open_showdown: false, random_seats: false } },
     { id: "tournoi", sym: "♛", name: "Tournoi de la soirée", tag: "Pour les habitués", txt: "Les blindes montent, le dernier qui a des jetons gagne. Sans conseil.", s: { format: "tournoi", variant: "nlhe", structure: "nl", discard_at: "flop", start_stack: 1500, speed: "normal", rebuy_max: 1, think: 45, bank: 60, help: "name", open_showdown: false, random_seats: true } },
     { id: "eclair", sym: "ϟ", name: "Éclair", tag: "Pour les habitués", txt: "Un petit tournoi à 500 jetons, les blindes montent à chaque tour de table. Sans conseil.", s: { format: "eclair", variant: "nlhe", structure: "nl", discard_at: "flop", start_stack: 500, speed: "fast", rebuy_max: 0, think: 30, bank: 30, help: "name", open_showdown: false, random_seats: true } },
+    { id: "sprint", sym: "➌", name: "Sprint à 3", tag: "Pour les habitués", txt: "À 3, 500 jetons, les blindes montent toutes les 2 minutes. 15 s pour jouer, le dernier qui a des jetons gagne.", s: { format: "sprint", variant: "nlhe", structure: "nl", discard_at: "flop", start_stack: 500, speed: "fast", rebuy_max: 0, think: 15, bank: 15, help: "name", open_showdown: false, random_seats: true } },
     { id: "omaha", sym: "♦", name: "Omaha", txt: "4 cartes en main, tu en joues exactement 2. Pour ceux qui connaissent le Hold'em.", s: { ...S7, variant: "plo", structure: "pl", think: 0, bank: 0, help: "all", open_showdown: true, random_seats: false } },
     { id: "pine", sym: "♥", name: "Crazy Pineapple", txt: "3 cartes en main, tu en jettes une après le flop.", s: { ...S7, variant: "pine", think: 0, bank: 0, help: "all", open_showdown: true, random_seats: false } },
     { id: "fl", sym: "≡", name: "Limite fixe", txt: "Les mises ont une taille fixe : pas de tapis d'un coup.", s: { ...S7, structure: "fl", think: 0, bank: 0, help: "all", open_showdown: true, random_seats: false } },
@@ -471,7 +518,7 @@ window.Poker = (() => {
   const seatedCount = () => g.poker.seats.filter((x) => !x.empty).length;
   function presetSend(P) {
     const t = g.poker.table, room = Math.max(t.room_size ?? t.size, seatedCount());
-    return { ...P.s, entry: "post", confirm_allin: true, size: P.id === "eclair" ? Math.min(room, 6) : room };
+    return { ...P.s, entry: "post", confirm_allin: true, size: Math.min(room, CAP[P.s.format] || 9) };
   }
   const tval = (t, k) => (k === "blinds" ? `${t.blinds.sb}/${t.blinds.bb}` : k === "discard_at" ? (t.variant === "pine" ? t.discard_at : "flop")
     : k === "speed" ? t.speed ?? "normal" : k === "help" ? t.help_next || t.help : t[k]);
@@ -491,8 +538,14 @@ window.Poker = (() => {
     else out.push(t.think ? `${t.think} s pour jouer` : "temps libre");
     return out.join(" · ");
   }
-  const thinkOpts = (t) => [...(t.format === "libre" ? [[0, "Libre"]] : []), [20, "20 s"], [30, "30 s"], [45, "45 s"], [60, "60 s"]];
+  const thinkOpts = (t) => [...(t.format === "libre" ? [[0, "Libre"]] : t.format === "sprint" ? [[15, "15 s"]] : []), [20, "20 s"], [30, "30 s"], [45, "45 s"], [60, "60 s"]];
+  const bankOpts = (t) => [[0, "Aucune"], ...(t.format === "sprint" ? [[15, "15 s"]] : []), [30, "30 s"], [60, "1 min"], [120, "2 min"]];
   const SPEEDTXT = { fast: "Les blindes montent à chaque tour de table.", normal: "Les blindes montent tous les 1,5 tour de table.", long: "Les blindes montent tous les 2 tours de table." };
+  const speedTxt = (t) => (t.format === "sprint" ? "Les blindes montent toutes les 2 minutes de jeu." : SPEEDTXT[t.speed || "normal"]);
+  // Sprint à 3 : secondes avant la montée des blindes (figées pendant la pause ; la montée attend la fin de la main).
+  // En minutes : le texte est dessiné une fois (menu, feuille), des secondes y resteraient figées.
+  const lvlIn = (t, paused) => { const n = Math.max(0, t.level.secs_left - (paused ? 0 : (performance.now() - got) / 1000));
+    return n >= 60 ? `dans ${Math.ceil(n / 60)} min` : "dans moins d'1 min"; };
   const bankTxt = (b) => (b >= 60 ? `${b / 60} min` : `${b} s`);
   // Une ligne de réglage : segmenté (44 px), interrupteur, pas à pas ou ligne fixe. `pend` : valeur prise à la prochaine main.
   const errFor = (k) => (setErr?.k === k ? `<p class="pk-err" role="alert">${esc(setErr.text)}</p>` : "");
@@ -507,8 +560,8 @@ window.Poker = (() => {
       <button type="button" class="pk-sw" role="switch" aria-checked="${!!cur}" aria-label="${esc(label)}" data-pk="set" data-k="${k}" data-v="${!cur}"></button></div>${errFor(k)}`;
   }
   function stepper(t, cur, pend) {
-    const seated = seatedCount(), max = t.format === "eclair" ? 6 : 9, lo = Math.max(2, seated);
-    const why = cur <= lo && seated >= 2 ? `${seated} joueurs assis` : cur >= max && t.format === "eclair" ? "6 places au plus en Éclair" : "";
+    const seated = seatedCount(), max = CAP[t.format] || 9, lo = Math.max(2, seated);
+    const why = cur <= lo && seated >= 2 ? `${seated} joueurs assis` : cur >= max && CAP[t.format] ? `${max} places au plus en ${FORMATS[t.format]}` : "";
     return `<div class="pk-grow pk-line2"><span class="pk-lab"><span>Places</span>${pendTag(pend)}${why ? `<small>${why}</small>` : ""}</span>
       <span class="pk-step"><button type="button" data-pk="set" data-k="size" data-v="${cur - 1}" ${cur <= lo ? "disabled" : ""} aria-label="Une place de moins">−</button>
       <b class="pk-num" aria-live="polite">${cur}</b>
@@ -519,20 +572,21 @@ window.Poker = (() => {
   const structTxt = (t) => `Chaque mise a une taille fixe : ${fmt(t.limit?.small ?? t.blinds.bb)} puis ${fmt(t.limit?.big ?? 2 * t.blinds.bb)}. 4 mises au plus par tour.`;
   function persoHtml(t) {
     const libre = t.format === "libre", pine = t.variant === "pine", mult = t.start_stack / t.blinds.bb;
-    const jeu = seg("format", "Format", [["libre", "Partie libre"], ["tournoi", "Tournoi"], ["eclair", "Éclair"]], t.format, "Changer de format remet les blindes, le tapis, les recharges et le temps aux valeurs du format.")
+    const jeu = seg("format", "Format", [["libre", "Partie libre"], ["tournoi", "Tournoi"], ["eclair", "Éclair"], ["sprint", "Sprint à 3"]], t.format, "Changer de format remet les blindes, le tapis, les recharges et le temps aux valeurs du format.")
       + seg("variant", "Variante", [["nlhe", "Hold'em"], ["plo", "Omaha"], ["pine", "Pineapple"]], t.variant)
       + (pine ? seg("discard_at", "Jeter la 3e carte", [["preflop", "Avant le flop"], ["flop", "Après le flop"]], t.discard_at, "Après le flop, c'est le Crazy Pineapple.") : "")
       + (t.variant === "plo" ? fixed("Mises", "limite du pot") : seg("structure", "Mises", [["nl", "Sans limite"], ["fl", "Limite fixe"]], isFL(t) ? "fl" : "nl", isFL(t) ? structTxt(t) : ""))
       + stepper(t, t.size) + toggle("random_seats", "Places tirées au hasard", t.random_seats, "Au lancement, Party mélange les places.");
     const stackOpts = libre ? [50, 100, 200].map((m) => [m * t.blinds.bb, `${m} GB`, fmt(m * t.blinds.bb)]) : [[1000, "1 000"], [1500, "1 500"], [2000, "2 000"]];
     const jetons = (libre ? seg("blinds", "Blindes", [["5/10", "5/10"], ["10/20", "10/20"], ["25/50", "25/50"]], `${t.blinds.sb}/${t.blinds.bb}`) : fixed("Blindes", `${t.blinds.sb}/${t.blinds.bb} au départ`, "Elles montent."))
-      + (t.format === "eclair" ? fixed("Tapis de départ", "500 jetons") : seg("start_stack", "Tapis de départ", stackOpts, libre && ![50, 100, 200].includes(mult) ? "" : t.start_stack, libre ? "GB = grosse blinde. 100 GB, c'est de quoi voir venir." : ""))
+      + (CAP[t.format] ? fixed("Tapis de départ", "500 jetons") : seg("start_stack", "Tapis de départ", stackOpts, libre && ![50, 100, 200].includes(mult) ? "" : t.start_stack, libre ? "GB = grosse blinde. 100 GB, c'est de quoi voir venir." : ""))
       + (libre ? seg("rebuy_max", "Recharges", [[0, "Aucune"], [1, "1"], [3, "3"], [5, "5"]], t.rebuy_max, "Possible quand il te reste moins de la moitié du tapis de départ. Gratuit : ce sont des jetons fictifs.")
         : t.format === "tournoi" ? seg("rebuy_max", "Revenir après une élimination", [[0, "Non"], [1, "1 fois"]], t.rebuy_max, "Pendant les 3 premiers niveaux.") : fixed("Recharges", "Pas de recharge"))
       + (libre ? seg("entry", "Qui arrive en cours", [["post", "Joue tout de suite"], ["wait", "Attend la grosse blinde"]], t.entry, "Jouer tout de suite coûte une grosse blinde.") : "");
-    const rythme = (!libre ? seg("speed", "Montée des blindes", [["fast", "Vive"], ["normal", "Normale"], ["long", "Douce"]], t.speed || "normal", SPEEDTXT[t.speed || "normal"]) : "")
+    const rythme = (t.format === "sprint" ? fixed("Montée des blindes", "Toutes les 2 min", "Seul le temps de jeu compte : la pause arrête l'horloge.")
+      : !libre ? seg("speed", "Montée des blindes", [["fast", "Vive"], ["normal", "Normale"], ["long", "Douce"]], t.speed || "normal", SPEEDTXT[t.speed || "normal"]) : "")
       + seg("think", "Temps pour jouer", thinkOpts(t), t.think, libre ? "Libre : si quelqu'un réfléchit plus d'une minute, un joueur peut lancer la pendule." : "")
-      + (t.think ? seg("bank", "Réserve de temps", [[0, "Aucune"], [30, "30 s"], [60, "1 min"], [120, "2 min"]], t.bank, "Du temps en plus pour les grosses décisions. Elle regagne 5 s à chaque main.") : "");
+      + (t.think ? seg("bank", "Réserve de temps", bankOpts(t), t.bank, "Du temps en plus pour les grosses décisions. Elle regagne 5 s à chaque main.") : "");
     return group("Jeu", jeu) + group("Jetons et blindes", jetons) + group("Rythme", rythme) + group("Aides", aidesHtml(t, {}));
   }
   function aidesHtml(t, next) {
@@ -547,12 +601,12 @@ window.Poker = (() => {
     const now = (libre ? seg("blinds", "Blindes", [["5/10", "5/10"], ["10/20", "10/20"], ["25/50", "25/50"]], bl, "", "blinds" in next) : "")
       + stepper(t, val("size"), "size" in next)
       + seg("think", "Temps pour jouer", thinkOpts(t), think, "", "think" in next)
-      + (think ? seg("bank", "Réserve de temps", [[0, "Aucune"], [30, "30 s"], [60, "1 min"], [120, "2 min"]], val("bank"), "", "bank" in next) : "")
+      + (think ? seg("bank", "Réserve de temps", bankOpts(t), val("bank"), "", "bank" in next) : "")
       + (libre ? seg("entry", "Qui arrive en cours", [["post", "Joue tout de suite"], ["wait", "Attend la grosse blinde"]], val("entry"), "", "entry" in next) : "")
       + aidesHtml(t, next);
     const rb = libre ? (t.rebuy_max ? `${t.rebuy_max}` : "Aucune") : t.format === "tournoi" ? (t.rebuy_max ? "1 fois" : "Non") : "Aucune";
     const fixedPart = fixed("Variante", vshort(t)) + fixed("Format", FORMATS[t.format]) + fixed("Mises", t.variant === "plo" ? "limite du pot" : isFL(t) ? "limite fixe" : "sans limite")
-      + fixed("Tapis de départ", `${fmt(t.start_stack)} jetons`) + fixed("Recharges", rb) + (!libre ? fixed("Montée des blindes", { fast: "Vive", normal: "Normale", long: "Douce" }[t.speed || "normal"]) : "");
+      + fixed("Tapis de départ", `${fmt(t.start_stack)} jetons`) + fixed("Recharges", rb) + (!libre ? fixed("Montée des blindes", t.format === "sprint" ? "Toutes les 2 min" : { fast: "Vive", normal: "Normale", long: "Douce" }[t.speed || "normal"]) : "");
     return group("Pour la prochaine main", now) + `<section class="pk-group pk-locked"><h4>Fixé au départ</h4><div class="pk-gbox">${fixedPart}</div><p class="pk-foot">Ça se choisit avant de lancer la table.</p></section>`;
   }
   // « Cette table » : des phrases, pour tout le monde (lecture seule).
@@ -561,8 +615,9 @@ window.Poker = (() => {
     out.push(t.variant === "plo" ? "<b>Omaha</b> : 4 cartes en main, tu en joues exactement 2 avec 3 du milieu." : t.variant === "pine"
       ? `<b>${vshort(t)}</b> : 3 cartes en main, tu en jettes une ${t.discard_at === "preflop" ? "avant" : "après"} le flop.` : "<b>Texas Hold'em</b> : 2 cartes en main, 5 au milieu.");
     if (isFL(t)) out.push(`<b>Limite fixe</b> : chaque mise a une taille fixe, ${fmt(t.limit?.small ?? t.blinds.bb)} puis ${fmt(t.limit?.big ?? 2 * t.blinds.bb)}. 4 mises au plus par tour, même à deux.`);
-    out.push({ libre: "<b>Partie libre</b> : tu t'assois et tu te lèves quand tu veux.", tournoi: "<b>Tournoi</b> : tout le monde part pareil, le dernier qui a des jetons gagne.", eclair: "<b>Éclair</b> : un petit tournoi à 500 jetons." }[t.format]);
-    out.push(t.format === "libre" ? `Blindes ${t.blinds.sb} et ${t.blinds.bb}. Tapis de départ : ${fmt(t.start_stack)} jetons.` : `Blindes ${t.blinds.sb} et ${t.blinds.bb}${g.phase === "lobby" ? " au départ" : " en ce moment"}. Tapis de départ : ${fmt(t.start_stack)} jetons. ${SPEEDTXT[t.speed || "normal"]}`);
+    out.push({ libre: "<b>Partie libre</b> : tu t'assois et tu te lèves quand tu veux.", tournoi: "<b>Tournoi</b> : tout le monde part pareil, le dernier qui a des jetons gagne.", eclair: "<b>Éclair</b> : un petit tournoi à 500 jetons.", sprint: "<b>Sprint à 3</b> : un tournoi éclair à 3 joueurs, 500 jetons chacun, sans recharge. Le dernier qui a des jetons gagne." }[t.format]);
+    out.push(t.format === "libre" ? `Blindes ${t.blinds.sb} et ${t.blinds.bb}. Tapis de départ : ${fmt(t.start_stack)} jetons.` : `Blindes ${t.blinds.sb} et ${t.blinds.bb}${g.phase === "lobby" ? " au départ" : " en ce moment"}. Tapis de départ : ${fmt(t.start_stack)} jetons. ${speedTxt(t)}`);
+    if (t.level?.secs_left != null && g.phase === "play") out.push(`Niveau ${t.level.n} : les blindes montent ${lvlIn(t, g.paused)}, à la main qui suit.`);
     out.push(rebuyFact(t));
     out.push(timeFact(t));
     out.push({ all: "Toutes les aides : le nom de ta main et un conseil.", name: "Le nom de ta main s'affiche, sans conseil.", serious: "Partie sérieuse : ni nom de main ni conseil. L'ordre des mains reste sous « ? »." }[t.help] || "");
@@ -576,11 +631,11 @@ window.Poker = (() => {
   function tablesHtml(t) {
     const { P: cur, modified } = checkedPreset(t), seated = seatedCount();
     const cardOf = (P, on, custom) => {
-      const off = P?.id === "eclair" && seated > 6;
+      const off = !!P && seated > (CAP[P.s.format] || 9);
       const name = custom ? "Personnalisée" : P.name;
       return `<button type="button" class="pk-pc" role="radio" aria-checked="${on}" ${off ? 'aria-disabled="true" disabled' : ""} data-pk="table" data-id="${custom ? "" : P.id}">
         <span class="pk-sym" aria-hidden="true">${custom ? "✎" : P.sym}</span><span class="pk-pcb"><b>${name}${P?.tag && !custom ? ` <em class="pk-tag2">${P.tag}</em>` : ""}${on && modified && !custom ? ` <em class="pk-tag2 pk-mod">Modifiée</em>` : ""}</b>
-        <span class="pk-pct">${off ? `6 joueurs au plus : vous êtes ${seated} assis.` : custom ? "Tes propres réglages." : P.txt}</span>${on ? `<span class="pk-nums">${digits(t)}</span>` : ""}</span></button>${errFor("table:" + (P?.id || ""))}`;
+        <span class="pk-pct">${off ? `${CAP[P.s.format]} joueurs au plus à cette table : vous êtes ${seated} assis.` : custom ? "Tes propres réglages." : P.txt}</span>${on ? `<span class="pk-nums">${digits(t)}</span>` : ""}</span></button>${errFor("table:" + (P?.id || ""))}`;
     };
     return `<h3 id="pkShT">Choisis ta table</h3><p class="pk-sub">Tu pourras changer le temps et les aides en cours de partie.</p>
       <div class="pk-presets" role="radiogroup" aria-labelledby="pkShT">${PRESETS.map((P) => cardOf(P, cur === P, false)).join("")}${cur ? "" : cardOf(null, true, true)}</div>
@@ -591,12 +646,9 @@ window.Poker = (() => {
   // ── Commandes (suivent le serveur tout de suite) ─────────────────────────────────────────────────────────
   function controls() {
     if (!root || !g?.poker) return;
-    const p = g.poker, me = p.me || {}, banner = $r(".pk-banner");
+    const p = g.poker, me = p.me || {};
     const mineTurn = myTurn(p, me), lobby = g.phase === "lobby";
     lagShown = sceneLag(p);
-    banner.classList.toggle("pk-mine", mineTurn);
-    set(banner, bannerHtml(p, me), "html");
-    banner.setAttribute("aria-hidden", "true");
     if (mineTurn && lastTurnSeen !== p.token) { live(`À toi de jouer${me.to_call ? `, ${me.to_call} à suivre` : ""}`); $r(".pk-hole")?.classList.remove("pk-lit"); void root.offsetWidth; $r(".pk-hole")?.classList.add("pk-lit"); }
     lastTurnSeen = mineTurn ? p.token : "";
     $r(".pk-note").hidden = !lobby;
@@ -707,7 +759,8 @@ window.Poker = (() => {
       else if (me.can_wait) extra.push(btn("", "wait", "Liste d'attente"));
       else if (me.waitlist_rank) extra.push(btn("", "wait", "Quitter la liste d'attente", "", 'data-off="1"'));
     }
-    // Rien à faire : une ligne discrète (sans fond, jamais un faux bouton) ; le décompte est déjà dans le bandeau.
+    // Laisser le verdict en haut, afficher le décompte dans la ligne libre.
+    if (!extra.length && p.street === "between") return [r1, state("", "pk-quiet pk-next-in"), "idle"];
     return [r1, extra.slice(0, 3).join("") || state(s?.folded ? "Tu regardes la fin de la main" : p.street === "discard" ? "Les autres jettent une carte" : "", "pk-quiet"), "idle"];
   }
   // Raccourcis de mise avec leur index d'ORIGINE dans me.presets (le toucher lit me.presets[i]).
@@ -732,7 +785,17 @@ window.Poker = (() => {
   function statusLine(p, me, s) {
     if (g.me?.away) return "☕ Tu es levé·e : ta place t'attend";
     if (p.turn?.clock && p.to_act != null) return `${esc(nameAt(p.to_act))} : ${secsOf(p.turn)} s pour jouer`;
-    if (p.street === "between") return sceneLag(p) ? "La main se termine…" : "Main terminée";
+    if (p.street === "between") {
+      if (sceneLag(p)) return "La main se termine…";
+      const r = view?.results;
+      if (!r?.pots?.length) return "Main terminée";
+      const totals = payouts(view);
+      if (totals.size === 1) {
+        const w = r.pots[0].winners[0];
+        return r.uncontested ? "Tous les autres joueurs se sont couchés" : esc(w.label || "Main terminée");
+      }
+      return [...totals].map(([i, n]) => `<span class="pk-share"><span>${i === me.seat ? "Toi" : esc(wonBy(i))}</span> <b>${fmt(n)}</b></span>`).join("");
+    }
     if (s.status === "wait_bb") return "Tu joues quand la grosse blinde arrive sur toi";
     if (s.status === "wait_button") return "Tu joues après le passage du bouton";
     if (s.folded) return "Couché · tu regardes la fin de la main";
@@ -774,7 +837,9 @@ window.Poker = (() => {
       const e = elapsed(t), step = e >= 60.5 ? 2 : e >= 30.5 ? 1 : 0, key = `${g.poker.token}:${step}`;
       if (step && key !== wakeKey) { wakeKey = key; refreshGame(); }
     }
-    set($r(".pk-banner"), bannerHtml(g.poker, g.poker.me || {}), "html");
+    updateBanner(g.poker);
+    const next = $r(".pk-next-in"), seconds = nextIn(g.poker);
+    if (next) set(next, seconds ? `Prochaine main dans ${seconds} s` : "");
     if (confirm && confirm.until <= performance.now()) { confirm = null; controls(); }
     // Fin de partie : le classement attend que la scène ait fini (river retournée, pots donnés), 20 s au plus.
     if (g.phase === "end" && g.poker.ranking && sheetOpen !== "rank") {
@@ -978,11 +1043,11 @@ window.Poker = (() => {
     if (all) {
       out.push({ k: TK.main, title: "Ta main en direct", text: t.help === "serious" ? "À cette table, le nom de ta main est coupé. L'ordre des mains reste sous « ? », à tout moment." : "Sous tes cartes, Party écrit ce que tu as : “Paire de Rois”. Touche-le pour voir l'ordre des mains, à tout moment (le jeu ne s'arrête pas)." });
       out.push({ k: TK.main, title: "Lever, revenir", text: (tourney ? "Besoin de t'absenter ? ☰ › “Je me lève” : ta place t'attend, mais tes blindes continuent d'être payées et ta main est couchée pour toi." : "Besoin de t'absenter ? ☰ › “Je me lève” : ta place et tes jetons t'attendent, tu ne paies aucune blinde pendant ton absence.")
-        + (t.rebuy_max && t.format !== "eclair" ? " Plus de jetons ? “Recharger” te redonne des jetons fictifs, gratuits, quelques fois par partie." : "") });
+        + (t.rebuy_max && !CAP[t.format] ? " Plus de jetons ? “Recharger” te redonne des jetons fictifs, gratuits, quelques fois par partie." : "") });
     }
     if (host && (all || !seen(TK.host))) out.push({ k: TK.host, title: "Tu animes la table", text: "Choisis une table toute prête, ou « Personnaliser » pour tout régler. En partie, ☰ › Réglages : blindes, places, temps et aides comptent dès la main suivante, et tout le monde est prévenu. La variante, le format et le tapis restent ceux du départ. Pour finir une partie : ☰ › Dernier tour." });
     if (all) out.push({ k: "", title: "Choisir d'avance", text: "Tu sais déjà ce que tu feras ? Pendant que les autres jouent, « Choisir mon coup d'avance » : ton choix part tout seul à ton tour, pour ce tour de cartes seulement." });
-    if (out.length && all) out.push({ k: "", title: "Ce soir", big: summary(t), text: `${t.format === "libre" ? rebuyFact(t) : SPEEDTXT[t.speed || "normal"]} ${timeFact(t)}`, last: true });
+    if (out.length && all) out.push({ k: "", title: "Ce soir", big: summary(t), text: `${t.format === "libre" ? rebuyFact(t) : speedTxt(t)} ${timeFact(t)}`, last: true });
     return out;
   }
   const calm = () => g && g.poker && !g.poker.me?.my_turn && !window.PokerFx?.busy && (g.phase === "lobby" || (g.phase === "play" && ["between", "idle"].includes(g.poker.street)));
@@ -1122,7 +1187,7 @@ window.Poker = (() => {
     const p = gm.poker; if (!p || !gm.me) return "";
     const me = p.me || {}, seated = me.seat != null, between = ["between", "idle"].includes(p.street), inHand = seated && p.seats[me.seat]?.cards > 0 && !between;
     const it = (pk, t, sub = "", extra = "") => `<button type="button" class="secondary g-exit" data-pk="${pk}" ${extra}>${t}${sub ? ` <small>${sub}</small>` : ""}</button>`;
-    const sum = summary(p.table, gm.phase);
+    const lv = p.table.level, sum = summary(p.table, gm.phase) + (lv?.secs_left != null && gm.phase === "play" ? ` · montée ${lvlIn(p.table, gm.paused)}` : "");
     return `<div class="pk-drawer" style="display:grid;gap:6px;margin:0 0 10px">
       <button type="button" class="secondary g-exit pk-sumd" data-pk="${gm.is_host && gm.phase === "lobby" ? "tables" : "info"}"><span class="pk-num">${esc(sum)}</span> <small>Cette table ›</small></button>
       ${inHand ? it("standafter", me.stand_after ? "✓ Je me lève après cette main" : "Je me lève après cette main") : ""}

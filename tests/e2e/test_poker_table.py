@@ -101,7 +101,7 @@ def tap(phone, sel, until, timeout=8.0):
 
 
 WATCH = """() => { window.__pkSaid = []; new MutationObserver(() => {
-  const t = document.querySelector('#game')?.innerText || ''; const m = t.match(/[^\\n]*(ramasses?|gagne avec)[^\\n]*/);
+  const t = document.querySelector('#game')?.innerText || ''; const m = t.match(/[^\\n]*(ramasses?|gagne avec|partagez|partagent)[^\\n]*/);
   if (m && !window.__pkSaid.includes(m[0])) window.__pkSaid.push(m[0]); }).observe(document.body, { subtree: true, childList: true, characterData: true }); }"""
 
 
@@ -168,6 +168,24 @@ def test_nothing_scrolls_at_my_turn_on_three_sizes(phone, server, n):
         assert max(r["over"]) <= 0 and not r["small"], ("relance", w, h, r)
     assert not phone.errors, phone.errors
     assert not server.errors()
+
+
+def test_banner_and_seat_follow_the_same_player(phone, server):
+    """Le bandeau suit le joueur actif, puis mon tour sans double surbrillance."""
+    t = Table(server, phone, 5)
+    t.start()
+    page = phone.page
+    t.bots_until(my_turn)
+    expect(page.locator(".pk-banner.pk-mine")).to_contain_text("À toi de jouer")
+    expect(page.locator(".pk-who.pk-turn")).to_have_count(1)
+    expect(page.locator(".pk-seat.pk-turn")).to_have_count(0)
+    tap(phone, '.pk-actions [data-pk="call"], .pk-actions [data-pk="check"]', lambda: not my_turn(t.view()))
+    p = t.view()["poker"]
+    i = p["to_act"]
+    expect(page.locator(".pk-banner.pk-watching")).to_contain_text(p["seats"][i]["name"])
+    expect(page.locator(".pk-seat.pk-turn")).to_have_attribute("data-seat", str(i))
+    expect(page.locator(".pk-who.pk-turn")).to_have_count(0)
+    assert not phone.errors, phone.errors
 
 
 def test_a_full_hand_to_the_showdown_at_seven(phone, server):
@@ -469,7 +487,7 @@ def test_choose_a_table_sends_one_pkset_and_the_card_follows(gpu_browser, server
         page.on("request", lambda r: r.method == "POST" and '"pkset"' in (r.post_data or "") and sent.append(r.post_data))
         phone.join(t.code)
         expect(page.locator('.pk-pc[data-id="decouverte"]')).to_have_attribute("aria-checked", "true", timeout=10000)
-        assert page.locator(".pk-pc").count() == 7
+        assert page.locator(".pk-pc").count() == 8
         page.locator('.pk-pc[data-id="classique"]').click()
         expect(page.locator('.pk-pc[data-id="classique"]')).to_have_attribute("aria-checked", "true", timeout=5000)
         assert len(sent) == 1, sent
@@ -540,6 +558,7 @@ def test_the_flop_turns_card_by_card_and_the_verdict_comes_before_the_pot(phone,
       new MutationObserver(() => {
         const n = document.querySelectorAll('.pk-board .pk-card:not(.pk-slot)').length;
         if (n > (L.board.at(-1)?.n ?? 0)) L.board.push({ n, t: performance.now() - t0 });
+        if (document.querySelector('.pk-banner.pk-result') && !L.result) L.result = n;
         if (document.querySelector('.pk-board.pk-sd') && !L.verdict) L.verdict = performance.now() - t0;
         if (document.querySelector('.pk-root')?.dataset.award && !L.pot) L.pot = performance.now() - t0;
         const pl = document.querySelector('.pk-plaque.pk-on'); if (pl) { const r = pl.getBoundingClientRect(); L.plaque = [r.left, r.right, innerWidth]; }
@@ -557,6 +576,7 @@ def test_the_flop_turns_card_by_card_and_the_verdict_comes_before_the_pot(phone,
     flop = [x["t"] for x in L["board"] if x["n"] <= 3]
     assert len(flop) == 3 and all(b - a >= 150 for a, b in zip(flop, flop[1:])), L["board"]
     assert L.get("verdict") and L.get("pot") and L["verdict"] < L["pot"], L
+    assert L["result"] == 5, "Le gagnant ne doit être annoncé qu’après la river"
     assert not L["transforms"], L["transforms"]
     if L.get("plaque"):
         assert L["plaque"][0] >= 0 and L["plaque"][1] <= L["plaque"][2], L["plaque"]
