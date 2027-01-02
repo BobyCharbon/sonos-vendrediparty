@@ -12,7 +12,8 @@
 
   const until = (iso) => {
     const left = Math.max(0, (new Date(iso).getTime() - Date.now()) / 60000);
-    return left >= 60 ? `${Math.floor(left / 60)} h ${String(Math.round(left % 60)).padStart(2, "0")}` : `${Math.round(left)} min`;
+    const minutes = Math.ceil(left);
+    return minutes >= 60 ? `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")}` : `${minutes} min`;
   };
   const coinsOf = (p) => p?.daily?.coins ?? coll?.coins ?? 0;
 
@@ -46,7 +47,7 @@
     const blocked = f.active || f.waiting.length ? "Un festin à la fois" : f.bought_today ? "Un festin par jour" : "";
     const menu = f.menu.map((x) => `<li class="pc-buy"><span class="pc-mini pc-none" aria-hidden="true">${e(x.emoji)}</span>
       <span><b>${e(x.label)}</b><small>${e(x.effect)}</small></span>
-      <button type="button" class="pt-cta pc-price" data-pt="eco-feast" data-i="${e(x.id)}" ${blocked || coins < x.price ? 'aria-disabled="true"' : ""}
+      <button type="button" class="pt-cta pc-price" data-pt="eco-feast" data-reason="${e(blocked || `Il manque ${x.price - coins} pièces pour ce festin.`)}" data-i="${e(x.id)}" ${blocked || coins < x.price ? 'aria-disabled="true"' : ""}
         aria-label="Servir ${e(x.label)} pour ${x.price} pièces">${x.price} 🪙</button></li>`).join("");
     UI().show(`${UI().top("Festins", true)}<div class="pc-wallet"><span>🪙 ${fmt(coins)}</span></div>${active}${waiting}
       <section class="pt-card"><h2>🍽️ La carte</h2><ul class="pc-list">${menu}</ul>
@@ -76,12 +77,15 @@
   // ── Chambre et teintures ──
   async function roomScreen() {
     UI().show(`${UI().top("Chambre", true)}${UI().loadingHtml("Ouverture de la chambre…")}`, "room");
+    const loading = UI().root().querySelector(".pt-loading");
     try {
       const data = await UI().api("collection", {});
+      if (!loading?.isConnected) return;
       if (data?.pet) UI().set(data.pet);
       coll = data.collection;
       renderRoom();
     } catch (err) {
+      if (!loading?.isConnected) return;
       if (err.login) return UI().login();
       UI().show(`${UI().top("Chambre", true)}<div class="pt-card"><p>${e(err.message)}</p></div>`, "room");
     }
@@ -100,7 +104,11 @@
           data-i="${e(x.id)}" data-c="${e(c.id)}" aria-pressed="${worn === c.id}" ${!has && coll.coins < d.prices[x.rarity] ? 'aria-disabled="true"' : ""}
           aria-label="${e(c.label)}${has ? "" : `, ${d.prices[x.rarity]} pièces`}">${has ? "" : "🔒"}</button>`;
       }).join("");
-      return `<li class="pt-dye-row"><span><b>${e(x.label)}</b><small>${has0(mine) ? "" : `${d.prices[x.rarity]} 🪙 la couleur`}</small></span>
+      const preview = window.PetSkin?.render({ stage: "adult", variant: "classic", emotion: "happy",
+        accessories: { [x.slot]: x.id }, dyes: d.worn }) || "";
+      const shade = d.colors.find((c) => c.id === worn)?.label || "Couleur d’origine";
+      return `<li class="pt-dye-row"><span class="pc-mini" aria-hidden="true">${preview}</span>
+        <span><b>${e(x.label)}</b><small>${e(shade)} · ${mine.length === d.colors.length ? "Toutes les couleurs" : `${d.prices[x.rarity]} 🪙 par nouvelle couleur`}</small></span>
         <span class="pt-swatches">${worn ? `<button type="button" class="pt-swatch pt-sw-none" data-pt="eco-dye-wear" data-i="${e(x.id)}" data-c="" aria-label="Couleur d'origine">↺</button>` : ""}${swatches}</span></li>`;
     }).join("");
     UI().show(`${UI().top("Chambre", true)}<div class="pc-wallet"><span>🪙 ${fmt(coll.coins)}</span></div>
@@ -112,18 +120,20 @@
           Passer au niveau ${r.level + 1} · ${fmt(r.price)} 🪙</button>`}
         <p class="pt-muted pt-tiny">Les fonds (décor) s'achètent dans la Boutique › Décor de la chambre.</p></section>
       <section class="pt-card"><h2>🎨 Teintures</h2>
-        <p class="pt-muted pt-tiny">Recolore un accessoire à toi : chaque couleur s'achète une fois par objet (Commun 60, Rare 120, Épique 250,
-          Légendaire 500 🪙), puis se porte ou s'enlève à volonté.</p>
+        <p class="pt-muted pt-tiny">Touche une couleur avec un cadenas pour l’acheter et l’appliquer à cet accessoire. Tu peux ensuite en changer ou revenir à la couleur d’origine gratuitement.</p>
         ${dyeRows ? `<ul class="pc-list">${dyeRows}</ul>` : "<p class='pt-muted'>Pas encore d'accessoire à teindre.</p>"}</section>`, "room");
   }
-  const has0 = (list) => list.length > 0;
+
 
   // ── Caisse commune ──
   async function potScreen() {
     UI().show(`${UI().top("Caisse commune", true)}${UI().loadingHtml("On compte les pièces…")}`, "pot");
+    const loading = UI().root().querySelector(".pt-loading");
     try {
-      renderPot(await UI().api("pot", {}));
+      const data = await UI().api("pot", {});
+      if (loading?.isConnected) renderPot(data);
     } catch (err) {
+      if (!loading?.isConnected) return;
       if (err.login) return UI().login();
       UI().show(`${UI().top("Caisse commune", true)}<div class="pt-card"><p>${e(err.message)}</p></div>`, "pot");
     }
@@ -150,9 +160,12 @@
   // ── Apple TV ──
   async function starScreen() {
     UI().show(`${UI().top("Apple TV", true)}${UI().loadingHtml("On regarde la soirée…")}`, "star");
+    const loading = UI().root().querySelector(".pt-loading");
     try {
-      renderStar(await UI().api("star", {}));
+      const data = await UI().api("star", {});
+      if (loading?.isConnected) renderStar(data);
     } catch (err) {
+      if (!loading?.isConnected) return;
       if (err.login) return UI().login();
       UI().show(`${UI().top("Apple TV", true)}<div class="pt-card"><p>${e(err.message)}</p></div>`, "star");
     }
@@ -222,7 +235,7 @@
       case "eco-pot": return potScreen(), true;
       case "eco-star": return starScreen(), true;
       case "eco-feast":
-        if (disabled) return UI().say("Pas maintenant : un festin à la fois, un par jour, avec des pièces gagnées 🪙", true), true;
+        if (disabled) return UI().say(b.dataset.reason, true), true;
         run("coll", { action: "feast", item: b.dataset.i }, (d) => { accept(d); feastsScreen(); });
         return true;
       case "eco-room-grow":

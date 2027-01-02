@@ -57,6 +57,11 @@
     root.setAttribute("aria-label", GAME_NAME);
     root.tabIndex = -1;
     root.addEventListener("click", onClick);
+    root.addEventListener("pointerdown", (ev) => {
+      if (!game || ev.button !== 0) return;
+      const note = ev.target.closest(".pt-note");
+      if (note) catchNote(note);
+    });
     root.addEventListener("submit", onSubmit);
     document.body.append(root);
     return root;
@@ -65,9 +70,10 @@
     const r = panel();
     screenSeq += 1;
     clearTimers();
+    const motion = window.PetMotion?.before(r);   // lire les jauges et l’écran précédent avant remplacement
+    if (game) stopGame();
     r.dataset.screen = screen;
     syncTabNav();
-    const motion = window.PetMotion?.before(r);   // animations de ce qui change (pet/motion.js)
     r.innerHTML = `${html}<div class="pt-live pt-sr" role="status" aria-live="polite"></div><div class="pt-news" aria-hidden="true"></div>`
       + `<div class="pt-bursts" aria-hidden="true"></div>`;
     r.scrollTop = 0;
@@ -143,13 +149,14 @@
     stopGame();
     screenSeq += 1;
     if (!root || root.hidden) return;
+    window.PetMotion?.reset();
     root.hidden = true;
     root.innerHTML = "";
     document.documentElement.classList.remove("pt-open");
     if (!fromBack) window.Nav?.closed?.("pet");
     try { opener?.focus?.(); } catch { /* bouton disparu */ }
   }
-  const SUB_SCREENS = ["outfits", "friends", "visit", "play", "result", "rename", "streak", "treasures", "odds", "reveal", "coll", "report"];
+  const SUB_SCREENS = ["outfits", "friends", "visit", "play", "result", "rename", "streak", "treasures", "odds", "reveal", "coll", "report", "level", "room", "pot", "star", "feasts"];
   const navEntry = () => ({ key: "pet", kind: "sheet", el: root, surface: root, gestures: false, selfAnimated: true, close: onBack });
   function onBack() {
     if (!root || root.hidden) return;
@@ -225,7 +232,7 @@
     show(`${top(GAME_NAME)}<div class="pt-card pt-login">
       <div class="pt-art">${preview}</div>
       <h2>Adopte ton ${SPECIES}</h2>
-      <p class="pt-muted">Un petit Zicou qui éclot rien que pour toi et grandit avec tes soirées, tes parties et ta musique.
+      <p class="pt-muted">Nourris-le, joue avec lui et trouve des tenues dans les coffres.
       Crée ton compte pour qu'il te suive sur tous tes appareils.</p>
       <button type="button" class="pt-cta" data-pt="login">Créer mon compte</button>
       <p class="pt-muted pt-tiny">Gratuit · avec ton numéro de téléphone · ton prénom de ce soir est gardé</p></div>`, "login");
@@ -236,7 +243,7 @@
     show(`${top(GAME_NAME)}<div class="pt-card pt-adopt">
       <div class="pt-art pt-wobble">${egg}</div>
       <h2>Quelqu'un t'attend…</h2>
-      <p class="pt-muted">Un petit Zicou va éclore rien que pour toi. Il grandit avec tes soirées, tes parties et ta musique.</p>
+      <p class="pt-muted">Choisis son nom. Dans 3 minutes, ton Zicou sortira de l’œuf. Joue avec lui et habille-le au fil de tes découvertes.</p>
       <button type="button" class="pt-cta" data-pt="adopt">Le découvrir</button></div>`, "adopt");
   }
   async function adoptHere() {
@@ -270,33 +277,44 @@
       return `<li class="pt-gauge${low}"><span class="pt-g-ico" aria-hidden="true">${icon}</span><span class="pt-g-l">${label} <b class="pt-g-v" aria-hidden="true">${v}</b></span>
         <span class="pt-bar" role="meter" aria-label="${label}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${v}" aria-valuetext="${label} ${v} sur 100"><i style="--v:${v}%"></i></span></li>`;
     }).join("");
+    // L’humeur vient du serveur. Aucun conseil ne doit mener à un soin déjà épuisé.
+    const suggested = { hungry: "feed", sad: p.left.play > 0 ? "play" : "cuddle", sick: "heal" }[p.emotion];
+    const benefits = { feed: "remplit le ventre", play: "améliore son humeur en 20 secondes",
+      cuddle: "améliore son humeur", heal: "améliore sa forme" };
     const acts = ACTIONS.map(([a, label, icon]) => {
       const left = p.left[a], off = p.asleep || left <= 0;
-      return `<button type="button" class="pt-act" data-pt="act" data-a="${a}" ${off ? 'aria-disabled="true"' : ""} aria-label="${label}, encore ${left} aujourd'hui">
+      return `<button type="button" class="pt-act${!off && suggested === a ? " pt-suggest" : ""}" data-pt="act" data-a="${a}" ${off ? 'aria-disabled="true"' : ""} aria-label="${label}, encore ${left} aujourd'hui, ${benefits[a]}">
         <span class="pt-act-i" aria-hidden="true">${icon}</span><span>${label}</span><small aria-hidden="true">reste ${left}</small></button>`;
     }).join("");
     const light = p.asleep
       ? `<button type="button" class="pt-act pt-light pt-wake" data-pt="act" data-a="wake" aria-label="Réveiller ${e(p.name)} : allumer la lumière"><span class="pt-act-i" aria-hidden="true">☀️</span><span>Réveiller</span><small aria-hidden="true">Allumer la lumière</small></button>`
       : `<button type="button" class="pt-act pt-light${p.emotion === "tired" ? " pt-suggest" : ""}" data-pt="act" data-a="sleep" aria-label="Dodo : éteindre la lumière"><span class="pt-act-i" aria-hidden="true">🌙</span><span>Dodo</span><small aria-hidden="true">Éteindre la lumière</small></button>`;
     const danger = alertCard(p);
-    const next = p.next_stage_in != null ? `<span class="pt-chip">⏳ ${p.stage === "baby" ? "Ado" : "Adulte"} dans ${countdown(p.next_stage_in)}</span>` : "";
+    const next = p.next_stage_in != null ? `<span>${p.stage === "baby" ? "Ado" : "Adulte"} dans ${countdown(p.next_stage_in)}</span>` : "";
     show(`${top(p.name)}
       ${window.ZicouBar?.html(p) || ""}
-      <div class="pt-hero${p.asleep ? " pt-night" : ""}">
-        <div class="pt-chips"><span class="pt-chip">${e(stage)}</span><span class="pt-chip">🎂 ${hm(p.age_hours)}</span>
-          ${streakChip(p)}${coinChip(p)}${window.PetEconomy?.chips(p) || ""}${next}</div>
+      <div class="pt-hero pt-valley${p.asleep ? " pt-night" : ""}">
+        <div class="pt-chips">${streakChip(p)}${coinChip(p)}${window.PetEconomy?.chips(p) || ""}</div>
         <button type="button" class="pt-stage" data-pt="pet" aria-label="Caresser ${e(p.name)}">${art(p)}</button>
         <p class="pt-line${p.alert ? " pt-warn" : ""}">${e(p.line)}</p>
+        <div class="pt-age"><span>${e(stage)} · ${p.age_hours < 1 ? "moins de 1 h" : hm(p.age_hours)}</span>${next}</div>
       </div>
       ${danger}
       <ul class="pt-gauges">${gauges}</ul>
       <div class="pt-acts">${acts}${light}</div>
+      <nav class="pt-style" aria-label="Tenues et collection">
+        <button type="button" data-pt="coll" data-s="wear"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6a3 3 0 1 1 4 2.8L12 10v2m0 0L2 18q-1 2 2 2h16q3 0 2-2Z"/></svg>Garde-robe</button>
+        <button type="button" data-pt="coll" data-s="dex"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q8 3 2 4v15q6-1 10 2 4-3 10-2V4q-6-1-10 2v15"/></svg>Zicoudex${p.coll?.dex ? ` <small>${p.coll.dex.have}/${p.coll.dex.total}</small>` : ""}</button>
+        <button type="button" data-pt="coll" data-s="shop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16l1 13H3Zm4 2V7a4 4 0 0 1 8 0v3"/></svg>Boutique</button>
+      </nav>
       ${dailyTop(p)}
       ${dailyBottom(p)}
+      <details class="pt-guide"><summary>Comment prendre soin de ${e(p.name)} ?</summary>
+        <p>Nourris-le quand son ventre se vide. Pour son humeur, touche-le pour un câlin ou attrape des notes pendant 20 secondes.</p>
+        <p>« Soigner » remonte sa forme. « Dodo » lui rend de l’énergie. Les nombres sous les soins indiquent combien il t’en reste aujourd’hui.</p>
+        <p>Ouvre le coffre du jour et termine tes missions pour en gagner un deuxième. Essaie les tenues dans la garde-robe et découvre les pièces qui te manquent dans le Zicoudex.</p>
+      </details>
       <div class="pt-more">
-        <button type="button" class="pt-ghost" data-pt="coll" data-s="wear">👕 Garde-robe</button>
-        <button type="button" class="pt-ghost" data-pt="coll" data-s="dex">📖 Zicoudex${p.coll?.dex ? ` <small>${p.coll.dex.have}/${p.coll.dex.total}</small>` : ""}</button>
-        <button type="button" class="pt-ghost" data-pt="coll" data-s="shop">🛍️ Boutique</button>
         <button type="button" class="pt-ghost" data-pt="coll" data-s="craft">🔨 Atelier</button>
         <button type="button" class="pt-ghost" data-pt="treasures">💎 Trésors</button>
         <button type="button" class="pt-ghost" data-pt="friends">👫 Amis</button>
@@ -338,7 +356,7 @@
     const f = d.chest.found;
     const chest = d.chest.state === "ready"
       ? `<div class="pt-chest-row"><button type="button" class="pt-chest" data-pt="chest"><span class="pt-chest-i" aria-hidden="true">🎁</span>
-          <span><b>${e(p.name)} a trouvé un truc !</b><small>Touche pour l'ouvrir · jusqu'à minuit</small></span></button>
+          <span><b>${e(p.name)} a trouvé un truc !</b><small>Ouvre le coffre du jour avant minuit</small></span></button>
           <button type="button" class="pt-info" data-pt="odds" aria-label="Chances du coffre">i</button></div>`
       : `<p class="pt-chest-done">Coffre du jour : ${f ? `${e(f.emoji)} ${e(f.label)}` : "ouvert"} · un nouveau demain 🎁</p>`;
     const rule = d.streak.today ? "" : `<p class="pt-rule">🔥 Pour que la journée compte : un soin à ${e(p.name)} ou un cadeau à un ami</p>`;
@@ -421,7 +439,7 @@
     if (box && !calm()) box.classList.add("pt-shake");
     cue("card");
     buzz([20, 40, 20]);
-    const started = Date.now(), mine = screenSeq;
+    const started = Date.now(), mine = screenSeq, previous = pet;
     // Chances de CE coffre, lues avant le tirage (la réponse donne déjà celles du suivant) : montrées dans le paquet.
     const d0 = pet?.daily || {};
     const ctx = { odds: action === "chest" ? d0.odds : d0.bonus_odds, pack: action === "chest" ? "chest" : "bonus",
@@ -430,10 +448,15 @@
       const data = await api("act", { action });
       const wait = Math.max(0, (calm() ? CHEST_MS_CALM : CHEST_MS) - (Date.now() - started));
       await new Promise((res) => setTimeout(res, wait));
+      if (!root || root.hidden || previous !== pet) return;
       pet = data.pet;
-      if (!root || root.hidden || mine !== screenSeq) return;
+      if (mine !== screenSeq) {
+        if (root.dataset.screen === "home") home();
+        return;
+      }
       reveal(data.effect?.found, data.news, ctx);
     } catch (err) {
+      if (mine !== screenSeq) return;
       if (err.login) return loginScreen();
       home();
       say(err.message, true);
@@ -582,45 +605,98 @@
   async function startGame() {
     if (busy) return;
     busy = true;
+    const mine = screenSeq;
+    const play = root.querySelector('[data-a="play"]');
+    play?.setAttribute("aria-busy", "true");
     let ticket;
     try {
       ticket = await api("game", {});
     } catch (err) {
+      if (mine !== screenSeq) return;
       if (err.login) return loginScreen();
       say(err.message, true);
       return;
     } finally {
+      play?.removeAttribute("aria-busy");
       busy = false;
     }
-    if (!root || root.hidden) return;
-    const name = pet.name;
-    show(`${top(`Jouer avec ${name}`, true)}<div class="pt-game">
-      <div class="pt-game-pet">${art(pet, "pt-mini")}<p class="pt-muted">Touche les notes avant qu'elles ne s'envolent ! ${e(name)} adore ça.</p></div>
-      <div class="pt-timer" aria-hidden="true"><i></i></div>
-      <div class="pt-field" data-pt-field aria-label="Terrain de jeu"></div>
-      <p class="pt-score" aria-live="polite"><b data-pt-hits>0</b> note(s)</p></div>`, "play");
-    const field = root.querySelector("[data-pt-field]"), bar = root.querySelector(".pt-timer i");
+    if (!root || root.hidden || mine !== screenSeq) return;
     const ms = Number(ticket?.ms) || PLAY_MS, notes = Number(ticket?.notes) || Math.floor(ms / SPAWN_MS);
-    game = { hits: 0, spawned: 0, notes, ticket: String(ticket?.game || ""), end: Date.now() + ms, seq: screenSeq };
+    show(`${top("Attrape les notes", true)}<div class="pt-game">
+      <div class="pt-game-pet">${art(pet, "pt-mini")}<p>Touche chaque note avant qu’elle disparaisse.</p></div>
+      <div class="pt-hud">
+        <p class="pt-score" aria-live="polite"><b data-pt-hits>0</b> / ${notes} notes</p>
+        <span class="pt-clock" role="timer"><b>${Math.ceil(ms / 1000)}</b> s</span>
+      </div>
+      <div class="pt-timer" aria-hidden="true"><i></i></div>
+      <div class="pt-field" data-pt-field role="group" aria-label="Terrain de jeu"></div>
+    </div>`, "play");
+    const field = root.querySelector("[data-pt-field]");
+    const clock = root.querySelector(".pt-clock b");
+    const bar = root.querySelector(".pt-timer i");
+    bar.style.setProperty("--duration", `${ms}ms`);
+    const start = performance.now();
+    const lifetime = calm() ? NOTE_MS_CALM : NOTE_MS;
+    // Répartir les notes sur la durée réelle, en réservant aussi à la dernière le temps d’être jouée.
+    const lead = 500, step = (ms - lifetime - lead) / Math.max(1, notes - 1);
+    game = { hits: 0, spawned: 0, notes, ticket: String(ticket?.game || ""), end: start + ms, recent: [] };
     cue("start");
-    bar.style.setProperty("--d", `${ms}ms`);
-    requestAnimationFrame(() => bar.classList.add("go"));
-    every(() => spawnNote(field), SPAWN_MS);
-    later(endGame, ms);
+    function tick() {
+      if (!game) return;
+      const now = performance.now(), left = game.end - now;
+      if (left <= 0) return endGame();
+      const seconds = Math.ceil(left / 1000);
+      clock.textContent = String(seconds);
+      if (calm()) bar.style.transform = `scaleX(${seconds / Math.ceil(ms / 1000)})`;
+      if (seconds <= 5) clock.parentElement.classList.add("pt-final");
+      later(tick, left - (seconds - 1) * 1000 + 1);
+    }
+    function next() {
+      if (!game) return;
+      const elapsed = performance.now() - start;
+      if (elapsed >= ms) return endGame();
+      // Au retour d’arrière-plan, aucun rattrapage en rafale de toutes les notes manquées.
+      while (game.spawned < notes && lead + (game.spawned + 1) * step <= elapsed) game.spawned++;
+      if (game.spawned >= notes) return;
+      spawnNote(field, lifetime);
+      if (game.spawned < notes) later(next, lead + game.spawned * step - elapsed);
+    }
+    tick();
+    later(next, lead);
   }
-  function spawnNote(field) {
-    if (!game || !field.isConnected || game.spawned >= game.notes) return;
-    game.spawned += 1;
+  function spawnNote(field, lifetime) {
+    game.spawned++;
+    // Trois pistes sur trois hauteurs. Ne jamais viser une case encore occupée,
+    // y compris à vitesse réduite. Changer de piste à chaque note.
+    const cells = [0, 1, 2, 3, 4, 5, 6, 7, 8].filter(n =>
+      (!game.recent.length || n % 3 !== game.recent[0] % 3) && !game.recent.includes(n));
+    const cell = cells[Math.floor(Math.random() * cells.length)];
+    game.recent.unshift(cell);
+    game.recent.length = Math.min(3, game.recent.length);
     const b = document.createElement("button");
     b.type = "button";
     b.className = "pt-note";
     b.dataset.pt = "note";
-    b.textContent = ["🎵", "🎶", "✨", "🪩"][game.spawned % 4];
+    b.dataset.lane = String(cell % 3);
     b.setAttribute("aria-label", "Note");
-    b.style.left = `${8 + Math.random() * 76}%`;
-    b.style.top = `${8 + Math.random() * 72}%`;
+    b.innerHTML = '<svg aria-hidden="true" viewBox="0 0 32 32"><path fill="currentColor" d="M10 7.5 27 4v17c0 5-10 7-10 1.7 0-3.1 4.1-4.9 7-4.4v-8l-11 2.4v11.6c0 5.2-10 7.1-10 1.7 0-3.1 4.1-5 7-4.5Z"/></svg>';
+    b.style.left = `${18 + (cell % 3) * 32}%`;
+    b.style.top = `${18 + Math.floor(cell / 3) * 32}%`;
+    b.style.setProperty("--life", `${lifetime}ms`);
     field.append(b);
-    later(() => b.remove(), calm() ? NOTE_MS_CALM : NOTE_MS);
+    later(() => b.remove(), lifetime);
+  }
+  function catchNote(b) {
+    if (!game || b.disabled || performance.now() >= game.end) return;
+    b.disabled = true;
+    game.hits++;
+    b.classList.add("pt-caught");
+    if (calm()) b.remove();
+    else later(() => b.remove(), 220);
+    cue("card");
+    buzz(10);
+    root.querySelector("[data-pt-hits]").textContent = String(game.hits);
+    window.PetMotion?.pulse(root.querySelector(".pt-game-pet .pt-art"), "pt-note-hop", 340);
   }
   function stopGame() { game = null; }
   async function endGame() {
@@ -628,12 +704,13 @@
     const hits = Math.min(game.hits, game.notes), ticket = game.ticket;
     stopGame();
     clearTimers();
-    show(loadingHtml(`${hits} note(s) attrapée(s) !`), "loading");
+    show(loadingHtml("Calcul du score…"), "loading");
     await doAct("play", { game: ticket, hits });
   }
 
   // ── Actions ──
   const waiting = [];
+  let runningCare = false;
   /** Relit Zicou chez le serveur et redessine l'accueil s'il est affiché ; false si la lecture échoue. */
   async function resync() {
     try {
@@ -660,41 +737,53 @@
   }
   async function doAct(action, extra = {}) {
     if (busy) {
-      if (QUEUED.includes(action) && waiting.length < 3) { waiting.push([action, extra]); burst("⏳"); }
+      if (runningCare && QUEUED.includes(action) && waiting.length < 3) { waiting.push([action, extra]); burst("⏳"); }
       return;
     }
     busy = true;
-    const mine = screenSeq;
+    const mine = screenSeq, previous = pet;
+    runningCare = QUEUED.includes(action);
+    const pressed = root.querySelector(`[data-pt="act"][data-a="${action}"]`);
+    pressed?.setAttribute("aria-busy", "true");
     try {
       const data = await api("act", { action, ...extra });
+      if (!root || root.hidden || previous !== pet) { waiting.length = 0; return; }
       pet = data.pet;
       window.ZicouHome?.petChanged?.(pet, data.news);
-      if (!root || root.hidden) return;
-      if (action === "play" && data.effect?.score != null) { playResult(data.effect); cue("win"); buzz([30, 50, 30]); }
+      if (mine !== screenSeq) {
+        waiting.length = 0;
+        if (root.dataset.screen === "home") home();
+        return;
+      }
+      if (action === "play" && data.effect?.score != null) { playResult(data.effect, previous?.gauges?.joy); cue("win"); buzz([30, 50, 30]); }
       else { home(); react(action); }   // (écran du score : pas de bandeau par-dessus le chiffre)
       if (data.effect?.text) say(data.effect.text);
       announce(data.news);
     } catch (err) {
       waiting.length = 0;
+      if (mine !== screenSeq) return;
       if (err.login) return loginScreen();
-      if (root?.dataset.screen === "loading" || mine !== screenSeq) home();   // fin du mini-jeu : retour à l'accueil
+      if (root?.dataset.screen === "loading") home();   // fin du mini-jeu : retour à l'accueil
       const wasAsleep = Boolean(pet?.asleep);
       if (await resync() && pet.asleep && action !== "wake" && action !== "sleep") { if (!wasAsleep) cue("lose"); return askWake(); }
       say(err.message, true);
       cue("lose");
     } finally {
+      pressed?.removeAttribute("aria-busy");
+      runningCare = false;
       busy = false;
       if (waiting.length && root && !root.hidden) { const [a, x] = waiting.shift(); doAct(a, x); }
     }
   }
-  function playResult(fx) {
-    const p = pet;
-    show(`${top(`Jouer avec ${p.name}`, true)}<div class="pt-card pt-result">
+  function playResult(fx, beforeJoy) {
+    const p = pet, gain = p.gauges?.joy - beforeJoy;
+    show(`${top("Attrape les notes", true)}<div class="pt-card pt-result">
       ${art(p, "pt-small-art")}
       <h2>${fx.hits} note${fx.hits > 1 ? "s" : ""} sur ${fx.notes}</h2>
       <p class="pt-big" aria-label="Score ${fx.score} sur 100">${fx.score}<small>/100</small></p>
       <p class="pt-muted">${fx.score >= 80 ? `${e(p.name)} danse de joie 🪩` : fx.score >= 40 ? `${e(p.name)} a adoré 🎵` : `${e(p.name)} s'est bien amusé 💜`}</p>
-      <button type="button" class="pt-cta" data-pt="home">Super !</button></div>`, "result");
+      ${gain > 0 ? `<p class="pt-joy-gain">Humeur +${gain}</p>` : ""}
+      <button type="button" class="pt-cta" data-pt="home">Retrouver ${e(p.name)}</button></div>`, "result");
   }
   const REACT = { feed: ["😋 Miam !", "win", 40], play: ["🎉 Trop bien !", "win", [30, 50, 30]], cuddle: ["💜", "turn", 25],
     heal: ["✨ Tout propre !", "reveal", 40], sleep: ["🌙 Bonne nuit", "card", 20], wake: ["☀️ Debout !", "start", 20],
@@ -742,6 +831,9 @@
     const b = ev.target.closest("[data-pt]");
     if (!b || !root.contains(b)) return;
     if (b.getAttribute("aria-disabled") === "true") {
+      if (["pc-buy", "pc-craft"].includes(b.dataset.pt)) return window.PetCollection?.click(b);
+      if (b.dataset.pt.startsWith("eco-")) return window.PetEconomy?.click(b);
+      if (b.dataset.pt === "gift") return say("Pas assez de pièces pour offrir ce festin.", true);
       const a = b.dataset.a;
       if (pet?.asleep && a) return askWake();
       say(b.dataset.pt === "wear" ? "Pas encore débloquée : " + (b.querySelector("small")?.textContent || "") : "C'est tout pour aujourd'hui, reviens demain 💜");
@@ -771,16 +863,7 @@
       case "treasures": return treasuresScreen();
       case "treat": return doAct("treat", { item: b.dataset.i || "" });
       case "morning-close": store.set("pt_morning", today()); b.closest(".pt-morning")?.remove(); return;
-      case "note":
-        if (!game) return;
-        game.hits += 1;
-        b.classList.add("pt-caught");
-        b.disabled = true;
-        later(() => b.remove(), 220);
-        cue("card");
-        buzz(10);
-        root.querySelector("[data-pt-hits]").textContent = String(game.hits);
-        return;
+      case "note": return catchNote(b);   // clavier et lecteurs d’écran
       default:
         if (window.PetEconomy?.click(b, ev)) return;   // festins, niveau, chambre, caisse commune, Apple TV (pet/economy.js)
         window.PetCollection?.click(b, ev);   // écrans de la collection (pet/collection.js)
@@ -798,14 +881,17 @@
   async function gift(id, kind) {
     if (busy) return;
     busy = true;
+    const mine = screenSeq;
     try {
       const card = await api("gift", { friend: id, kind });
+      if (mine !== screenSeq) return;
       friends = (friends || []).map((f) => (f.id === id ? card : f));
       visitScreen(card);
       cue("win");
       buzz([20, 40, 20]);
       say(kind === "hug" ? "🤗 Câlin envoyé !" : kind === "snack" ? "🍪 Goûter offert !" : window.PetEconomy?.giftSaid(kind) || "🎁 Cadeau offert !");   // en bas, jamais sur le visage de son compagnon
     } catch (err) {
+      if (mine !== screenSeq) return;
       if (err.login) return loginScreen();
       say(err.message, true);
     } finally {

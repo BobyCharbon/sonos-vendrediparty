@@ -252,3 +252,100 @@ html.pt-open #tabs { display: none !important; }
 .pt-title-gap { min-height: 1px; }   /* onglet : le grand titre « Zicou » de l'app suffit, pas de doublon */
 /* Le grand titre « Zicou » de l'onglet suffit : la pastille de l'en-tête s'efface ici (on y est déjà). */
 body[data-tab="pet"] .zc-chip { display: none; }
+
+/* Le concert au bord du lac. Le plateau reste sous les pieds, y compris sur petit écran. */
+body[data-tab="pet"] .zc-bubble { display: none; }
+.pt-root[data-screen="home"] { --pt-muted: #c8bfeb; }
+.pt-root[data-screen="home"] .pt-top:has(.pt-title-gap) { position: absolute; right: 0; top: 0; z-index: 1; }
+.pt-root[data-screen="home"] .pt-top:has(.pt-title-gap) .pt-round-gap { display: none; }
+.pt-root[data-screen="home"]:has(.pt-title-gap + button) .zb { padding-right: 47px; min-height: 42px; }
+.pt-valley {
+  --stage-size: clamp(185px, min(30svh, 67vw), 288px);
+  padding: 0 0 11px; isolation: isolate;
+  background: #1b1536;
+  box-shadow: inset 0 0 0 1px #ae95ff4d, 0 10px 24px #08052055;
+}
+.pt-valley .pt-chips { padding: 9px 10px 0; z-index: 1; }
+.pt-valley .pt-chip {
+  min-height: 36px; box-sizing: border-box; padding: 4px 11px;
+  background: #1a123de0; box-shadow: inset 0 0 0 1px #dbceff40; font-weight: 750;
+}
+.pt-valley .pt-chip[data-pt="treasures"] { color: #ffe2a5; }
+.pt-root .pt-valley .pt-stage {
+  position: relative; margin: -45px auto 0; border-radius: 28px 28px 0 0;
+  background: url("vallee.svg") center/100% 100% no-repeat;
+  height: calc(var(--stage-size) + 35px);
+}
+.pt-valley.pt-night .pt-stage { background-image: linear-gradient(#1b125788,#080932ba), url("vallee.svg"); }
+.pt-valley .pt-stage .pt-art { width: var(--stage-size); top: -1%; }
+.pt-valley .pt-line { font-size: .96rem; line-height: 1.25; margin: -3px 12px 0; min-height: 1.25em; overflow-wrap: anywhere; }
+.pt-age { display: flex; justify-content: center; gap: 5px 14px; flex-wrap: wrap; margin-top: 5px; font-size: .76rem; color: #d3c6f7; }
+.pt-age span + span::before { content: "→"; color: #9af4e5; margin-right: 10px; }
+.pt-root[data-screen="home"] .pt-gauges { gap: 10px 17px; margin: 15px auto 0; padding: 0 3px; }
+.pt-root[data-screen="home"] .pt-gauge { padding: 0; background: none; box-shadow: none; gap: 3px 7px; }
+.pt-gauge .pt-g-l { display: flex; justify-content: space-between; line-height: 1.2; }
+.pt-gauge .pt-g-ico { font-size: 1.1rem; }
+.pt-gauge .pt-bar { height: 7px; }
+.pt-gauge:nth-child(1) .pt-bar i { background: linear-gradient(90deg, #fe8459, #ffdb86); }
+.pt-gauge:nth-child(2) .pt-bar i { background: linear-gradient(90deg, #a777fb, #ffa1de); }
+.pt-gauge:nth-child(3) .pt-bar i { background: linear-gradient(90deg, #5c99ff, #8eeeff); }
+.pt-gauge:nth-child(4) .pt-bar i { background: linear-gradient(90deg, #26b7a3, #a3ffdb); }
+.pt-gauge.pt-low .pt-g-v { color: #ffb595; }
+.pt-root[data-screen="home"] .pt-acts { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: clamp(4px,1.5vw,9px); margin: 15px auto 0; }
+.pt-root[data-screen="home"] .pt-act {
+  justify-content: center; font-size: clamp(.66rem, 3.2vw, .87rem); line-height: 1.2; padding: 7px 0;
+  background: linear-gradient(155deg,#3b3264,#241c47);
+  box-shadow: inset 0 1px 1px #ede4ff52,inset 0 -3px 0 #120f34, 0 4px 8px #120e2866;
+}
+.pt-root[data-screen="home"] .pt-act small { font-size: .66rem; }
+.pt-root[data-screen="home"] .pt-light small { font-size: .59rem; }
+.pt-root[data-screen="home"] :is(.pt-suggest,.pt-wake) {
+  color: #281337; background: linear-gradient(155deg,#ffedae,#ffb464);
+  box-shadow: inset 0 1px 1px #ffffed,inset 0 -3px 0 #ba5b42,0 2px 14px #ffae523d;
+}
+.pt-root[data-screen="home"] :is(.pt-suggest,.pt-wake) small { color: inherit; }
+.pt-style { display: grid; grid-template-columns: 1fr 1.1fr 1fr; gap: 6px; margin: 12px auto 0; }
+.pt-style button {
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 3px;
+  padding: 7px 2px; min-height: 48px; border: 0; border-radius: 15px; font-size: .8rem; font-weight: 750;
+  background: #372559; box-shadow: inset 0 0 0 1px #caa3ff40;
+}
+.pt-style svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+.pt-style button:first-child { color: #211634; background: linear-gradient(145deg,#ffe6ab,#feb16e); }
+.pt-style button:last-child { color: #a7fbe8; background: #1d3748; }
+.pt-style button:active { transform: scale(.96); }
+.pt-style small { color: #d9c0ff; font-variant-numeric: tabular-nums; }
+.pt-guide { margin: 12px auto; font-size: .9rem; color: var(--pt-muted); }
+.pt-guide summary { cursor: pointer; padding: 12px 4px; font-weight: 700; color: var(--pt-text); overflow-wrap: anywhere; }
+.pt-root[data-screen="home"] .pt-more { grid-template-columns: repeat(3,minmax(0,1fr)); margin-inline: auto; }
+.pt-root[data-screen="home"] .pt-more button { overflow-wrap: anywhere; }
+.pt-root[data-screen="home"] > :is(.pt-chest-row,.pt-missions,.pt-rule,.pt-chest-done,.pt-more,.pt-small) { margin-inline: auto; }
+:is(.pt-adopt, .pt-login, .pt-egg, .pt-room) {
+  background: linear-gradient(transparent 180px, #1b1536 304px), url("vallee.svg") center top / 100% 305px no-repeat, #1b1536;
+}
+.pt-root :is(.pt-adopt,.pt-login) .pt-cta { background: linear-gradient(145deg,#ffe6ab,#feb16e); }
+@media (max-width: 380px) {
+  .pt-style button { font-size: .74rem; }
+  .pt-valley .pt-chip { padding-inline: 8px; }
+  .pt-root[data-screen="home"] .pt-act { min-height: 69px; }
+}
+@media (max-height: 720px) {
+  .pt-valley { --stage-size: 174px; }
+  .pt-root[data-screen="home"] .pt-gauges { margin-top: 10px; gap: 7px 14px; }
+  .pt-root[data-screen="home"] .pt-acts { margin-top: 10px; }
+}
+
+.pt-root[data-screen="home"] .zb { margin-inline: auto; padding-right: 12px; }
+.pt-valley .pt-stage:focus-visible { outline-offset: -4px; }
+@media (max-height: 640px) {
+  .pt-valley { --stage-size: 144px; padding-bottom: 6px; }
+  .pt-valley .pt-chip { min-height: 30px; padding: 3px 6px; }
+  .pt-valley .pt-line { font-size: .83rem; }
+  .pt-valley .pt-line.pt-warn { padding: 2px 6px; }
+  .pt-valley .pt-age { font-size: .7rem; margin-top: 2px; }
+  .pt-root[data-screen="home"] .pt-act-i { font-size: 1.24rem; }
+  .pt-root[data-screen="home"] .pt-act { min-height: 60px; padding: 4px 0; gap: 1px; }
+  .pt-root[data-screen="home"] .pt-light small { font-size: 0; }
+  .pt-root[data-screen="home"] .pt-light small::after { content: "Repos"; font-size: .65rem; }
+  .pt-root[data-screen="home"] .pt-wake small::after { content: "Debout"; }
+}

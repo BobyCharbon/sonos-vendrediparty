@@ -132,3 +132,9 @@ html.native-zicou .zc-chip, html.native-zicou .zc-bubble { display: none !import
   .zc-chip, .zc-chip *, .zc-modal *, .zc-remind, .zc-remind * { animation: none !important; transition: none !important; }
   .zc-confetti { display: none; }
 }
+
+.zc-sheet[data-step="intro"], .zc-sheet[data-step="gift"], .zc-sheet[data-step="guest"] {
+  background: linear-gradient(transparent 148px, #191233 245px), url("vallee.svg") center top/100% 246px no-repeat, #191233;
+}
+.zc-sheet .zc-cta { background: linear-gradient(140deg, #ffebaf, #ffad6e); color: #241339; }
+.zc-sheet .zc-muted { color: #d2c7ee; }

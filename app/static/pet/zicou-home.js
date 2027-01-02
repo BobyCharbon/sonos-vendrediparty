@@ -275,7 +275,7 @@
   const STEPS = {
     intro: () => `${dots(0)}${art({ stage: "egg", emotion: "egg" }, "zc-wobble")}
       <h2 id="zcTitle">Quelqu'un t'attend…</h2>
-      <p class="zc-muted">Un petit Zicou va éclore rien que pour toi. Il grandit avec tes soirées, tes parties et ta musique.</p>
+      <p class="zc-muted">Ton œuf éclot en 3 minutes. Prends soin de ton Zicou, joue avec lui et collectionne ses tenues.</p>
       <button type="button" class="zc-cta" data-zc="discover">Le découvrir</button>
       <button type="button" class="zc-link" data-zc-close>Plus tard</button>`,
     name: () => {

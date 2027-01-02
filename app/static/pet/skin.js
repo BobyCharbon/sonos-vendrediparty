@@ -21,7 +21,7 @@
 //   • draw(ctx) dessine en coordonnées 200 × 200 à partir des POINTS D'ANCRAGE ctx.a (ci-dessous) ; il renvoie une
 //     chaîne SVG, ou { back, front } pour « effect » (derrière / devant Zicou). Jamais de texte saisi par un joueur
 //     dans le SVG sans ctx.esc().
-//   • slot "facets" : pas de draw, une palette { base: [clair, moyen, sombre], tiles: [couleurs], accents: [[couleur,
+//   • slot "facets" : dessin de surface facultatif et palette { base: [clair, moyen, sombre], tiles: [couleurs], accents: [[couleur,
 //     seuil 0..1], …] } (seuil cumulé : part des facettes de cette couleur).
 //   • under: true (tête) : dessiné SOUS l'arceau du casque (casquette, bonnet) ; sinon par-dessus.
 //   • headset: { band, cup, ring, sequins } (tête) : remplace les couleurs du casque de Zicou (tenue « casque »).
@@ -50,7 +50,7 @@
   const GLOW = { egg: 1, happy: 1, party: 1.25, hungry: 0.8, tired: 0.45, sleep: 0.4, sad: 0.6, sick: 0.55, ghost: 0.3 };
   const DIM = ["tired", "sleep", "sad", "sick"];
   const PALETTES = {
-    nuit: { base: ["#5a3fd0", "#2d1d86", "#160d4a"], tiles: ["#b9a6ff", "#8f6bff", "#d9ceff", "#6d55f0"],
+    nuit: { base: ["#a589ff", "#633bd3", "#190951"], tiles: ["#c390ff", "#9744ff", "#e4d7ff", "#4762ff"],
       accents: [[C.cyan, 0.12], [C.neon, 0.22], [C.amber, 0.26]] },
     wild: { accents: [[C.neon, 0.3], ["#ff8cc2", 0.45], [C.cyan, 0.5], [C.amber, 0.54]] },
     chrome: { base: ["#f4f6ff", "#9aa3c2", "#3b4058"], tiles: ["#ffffff", "#dfe4f5", "#b9c1dc", "#8f98b8"],
@@ -103,33 +103,57 @@
   }
 
   // ── Boule à facettes (projection latitude / longitude, lumière en haut à gauche) ──
-  function ball(uid, cx, cy, r, glow, bands, pal, seed, outline, twinkle) {
-    const rand = rng(seed), half = Math.PI / 2, out = [];
-    const pt = (u, v) => [cx + r * Math.sin(u) * Math.cos(v), cy + r * Math.sin(v)];
+  // Le dressing affiche de nombreux Zicou. La projection dépend seulement du stade et de la pose fantôme.
+  const meshes = new Map();
+  function mesh(cx, cy, r, bands) {
+    const key = [cx, cy, r, bands].join(",");
+    if (meshes.has(key)) return meshes.get(key);
+    const half = Math.PI / 2, tiles = [];
+    const cosTilt = Math.cos(.13), sinTilt = Math.sin(.13);
+    const pt = (u, v) => [cx + r * Math.sin(u) * Math.cos(v), cy + r * (Math.sin(v) * cosTilt + Math.cos(u) * Math.cos(v) * sinTilt)];
     for (let i = 0; i < bands; i += 1) {
       for (let j = 0; j < bands; j += 1) {
         const u0 = -half + i * Math.PI / bands, u1 = u0 + Math.PI / bands;
         const v0 = -half + j * Math.PI / bands, v1 = v0 + Math.PI / bands;
         const raw = [pt(u0, v0), pt(u1, v0), pt(u1, v1), pt(u0, v1)];
         const mx = raw.reduce((a, p) => a + p[0], 0) / 4, my = raw.reduce((a, p) => a + p[1], 0) / 4;
-        const pts = raw.map(([px, py]) => [mx + (px - mx) * 0.8, my + (py - my) * 0.8]);
+        const pts = raw.map(([px, py]) => [mx + (px - mx) * 0.92, my + (py - my) * 0.92]);
         const nx = (mx - cx) / r, ny = (my - cy) / r, nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny));
-        const light = Math.max(0.12, -0.45 * nx - 0.55 * ny + 0.7 * nz);
-        const roll = rand(), pick = rand();
-        const accent = pal.accents.find(([, p]) => roll < p);
-        const col = accent ? accent[0] : pal.tiles[Math.floor(pick * pal.tiles.length)];
-        const tw = twinkle && accent && rand() > 0.45 ? ` class="pt-fx" ${delay(i * bands + j)}` : "";
-        out.push(`<path d="M${pts.map(([px, py]) => `${n(px)} ${n(py)}`).join(" L")}Z" fill="${col}" opacity="${r1(Math.min(1, light * glow))}"${tw}/>`);
+        const light = Math.max(0.42, -0.35 * nx - 0.55 * ny + 0.82 * nz);
+        const path = pts.map(([px, py]) => `${n(px)} ${n(py)}`).join(" L");
+        tiles.push({ path, light });
       }
     }
-    return `<radialGradient id="${uid}g" cx=".38" cy=".32" r=".75"><stop offset="0" stop-color="${pal.base[0]}"/><stop offset=".6" stop-color="${pal.base[1]}"/><stop offset="1" stop-color="${pal.base[2]}"/></radialGradient>`
-      + `<radialGradient id="${uid}s" cx=".4" cy=".35" r=".7"><stop offset=".55" stop-color="#0b0624" stop-opacity="0"/><stop offset="1" stop-color="#0b0624" stop-opacity=".65"/></radialGradient>`
+    meshes.set(key, tiles);
+    return tiles;
+  }
+
+  function ball(uid, cx, cy, r, glow, bands, pal, seed, outline, twinkle) {
+    const rand = rng(seed);
+    const out = mesh(cx, cy, r, bands).map(({ path, light }, i) => {
+      const roll = rand(), pick = rand();
+      const accent = pal.accents.find(([, p]) => roll < p);
+      const col = accent ? accent[0] : pal.tiles[Math.floor(pick * pal.tiles.length)];
+      const tw = twinkle && accent && rand() > 0.45 ? ` class="pt-fx" ${delay(i)}` : "";
+      return `<path d="M${path}Z" fill="${col}" opacity="${r1(Math.min(1, light * glow))}"${tw}/>`;
+    });
+    // Reflet sur le verre, puis lumière de contour. Le centre diffus préserve le contraste des yeux.
+    const [light, mid, deep] = pal.base;
+    const gradient = (name, stops, position = "") => `<radialGradient id="${uid}${name}" ${position}>` +
+      stops.map(([offset, color, alpha = 1]) => `<stop offset="${offset}" stop-color="${color}" stop-opacity="${alpha}"/>`).join("") + "</radialGradient>";
+    const shine = glow > 0.6 && r > 40;
+    const shade = gradient("s", [[0, light, .96], [.48, light, .64], [.74, mid, 0], [.96, deep, .59], [1, "#bceaff", .62]]);
+    return gradient("g", [[0, light], [.55, mid], [1, deep]], 'cx=".38" cy=".32" r=".75"') + shade
       + `<clipPath id="${uid}c"><circle cx="${n(cx)}" cy="${n(cy)}" r="${n(r)}"/></clipPath>`
-      + circle(cx, cy, r, `url(#${uid}g)`) + `<g clip-path="url(#${uid}c)">${out.join("")}`
+      + circle(cx, cy, r, `url(#${uid}g)`) + `<g clip-path="url(#${uid}c)"><g transform="rotate(-12 ${n(cx)} ${n(cy)})">${out.join("")}</g>`
       + circle(cx, cy, r, `url(#${uid}s)`)
-      + `<ellipse cx="${n(cx - r * 0.38)}" cy="${n(cy - r * 0.45)}" rx="${n(r * 0.26)}" ry="${n(r * 0.15)}" fill="#fff" opacity="${r1(0.35 * glow)}" transform="rotate(-30 ${n(cx - r * 0.38)} ${n(cy - r * 0.45)})"/></g>`
+      + `<g transform="translate(${n(cx)} ${n(cy)}) scale(${r / 200})" opacity="${Math.min(1, glow)}">`
+      + `<path d="M-91 -28 A96 96 0 0 1 43 -85 Q-48 -90 -91 -28" fill="white" opacity=".58"/>`
+      + `<path d="M-80 47 Q0 116 82 43 Q4 138 -80 47" fill="#abeaff" opacity=".44"/>`
+      + `<path d="M-67 -50 Q-56 -67 -28 -75" stroke="#fff" stroke-width="8" opacity=".74" stroke-linecap="round" fill="none"/></g></g>`
       + (outline ? circle(cx, cy, r, "none", C.ink, outline) : "")
-      + (glow > 0.6 && r > 40 ? sparkle(cx - r * 0.42, cy - r * 0.5, r * 0.2, "#fff", 0.95, "pt-fx") : "");
+      + (shine ? sparkle(cx - r * .52, cy - r * .63, r * .17, "#fff", 1, "pt-fx")
+        + sparkle(cx + r * .62, cy + r * .50, r * .12, "#fff", .85, "pt-fx") : "");
   }
 
   // ── Géométrie selon le stade (bébé : grosse tête sans jambes ; ado : intermédiaire) ──
@@ -144,10 +168,13 @@
   function eye(x, y, s, kind) {
     const sw = 3.5 * s;
     if (kind === "open" || kind === "plead") {
-      const py = y + 2 * s, pr = (kind === "plead" ? 9 : 7) * s;
+      const py = y + s, pr = (kind === "plead" ? 12 : 10) * s;
       return `<ellipse cx="${n(x)}" cy="${n(y)}" rx="${n(13 * s)}" ry="${n(15 * s)}" fill="#fff" stroke="${C.ink}" stroke-width="${n(sw)}"/>`
-        + circle(x, py, pr, C.ink) + circle(x - 3 * s, py - 4 * s, 3 * s, "#fff")
-        + (kind === "plead" ? circle(x + 3 * s, py + 3 * s, 1.6 * s, "#fff") : "");
+        + circle(x, py, pr, C.ink)
+        + circle(x, py + pr * .27, pr * .69, "#6245bd")
+        + circle(x, py - pr * .17, pr * .79, "#100a25")
+        + circle(x - 3 * s, py - 4 * s, 3.8 * s, "#fff")
+        + circle(x + 4 * s, py + 4 * s, 1.8 * s, "#bcf6ff");
     }
     if (kind === "happy") return stroke(P`M${x - 11 * s} ${y + 4 * s} Q${x} ${y - 13 * s} ${x + 11 * s} ${y + 4 * s}`, C.ink, 5 * s);
     if (kind === "sleep") return stroke(P`M${x - 11 * s} ${y} Q${x} ${y + 10 * s} ${x + 11 * s} ${y}`, C.ink, 5 * s);
@@ -180,7 +207,7 @@
 
   // Bouche cerclée d'un liseré clair (lisible sur les facettes sombres).
   function mouth(x, y, s, kind) {
-    const halo = (d, w) => stroke(d, C.halo, w + 7 * s) + stroke(d, C.ink, w);
+    const halo = (d, w) => stroke(d, C.halo, w + 3 * s) + stroke(d, C.ink, w);
     if (kind === "smile") return halo(P`M${x - 13 * s} ${y} Q${x} ${y + 13 * s} ${x + 13 * s} ${y}`, 5 * s);
     if (kind === "wavy") return halo(P`M${x - 12 * s} ${y + 2 * s} q${6 * s} ${-5 * s} ${12 * s} 0 t${12 * s} 0`, 4.5 * s);
     if (kind === "frown") return halo(P`M${x - 12 * s} ${y + 8 * s} Q${x} ${y - 4 * s} ${x + 12 * s} ${y + 8 * s}`, 4.5 * s);
@@ -200,7 +227,7 @@
     // pt-eyes (clignement) et pt-face (regard qui suit le doigt) : animés par pet/motion.css, jamais par le skin.
     let out = `<g class="pt-eyes">${eye(cx - gap, ey, s, kind) + eye(cx + gap, ey, s, kind)}</g>` + brows(cx, ey, gap, s, emotion);
     if (["happy", "party", "hungry"].includes(emotion)) {
-      out += [-1, 1].map((d) => `<ellipse cx="${n(cx + d * (gap + 12 * s))}" cy="${n(ey + 20 * s)}" rx="${n(8 * s)}" ry="${n(5 * s)}" fill="${C.blush}" opacity=".65"/>`).join("");
+      out += [-1, 1].map((d) => `<ellipse cx="${n(cx + d * (gap + 12 * s))}" cy="${n(ey + 20 * s)}" rx="${n(9 * s)}" ry="${n(5 * s)}" fill="#ff689a" opacity=".88"/>`).join("");
     }
     const my = ey + 30 * s;
     const mk = { happy: "smile", party: "grin", hungry: "o", tired: "wavy", sick: "wavy", ghost: "wavy", sleep: "small", sad: "frown" }[emotion] || "smile";
@@ -217,10 +244,14 @@
   // ── Casque fin + deux antennes à LED (look = couleurs ; la tenue « casque » le remplace par une version dorée) ──
   function headset(uid, cx, cy, r, mood, dim, ghost, look) {
     const band = ghost ? "#9a94b8" : look.band, cupFill = ghost ? "#9a94b8" : look.cup;
-    const ringOp = dim ? 0.45 : 1, glow = ghost ? "" : `filter="url(#${uid}glow)"`;
+    const ringOp = dim ? 0.45 : 1;
     const y0 = cy - r * 0.08, w = r * (look.thick || 0.14);
     const arc = P`M${cx - r * 0.98} ${y0} C${cx - r} ${cy - r * 1.28} ${cx + r} ${cy - r * 1.28} ${cx + r * 0.98} ${y0}`;
-    let out = stroke(arc, C.ink, w + 9) + stroke(arc, band, w);
+    let out = stroke(arc, C.ink, w + 9) + stroke(arc, band, w)
+      + stroke(arc, "#fff", w * .28, `opacity=".38" transform="translate(0 ${n(-w * .22)})"`);
+    // Halo radial statique sous les LED. Le navigateur anime seulement leur opacité.
+    out += `<radialGradient id="${uid}led"><stop stop-color="${mood}"/><stop offset="1" stop-color="${mood}" stop-opacity="0"/></radialGradient>`;
+    const halo = (x, y, radius) => ghost ? "" : circle(x, y, radius, `url(#${uid}led)`, null, 0, `opacity="${ringOp}"`);
     if (look.sequins && !ghost) {
       out += [0.12, 0.26, 0.4, 0.5, 0.6, 0.74, 0.88].map((t, i) => {
         const x = cx + (t - 0.5) * 2 * r * 0.98, y = cy - r * 0.98 + Math.pow((t - 0.5) * 2, 2) * r * 0.86;
@@ -231,11 +262,15 @@
     [-1, 1].forEach((d) => {
       const x = cx + d * r * 1.04, tx = cx + d * r * 0.92, ty = cy - r * 1.42;
       out += stroke(P`M${x} ${cy - ch / 2} L${tx} ${ty}`, C.ink, 9) + stroke(P`M${x} ${cy - ch / 2} L${tx} ${ty}`, ghost ? band : (look.stem || C.lilac), 3.5)
-        + circle(tx, ty, r * 0.1, C.ink)
-        + circle(tx, ty, r * 0.075, mood, null, 0, `class="pt-led" opacity="${ringOp}" ${glow}`);
+        + circle(tx, ty, r * .115, C.ink) + halo(tx, ty, r * .24)
+        + circle(tx, ty, r * 0.075, mood, null, 0, `class="pt-led" opacity="${ringOp}"`);
       out += `<rect x="${n(x - cw / 2)}" y="${n(cy - ch / 2)}" width="${n(cw)}" height="${n(ch)}" rx="${n(cw * 0.45)}" fill="${cupFill}" stroke="${C.ink}" stroke-width="${n(5)}"/>`;
-      if (look.sequins && !ghost) out += circle(x - cw * 0.18, cy - ch * 0.3, cw * 0.1, "#fff", null, 0, 'opacity=".8"');
-      out += circle(x, cy, r * 0.15, C.cup) + circle(x, cy, r * 0.15, "none", mood, r > 70 ? 6 : 4, `class="pt-led" opacity="${ringOp}" ${glow}`);
+      out += circle(tx - r * .026, ty - r * .03, r * .028, "#fff")
+        + stroke(P`M${x - cw * .34} ${cy - ch * .21} q0 ${-ch * .21} ${cw * .38} ${-ch * .21}`, "#fff", r * .052, 'opacity=".64"')
+        + stroke(P`M${x - cw * .23} ${cy + ch * .34} q${cw * .35} ${ch * .17} ${cw * .55} ${-ch * .06}`, "#9984ff", r * .065, 'opacity=".85"')
+        + halo(x, cy, r * .35);
+      out += circle(x, cy, r * 0.15, C.cup) + circle(x, cy, r * 0.15, "none", mood, r > 70 ? 6 : 4, `class="pt-led" opacity="${ringOp}"`)
+        + stroke(P`M${x - r * .05} ${cy - r * .025} l0 ${r * .05} M${x} ${cy - r * .058} l0 ${r * .116} M${x + r * .05} ${cy - r * .025} l0 ${r * .05}`, mood, r * .026);
     });
     return out;
   }
@@ -248,7 +283,9 @@
     return [-1, 1].map((d) => {
       const x = cx + d * 30;
       return `<rect x="${n(x - 26)}" y="${n(348)}" width="${n(52)}" height="${n(24)}" rx="${n(12)}" fill="${C.rubber}" stroke="${C.ink}" stroke-width="${n(4)}"/>`
-        + `<rect x="${n(x - 18)}" y="${n(352)}" width="${n(20)}" height="${n(6)}" rx="${n(3)}" fill="${C.rubberHi}"/>`;
+        + `<rect x="${n(x - 18)}" y="${n(352)}" width="${n(20)}" height="${n(6)}" rx="${n(3)}" fill="${C.rubberHi}"/>`
+        + stroke(P`M${x - 20} ${365} q${20} ${4} ${40} 0`, "#ad99ff", 4, 'opacity=".8"')
+        + `<circle cx="${n(x - 12)}" cy="177" r="1" fill="#fff"/>`;
     }).join("");
   }
 
@@ -267,7 +304,8 @@
       const x1 = cx + d * (up ? r + 34 : low ? r + 8 : r + 26), y1 = up ? cy - r * 0.55 : low ? cy + r * 1.15 : cy + r;
       hands[d < 0 ? "l" : "r"] = { x: x1, y: y1, up };
       return limb(P`M${x0} ${y0} Q${cx + d * (r + 26)} ${(y0 + y1) / 2 + 10} ${x1} ${y1}`, C.lilac, w)
-        + circle(x1, y1, w * 0.8, C.lilac, C.ink, 4);
+        + circle(x1, y1, w * 1.05, C.lilac, C.ink, 4)
+        + circle(x1 - w * .24, y1 - w * .3, w * .36, "#fff");
     }).join("");
     return { svg, hands };
   }
@@ -377,16 +415,18 @@
     const row = (k) => `${r1(0.3 * k * 100) / 100} ${r1(0.59 * k * 100) / 100} ${r1(0.11 * k * 100) / 100} 0 0`;
     return `<filter id="${uid}dye-${color}" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="${row(r)} ${row(g)} ${row(b)} 0 0 0 1 0"/></filter>`;
   }
-  function dyed(svg, acc, ctx) {
+  function dyed(svg, acc, ctx, part) {
     const color = svg && acc && ctx.dyes ? ctx.dyes[acc.id] : "";
-    return color && DYES[color] ? `${dyeFilter(ctx.uid, color)}<g filter="url(#${ctx.uid}dye-${color})">${svg}</g>` : svg;
+    if (!color || !Object.hasOwn(DYES, color)) return svg;
+    const id = ctx.uid + acc.slot + (part || "");
+    return `${dyeFilter(id, color)}<g filter="url(#${id}dye-${color})">${svg}</g>`;
   }
 
   function drawAcc(acc, ctx, part) {
     if (!acc || typeof acc.draw !== "function") return "";
     try {
       const res = acc.draw(ctx);
-      if (res && typeof res === "object") return dyed(res[part || "front"] || "", acc, ctx);
+      if (res && typeof res === "object") return dyed(res[part || "front"] || "", acc, ctx, part);
       return part === "back" ? "" : dyed(String(res || ""), acc, ctx);
     } catch (err) {
       if (typeof console !== "undefined") console.warn(`Accessoire ${acc.id} non dessiné`, err);
@@ -400,6 +440,7 @@
     const band = "M58 103 C56 31 144 31 142 103";
     const mood = MOOD.egg;
     const cups = [57, 143].map((x) => `<rect x="${x - 8.5}" y="93" width="17" height="32" rx="8" fill="${C.band}" stroke="${C.ink}" stroke-width="2.5"/>`
+      + `<path d="M${x - 5} 101 q0 -5 5 -5" fill="none" stroke="#958fff" stroke-width="2.5" stroke-linecap="round"/>`
       + `<circle class="pt-led" cx="${x}" cy="109" r="4.5" fill="${C.cup}" stroke="${mood}" stroke-width="2"/>`).join("");
     return `<ellipse cx="100" cy="180" rx="35" ry="5" fill="#000" opacity=".35"/>`
       + `<g class="pt-body"><path d="M50 110 q-6 5 0 10 M150 110 q6 5 0 10" fill="none" stroke="${C.chalk}" stroke-width="2" stroke-linecap="round" opacity=".6"/>`
@@ -409,7 +450,8 @@
       + (emotion === "egg" ? `<path d="M84 98 l7 7 l-5 6 l9 5 l-3 7" fill="none" stroke="${C.ink}" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/>` : "")
       + `<path d="${EGG}" fill="none" stroke="${C.ink}" stroke-width="3"/>`
       + `<path d="${band}" fill="none" stroke="${C.ink}" stroke-width="11" stroke-linecap="round"/><path d="${band}" fill="none" stroke="${C.band}" stroke-width="6.5" stroke-linecap="round"/>`
-      + cups + `</g>`;
+      + `<path d="${band}" fill="none" stroke="#7265bb" stroke-width="2" transform="translate(0 -1)"/>`
+      + sparkle(163, 166, 16, "#fff", 1, "pt-fx") + cups + `</g>`;
   }
 
   // ── Zicou ──
@@ -443,7 +485,8 @@
       body += shoes(cx, stage) + drawAcc(acc.feet, ctx);
     }
     body += arms.svg;
-    body += ball(uid, cx, cy, r, glow, stage === "adult" ? 8 : 6, pal, 21, stage === "baby" ? 5 : 6, !ghost);
+    body += ball(uid, cx, cy, r, glow, stage === "adult" ? 9 : 7, pal, 21, stage === "baby" ? 5 : 6, !ghost);
+    if (acc.facets?.draw) body += `<g clip-path="${ctx.bodyClip}">${drawAcc(acc.facets, ctx)}</g>`;
     if (o.shiny && !ghost) {
       body += `<linearGradient id="${uid}iri" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffc4e6" stop-opacity=".35"/><stop offset=".5" stop-color="#bff0ff" stop-opacity="0"/><stop offset="1" stop-color="#fff0b8" stop-opacity=".35"/></linearGradient>`
         + circle(cx, cy, r - 3, `url(#${uid}iri)`);
@@ -474,7 +517,7 @@
     const opts = { stage: "baby", variant: "classic", emotion: "happy", outfit: null, label: "", ...(o || {}) };
     seq += 1;
     const uid = `pt${seq}`;
-    const glowDef = `<defs><filter id="${uid}glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>`;
+    const glowDef = opts.emotion !== "party" ? "" : `<defs><filter id="${uid}glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>`;
     const inner = opts.stage === "egg" ? egg(uid, opts.emotion, opts.shiny ? PALETTES.chrome : PALETTES.nuit) : creature(uid, opts);
     const label = opts.label ? `role="img" aria-label="${esc(opts.label)}"` : 'aria-hidden="true"';
     const cls = `pt-svg pt-${esc(opts.stage)} pt-e-${esc(opts.emotion)}${opts.shiny ? " pt-shiny" : ""}`;
@@ -515,6 +558,7 @@
     { id: "couronne", slot: "head", label: "Couronne", draw: ({ a }) => {
       const { x, y } = a.crown, w = a.body.r * 0.3;
       return `<path d="M${r1(x - w)} ${r1(y)} L${r1(x - w)} ${r1(y - w * 0.9)} L${r1(x - w / 2)} ${r1(y - w * 0.4)} L${x} ${r1(y - w * 1.15)} L${r1(x + w / 2)} ${r1(y - w * 0.4)} L${r1(x + w)} ${r1(y - w * 0.9)} L${r1(x + w)} ${r1(y)} Z" fill="${C.gold}" stroke="${C.ink}" stroke-width="2.25" stroke-linejoin="round"/>`
+        + `<path d="M${r1(x - w * .93)} ${r1(y - w * .23)} h${r1(w * 1.86)}" stroke="#ef7d0f" stroke-width="${r1(w * .3)}"/>`
         + `<circle class="pt-fx" cx="${x}" cy="${r1(y - w * 0.35)}" r="${r1(w * 0.16)}" fill="${C.neon}"/>`;
     } },
     { id: "echarpe", slot: "neck", label: "Écharpe douillette", draw: ({ a }) => {
@@ -533,11 +577,11 @@
       const { x, y, r } = a.body;
       let dots = "";
       for (let i = 0; i < 18; i += 1) {
-        const px = x - r + (i % 6) * r * 0.4 + (Math.floor(i / 6) % 2) * r * 0.2, py = y + r * 0.45 + Math.floor(i / 6) * r * 0.2;
+        const px = x - r + (i % 6) * r * 0.4 + (Math.floor(i / 6) % 2) * r * 0.2, py = y + r * 0.65 + Math.floor(i / 6) * r * 0.145;
         dots += `<circle class="pt-fx" ${delay(i)} cx="${r1(px)}" cy="${r1(py)}" r="${r1(r * 0.06)}" fill="${["#fff", C.gold, C.cyan][i % 3]}"/>`;
       }
-      return `<g clip-path="${bodyClip}"><path d="M${r1(x - r)} ${r1(y + r * 0.36)} Q${x} ${r1(y + r * 0.62)} ${r1(x + r)} ${r1(y + r * 0.36)} V${r1(y + r)} H${r1(x - r)} Z" fill="${C.neon}" opacity=".92"/>${dots}`
-        + `<path d="M${x} ${r1(y + r * 0.5)} V${r1(y + r)}" stroke="${C.ink}" stroke-width="2"/></g>`;
+      return `<g clip-path="${bodyClip}"><path d="M${r1(x - r)} ${r1(y + r * 0.27)} Q${x} ${r1(y + r * 1.05)} ${r1(x + r)} ${r1(y + r * 0.27)} V${r1(y + r)} H${r1(x - r)} Z" fill="${C.neon}" opacity=".92"/>${dots}`
+        + `<path d="M${x} ${r1(y + r * 0.66)} V${r1(y + r)}" stroke="${C.ink}" stroke-width="2"/></g>`;
     } },
     { id: "ailes", slot: "back", label: "Ailes de fée", draw: ({ a }) => {
       const { x, y, r } = a.back;

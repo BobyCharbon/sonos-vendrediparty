@@ -68,11 +68,11 @@
       return `<div class="zr-scratch"><div class="zr-card zr-flat">${cardHtml(spec)}</div>
         <canvas class="zr-scratch-c" aria-hidden="true"></canvas></div>`;
     }
-    const icon = PACK_ICON[spec.pack] || "🎁";
+    const icon = window.PetSkin?.render({ stage: "adult", variant: "star", emotion: "party" }) || PACK_ICON[spec.pack] || "🎁";
     return `<div class="zr-card"><div class="zr-flip"><div class="zr-back" aria-hidden="true"><span>Z</span></div>${cardHtml(spec)}</div></div>
-      ${spec.mode === "auto" ? "" : `<div class="zr-pack" aria-hidden="true"><div class="zr-pack-top"><i></i></div>
+      ${spec.mode === "auto" ? "" : `<div class="zr-pack" aria-hidden="true"><div class="zr-pack-top"><i>‹　•　•　•　•　•　›</i></div>
         <div class="zr-pack-body"><i class="zr-shine"></i><span class="zr-pack-i">${icon}</span><b>${esc(spec.title || "Zicou")}</b>
-        <span class="zr-brand">ZICOU · BOOSTER</span>${spec.guaranteed ? "<small>🛡️ Épique ou Légendaire garanti</small>" : ""}</div>
+        <span class="zr-brand">✦　ZICOU　✦</span>${spec.guaranteed ? "<small>🛡️ Épique ou Légendaire garanti</small>" : ""}</div>
         <div class="zr-seam"></div><div class="zr-tear"></div><div class="zr-hold"></div>
         <div class="zr-shreds">${shreds()}</div></div>`}`;
   }
@@ -103,7 +103,7 @@
     el.setAttribute("role", "dialog");
     el.setAttribute("aria-modal", "true");
     el.setAttribute("aria-label", spec.title || "Ouverture");
-    const hint = mode === "scratch" ? "Gratte la carte avec le doigt" : "Glisse le doigt en travers pour l'ouvrir, ou maintiens";
+    const hint = mode === "scratch" ? "Gratte la carte avec le doigt" : "Glisse de côté ou garde le doigt appuyé";
     el.innerHTML = `<div class="zr-dim"></div>
       <div class="zr-fx" aria-hidden="true"><div class="zr-rays"></div><div class="zr-halo"></div>
         <div class="zr-parts">${sparks(PARTS[r] ?? 8, "zr-part")}</div><div class="zr-glints">${glints()}</div>
@@ -282,10 +282,17 @@
       cv.width = Math.max(1, box.width * dpr); cv.height = Math.max(1, box.height * dpr);
       ctx.scale(dpr, dpr);
       const g = ctx.createLinearGradient(0, 0, box.width, box.height);
-      g.addColorStop(0, "#c9c2ea"); g.addColorStop(0.5, "#8f86b8"); g.addColorStop(1, "#c9c2ea");
+      g.addColorStop(0, "#9482ec"); g.addColorStop(.24, "#b2ffe5"); g.addColorStop(.48, "#e1c4ff");
+      g.addColorStop(.64, "#ffdaa0"); g.addColorStop(.8, "#dfaaf7"); g.addColorStop(1, "#8f87cf");
       ctx.fillStyle = g; ctx.fillRect(0, 0, box.width, box.height);
       ctx.fillStyle = "rgba(255, 255, 255, .55)";   // petites étoiles sur la couche à gratter
-      for (let i = 0; i < 28; i += 1) ctx.fillRect((i * 67) % box.width, (i * 113) % box.height, 2, 2);
+      for (let i = 0; i < 48; i += 1) {
+        const x = (i * 67) % box.width, y = (i * 113) % box.height;
+        ctx.fillRect(x - 3, y, 7, 1);
+        ctx.fillRect(x, y - 3, 1, 7);
+      }
+      ctx.strokeStyle = "#fff9";
+      ctx.strokeRect(12, 12, box.width - 24, box.height - 24);
       ctx.fillStyle = "#3a2f66"; ctx.font = "800 15px system-ui, sans-serif"; ctx.textAlign = "center";
       ctx.fillText("Gratte ici ✨", box.width / 2, box.height / 2);
       ctx.globalCompositeOperation = "destination-out";
@@ -312,7 +319,11 @@
         if (!last || opened) return;
         const p = at(ev);
         ctx.beginPath(); ctx.moveTo(last.x, last.y); ctx.lineTo(p.x, p.y); ctx.stroke();
-        mark(p.x, p.y);
+        // Les glissés rapides peuvent sauter plusieurs cases entre deux évènements.
+        const count = Math.max(1, Math.ceil(Math.hypot(p.x - last.x, p.y - last.y) / 10));
+        for (let i = 1; i <= count; i += 1) {
+          mark(last.x + (p.x - last.x) * i / count, last.y + (p.y - last.y) * i / count);
+        }
         last = p;
         if (cells.size / (COLS * ROWS) >= SCRATCH_DONE) { cv.classList.add("zr-cleared"); open(); }
       });
@@ -354,6 +365,8 @@
     el.addEventListener("keydown", (ev) => {
       if (ev.key !== "Escape") return;
       ev.preventDefault();
+      ev.stopPropagation();
+      if (!$(".zr-full").hidden) { $(".zr-full-x").click(); $(".zr-info").focus(); return; }
       el.dataset.phase === "done" ? finish(false) : skip();
     });
 

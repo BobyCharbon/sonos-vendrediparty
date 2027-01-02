@@ -23,7 +23,7 @@
     return at(a.feet.l.x, a.feet.l.y, kk, one(-1)) + at(a.feet.r.x, a.feet.r.y, kk, one(1));
   };
   const PET = 1.8;   // assez grand pour se voir à côté de Zicou (widget compris)
-  const pet = (inner, fly) => ({ a }) => at(Math.min(a.pet.x, 176), a.pet.y - (fly || 0) * PET, PET, inner);
+  const pet = (inner, fly, scale = PET, width = 13) => ({ a }) => at(Math.min(a.pet.x, 198 - width * scale), a.pet.y - (fly || 0) * scale, scale, inner);
 
   // ════ DOS ════
   def("sac-rando", "back", onBack(
@@ -65,14 +65,30 @@
     + line("M-6 -4 L4 -4", "#ff4f9a", 1.6)));
 
   // ════ FACETTES (palette de la boule : base [clair, moyen, sombre], tuiles, accents [couleur, seuil cumulé]) ════
-  S.defineAccessory({ id: "facettes-miroir", slot: "facets", label: "facettes-miroir", palette: {
+  S.defineAccessory({ id: "facettes-miroir", slot: "facets", label: "facettes-miroir",
+    draw: onBack(`<path d="M-65 3 L-18 -58 H-3 L-59 13 Z M12 56 L62 -12 V6 L23 56 Z" fill="#fff" opacity=".8"/>`),
+    palette: {
     base: ["#f2f4ff", "#a6abc8", "#4b4f6b"], tiles: ["#ffffff", "#e3e6f5", "#c3c8de", "#9aa0bd"], accents: [["#ff9be0", 0.08], ["#9be8ff", 0.16]] } });
-  S.defineAccessory({ id: "facettes-or", slot: "facets", label: "facettes-or", palette: {
+  S.defineAccessory({ id: "facettes-or", slot: "facets", label: "facettes-or",
+    draw: onBack(star(0,-37,10,"#fff",1) + star(-34,28,5,"#fff",3) + star(33,-26,4,"#fff",4)
+      + line("M-12 -35 L-23 -40 M12 -35 L23 -40 M-30 30 L-23 42 M30 30 L23 42", "#f79c15", 2)),
+    palette: {
     base: ["#fff2b8", "#e2a93a", "#7a4e10"], tiles: ["#ffe27a", "#ffd24d", "#f2b632", "#fff6c4"], accents: [["#ffffff", 0.14], ["#ff9b3d", 0.22]] } });
-  S.defineAccessory({ id: "facettes-squelette", slot: "facets", label: "facettes-squelette", palette: {
-    base: ["#3a3550", "#1a1626", "#07060c"], tiles: ["#211d30", "#2d283f", "#15121f", "#3a3550"], accents: [["#8be36b", 0.16], ["#d6ffb8", 0.24]] } });
-  S.defineAccessory({ id: "m-montagne", slot: "facets", label: "m-montagne", palette: {
-    base: ["#f2fbff", "#7fc8e8", "#1f4f7a"], tiles: ["#d7f3ff", "#a8e1f7", "#ffffff", "#7fc8e8"], accents: [["#ffc4f0", 0.08], ["#c4b5ff", 0.16], ["#fff", 0.3]] } });
+  S.defineAccessory({ id: "facettes-squelette", slot: "facets", label: "facettes-squelette",
+    draw: onBack(line("M-19 31 L-10 45 H10 L19 31 M-6 39 V44 M6 39 V44", "#abff68", 3)
+      + shape("M-10 -37 A10 9 0 1 1 10 -37 Q10 -33 6 -32 V-28 H-6 V-32 Q-10 -33 -10 -37", "#acff74", 1)
+      + dot(-4, -37, 3, INK) + dot(4, -37, 3, INK)),
+    palette: {
+    base: ["#79629d", "#381e50", "#07060c"], tiles: ["#211d30", "#2d283f", "#15121f", "#3a3550"], accents: [["#8be36b", 0.16], ["#d6ffb8", 0.24]] } });
+  S.defineAccessory({ id: "m-montagne", slot: "facets", label: "m-montagne",
+    draw: onBack([-1,1].map(d => `<g transform="scale(${d} 1)">`
+      + shape("M0 53 L15 38 L22 42 L36 19 L40 27 L55 15 L55 57 H0 Z", "#5080eb", 0)
+      + shape("M0 53 L15 38 L22 42 L36 19 L25 51 Z M33 44 L55 15 L53 46 Z", "#7eeeff", 0)
+      + shape("M27 33 L36 19 L40 27 L36 25 L35 29 L33 28 Z", "#fff", 0)
+      + line("M0 -44 V-28 M0 -32 L4 -30 M0 -40 L4 -42 M0 -36 L8 -32 M0 -36 L8 -40", "#5394ff", 1.8)
+      + star(30, 34, 4, "#fff", 2) + "</g>").join("")),
+    palette: {
+    base: ["#dcffff", "#37bfef", "#00379e"], tiles: ["#d7f3ff", "#a8e1f7", "#ffffff", "#7fc8e8"], accents: [["#ffc4f0", 0.08], ["#c4b5ff", 0.16], ["#fff", 0.3]] } });
 
   // ════ EFFETS ({ back, front }) ════
   def("nuage-magnesie", "effect", ({ a }) => {
@@ -137,45 +153,72 @@
   });
 
   // ════ DÉCOR (fond 200 × 200, sous tout le reste) ════
-  def("decor-piste", "decor", () => {
-    let tiles = "";
-    for (let i = 0; i < 6; i += 1) for (let j = 0; j < 3; j += 1) {
-      tiles += `<rect ${fx(i + j)} x="${i * 34 - 4}" y="${150 + j * 17}" width="32" height="15" rx="2" fill="${["#ff4f9a", "#5ee7ff", "#ffd24d", "#8f6bff"][(i + j) % 4]}" opacity=".55"/>`;
-    }
-    return `<rect width="200" height="200" fill="#1a0f3d"/>${tiles}`
-      + line("M100 0 V18", "#c9c2ea", 1.4) + dot(100, 28, 10, "#c9c2ea", `stroke="${INK}" stroke-width="1.4"`)
-      + [-1, 1].map((d, i) => `<path ${fx(i)} d="M100 30 L${100 + d * 90} 150 L${100 + d * 60} 150 Z" fill="#fff" opacity=".07"/>`).join("")
-      + star(30, 30, 3, "#fff", 2) + star(170, 44, 2.5, "#5ee7ff", 4);
+  const sky = (uid, top, bottom) =>
+    `<linearGradient id="${uid}sky" x2="0" y2="1"><stop stop-color="${top}"/><stop offset=".8" stop-color="${bottom}"/></linearGradient>`
+    + `<rect width="200" height="200" fill="url(#${uid}sky)"/>`;
+  def("decor-piste", "decor", ({ uid }) => {
+    // Les dalles partagent un point de fuite. Une animation par rangée.
+    const rows = [144, 156, 174, 200];
+    const tiles = rows.slice(0, -1).map((y, j) => {
+      const row = rows[j + 1];
+      const point = (i, py) => `${r1(100 + (i - 4) * (py - 86) * .44)} ${py}`;
+      const colors = ["#ff349b", "#6befff", "#fea14c", "#804bff"];
+      return `<g ${fx(j)}>` + Array.from({ length: 8 }, (_, i) =>
+        shape(`M${point(i, y)} L${point(i+1, y)} L${point(i+1, row)} L${point(i, row)} Z`, colors[(i + j) % 4], 1.5)
+      ).join("") + "</g>";
+    }).join("");
+    return sky(uid, "#170b3c", "#bd27c6")
+      + `<clipPath id="${uid}floor"><rect width="200" height="200"/></clipPath><g opacity=".68" clip-path="url(#${uid}floor)">${tiles}</g>`
+      + [-1, 1].map((d, i) => `<g transform="translate(100 0) scale(${d} 1)">`
+        + `<path d="M92 0 L-42 144 H0 Z" fill="#92f5ff" opacity=".19"/><path d="M48 0 L90 144 H100 Z" fill="#fff" opacity=".16"/>`
+        + line("M0 144 H100", "#ffe4fc", 2) + star(70, 50, 5, "#fff", i)
+        + star(14, 14, 3, "#ffb5ce", i+2) + star(92, 83, 4, "#82e6ff", i+3) + "</g>").join("");
   });
-  def("decor-chalet", "decor", () =>
-    `<rect width="200" height="200" fill="#bfe3ff"/><path d="M0 120 L50 50 L80 90 L120 30 L200 120 Z" fill="#e9f4ff"/><path d="M50 50 L40 64 L62 66 Z M120 30 L106 50 L134 50 Z" fill="#fff"/>`
-    + `<rect y="140" width="200" height="60" fill="#f7fbff"/>`
+  def("decor-chalet", "decor", ({ uid }) =>
+    sky(uid, "#415bc0", "#fff2df") + dot(166, 29, 17, "#ffebc5")
+    + `<path d="M0 78 L30 36 L80 90 L133 17 L200 97 V149 H0 Z" fill="#8881cc"/>
+      <path d="M0 78 L30 36 L17 73 L9 69 Z M80 90 L133 17 L125 65 L116 52 L100 84 Z" fill="#cadbff"/>
+      <path d="M30 36 L56 64 L40 58 L36 63 Z M133 17 L177 70 L147 56 Z" fill="#fff1ee"/>
+      <path d="M0 98 Q102 62 200 102 V160 H0 Z" fill="#7668bc"/>
+      <path d="M0 138 Q100 110 200 133 V200 H0 Z" fill="#c1d5fb"/>
+      <path d="M0 153 Q100 196 200 146 V200 H0 Z" fill="#f7fbff"/>`
+    + [[20,125,1], [41,139,.75], [190,136,.75]].map(([x,y,k]) => at(x,y,k,
+      shape("M0 -46 L-11 -25 H-7 L-16 -10 H-10 L-22 5 H22 L10 -10 H16 L7 -25 H11 Z", "#255176", 0)
+      + shape("M0 -46 L-11 -25 L0 -31 L11 -25 Z M-7 -25 L-16 -10 L0 -15 L16 -10 L7 -25 L0 -21", "#daecff", 0)
+    )).join("")
     + shape("M142 110 L170 86 L198 110 Z", "#8a4a22", 1.6) + `<rect x="148" y="110" width="44" height="32" fill="#b06a35" stroke="${INK}" stroke-width="1.6"/>`
     + `<rect x="156" y="118" width="10" height="10" fill="#ffe27a" stroke="${INK}" stroke-width="1"/><rect x="174" y="118" width="10" height="10" fill="#ffe27a" stroke="${INK}" stroke-width="1"/>`
     + shape("M138 112 L170 84 L202 112 L196 114 L170 92 L144 114 Z", "#fff", 1.2)
     + [[20, 30], [60, 20], [95, 60], [30, 90], [185, 40], [12, 150]].map(([sx, sy], i) => dot(sx, sy, 2, "#fff", fx(i))).join(""));
-  def("decor-mur", "decor", () => {
+  def("decor-mur", "decor", ({ uid }) => {
     const holds = [[20, 30, "#ff4f9a"], [56, 60, "#ffd24d"], [32, 96, "#3ddc97"], [150, 24, "#5ee7ff"], [178, 70, "#ff8a2a"], [160, 120, "#8f6bff"], [16, 150, "#ffd24d"], [186, 160, "#ff4f9a"]];
-    return `<rect width="200" height="200" fill="#d9c7a8"/>` + [0, 1, 2, 3].map((i) => line(`M0 ${i * 50 + 25} H200`, "#c4ae8a", 1.2)).join("")
-      + [0, 1, 2, 3].map((i) => line(`M${i * 50 + 25} 0 V200`, "#c4ae8a", 1.2)).join("")
-      + holds.map(([hx, hy, c]) => shape(`M${hx - 7} ${hy} Q${hx - 6} ${hy - 7} ${hx} ${hy - 6} Q${hx + 8} ${hy - 5} ${hx + 6} ${hy + 3} Q${hx} ${hy + 7} ${hx - 7} ${hy} Z`, c, 1.4)).join("")
+    return sky(uid, "#22485d", "#367487") + [0, 1, 2, 3].map((i) => line(`M0 ${i * 50 + 25} H200`, "#173c50", 1.2)).join("")
+      + [0, 1, 2, 3].map((i) => line(`M${i * 50 + 25} 0 V200`, "#173c50", 1.2)).join("")
+      + `<path d="M0 15 L120 98 L200 16 V62 L120 140 L0 60 Z" fill="#97fff4" opacity=".12"/>`
+      + holds.map(([hx, hy, c]) => dot(hx, hy+3, 7, "#16354c") + shape(`M${hx - 7} ${hy} Q${hx - 6} ${hy - 7} ${hx} ${hy - 6} Q${hx + 8} ${hy - 5} ${hx + 6} ${hy + 3} Q${hx} ${hy + 7} ${hx - 7} ${hy} Z`, c, 1.4) + dot(hx-2, hy-3, 1.7, "#fff") + dot(hx+1, hy, 1.5, INK)).join("")
       + `<rect y="176" width="200" height="24" fill="#5c4a8a" opacity=".6"/>`;
   });
-  def("decor-manoir", "decor", () =>
-    `<rect width="200" height="200" fill="#1c1338"/>` + dot(160, 36, 16, "#fff4cf") + dot(166, 32, 14, "#1c1338")
+  def("decor-manoir", "decor", ({ uid }) =>
+    sky(uid, "#1c1338", "#993868") + dot(172, 37, 26, "#ffd287", 'opacity=".14"') + dot(172, 37, 18, "#fff4cf")
+    + `<path d="M5 38 q12 -11 18 2 q13 -6 21 5 H0 Z M152 53 q14 -8 19 -3 q18 -10 29 -2 v6 z" fill="#925fad"/>
+      <path d="M140 160 V115 H152 V97 L174 70 L196 97 V160 Z" fill="#140b29"/>
+      <path d="M164 121 V106 A5 5 0 0 1 174 106 V121 Z M182 121 V106 A5 5 0 0 1 192 106 V121 Z" fill="#ff985a"/>`
     + `<path d="M20 160 L20 90 L40 70 L60 90 L60 120 L90 120 L90 70 L105 50 L120 70 L120 160 Z" fill="#0d0820"/>`
     + `<rect x="28" y="98" width="8" height="10" fill="#ffe27a" ${fx(1)}/><rect x="98" y="80" width="8" height="10" fill="#ffe27a" ${fx(3)}/><rect x="70" y="128" width="8" height="10" fill="#ffe27a"/>`
     + `<rect y="160" width="200" height="40" fill="#120b28"/>` + [[70, 30], [30, 20], [190, 90], [140, 100]].map(([sx, sy], i) => dot(sx, sy, 1.2, "#fff", fx(i))).join(""));
-  def("decor-minuit", "decor", () =>
-    `<rect width="200" height="200" fill="#0f1440"/>` + `<path d="M0 170 V130 H18 V110 H34 V140 H48 V96 H70 V150 H86 V120 H104 V140 H124 V100 H140 V130 H160 V116 H180 V140 H200 V170 Z" fill="#070a24"/>`
+  def("decor-minuit", "decor", ({ uid }) =>
+    sky(uid, "#0b1037", "#6a43d8") + `<path d="M0 170 V130 H18 V110 H34 V140 H48 V96 H70 V150 H86 V120 H104 V140 H124 V100 H140 V130 H160 V116 H180 V140 H200 V170 Z" fill="#070a24"/>`
     + [[24, 120], [52, 108], [60, 126], [128, 112], [146, 136], [170, 124]].map(([wx, wy]) => `<rect x="${wx}" y="${wy}" width="4" height="5" fill="#ffe27a"/>`).join("")
     + `<rect y="170" width="200" height="30" fill="#151b52"/>`
     + [[40, 40, "#ff4f9a"], [150, 30, "#ffd24d"], [100, 56, "#5ee7ff"]].map(([bx, by, c], i) => `<g ${fx(i)}>${Array.from({ length: 10 }, (_, j) => {
       const t = j * Math.PI / 5;
       return line(`M${r1(bx + Math.cos(t) * 4)} ${r1(by + Math.sin(t) * 4)} L${r1(bx + Math.cos(t) * 13)} ${r1(by + Math.sin(t) * 13)}`, c, 1.4);
     }).join("")}</g>`).join(""));
-  def("decor-salon", "decor", () =>
-    `<rect width="200" height="200" fill="#3a2366"/><rect y="150" width="200" height="50" fill="#5a3a2a"/>`
+  def("decor-salon", "decor", ({ uid }) =>
+    sky(uid, "#331756", "#aa557c")
+    + `<rect y="150" width="200" height="50" fill="#784354"/><ellipse cx="100" cy="177" rx="84" ry="20" fill="#ffae83"/>
+      <ellipse cx="100" cy="177" rx="76" ry="15" fill="#c65e75" stroke="#fff1c8" stroke-width="1.5"/>
+      <path d="M162 90 L140 150 H199 L190 90 Z" fill="#fddb81" opacity=".22"/>`
     + line("M0 22 Q50 40 100 22 Q150 40 200 22", "#1b1030", 1.2)
     + [12, 30, 48, 66, 84, 116, 134, 152, 170, 188].map((lx, i) => dot(lx, 22 + Math.sin(lx / 32) * 9 + 5, 3, ["#ffd24d", "#ff4f9a", "#5ee7ff", "#8be36b"][i % 4], fx(i))).join("")
     + shape("M6 150 L6 122 Q6 112 18 112 L52 112 Q64 112 64 122 L64 150 Z", "#ff4f9a", 1.6) + shape("M2 130 H10 V152 H2 Z M60 130 H68 V152 H60 Z", "#d63c80", 1.4)
@@ -192,7 +235,7 @@
   def("chauve-souris", "pet", pet(
     `<g class="pt-fx">` + shape("M0 0 Q-6 -8 -18 -6 Q-14 -2 -15 3 Q-9 0 -6 4 Q-3 1 0 3 Q3 1 6 4 Q9 0 15 3 Q14 -2 18 -6 Q6 -8 0 0 Z", "#2a1b52", 1.4)
     + dot(0, -2, 5, "#2a1b52", `stroke="${INK}" stroke-width="1.2"`) + dot(-2, -3, 1.1, "#ffe27a") + dot(2, -3, 1.1, "#ffe27a")
-    + shape("M-3 -6 L-4 -10 L-1 -7 Z M3 -6 L4 -10 L1 -7 Z", "#2a1b52", 1) + "</g>", 42));
+    + shape("M-3 -6 L-4 -10 L-1 -7 Z M3 -6 L4 -10 L1 -7 Z", "#2a1b52", 1) + "</g>", 45, 1.3, 19));
   def("lumi", "pet", pet(
     `<circle r="14" fill="#ffe66b" opacity=".25" class="pt-fx"/>` + `<ellipse cx="0" cy="4" rx="5" ry="6" fill="#fff38a" stroke="${INK}" stroke-width="1.2" class="pt-fx"/>`
     + dot(0, -4, 5, "#8f6bff", `stroke="${INK}" stroke-width="1.2"`) + dot(-1.8, -4.5, 1.1, "#fff") + dot(1.8, -4.5, 1.1, "#fff")
@@ -207,5 +250,5 @@
     + shape("M-3 16 Q0 26 -6 30 M3 16 Q2 24 6 30", "none", 1.6) + line("M0 18 Q-2 26 -6 30 M0 18 Q2 26 6 30", "#ff4f9a", 2)
     + dot(0, -9, 5, "#ffd24d", `stroke="${INK}" stroke-width="1.2"`) + dot(-1.6, -10, 1, INK) + dot(1.6, -10, 1, INK)
     + shape("M-1.5 -7.5 L0 -5 L1.5 -7.5 Z", "#ff8a2a", .8) + shape("M0 -14 Q-3 -20 -1 -22 Q1 -18 2 -21 Q4 -18 0 -14 Z", "#ff4f9a", 1)
-    + star(-14, -18, 2.5, "#fff", 2) + star(16, 4, 2, "#ffe66b", 5), 46));
+    + star(-14, -18, 2.5, "#fff", 2) + star(16, 4, 2, "#ffe66b", 5), 44, 1.1, 27));
 })();

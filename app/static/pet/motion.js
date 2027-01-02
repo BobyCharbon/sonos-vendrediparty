@@ -14,7 +14,7 @@
   const buzz = (p) => { try { if (typeof haptic === "function") haptic(p); } catch { /* pas de vibreur */ } };
   const current = () => window.PetUI?.current?.() || null;
   const SUB = ["outfits", "friends", "visit", "play", "result", "rename", "streak", "treasures", "odds", "reveal", "coll", "report",
-    "level", "room", "pot", "star"];
+    "level", "room", "pot", "star", "feasts"];
   const ENTER_MS = 650, PULSE_MS = 1100, FX_MS = 1500, COUNT_MS = 700, GLIDE_MS = 700, CASCADE_MAX = 12;
   const IDLE_MIN_MS = 6000, IDLE_SPREAD_MS = 4000, LOOK_PX = 7, LOOK_RESET_MS = 1600;
   const IDLES = { happy: ["hop", "sway", "look"], party: ["hop", "spin"], hungry: ["look", "sway"], tired: ["yawn"], sad: ["look", "sigh"],
@@ -24,13 +24,24 @@
   const timers = new Set();
   function later(fn, ms) { const id = setTimeout(() => { timers.delete(id); fn(); }, ms); timers.add(id); return id; }
   function clear() { for (const id of timers) clearTimeout(id); timers.clear(); }
+  const activePulses = new WeakMap();
   /** Ajoute une classe d'animation, la retire à la fin (relance possible tout de suite). */
   function pulse(el, cls, ms = PULSE_MS) {
     if (!el || calm()) return;
-    el.classList.remove(cls);
-    void el.offsetWidth;   // relance l'animation si la classe était déjà là
+    // Une jauge neuve n’a pas à forcer un recalcul de toute la page. Seule une vraie
+    // relance le nécessite. Son ancien minuteur ne doit pas écourter la nouvelle impulsion.
+    if (!activePulses.has(el)) activePulses.set(el, new Map());
+    const pulses = activePulses.get(el);
+    if (pulses.has(cls)) {
+      clearTimeout(pulses.get(cls));
+      timers.delete(pulses.get(cls));
+    }
+    if (el.classList.contains(cls)) {
+      el.classList.remove(cls);
+      void el.offsetWidth;
+    }
     el.classList.add(cls);
-    later(() => el.classList.remove(cls), ms);
+    pulses.set(cls, later(() => { pulses.delete(cls); el.classList.remove(cls); }, ms));
   }
   const rand = (a, b) => a + Math.random() * (b - a);
 
@@ -133,15 +144,17 @@
   // ── Pièces : le compteur défile, une seule pièce glisse calmement vers lui ──
   function coinDisplays(root) { return [...root.querySelectorAll('.pt-chip[data-pt="treasures"], .pc-wallet > span:first-child')]; }
   function countUp(el, from, to) {
-    const text = el.textContent, label = el.getAttribute("aria-label");
-    if (!text.includes(String(to)) || calm()) return;
+    // Ne jamais remplacer le libellé <small> du portefeuille de la collection.
+    const node = el.firstChild;
+    if (node?.nodeType !== Node.TEXT_NODE || !node.data.includes(String(to)) || calm()) return;
+    const text = node.data;
     const start = performance.now();
     const step = (t) => {
-      if (!el.isConnected) return;
-      const k = Math.min(1, (t - start) / COUNT_MS), ease = 1 - (1 - k) ** 3;
-      el.textContent = text.replace(String(to), String(Math.round(from + (to - from) * ease)));
+      if (!node.isConnected) return;
+      const k = Math.max(0, Math.min(1, (t - start) / COUNT_MS)), ease = 1 - (1 - k) ** 3;
+      const value = text.replace(String(to), String(Math.round(from + (to - from) * ease)));
+      if (node.data !== value) node.data = value;
       if (k < 1) requestAnimationFrame(step);
-      else { el.textContent = text; if (label) el.setAttribute("aria-label", label); }
     };
     requestAnimationFrame(step);
   }
@@ -218,16 +231,17 @@
     else kind = "deeper";
     lastScreen = screen;
     lastKey = key;
-    if (screen === "loading" || kind === "same") return;
+    // Le contenu a été remplacé, les nouvelles cartes ne doivent pas rejouer l’entrée
+    // de l’écran précédent si le joueur effectue un soin immédiatement.
+    clearTimeout(enterTimer);
+    root.classList.remove(...ENTER_CLASSES);
+    if (kind === "same" || screen === "play") return;
     root.querySelectorAll(".pc-grid, .pc-list, .pt-tiles, .pt-friends, .pt-gauges, .pt-acts, .pt-more, .pt-miles, .pt-album").forEach((list) => {
       [...list.children].slice(0, CASCADE_MAX).forEach((c, i) => c.style.setProperty("--i", String(i)));
     });
     // Le panneau reste d'un écran à l'autre : ses classes d'entrée ont leur propre minuteur (jamais annulé par clear()).
-    root.classList.remove(...ENTER_CLASSES);
-    void root.offsetWidth;
     const cls = calm() ? "pt-m-fade" : `pt-m-enter-${kind}`;
     root.classList.add(cls);
-    clearTimeout(enterTimer);
     enterTimer = setTimeout(() => root.classList.remove(cls), calm() ? 260 : ENTER_MS + CASCADE_MAX * 35);
     if (calm()) return;
     if (kind === "open") pulse(root.querySelector(".pt-stage .pt-art, .pt-hero .pt-art"), "pt-m-hello", 1000);
@@ -261,10 +275,11 @@
   let lookFrame = 0, lookReset = 0;
   function onPointer(ev) {
     const root = ev.currentTarget;
-    const art = root.querySelector(".pt-stage .pt-art");
-    if (!art || calm() || lookFrame) return;
+    if (lookFrame || calm()) return;
     lookFrame = requestAnimationFrame(() => {
       lookFrame = 0;
+      const art = root.querySelector(".pt-stage .pt-art");
+      if (!art || root.hidden) return;
       const r = art.getBoundingClientRect();
       const dx = (ev.clientX - (r.left + r.width / 2)) / Math.max(r.width, 1);
       const dy = (ev.clientY - (r.top + r.height * 0.4)) / Math.max(r.height, 1);
@@ -287,6 +302,7 @@
       clear();
       if (!watched.has(root)) { watched.add(root); root.addEventListener("pointermove", onPointer, { passive: true }); root.addEventListener("pointerdown", onPointer, { passive: true }); }
       if (screen !== "loading") enter(root, screen);
+      else root.classList.remove(...ENTER_CLASSES);
       const p = current(), now = ["login", "adopt", "error", "loading"].includes(screen) ? null : snapshot(p);
       if (now) {
         changes(root, screen, last, now);
@@ -350,7 +366,15 @@
     buzz([15, 40, 15, 40, 30]);
   }
   /** Fin de session de l'onglet : la mémoire reste (au retour, ce qui a changé entre-temps s'anime). */
-  function reset() { clear(); lastScreen = ""; lastKey = ""; }
+  function reset() {
+    clear();
+    cancelAnimationFrame(lookFrame);
+    clearTimeout(lookReset);
+    clearTimeout(enterTimer);
+    lookFrame = 0;
+    lastScreen = "";
+    lastKey = "";
+  }
 
   window.PetMotion = Object.freeze({ before, act, hatch, reset, pulse, particles });
 })();

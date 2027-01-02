@@ -17,3 +17,9 @@
 .pt-acts-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .pt-reached { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .pt-gift-feasts { margin-top: 8px; }
+.pt-dye-row .pc-mini { width: 68px; flex: none; }
+.pt-dye-row .pc-mini svg * { animation: none; }
+.pt-dye-row .pc-mini + span { flex: 1; }
+.pt-dye-row .pt-swatches { width: 100%; justify-content: flex-start; }
+.pt-dye-row .pt-swatch { flex-basis: clamp(32px, 10vw, 42px); min-height: 32px; height: auto; max-height: 42px; }
+.pt-dye-row .pt-swatch[aria-disabled="true"] { opacity: .63; }
