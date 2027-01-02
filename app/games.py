@@ -15,7 +15,7 @@ import secrets
 import time
 import unicodedata
 
-from . import beerpong, debate, heist, island, likely, masque, neon, president, psy, purity, quiz, reflet
+from . import beerpong, debate, heist, island, likely, masque, neon, poker, president, psy, purity, quiz, reflet
 from .divan_cards import DIVAN_CARDS
 from .moderation import ContentRefused, require_clean
 from .seat_rename import rename_player  # noqa: F401  (games.rename_player : place renommée à la connexion d'un compte)
@@ -39,6 +39,7 @@ GAMES = {
     "biskit": "Biskit Royal",
     "quiz": "Quiz",
     "president": "Président",
+    "poker": "Poker",
     "neon": "Néon Knockout",
     "island": "L’île qui s’effondre",
     "heist": "Braquage en miniature",
@@ -125,6 +126,8 @@ NEVER_ANSWERS = ("yes", "no")  # « je l'ai déjà fait » / « jamais »
 
 
 def mode_label(g: dict) -> str | None:
+    if g["type"] == "poker":
+        return poker.mode_label(g)  # « Texas Hold'em · Partie libre »
     if g["type"] not in QUESTION_GAMES:
         return None
     return QUESTION_GAMES[g["type"]][0][g["options"].get("mode", "soft")][0]
@@ -209,6 +212,8 @@ def new_game(kind: str, host: str = "", name: str = "", white: bool = True, code
         reflet.init(g)
     if kind == "beerpong":
         beerpong.init(g)
+    if kind == "poker":
+        poker.init(g)
     if kind == "room":
         # Salle de jeux : un seul code pour la soirée ; l'animateur y lance les jeux les uns après les autres.
         g.update(current=None, rhistory=[], rtally={}, rpts={}, rnames={})
@@ -254,6 +259,16 @@ def alive(g: dict) -> list[dict]:
     return [p for p in g["players"] if p["alive"] and not p.get("waiting")]
 
 
+# Places par jeu (défaut 30) ; lu aussi par app.bots pour refuser un bot de trop.
+MAX_PLAYERS = {"president": 6, "neon": 8, "island": 8, "heist": 8}
+
+
+def is_bot(p_or_gid) -> bool:
+    """Bot des jeux (app/bots) : identifiant « bot: » qu'aucun téléphone ne peut porter (GUEST_ID_RE refuse « : »)."""
+    gid = p_or_gid if isinstance(p_or_gid, str) else (p_or_gid or {}).get("id", "")
+    return gid.startswith("bot:")
+
+
 def join(g: dict, gid: str, name: str = ""):
     if p := player(g, gid):
         p["name"] = name or p["name"]
@@ -262,7 +277,7 @@ def join(g: dict, gid: str, name: str = ""):
         raise GameError("Ce match en duo a commencé. Tu peux regarder et rejoindre au prochain match.")
     if gid in g.get("kicked", []):
         raise GameError("Tu as été banni de cette partie : tu ne peux plus la rejoindre")
-    if len(g["players"]) >= ({"president": 6, "neon": 8, "island": 8, "heist": 8}.get(g["type"], 30)):
+    if len(g["players"]) >= MAX_PLAYERS.get(g["type"], 30):
         raise GameError("La partie est complète")
     if gid in g.get("removed", []):  # revenir après une exclusion efface la marque
         g["removed"].remove(gid)
@@ -346,6 +361,8 @@ def leave(g: dict, gid: str):
         neon.leave(g, gid, p["pid"])
     if g["type"] == "president":
         president.leave(g, gid)
+    if g["type"] == "poker":
+        poker.leave(g, gid)  # lit son propre état (nom, pid) ; ne lève jamais
     if g["type"] == "pyramid":
         pyr_leave(g, gid)
     if g["type"] == "biskit":
@@ -368,7 +385,8 @@ def leave(g: dict, gid: str):
         g["candidates"] = [c for c in g["candidates"] if c != gid] or None
     # L'animateur s'en va : le joueur suivant reprend la main.
     if g["host"] == gid:
-        nxt = next((p for p in g["players"] if not p.get("manual")), None)
+        nxt = next((p for p in g["players"] if not p.get("manual") and not is_bot(p) and not p.get("away")), None) \
+            or next((p for p in g["players"] if not p.get("manual") and not is_bot(p)), None)
         g["host"], g["host_name"] = (nxt["id"], nxt["name"]) if nxt else ("", "")
     if g["type"] in BLACKJACKS:
         bj = g["bj"]
@@ -382,7 +400,7 @@ def leave(g: dict, gid: str):
                 _bj_advance(g, turn)  # le suivant a pris sa place dans la liste
             elif current:
                 bj["turn"] = bj["seats"].index(current)
-        elif g["phase"] == "bet" and bj["hands"] and all(p["id"] in bj["hands"] for p in g["players"]):
+        elif g["phase"] == "bet" and _bj_all_bet(g):
             bj_deal(g)  # il ne manquait que sa mise
     if g["type"] == "tmc":
         tmc_left(g, gid)
@@ -399,7 +417,7 @@ def handover(g: dict, actor: str, target: str):
     p = player(g, target)
     if not p or target == actor:
         raise GameError("Choisis un autre joueur")
-    if p.get("manual") or p.get("pending"):
+    if p.get("manual") or p.get("pending") or p.get("away") or is_bot(p):
         raise GameError("Choisis un joueur présent avec son téléphone")
     g["host"], g["host_name"] = target, p["name"]
     if actor in g.get("leads", []):
@@ -411,6 +429,53 @@ def kick(g: dict, gid: str):
     leave(g, gid)
     if gid not in g.setdefault("removed", []):
         g["removed"].append(gid)
+
+
+# Jeux qui prennent l'absence : le bouton « Je me lève » ne s'affiche que là (vue : away_ok). Un jeu s'y ajoute avec
+# son branchement dans settle_away.
+AWAY_GAMES = {"poker", "blackjack", "room"}
+
+
+def here(p: dict) -> bool:
+    """Présent à la table : ni levé (« Je me lève »), ni retardataire qui attend la prochaine manche."""
+    return not p.get("away") and not p.get("waiting")
+
+
+def set_away(g: dict, actor: str, target: str, on: bool):
+    """« Je me lève » / « Je reviens » (demande du 29.12) : l'absent garde sa place (cartes, points, rôle) et le jeu
+    ne l'attend jamais (son tour, son vote ou sa réponse passent : settle_away). L'animateur lève aussi un autre
+    joueur (parti en laissant son téléphone) ; chacun revient quand il veut."""
+    p = player(g, target)
+    if p is None:
+        raise GameError("Joueur introuvable")
+    if target != actor and not is_lead(g, actor):
+        raise GameError("Seul l'animateur peut lever un autre joueur")
+    if g["type"] not in AWAY_GAMES:
+        raise GameError("Pas possible dans ce jeu")
+    if p.get("manual"):
+        raise GameError("L'animateur joue déjà pour ce participant")
+    if is_bot(p):
+        raise GameError("Un bot ne se lève pas")
+    p["away"] = bool(on)
+    p["away_by_lead"] = bool(on) and target != actor
+
+
+def is_away(g: dict, gid: str) -> bool:
+    return bool((player(g, gid) or {}).get("away"))
+
+
+def settle_away(g: dict):
+    """Après chaque coup : ce qui attendait un absent avance tout seul. Jamais pendant une pause (« Reprendre » le
+    rappelle), jamais d'erreur (le coup du joueur est déjà appliqué), et tout le monde absent : la table attend.
+    Un absent n'est jamais pénalisé par son absence seule ; être choisi par les autres reste possible."""
+    away = {p["id"] for p in g["players"] if p.get("away")}
+    if g.get("paused") or not away or g["type"] not in SETTLE_AWAY:
+        return
+    try:
+        SETTLE_AWAY[g["type"]](g, away)
+    except (GameError, quiz.QuizError, purity.PurityError, president.PresidentError, likely.LikelyError,
+            debate.DebateError, masque.MasqueError, reflet.RefletError, poker.PokerError):
+        pass
 
 
 def ban(g: dict, gid: str):
@@ -546,9 +611,15 @@ def bj_bet(g: dict, gid: str, amount: int, rng: random.Random = random):
     if not lo <= amount <= hi:
         raise GameError(f"Mise entre {lo} et {hi}" if hi >= lo else "Plus assez de jetons : recharge-toi")
     bj["hands"][gid] = {"cards": [], "bet": amount, "status": "bet", "doubled": False, "result": None, "delta": 0}
-    # Tout le monde a misé : on distribue.
-    if all(p["id"] in bj["hands"] for p in g["players"]):
+    # Tout le monde a misé (les présents) : on distribue.
+    if _bj_all_bet(g):
         bj_deal(g, rng)
+
+
+def _bj_all_bet(g: dict) -> bool:
+    hands = g["bj"]["hands"]
+    present = [p for p in g["players"] if here(p)]
+    return bool(hands) and bool(present) and all(p["id"] in hands for p in present)
 
 
 def bj_rebuy(g: dict, gid: str):
@@ -2057,6 +2128,14 @@ def _ms(fn, g: dict, *args):
         raise GameError(str(e))
 
 
+def _pk(fn, g: dict, *args):
+    """Poker : ses erreurs deviennent des erreurs de jeu (message affiché tel quel)."""
+    try:
+        return fn(g, *args)
+    except poker.PokerError as e:
+        raise GameError(str(e))
+
+
 def _rf(fn, g: dict, *args):
     """« Le Reflet » : les erreurs du module deviennent des erreurs de jeu (message affiché tel quel)."""
     try:
@@ -2095,6 +2174,11 @@ def _shift_times(node, since: float, delta: float):
             _shift_times(v, since, delta)
         elif isinstance(v, float) and k not in PAUSE_KEEP and since - PAUSE_WINDOW <= v <= since + 3600:
             node[k] = v + delta
+
+
+def shift_since(g: dict, at: float):
+    """Attente des bots sans humain en ligne (app/bots) : les minuteurs repartent comme après une pause."""
+    _shift_times(g, at, time.time() - at)
 
 
 def resume_game(g: dict):
@@ -2170,6 +2254,9 @@ def start(g: dict, rng: random.Random = random):
         return
     if g["type"] == "president":
         president.start(g, rng)
+        return
+    if g["type"] == "poker":
+        _pk(poker.start, g)  # paquet mélangé par secrets.SystemRandom, jamais par le `random` reçu
         return
     if g["type"] == "room":
         raise GameError("Choisis d'abord un jeu à lancer")
@@ -2386,6 +2473,8 @@ def _check_end(g: dict) -> bool:
 
 
 def next_step(g: dict, rng: random.Random = random):
+    if g["type"] == "poker":
+        raise GameError("Au poker, la donne suivante part toute seule")
     if g["type"] == "heist":
         heist.start(g, rng)
         return
@@ -2465,6 +2554,8 @@ def restart(g: dict, rng: random.Random = random) -> dict:
         neon.start(g, rng)
     elif g["type"] == "president":
         president.start(g, rng)
+    elif g["type"] == "poker":
+        poker.reset(g)  # nouvelle partie en salle d'attente, mêmes places ; le journal continue
     elif g["type"] in ("quiz", "purity", "likely", "debate", "psy", "masque", "reflet"):
         start(g, rng)
     elif g["type"] == "beerpong":
@@ -2507,7 +2598,8 @@ def view(g: dict, gid: str) -> dict:
         t = g.get("tally", {}).get(p["id"], {})
         out = {"pid": p["pid"], "name": p["name"], "alive": p["alive"] and not waiting, "waiting": waiting,
                "voted": p["id"] in g["votes"], "host": p["id"] == g["host"],
-               "drink": t.get("drink", 0), "give": t.get("give", 0), "manual": bool(p.get("manual"))}
+               "drink": t.get("drink", 0), "give": t.get("give", 0), "manual": bool(p.get("manual")),
+               "away": bool(p.get("away")), "bot": is_bot(p)}
         if p.get("manual") and is_lead(g, gid) and g["type"] == "never":
             out["answer"] = g["votes"].get(p["id"])  # l'animateur voit ce qu'il a saisi pour lui
         # Un éliminé dévoile son rôle, pas son mot (celui d'un civil aiderait les undercovers restants).
@@ -2519,7 +2611,7 @@ def view(g: dict, gid: str) -> dict:
     out = {
         "id": g["id"], "code": g["code"], "type": g["type"], "name": GAMES[g["type"]], "phase": g["phase"], "room": g.get("room"),
         "mode": mode_label(g),
-        "round": g["round"], "players": players, "is_host": is_lead(g, gid), "is_owner": bool(gid) and gid == g["host"], "master": master,
+        "round": g["round"], "players": players, "away_ok": g["type"] in AWAY_GAMES, "is_host": is_lead(g, gid), "is_owner": bool(gid) and gid == g["host"], "master": master,
         "host_name": g.get("host_name", ""),
         "order": [player(g, i)["name"] for i in g["order"] if player(g, i)] if g["type"] == "undercover" else [],
         "order_pids": [_pid(g, i) for i in g["order"] if player(g, i)] if g["type"] == "undercover" else [],
@@ -2566,6 +2658,8 @@ def view(g: dict, gid: str) -> dict:
         out["neon"] = neon.view(g, gid)
     if g["type"] == "president":
         out["president"] = president.view(g, gid)
+    if g["type"] == "poker":
+        out["poker"] = poker.view(g, gid)
     if g["type"] == "tmc":
         out["tmc"] = tmc_view(g, gid)
     if g["type"] == "roulette":
@@ -2595,7 +2689,7 @@ def view(g: dict, gid: str) -> dict:
     if ended or master:
         out["words"] = g["words"]
     if me:
-        out["me"] = {"pid": me["pid"], "alive": me["alive"], "waiting": bool(me.get("waiting")) and not ended, "vote": g["votes"].get(gid) if g["type"] == "never" else _pid(g, g["votes"].get(gid)),
+        out["me"] = {"pid": me["pid"], "alive": me["alive"], "away": bool(me.get("away")), "away_by_lead": bool(me.get("away_by_lead")), "waiting": bool(me.get("waiting")) and not ended, "vote": g["votes"].get(gid) if g["type"] == "never" else _pid(g, g["votes"].get(gid)),
                      "role": ROLE_LABELS["white"] if me["role"] == "white" else ROLE_LABELS["undercover"] if me["role"] == "undercover" and g["options"].get("reveal") else None,
                      "word": me["word"],
                      # Indice (option) : ce que les mots ont en commun, pour Mr. White et les imposteurs qui se savent imposteurs.
@@ -2740,6 +2834,12 @@ def room_merge(room: dict, g: dict):
     if g["type"] == "president" and g.get("president", {}).get("finished"):
         s = g["president"]
         winner = room["rnames"].get(s["finished"][0])
+    if g["type"] == "poker":
+        s = g["poker"]  # points d'honneur n − place (jamais proportionnels aux jetons)
+        for gid, pts in s.get("scores", {}).items():
+            room["rpts"][gid] = room["rpts"].get(gid, 0) + pts
+            room["rnames"].setdefault(gid, s["names"].get(gid, ""))
+        winner = g.get("winner")
     if g["type"] == "neon":
         s = neon.state(g)
         for p in g["players"]:
@@ -2757,6 +2857,10 @@ def room_merge(room: dict, g: dict):
         for p in g["players"]:
             room["rpts"][p["id"]] = room["rpts"].get(p["id"], 0) + s["scores"].get(p["pid"], 0)
         winner = next((p["name"] for p in g["players"] if p["pid"] == s["winner"]), None)
+    for gid in [i for i in room["rpts"] if is_bot(i)]:  # un bot n'entre jamais au tableau de la soirée
+        room["rpts"].pop(gid)
+    for gid in [i for i in room["rtally"] if is_bot(i)]:
+        room["rtally"].pop(gid)
     room["rhistory"].append({"type": g["type"], "name": GAMES.get(g["type"], ""), "at": time.time(), "players": len(g["players"]),
                              "winner": winner})
     room["current"] = None
@@ -2799,7 +2903,7 @@ def room_view(room: dict, gid: str, child: dict | None) -> dict:
     if child and child["type"] in hidden:
         child = None
     names = {**room.get("rnames", {}), **{p["id"]: p["name"] for p in room["players"]}}
-    ids = set(room["rtally"]) | set(room["rpts"]) | {p["id"] for p in room["players"]}
+    ids = {i for i in set(room["rtally"]) | set(room["rpts"]) | {p["id"] for p in room["players"]} if not is_bot(i)}
     board = [{"name": names.get(i, "?"), "me": i == gid, "drink": room["rtally"].get(i, {}).get("drink", 0),
               "give": room["rtally"].get(i, {}).get("give", 0), "pts": room["rpts"].get(i, 0)} for i in ids if i in names]
     # Classement aux points seulement, jamais aux gorgées (App Store 1.4.3 : ne jamais récompenser le fait de boire).
@@ -2829,3 +2933,20 @@ def summary(g: dict) -> dict:
                                 "pending": bool(p.get("pending")), "drink": tally.get(p["id"], {}).get("drink", 0),
                                 "give": tally.get(p["id"], {}).get("give", 0), "extra": _summary_extra(g, p)}
                                for p in g["players"]]}
+
+
+def _settle_blackjack(g: dict, away: set):
+    if g["phase"] == "bet" and _bj_all_bet(g):
+        bj_deal(g)
+    _settle_bj_play(g, away)
+
+
+def _settle_bj_play(g: dict, away: set):
+    bj = g["bj"]
+    for _ in range(len(bj["seats"]) + 1):
+        if g["phase"] != "play" or bj["turn"] is None or bj["seats"][bj["turn"]] not in away:
+            return
+        bj_stand(g, bj["seats"][bj["turn"]])  # levé : il reste sur sa main
+
+
+SETTLE_AWAY = {"poker": poker.settle, "blackjack": _settle_blackjack}

@@ -1,0 +1,134 @@
+/* Le panneau de jeu existant reste défilable. En dessous du tapis, le détail des
+   places et les commandes des participants sans téléphone restent accessibles. */
+body.bj-full #gamePlay {
+  gap: 5px;
+  background: radial-gradient(ellipse at 50% 32%,#1a3b30,#081410 72%);
+}
+body.bj-full #gamePlay > #game, body.bj-full #gamePlay > #gameHost, body.bj-full #gamePlay > #gTop { max-width: 860px; }
+body.bj-full #game { flex: none; background: none; border: 0; box-shadow: none; padding: 0; }
+body.bj-full #gameHud { display: none; }
+body.bj-full #gTop { background: #0a1915ed; animation: none; }
+body.bj-full #gameHost { flex: none; color: #f9f4e3; }
+body.bj-full #gameHost .track { background: #10251f; }
+body.bj-full #gameHost .track.bj-turn { outline: none; box-shadow: inset 0 0 0 2px #ffda7a; }
+body.bj-full #gameHost .artist { color: #c1d9d1; }
+body.bj-full #gameHost h2 { color: #f4d793; }
+body.bj-full #gameHost > .row:first-child { margin-top: 0 !important; }
+body.bj-full #gameHost button[data-gact]:not(.secondary) { background: linear-gradient(#ffe5a0,#daa24a); color:#2b1a00; }
+body.bj-full #gameHost button.secondary { background:#1d3931; color:#fff; }
+body.bj-full #gameHost .meta { min-width: 0; }
+body.bj-full #gameHost .title { overflow-wrap: anywhere; }
+body.bj-full .toast { top: calc(env(safe-area-inset-top) + 52px); bottom: auto; }
+.bj-root { --gold:#ffe19a; --green:#77ffd1; --bar:36px; --height:clamp(300px, calc(100dvh - 327px - env(safe-area-inset-top) - env(safe-area-inset-bottom)), 740px);
+  color:#fff9e9; position:relative; font-variant-numeric:tabular-nums; text-align:center; }
+.bj-root *, .bj-root *::before, .bj-root *::after { box-sizing:border-box; }
+.bj-banner { height:var(--bar); background:#18362e; color:#d5eee3; padding:0 12px; line-height:var(--bar); font-weight:800;
+  border-radius:14px; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }
+.bj-banner.bj-go { color:#291b08; background:linear-gradient(112deg,#fcd483 30%,#fff4c4 48%,#f9c664 62%) 100% / 230%;
+  box-shadow:0 4px 18px #f4c86440; animation:bj-shine .95s ease-out both; }
+@keyframes bj-shine { to { background-position:0%; } }
+.bj-table, .bj-root canvas { width:100%; height:var(--height); }
+.bj-root canvas { display:none; position:absolute; left:0; top:var(--bar); pointer-events:none; }
+.bj-3d canvas { display:block; }
+.bj-table { position:relative; container-type:size; isolation:isolate; }
+.bj-felt { position:absolute; z-index:-2; inset:12px 8px; border-radius:96px; }
+.bj-root:not(.bj-3d) .bj-felt {
+  background:repeating-linear-gradient(45deg,#00000008 0 1px,transparent 1px 3px), radial-gradient(ellipse at 50% 42%,#20664f,#0e422f 66%,#052119);
+  border:13px solid #402718;
+  box-shadow:0 6px 12px #000b,0 1px 0 3px #160e0a,0 -1px 0 2px #aa7e52,inset 0 0 0 2px #c09957,inset 0 0 25px 6px #000a;
+}
+.bj-root:not(.bj-3d) .bj-felt::after,.bj-root:not(.bj-3d) .bj-felt::before { content:""; position:absolute; inset:12px;
+  border-radius:71px; border:1px solid #d5c48f6b; }
+.bj-root:not(.bj-3d) .bj-felt::before { inset:-8px; border:1px dashed #d1a96e88; border-radius:92px; }
+.bj-mark, .bj-dealer, .bj-mine { position:absolute; left:50%; transform:translateX(-50%); }
+.bj-mark { top:50%; transform:translate(-50%,-50%); width:38%; display:grid; justify-items:center; color:#f8df9b; text-shadow:0 1px 3px #0008; }
+.bj-mark img { width:clamp(70px,27cqw,172px); opacity:.85; }
+.bj-mark strong { font: bold clamp(13px,3.8cqw,28px) Georgia,serif; letter-spacing:.08em; }
+.bj-mark small { font-size:clamp(10px,2.8cqw,14px); color:#f6dfa7; }
+.bj-mark img.bj-qr { margin-top:5px; background:white; padding:4px; border-radius:8px; opacity:1; width:min(19cqh,26cqw,115px); }
+.bj-mark:has(.bj-qr) img:first-child { display:none; }
+.bj-stack { position:absolute; top:105%; width:26px; height:26px; border-radius:50%; }
+.bj-root:not(.bj-3d) .bj-stack { background:repeating-conic-gradient(#fce4b8 0 16deg,var(--chip) 16deg 60deg); border:1px solid #151019;
+  box-shadow:0 2px var(--chip),0 3px #16111f,0 5px var(--chip),0 8px 7px #0009; }
+.bj-root:not(.bj-3d) .bj-stack::after { content:"♠"; display:grid; place-items:center; position:absolute; inset:4px; font:13px Georgia,serif; color:#ffdf92; border:1px solid #ffd78b; border-radius:50%; background:#101021; }
+.bj-dealer, .bj-seat, .bj-side { display:flex; flex-direction:column; align-items:center; }
+.bj-root .bj-dealer { top:3%; gap:7px; margin:0; --w:min(14cqw,14cqh,86px); }
+.bj-mine { bottom:2%; gap:4px; --w:min(17cqw,15cqh,104px); }
+.bj-side { position:absolute; left:0; top:12%; height:76%; width:29%; justify-content:space-evenly; }
+.bj-right { left:auto; right:0; }
+.bj-other { width:100%; --w:min(8.5cqw,9cqh,58px); gap:3px; }
+.bj-tag { display:flex; max-width:100%; align-items:center; gap:5px; background:linear-gradient(#1b2b26,#07110f); box-shadow:0 4px 8px #0006;
+  border:1px solid #a48d5d; border-radius:30px; padding:3px 9px; font-size:14px; font-weight:800; white-space:nowrap; }
+.bj-tag strong,.bj-seat > small { max-width:100%; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.bj-tag b { color:var(--gold); font-size:1.15em; }
+/* 🤖 bot : tête de robot en pastille sur le coin du prénom (ne prend aucune largeur : le prénom reste lisible sur les côtés) */
+.bj-bot .bj-tag { position:relative; }
+.bj-tag .qs-av.bj-bot-i { position:absolute; left:-10px; top:-15px; width:19px; height:19px; margin:0; z-index:1; box-shadow:0 0 0 2px #07110f; }
+.bj-seat > small { color:#fff; background:#0b211de8; border-radius:12px; padding:2px 6px; font-size:11px; font-weight:700; }
+.bj-seat > small:empty { display:none; }
+.bj-other .bj-tag { font-size:12px; padding:3px 6px; }
+.bj-active .bj-tag, .bj-winner .bj-tag { background:linear-gradient(#fff0b0,#ffbe53); color:#291400; border-color:#fff1b7; box-shadow:0 0 16px #f7bd4d9e; }
+.bj-active .bj-tag::before { content:"▶"; font-size:10px; }
+.bj-active b,.bj-winner b { color:inherit; }
+.bj-winner > small { background:#0b3423; color:var(--green); }
+.bj-fan { display:flex; perspective:660px; justify-content:center; }
+.bj-slots i { width:var(--w); height:calc(1.4 * var(--w)); border:1px solid #f7e7b44d; background:#0619153b; border-radius:7px; margin:0 2px; }
+.bj-card { display:block; transform:rotate(var(--tilt)); transform-origin:50% 90%; }
+.bj-card + .bj-card { margin-left:calc(var(--w) * (var(--step) - 1)); }
+.bj-card .pk-card { display:block; animation:bj-deal .38s cubic-bezier(.16,.76,.28,1.12) var(--delay) backwards; }
+.bj-card .pk-card:not(.pk-back) { background:linear-gradient(125deg,#fff,#fbf7ea 76%,#e9dcc2); }
+@keyframes bj-deal { from { opacity:0; transform:perspective(500px) translate(35px,-58px) rotateY(-98deg) rotate(12deg); } 50% {opacity:1;} }
+.bj-bank { display:flex; justify-content:space-between; color:#cfdfda; font-size:14px; font-weight:700; padding:1px 4px 6px; }
+.bj-bank b { color:var(--gold); }
+.bj-controls .bj-actions { margin:0; gap:6px; }
+#game .bj-controls button { border-radius:14px; background:linear-gradient(#85ffce,#44d59f); color:#09261e; margin:0; width:100%; height:48px; padding:0 3px; font-weight:800; }
+#game .bj-controls [data-gact="double"] { background:linear-gradient(#ffe9a7,#f3b84e); color:#362000; }
+#game .bj-controls [data-gact="stand"] { background:#24483d; color:#fff; }
+#game .bj-controls button:active { transform:scale(.94); }
+.bj-bets { display:flex; gap:clamp(4px,2vw,16px); flex-wrap:wrap; justify-content:center; padding:1px 0 7px; }
+#game .bj-controls .bj-bets button { width:clamp(45px,13vw,60px); height:auto; aspect-ratio:1; border-radius:50%; display:grid; place-content:center;
+  color:white; font-size:16px; text-shadow:0 1px 1px #000; border:1px solid #0006;
+  background:radial-gradient(circle,var(--chip) 0 49%,#ffe8b9 50% 52%,transparent 53%),repeating-conic-gradient(#fff6e2 0deg 15deg,var(--chip) 15deg 45deg);
+  box-shadow:0 3px var(--chip),0 5px 0 #020603,0 6px 8px #000a,inset 0 1px 3px #ffffff80; }
+.bj-bets small { font-size:9px; line-height:1; }
+#game .bj-bets button[aria-pressed=true] { outline:3px solid var(--gold); outline-offset:3px; }
+.bj-history { margin-top:5px; color:#c8ddd3; font-size:13px; }
+.bj-history summary { cursor:pointer; padding:6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.bj-controls .bj-result { margin:0; color:#fff; background:#54322f; }
+.bj-controls .bj-result.push { background:#31423f; }
+.bj-controls .bj-result.win,.bj-controls .bj-result.blackjack { color:#291500; background:linear-gradient(110deg,#ffcf78,#fff0b9,#f2b34a); animation:bj-pay .6s ease-out; }
+.bj-controls .bj-result.blackjack { box-shadow:0 0 20px #ffcc5766; animation:bj-pay .5s ease-out,bj-shine 1.4s ease-out; background-size:220%; background-position:100%; }
+@keyframes bj-pay { from {opacity:0;transform:translateY(-8px) scale(.93);} 70% { transform:scale(1.025); } }
+@container (height < 420px) {
+  .bj-mark > img:first-child, .bj-stack { display:none; }
+  .bj-crowd .bj-other { --w: min(8cqw,7cqh); gap:1px; }
+  .bj-crowd .bj-tag { font-size:11px; padding:2px 4px; }
+  .bj-crowd .bj-side { top:9%; height:82%; }
+  .bj-crowd .bj-other > small { font-size:10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bj-root *, .bj-root *::before, .bj-root *::after { animation:none !important; transition:none !important; }
+}
+@container (height < 350px) {
+  .bj-mark { top:48%; }
+  .bj-mine { --w:min(13cqw,13cqh); }
+  .bj-dealer .bj-fan { --w:min(12cqw,12cqh); }
+}
+@media (max-height:620px) and (min-width:560px) {
+  .bj-root { --height:clamp(235px,calc(100dvh - 152px - env(safe-area-inset-top) - env(safe-area-inset-bottom)),440px); --board:59%; }
+  .bj-view { display:grid; grid-template-columns:var(--board) 1fr; grid-template-rows:auto auto auto auto; column-gap:10px; align-items:center; }
+  .bj-table { grid-column:1; grid-row:1 / 5; }
+  .bj-root canvas { width:var(--board); top:0; }
+  .bj-view > :not(.bj-table) { grid-column:2; min-width:0; }
+  .bj-view .bj-actions { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .bj-view .bj-actions button:last-child:nth-child(3) { grid-column:span 2; }
+  .bj-bets { gap:8px; }
+  #game .bj-controls .bj-bets button { width:48px; }
+}
+@container (height < 280px) {
+  .bj-mark small { display:none; }
+  .bj-table .bj-tag { font-size:11px; padding:2px 4px; }
+  .bj-side { height:90%; top:5%; }
+  .bj-side .bj-other { --w: 7cqh; }
+  .bj-mine { gap:2px; }
+}

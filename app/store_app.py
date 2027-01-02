@@ -19,7 +19,7 @@ MARK = "PartyStore"
 # mécanique (Beer pong, Biskit, Pyramide, Je n'ai jamais, Qui de nous ?, Roulette « qui boit ») ou parlent de drogue et de
 # sexe explicite (Purify Test). Décision de l'admin du 25.11 : BLOQUÉS pour la version 1.0.0, ils ne reviendront que dans une
 # mise à jour décrite à Apple (le code « en points » de la Pyramide reste en place, éteint ici).
-HIDDEN_GAMES = ("casino", "blackjack", "beerpong", "biskit", "purity", "pyramid", "never", "whoof", "roulette")
+HIDDEN_GAMES = ("casino", "blackjack", "beerpong", "biskit", "purity", "pyramid", "never", "whoof", "roulette", "poker")
 # Modes de questions refusés (votes sexuels sur les personnes présentes, Apple 1.1.4 / 1.2).
 HIDDEN_MODES = ("hot", "mix")
 # Jeux dont le texte vient d'une banque (questions, mots, cartes) filtrée dans une partie `store` : une partie de l'un
