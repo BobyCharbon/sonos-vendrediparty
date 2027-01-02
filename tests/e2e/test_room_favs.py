@@ -53,6 +53,10 @@ def test_favourites_come_first_the_host_launches_and_a_participant_votes(phones)
         expect(p.page.locator(f'#gamePlay .g-fav[{attr}="divan"] .g-new')).to_have_count(0)
         expect(p.page.locator(f'#gamePlay .g-fav[{attr}="president"] .g-fav-hook')).to_be_visible()
     # Deux colonnes au téléphone : Divan et Pyramide sur la même ligne, Président dessous.
+    # Chaque couverture du catalogue doit se charger, y compris celles hors écran.
+    images = lea.page.locator('#gamePlay .g-cover-art')
+    assert images.count() == lea.page.locator('#gamePlay [data-room-vote]').count()
+    images.evaluate_all("imgs => Promise.all(imgs.map(img => { img.loading = 'eager'; return img.decode(); }))")
     box = {t: boby.page.locator(f'#gamePlay .g-fav[data-room-pick="{t}"]').bounding_box() for t in FAVS}
     assert abs(box['divan']['y'] - box['pyramid']['y']) < 2 and box['president']['y'] > box['divan']['y'] + box['divan']['height'] - 1
     assert all(b['height'] >= 44 and b['width'] >= 140 for b in box.values())

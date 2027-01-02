@@ -3124,10 +3124,7 @@ function lobbyInviteFull(g) {
 
 // ── Salle de jeux ──
 // Tuile d'un jeu de la salle : l'animateur la touche pour lancer le jeu ; un participant, pour voter (un seul choix).
-// En haut à gauche : le compteur de votes (vu de tous), sinon « Nouveau » ; en haut à droite : « ? », les règles du jeu, pour
-// savoir ce que c'est avant de voter (avis de l'admin, 10.11). Le « ? » est à côté de la tuile, jamais dedans (un bouton
-// dans un bouton) : le toucher ouvre les règles sans voter.
-// Coup de cœur (fav) : même geste en plus grand, avec sa phrase ; le compteur ET « Nouveau » (à côté du nom).
+// Le bouton des règles reste indépendant du vote. Les coups de cœur ajoutent une description.
 function roomTileHtml(c, R = {}, lead = false, fav = false) {
   const n = (R.votes || {})[c.type] || 0, mine = R.my_vote === c.type;
   const action = lead ? `data-room-pick="${c.type}"` : `data-room-vote="${c.type}" aria-pressed="${mine}"`;
@@ -3135,13 +3132,17 @@ function roomTileHtml(c, R = {}, lead = false, fav = false) {
   const count = n ? `<i class="g-room-votes" data-bump="room-${esc(c.type)}" aria-hidden="true">${n}</i>` : "";
   const label = `${esc(c.name)}${n ? `, ${n} vote${n > 1 ? "s" : ""}` : ""}${mine ? ", ton vote" : ""}`;
   const state = `${GAME_THEME[c.type] || ""} ${mine ? "voted" : ""} ${(R.top || []).includes(c.type) ? "top" : ""}`;
-  if (fav) return `<div class="g-room-cell g-fav-cell"><button type="button" class="g-fav ${state}" ${action} aria-label="${label}${NEW_GAMES.includes(c.type) ? ", nouveau jeu" : ""}. ${esc(FAV_HOOKS[c.type] || "")}">${count}
-    <span class="g-fav-glyph" aria-hidden="true">${GAME_ICONS[c.type] || ""}</span><span class="g-room-tile-i">${GAME_ICONS[c.type] || ""}</span>
-    <b class="g-fav-name">${esc(c.name)}${drinkTag(c.type)}${NEW_GAMES.includes(c.type) ? `<span class="g-new" aria-hidden="true">Nouveau</span>` : ""}</b>
-    <span class="g-fav-hook">${esc(FAV_HOOKS[c.type] || "")}</span></button>${help}</div>`;
-  return `<div class="g-room-cell"><button type="button" class="g-room-tile ${state}" ${action}
-      aria-label="${label}">${count || newBadge(c.type)}
-    <span class="g-room-tile-i">${GAME_ICONS[c.type] || ""}</span><b>${esc(c.name)}${drinkTag(c.type)}</b></button>${help}</div>`;
+  const hook = fav ? FAV_HOOKS[c.type] : "";
+  const badge = newBadge(c.type);
+  return `<div class="g-room-cell${fav ? " g-fav-cell" : ""}">
+    <button type="button" class="g-cover ${fav ? "g-fav" : "g-room-tile"} ${state}" ${action}
+      aria-label="${label}${badge ? ", nouveau jeu" : ""}${hook ? ". " + esc(hook) : ""}">
+      <img class="g-cover-art" src="/static/gallery/${encodeURIComponent(c.type)}.webp" alt="" loading="${fav ? "eager" : "lazy"}" decoding="async">
+      <span class="g-cover-flags">${mine ? '<span class="g-my-vote">✓ Mon vote</span>' : ""}${badge}</span>
+      <b>${esc(c.name)}${drinkTag(c.type)}</b>
+      ${hook ? `<span class="g-fav-hook">${esc(hook)}</span>` : ""}
+      <span class="g-cover-count" aria-hidden="true">${count ? count + (n > 1 ? " votes" : " vote") : "0 vote"}</span>
+    </button>${help}</div>`;
 }
 // Tuiles groupées par catégorie, dans le même ordre que l'écran Jeux ; un jeu sans catégorie va à la fin.
 let roomFilter = { code: null, category: "all" };
@@ -3200,9 +3201,9 @@ function roomBestHtml(g) {
 // Les jeux par catégorie, avec les votes : l'animateur lance, un participant vote.
 function roomPickHtml(g, R, lead, cur, votes, named) {
   // data-key : gardé quand la case « Le plus voté » apparaît au-dessus (sinon toutes les tuiles étaient recréées à chaque vote).
-  return !cur ? `<div class="g-room-block g-room-launcher" data-key="room-pick"><div class="g-room-h">${lead ? "Lancer un jeu pour la salle" : "Vote pour le prochain jeu"}</div>
-      ${lead ? `<div class="g-room-sub">${votes ? `${votes} vote${votes > 1 ? "s" : ""} des participants` : "Choisis un jeu pour le configurer. Les votes apparaissent sur les vignettes."}</div>`
-        : `<div class="g-room-sub">${R.my_vote ? `Ton vote : <b>${esc(named(R.my_vote))}</b> · touche un autre jeu pour changer` : "Touche le jeu que tu veux jouer (un seul choix)"} · ${esc(g.host_name || "L'animateur")} lance le jeu</div>`}
+  return !cur ? `<div class="g-room-block g-room-launcher" data-key="room-pick"><h2 class="g-gallery-title">${lead ? "Lancer un jeu pour la salle" : "On joue à quoi ?"}</h2>
+      ${lead ? `<div class="g-room-sub">${votes ? `${votes} vote${votes > 1 ? "s" : ""} des participants` : "Choisis un jeu pour le configurer."}</div>`
+        : `<div class="g-room-sub">${R.my_vote ? `Ton vote : <b>${esc(named(R.my_vote))}</b> · touche un autre jeu pour changer` : "Touche un jeu pour voter"} · ${esc(g.host_name || "L'animateur")} lance le jeu</div>`}
       ${roomCatalogHtml(R.catalog || [], R, lead, g.code)}</div>` : "";
 }
 // Jeu en cours à rejoindre, tableau de la soirée et jeux déjà joués.
