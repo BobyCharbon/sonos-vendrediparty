@@ -85,3 +85,31 @@ def test_blackjack_round(browser, server, width, height):
         assert not phone.errors
     finally:
         phone.close()
+
+
+def test_victory_levels_and_reduced_motion(browser, server):
+    page = browser.new_page()
+    try:
+        page.goto(server.url)
+        levels = page.evaluate("""() => {
+          const rank = (cards, result='win', total=21) => CardVictory.blackjack({cards, result, total});
+          const a = ['AS','KH'];
+          return [rank(a,'push'), rank(a,'lose'), rank(['KS','9D'],'win',19),
+            rank(['3C','8H','TS']), rank(a,'blackjack'), rank(['2S','3C','6H','TD']),
+            rank(['AH','2D','3C','5S','TH']),rank(['7D','7H','7S']),rank(['AS','2D','3C','4H','5S','6D'])];
+        }""")
+        assert levels == [None, None, 0, 3, 5, 6, 8, 9, 9]
+        page.evaluate("""() => {
+          const el = document.createElement('div');
+          el.id = 'surface';
+          el.style.cssText = 'width:320px;height:480px;position:relative';
+          document.body.prepend(el);
+          for (let i=0; i<10; i++) CardVictory.play(el,i);
+        }""")
+        expect(page.locator("canvas[data-victory]")).to_have_count(1)
+        expect(page.locator("canvas[data-victory]")).to_have_attribute("data-victory", "9")
+        page.emulate_media(reduced_motion="reduce")
+        page.evaluate("CardVictory.play(document.getElementById('surface'), 9)")
+        expect(page.locator("canvas[data-victory]")).to_have_count(0)
+    finally:
+        page.close()

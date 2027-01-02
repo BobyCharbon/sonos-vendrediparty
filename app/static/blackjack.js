@@ -21,7 +21,9 @@ window.Blackjack = (() => {
   }
   function outcome(g, h) {
     if (!h?.result) return "";
-    const name = h.status === "bust" ? "Plus de 21" : { win:"Gagné", blackjack:"Blackjack", push:"Égalité", lose:"Perdu" }[h.result];
+    const special = h.result === "win" && h.total === 21
+      ? (h.cards.length === 3 && h.cards.every(c => c[0] === "7") ? "Triple 7" : `21 en ${h.cards.length} cartes`) : "";
+    const name = h.status === "bust" ? "Plus de 21" : special || { win:"Gagné", blackjack:"Blackjack", push:"Égalité", lose:"Perdu" }[h.result];
     const delta = drinks(g) ? h.sips : h.delta;
     const gain = drinks(g) ? (delta > 0 ? "Distribue " : "Bois ") + sipWord(Math.abs(delta))
       : (delta > 0 ? "+" : "") + delta + " jetons";
@@ -154,6 +156,7 @@ window.Blackjack = (() => {
     cancelAnimationFrame(payoutFrame);
     observer?.disconnect();
     stage?.dispose();
+    window.CardVictory?.stop(root.querySelector(".bj-table"));
     root.remove();
     root = stage = observer = lastHtml = null;
     document.body.classList.remove("bj-full");
@@ -171,6 +174,7 @@ window.Blackjack = (() => {
     const next = html(g);
     if (lastHtml === next) return;
     const fresh = !lastHtml;
+    if (g.phase !== "results") window.CardVictory?.stop(root.querySelector(".bj-table"));
     morph(root.querySelector(".bj-view"), next);
     lastHtml = next;
     const h = g.bj.seats.find(x => x.pid === g.me?.pid)?.hand;
@@ -180,6 +184,9 @@ window.Blackjack = (() => {
     if (h && (h.result || h.status === "bust") && sounded !== key) {
       sounded = key;
       if (document.hidden || g.bj.finished_age > 12) return;
+      if (!fresh && wins(h) && g.bj.finished_age < 3) {
+        window.CardVictory?.play(root.querySelector(".bj-table"), window.CardVictory.blackjack(h));
+      }
       GameAudio.play(wins(h) ? "win" : h.result === "push" ? "reveal" : "lose");
       if (!reduced()) {
         haptic(wins(h) ? [80,60,80] : 50);

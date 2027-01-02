@@ -128,6 +128,8 @@ AUDIT = r"""(() => {
     const pl = r.querySelector('.pk-plaque.pk-on'); const p = pl ? [pl.querySelector('b')?.textContent || '', pl.querySelector('small')?.textContent || '', pl.classList.contains('pk-gold')] : null;
     if (JSON.stringify(p) !== L.pl) { L.pl = JSON.stringify(p); if (p) push('plaque', { v: p }); }
     const lamp = !!r.querySelector('.pk-lamp.pk-on'); if (lamp !== L.lamp) { L.lamp = lamp; push('lamp', { on: lamp }); }
+    const victory = r.querySelector('canvas[data-victory]');
+    if (victory && victory !== L.victory) { L.victory = victory; push('victory', { cat: +victory.dataset.victory }); }
     const royal = !!r.querySelector('.pk-royal.pk-on'); if (royal !== L.royal) { L.royal = royal; push('royal', { on: royal }); }
     const toast = r.dataset.award || ''; if (toast !== L.toast) { L.toast = toast; if (toast) push('toast', { v: toast }); }
     const line = r.querySelector('.pk-line')?.textContent || ''; if (line !== L.line) { L.line = line; push('line', { v: line }); }
@@ -418,6 +420,7 @@ def test_the_winning_hand_effect_follows_its_category_and_the_cards_take_their_t
                     i = next((j for j, x in enumerate(plaques) if x[0] in moment and not x[2]), None)
                     assert i is not None and i < (plaques.index(plaque) if plaque else 99), (name, plaques)
                 assert any(x["k"] == "lamp" and x["on"] for x in e) == (cat >= 7), (p.name, name)
+                assert [x["cat"] for x in e if x["k"] == "victory"] == [cat], (p.name, name)
                 assert any(x["k"] == "royal" and x["on"] for x in e) == (cat == 9), (p.name, name)
                 sd = next(x["t"] for x in e if x["k"] == "sd" and x["on"])
                 pot = next(x["t"] for x in e if x["k"] == "toast" and "ramass" in x["v"])

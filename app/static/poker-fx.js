@@ -561,6 +561,8 @@ window.PokerFx = (() => {
     v.lead = []; v.win = ws.map((w) => w.seat); v.five = ws.flatMap((w) => w.five || []);
     v.say = whyText((r?.pots || []).find((p) => p.id === 0)?.why, cat);
     draw();
+    // Même la carte haute et la paire, sans palier réservé, brillent pendant le verdict.
+    if (ws.some(w => w.cat != null)) window.CardVictory?.play(table, cat, 1 / ms(1));
     await wait(ms(S(TEMPO.verdict)));
     await tier(cat, ws.find((w) => w.cat === cat) || ws[0], ms);
   }
@@ -853,7 +855,7 @@ window.PokerFx = (() => {
     root.querySelector(".pk-canvas")?.remove(); window.__pkMode = "2d"; paint();
   }
   // Un toucher sur la table pendant un palier ou une plaque les termine (jamais les cartes, le verdict ni le pot).
-  const onTap = () => { if (skipFn) skipFn(); };
+  const onTap = () => { window.CardVictory?.stop(table); if (skipFn) skipFn(); };
   function start(r, g) {
     stop();
     root = r; table = r.querySelector(".pk-table"); game = g;
@@ -865,6 +867,7 @@ window.PokerFx = (() => {
     setTimeout(() => load3d(my), 0);
   }
   function stop() {
+    window.CardVictory?.stop(table);
     token++; mountId++;
     cancelAnimationFrame(frame); frame = 0;
     tweens.forEach((t) => t.done()); tweens.clear();

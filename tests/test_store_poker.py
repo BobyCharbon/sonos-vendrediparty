@@ -12,7 +12,7 @@ WEB_UA = "Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 S
 
 def test_poker_is_hidden_from_the_app_and_the_tv():
     assert "poker" in store_app.HIDDEN_GAMES and "poker" in main.STORE_HIDDEN_GAMES
-    for f in ("poker.js", "poker.css", "poker-fx.js", "poker-scene.js", "poker-crest.svg"):
+    for f in ("poker.js", "poker.css", "poker-fx.js", "poker-victory.js", "poker-scene.js", "poker-crest.svg"):
         assert store_app.closed_file(f), f
     swift = (ROOT / "ios" / "PartyTV" / "GameViews.swift").read_text(encoding="utf-8")
     assert '"poker"]' in swift.split("static let hidden")[1].split("\n")[0]
