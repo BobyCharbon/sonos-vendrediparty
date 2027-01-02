@@ -30,6 +30,16 @@ VARIANTS = {"nlhe": ("Texas Hold'em", 2), "plo": ("Omaha", 4), "pine": ("Pineapp
 FORMATS = {"libre": "Partie libre", "tournoi": "Tournoi", "eclair": "Éclair", "sprint": "Sprint à 3"}
 KO = ("eclair", "sprint")  # petits tournois : ni arrivée en cours ni recharge
 CAP = {"eclair": 6, "sprint": 3}
+
+
+def min_players(fmt):
+    return 3 if fmt == "sprint" else 2
+
+
+def _room_size(fmt, size):
+    return max(min_players(fmt), min(size, CAP.get(fmt, 9)))
+
+
 LEVEL_SECS = 120  # Sprint à 3 : un niveau toutes les 2 min de jeu (la pause de games.py décale `level_at`)
 BLINDS = {"5/10": (5, 10), "10/20": (10, 20), "25/50": (25, 50)}
 SIZES = range(2, 10)
@@ -55,7 +65,7 @@ def _preset(fmt, variant, structure, stack, think, bank, help_, shown, speed="no
     blinds = {"blinds": "5/10"} if fmt == "libre" else {}  # tournoi, éclair : l'échelle, départ 10/20
     return {"format": fmt, "variant": variant, "structure": structure, "discard_at": "flop", **blinds,
             "start_stack": stack, "speed": speed, "rebuy_max": rebuy, "think": think, "bank": bank, "help": help_,
-            "open_showdown": shown, "random_seats": fmt != "libre", "entry": "post", "confirm_allin": True}
+            "open_showdown": shown, "random_seats": fmt != "libre", "entry": "post", "confirm_allin": True, "burn": True}
 
 
 PRESETS = {
@@ -102,14 +112,11 @@ def _defaults(fmt: str = "libre") -> dict:
             "late_levels": 3, "rebuy_max": 3, "entry": "post", "think": 0, "bank": 0, "help": "all",
             "help_next": None, "open_showdown": True, "confirm_allin": True, "burn": True, "random_seats": False,
             "last_round": None}
-    if fmt == "tournoi":
-        base.update(sb=10, bb=20, rebuy_max=1, think=45, bank=60, random_seats=True)
-    if fmt == "eclair":
-        base.update(sb=10, bb=20, start_stack=500, rebuy_max=0, think=45, bank=60, random_seats=True, size=6,
-                    speed="fast")
-    if fmt == "sprint":
-        base.update(sb=10, bb=20, start_stack=500, rebuy_max=0, think=15, bank=15, random_seats=True, size=3,
-                    speed="fast")
+    if fmt != "libre":
+        preset = PRESETS[fmt]
+        base.update(sb=LADDER[0][0], bb=LADDER[0][1], size=_room_size(fmt, base["size"]))
+        for key in ("start_stack", "rebuy_max", "think", "bank", "random_seats", "speed"):
+            base[key] = preset[key]
     return base
 
 
@@ -1813,6 +1820,8 @@ def configure(g, settings: dict):
     s = _s(g)
     if not isinstance(settings, dict) or not settings:
         raise PokerError("Rien à régler")
+    if settings.get("think") == 0 and "bank" not in settings:
+        settings = {**settings, "bank": 0}
     if "preset" in settings:
         settings = _expand_preset(g, s, settings)
     unknown = set(settings) - LOBBY_KEYS
@@ -1823,8 +1832,10 @@ def configure(g, settings: dict):
     if g["phase"] == "end":
         raise PokerError("La partie est finie")
     if g["phase"] == "play":
-        if set(settings) - BETWEEN_KEYS or "blinds" in settings and _tourney(s):
+        if set(settings) - BETWEEN_KEYS or (_tourney(s) and settings.keys() & {"blinds", "entry"}):
             raise PokerError("Ce réglage se change dans la salle d'attente")
+        if s["format"] in KO and "size" in settings and settings["size"] != s["size"]:
+            raise PokerError("Les inscriptions sont fermées, les places sont fixées")
         new = _validate(g, s, settings)  # validé tout de suite sur l'état présent, même pendant une main
         if s["street"] != "idle":  # main en cours (ou sa fin à l'écran) : compte à la main suivante (SPEC-v3 § 4.4)
             _queue(g, s, new, settings)
@@ -1849,7 +1860,7 @@ def _expand_preset(g, s, settings):
     if not isinstance(name, str) or name not in PRESETS:
         raise PokerError("Table inconnue")
     seated = len([x for x in s["seats"] if x["gid"]])
-    room = min(s["room_size"], CAP.get(PRESETS[name]["format"], 9))
+    room = _room_size(PRESETS[name]["format"], s["room_size"])
     return {**PRESETS[name], "size": max(room, seated), **{k: v for k, v in settings.items() if k != "preset"}}
 
 
@@ -1863,9 +1874,15 @@ def _validate(g, s, settings):
         for k in ("sb", "bb", "start_stack", "rebuy_max", "think", "bank", "random_seats", "speed", "level"):
             new[k] = d[k]
         new["format"] = settings["format"]
-        new["size"] = min(new["size"], CAP.get(new["format"], 9))
+        new["size"] = _room_size(new["format"], new["size"])
+        new["entry"] = d["entry"]
+    # Le tapis en grosses blindes dépend de la nouvelle valeur, quel que soit l’ordre des clés JSON.
+    if "blinds" in settings:
+        if settings["blinds"] not in BLINDS or _tourney(new):
+            raise PokerError("Blindes inconnues")
+        new["sb"], new["bb"] = BLINDS[settings["blinds"]]
     for k, v in settings.items():
-        if k == "format":
+        if k in ("format", "blinds"):
             continue
         if k == "variant":
             if v not in VARIANTS:
@@ -1882,17 +1899,13 @@ def _validate(g, s, settings):
                 raise PokerError("Choix inconnu")
             new[k] = v
         elif k == "size":
-            if isinstance(v, bool) or v not in SIZES:
+            if type(v) is not int or v not in SIZES:
                 raise PokerError("Taille de table : 2 à 9 places")
             new[k] = v
-        elif k == "blinds":
-            if v not in BLINDS or _tourney(new):
-                raise PokerError("Blindes inconnues")
-            new["sb"], new["bb"] = BLINDS[v]
         elif k == "start_stack":
             ok = {"libre": {50 * new["bb"], 100 * new["bb"], 200 * new["bb"]}, "tournoi": {1000, 1500, 2000},
                   "eclair": {500}, "sprint": {500}}[new["format"]]
-            if isinstance(v, bool) or v not in ok:
+            if type(v) is not int or v not in ok:
                 raise PokerError("Tapis de départ non valable")
             new[k] = v
         elif k == "speed":
@@ -1901,7 +1914,7 @@ def _validate(g, s, settings):
             new[k] = v
         elif k == "rebuy_max":
             ok = {"libre": (0, 1, 3, 5), "tournoi": (0, 1), "eclair": (0,), "sprint": (0,)}[new["format"]]
-            if isinstance(v, bool) or v not in ok:
+            if type(v) is not int or v not in ok:
                 raise PokerError("Nombre de recharges non valable")
             new[k] = v
         elif k == "entry":
@@ -1911,11 +1924,11 @@ def _validate(g, s, settings):
         elif k == "think":
             ok = (0, 20, 30, 45, 60) if new["format"] == "libre" else (15, 20, 30, 45, 60) if new["format"] == "sprint" \
                 else (20, 30, 45, 60)
-            if isinstance(v, bool) or v not in ok:
+            if type(v) is not int or v not in ok:
                 raise PokerError("Temps de parole non valable")
             new[k] = v
         elif k == "bank":
-            if isinstance(v, bool) or v not in ((0, 15, 30, 60, 120) if new["format"] == "sprint" else (0, 30, 60, 120)):
+            if type(v) is not int or v not in ((0, 15, 30, 60, 120) if new["format"] == "sprint" else (0, 30, 60, 120)):
                 raise PokerError("Réserve non valable")
             new[k] = v
         elif k == "help":
@@ -1929,15 +1942,30 @@ def _validate(g, s, settings):
             if not isinstance(v, bool):
                 raise PokerError("Réglage non valable")
             new[k] = v
-    # contrôles sur l'état combiné : configure() lit les clés dans l'ordre
+    # Les réglages cachés ne doivent pas contaminer le format suivant.
+    think = settings.get("think", s["next_settings"].get("think", new["think"]))
+    if settings.get("bank") and not think:
+        raise PokerError("Choisis un temps de jeu avant d’ajouter une réserve")
+    if _tourney(new) and settings.get("entry", "post") != "post":
+        raise PokerError("Le choix d’entrée est réservé aux parties libres")
+    if new["format"] == "sprint" and settings.get("speed", "fast") != "fast":
+        raise PokerError("Sprint à 3 : les blindes montent toutes les 2 minutes")
+    if new["format"] == "libre" and settings.get("speed", "normal") != "normal":
+        raise PokerError("Les blindes sont fixes en partie libre")
+    if new["variant"] != "pine":
+        if settings.get("discard_at", "flop") != "flop":
+            raise PokerError("La défausse est réservée au Pineapple")
+        new["discard_at"] = "flop"
     if new["structure"] == "fl" and new["variant"] == "plo":
         raise PokerError("Limite fixe : Hold'em et Pineapple seulement")
     seated = len([x for x in s["seats"] if x["gid"]])
     if new["format"] == "sprint" and max(new["size"], seated) > 3:
         raise PokerError("3 joueurs au plus à cette table")
+    if new["format"] == "sprint" and new["size"] != 3:
+        raise PokerError("Sprint à 3 : la table a exactement 3 places")
     if new["format"] == "eclair" and new["size"] > 6:
         raise PokerError("Éclair : 6 places au plus")
-    if new["size"] < len([x for x in s["seats"] if x["gid"]]):
+    if new["size"] < seated:
         raise PokerError("Moins de places que de joueurs assis")
     return new
 
@@ -1995,8 +2023,8 @@ def _announce(s, settings, before, later):
             "think": f"Temps pour jouer : {f'{v} s' if v else 'libre'}{frm}.",
             "bank": (f"Nouvelle réserve de temps : {v} s pour chacun{',' if later else ''}{nxt}." if v
                      else f"Plus de réserve de temps{nxt}."),
-            "open_showdown": "À la fin de chaque main, toutes les mains seront montrées." if v
-            else "À la fin, on pourra garder ses cartes cachées.",
+            "open_showdown": "À l’abattage, toutes les mains encore en jeu seront montrées." if v
+            else "À l’abattage, une main battue pourra rester cachée.",
             "confirm_allin": "Le tapis demandera un 2e toucher." if v else "Le tapis partira d'un seul toucher.",
             "entry": "Qui arrive en cours attendra la grosse blinde." if v == "wait"
             else "Qui arrive en cours jouera tout de suite.",
@@ -2008,6 +2036,9 @@ def _announce(s, settings, before, later):
 def _apply_pending(g, s):
     """Début de la donne suivante : chaque réglage en attente est revalidé puis appliqué ; impossible, il tombe."""
     pending, s["next_settings"] = s["next_settings"], {}
+    # La réserve dépend du chrono, même quand les deux ont changé dans la même main.
+    if "bank" in pending:
+        pending["bank"] = pending.pop("bank")
     for k, v in pending.items():
         try:
             _apply(g, s, _validate(g, s, {k: v}), {k: v})
@@ -2061,8 +2092,8 @@ def seat_room(g, rng=None):
     people = [p for p in g["players"] if not p.get("manual")]
     n = len(people)
     size = next((x for x in (2, 5, 6, 7, 9) if x > n), 9) if n < 9 else 9
-    size = min(size, CAP.get(s["format"], 9))
     s["room_size"] = size
+    size = _room_size(s["format"], size)
     if size != s["size"]:
         s["size"] = size
         s["seats"] = [{"gid": None} for _ in range(size)]
@@ -2081,14 +2112,28 @@ def seat_room(g, rng=None):
         s["seats"][free[0]]["gid"] = p["id"]
 
 
+def _lobby(g, s):
+    # Même décision pour l’écran et le lancement. Un spectateur ou un joueur
+    # levé ne complète pas une table. Après la première donne, le duel est normal.
+    count = sum(1 for x in s["seats"] if x["gid"] and not _away(g, x["gid"]))
+    why = None
+    minimum = min_players(s["format"])
+    if s["format"] == "sprint" and count != minimum:
+        reason = "il faut 3 joueurs assis" if any(not x["gid"] for x in s["seats"]) else "les 3 joueurs doivent être présents"
+        why = f"{count}/3 présents · {reason}"
+    elif count < minimum:
+        why = "Il faut au moins 2 joueurs assis"
+    return {"can_start": why is None, "why": why}
+
+
 @serialized
 def start(g, rng=None):
     s = _s(g)
     if g["phase"] != "lobby":  # un 2e « start » (double toucher, ou en pleine main) détruirait les mises en jeu
         raise PokerError("La partie a déjà commencé")
     seated = [x["gid"] for x in s["seats"] if x["gid"] and _player(g, x["gid"])]
-    if len(seated) < 2:
-        raise PokerError("Il faut au moins 2 joueurs assis")
+    if why := _lobby(g, s)["why"]:
+        raise PokerError(why)
     if s["random_seats"] and s["hand_no"] == 0:
         (rng or RNG).shuffle(s["seats"])
     g["phase"] = "play"
@@ -2114,6 +2159,8 @@ def reset(g):
     if _tourney(s):
         s["sb"], s["bb"] = LADDER[0]
     s["seats"] = [{"gid": x} for x in seats]
+    if s["format"] == "sprint" and s["size"] < 3:  # revanche d’une ancienne table à deux places
+        _resize(s, 3)
     for gid in filter(None, seats):
         s["people"][gid] = _new_person(s)
         s["names"][gid] = _name(g, s, gid)
@@ -2370,9 +2417,8 @@ def view(g, gid):
                  for i, p in enumerate(s["pots"])] if in_hand else []
     out = {
         "table": _table(s, g["paused"]["at"] if g.get("paused") else now),
-        "lobby": {"can_start": len([x for x in s["seats"] if x["gid"]]) >= 2,
-                  "why": None if len([x for x in s["seats"] if x["gid"]]) >= 2 else "Il faut au moins 2 joueurs assis"}
-        if g["phase"] == "lobby" else None,
+        "registration_open": _sit_refusal(g, s, None) is None,
+        "lobby": _lobby(g, s) if g["phase"] == "lobby" else None,
         "hand_no": s["hand_no"], "street": s["street"], "token": _token(s),
         "button": s["button"], "sb_seat": s["sb_seat"], "bb_seat": s["bb_seat"], "dead_sb": s["dead_sb"],
         "dead_button": s["dead_button"], "board": [card(c) for c in s["board"]], "pots": collected,

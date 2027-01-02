@@ -428,16 +428,19 @@ def test_a_tournament_refuses_a_bot_once_someone_is_out_and_takes_one_before():
         assert e.value.status_code == 409 and e.value.detail == brain.CLOSED
 
 
-def test_someone_out_is_read_from_the_seats_and_the_chips():
-    t = {"start_stack": 1000}
-    seat = lambda stack, rebuys=0, **kw: {"stack": stack, "rebuys": rebuys, **kw}  # noqa: E731
-    assert not brain._someone_out({"seats": [seat(1500), seat(500), {"empty": True}], "pot_total": 0}, t)
-    assert not brain._someone_out({"seats": [seat(1800), seat(1200, 1)], "pot_total": 0}, t)   # recharge comptée
-    assert not brain._someone_out({"seats": [seat(900), seat(900)], "pot_total": 200}, t)       # pot en cours
-    assert brain._someone_out({"seats": [seat(2500), seat(500)], "pot_total": 0}, t)            # un éliminé levé
-    assert brain._someone_out({"seats": [seat(700), seat(500)], "pot_total": 0}, t)             # abandon avec ses jetons
-    assert brain._someone_out({"seats": [seat(2000), seat(0, status="busted")], "pot_total": 0}, t)
-    assert brain._someone_out({"seats": [seat(1000), seat(1000, leaving=True)], "pot_total": 0}, t)
+def test_new_bots_follow_the_same_registration_rule_as_new_humans():
+    with Clock() as clock:
+        g = started(seed=15, n_bots=2, preset="tournoi", size=5)
+        run(clock, g, [HUMAN], lambda g: len(seated(g)) == 3, Watch(g), lambda g, gid: None)
+        act(g, HUMAN, "start")
+        s = g["poker"]
+        assert brain.refuse(games.view(g, "")) is None
+        # Un abandon peut laisser les sommes de jetons inchangées. Le moteur fait foi.
+        s["busted"].append("ancien")
+        assert brain.refuse(games.view(g, "")) == brain.CLOSED
+        s["busted"].clear()
+        s["level"] = s["late_levels"]
+        assert brain.refuse(games.view(g, "")) == brain.CLOSED
 
 
 def test_the_bot_waits_while_no_human_is_there_and_never_times_out():
@@ -464,3 +467,36 @@ def test_the_bot_waits_while_no_human_is_there_and_never_times_out():
         act(g, HUMAN, "pkfinish")
         watch()
         watch.done()
+
+
+def test_sprint_needs_three_seated_players_including_bots():
+    with Clock() as clock:
+        g = started(seed=13, n_bots=1, preset="sprint", size=3)
+        watch = Watch(g)
+        run(clock, g, [HUMAN], lambda g: len(seated(g)) == 2, watch, lambda g, gid: None)
+        with pytest.raises(main.HTTPException) as exc:
+            act(g, HUMAN, "start")
+        assert "3 joueurs" in exc.value.detail
+        act(g, HUMAN, "addbot")
+        run(clock, g, [HUMAN], lambda g: len(seated(g)) == 3, watch, lambda g, gid: None)
+        act(g, HUMAN, "start")
+        assert len(g["poker"]["dealt"]) == 3
+        assert brain.refuse(games.view(g, HUMAN)) == brain.CLOSED
+
+
+def test_sprint_two_humans_and_a_bot_wait_for_everyone_to_be_present():
+    with Clock() as clock:
+        g = table("poker", humans=2, bots=1)
+        other = "human-00000001"
+        act(g, HUMAN, "pkset", settings={"preset": "sprint"})
+        act(g, HUMAN, "pksit", amount=0)
+        act(g, other, "pksit", amount=1)
+        run(clock, g, [HUMAN, other], lambda g: len(seated(g)) == 3, Watch(g), lambda g, gid: None)
+        games.set_away(g, other, other, True)
+        lobby = games.view(g, HUMAN)["poker"]["lobby"]
+        assert not lobby["can_start"] and "2/3" in lobby["why"]
+        with pytest.raises(main.HTTPException, match="3 joueurs"):
+            act(g, HUMAN, "start")
+        games.set_away(g, other, other, False)
+        act(g, HUMAN, "start")
+        assert set(g["poker"]["dealt"]) == {HUMAN, other, *bot_ids(g)}

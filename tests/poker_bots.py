@@ -114,6 +114,12 @@ def custom_settings(rng, fmt, variant, structure, discard_at, size):
     out["random_seats"] = rng.random() < .5
     out["entry"] = rng.choice(("post", "wait"))
     out["size"] = size
+    if fmt == "sprint":
+        out["speed"] = "fast"
+    if fmt != "libre":
+        out["entry"] = "post"
+    if not out["think"]:
+        out["bank"] = 0
     return out
 
 
@@ -162,6 +168,10 @@ def make_spec(seed, quick=False, preset=None, combo=None, size=None, n=None):
             n = min(n, rng.randint(2, 4))
         settings = custom_settings(rng, *combo, size)
         tag = "custom"
+    if fmt == "sprint":
+        n = 3
+        if not preset:
+            settings["size"] = 3
     profiles = [rng.choice(PROFILE_NAMES) for _ in range(n)]
     if n >= 3 and "agressif" not in profiles:
         profiles[rng.randrange(1, n)] = "agressif"  # de quoi provoquer des tapis à plusieurs

@@ -83,7 +83,7 @@ KEYS = sorted(poker.LOBBY_KEYS - {"blinds"}) + ["sb", "bb", "level"]
 @pytest.mark.parametrize("name", sorted(poker.PRESETS))
 def test_every_preset_sets_every_value_and_starts(name):
     want = poker.PRESETS[name]
-    for n in (2, 3, 5, 6)[:2 if want["format"] == "sprint" else 4]:
+    for n in ((3,) if want["format"] == "sprint" else (2, 3, 5, 6)):
         g = make(n, start=False)
         poker.configure(g, {"preset": name})
         s = g["poker"]
@@ -801,7 +801,7 @@ def test_bots_play_every_preset(clock, name):
             {"entry": "wait"}, {"size": 6}, {"blinds": "10/20"}]
     for seed in range(4):
         rng = random.Random(seed)
-        n = rng.randint(2, min(6, poker.CAP.get(poker.PRESETS[name]["format"], 9)))
+        n = rng.randint(poker.min_players(poker.PRESETS[name]["format"]), min(6, poker.CAP.get(poker.PRESETS[name]["format"], 9)))
         g = make(n, seed=seed, start=False)
         poker.configure(g, {"preset": name})
         games.start(g)
@@ -1436,3 +1436,72 @@ def test_what_happens_between_two_hands_is_never_cut_from_the_log_by_the_next_de
     assert set(between) <= set(ns) and ns == list(range(ns[0], ns[-1] + 1)), (between, ns[:5])
     kinds = [e["k"] for e in s["log"]]
     assert not set(kinds[:kinds.index("hand")]) & poker.HAND_LOG
+
+
+@pytest.mark.parametrize("fmt,minimum,maximum", [
+    ("libre", 2, 9), ("tournoi", 2, 9), ("eclair", 2, 6), ("sprint", 3, 3),
+])
+def test_seat_range_and_launch_agree_for_every_format(fmt, minimum, maximum):
+    for size in range(1, 11):
+        g = make(1, start=False)
+        if not minimum <= size <= maximum:
+            with pytest.raises(poker.PokerError):
+                poker.configure(g, {"format": fmt, "size": size})
+            continue
+        poker.configure(g, {"format": fmt, "size": size})
+        for i in range(size):
+            if i:
+                games.join(g, gid(i), f"P{i}")
+                poker.sit(g, gid(i), i)
+            lobby = poker.view(g, gid(0))["lobby"]
+            assert lobby["can_start"] == (i + 1 >= minimum)
+            if not lobby["can_start"]:
+                with pytest.raises(games.GameError):
+                    games.start(g)
+        games.start(g)
+        assert len(g["poker"]["dealt"]) == size
+
+
+@pytest.mark.parametrize("blinds,bb", [("5/10", 10), ("10/20", 20), ("25/50", 50)])
+@pytest.mark.parametrize("mult", [50, 100, 200])
+def test_blinds_and_stack_do_not_depend_on_json_order(blinds, bb, mult):
+    for keys in ({"blinds": blinds, "start_stack": mult * bb}, {"start_stack": mult * bb, "blinds": blinds}):
+        g = make(3, start=False)
+        poker.configure(g, keys)
+        assert all(st["stack"] == mult * bb for st in g["poker"]["people"].values())
+
+
+@pytest.mark.parametrize("settings", [
+    {"size": 3.0}, {"size": True}, {"bank": 30, "think": 0}, {"think": 0, "bank": 60},
+    {"variant": "nlhe", "discard_at": "preflop"}, {"format": "sprint", "speed": "long"},
+    {"format": "sprint", "size": 2}, {"format": "tournoi", "entry": "wait"},
+    {"format": "libre", "speed": "fast"}, {"format": "eclair", "start_stack": 1500},
+    {"format": "eclair", "rebuy_max": 1}, {"format": "tournoi", "think": 0},
+    {"format": "tournoi", "blinds": "25/50"}, {"format": "libre", "think": 15},
+    {"format": "libre", "think": 30, "bank": 15}, {"help": "invalid"}, {"random_seats": 1},
+    {"open_showdown": 0}, {"burn": "true"}, {"confirm_allin": None},
+])
+def test_invalid_combination_is_rejected_without_changing_the_table(settings):
+    from copy import deepcopy
+    g = make(2, start=False)
+    before = deepcopy(g["poker"])
+    with pytest.raises(poker.PokerError):
+        poker.configure(g, settings)
+    assert g["poker"] == before
+
+
+def test_removing_the_timer_clears_the_reserve_even_in_a_hand(clock):
+    g = table(3, think=30, bank=60)
+    poker.configure(g, {"think": 0})
+    assert g["poker"]["next_settings"] == {"think": 0, "bank": 0}
+    with pytest.raises(poker.PokerError):
+        poker.configure(g, {"bank": 30})
+    poker.configure(g, {"think": 45, "bank": 120})
+    poker._apply_pending(g, g["poker"])
+    assert (g["poker"]["think"], g["poker"]["bank"]) == (45, 120)
+
+
+def test_overriding_the_preset_timer_also_removes_its_reserve():
+    g = make(2, start=False)
+    poker.configure(g, {"preset": "classique", "think": 0})
+    assert g["poker"]["think"] == g["poker"]["bank"] == 0

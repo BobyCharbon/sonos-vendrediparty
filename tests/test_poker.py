@@ -480,7 +480,7 @@ def test_twenty_simultaneous_reads_deal_the_flop_once(client, monkeypatch):
 
 # ───────── contrat de la vue (clés relevées dans vue-v2/mine.json du 30.12) ─────────
 TOP = {'bb_seat', 'bets', 'board', 'button', 'current_bet', 'dead_button', 'dead_sb', 'due_in', 'hand_no', 'lobby', 'log', 'me',
-       'next_in', 'next_ok', 'notice', 'pot_total', 'pots', 'ranking', 'results', 'sb_seat', 'seats', 'seq', 'spectators', 'street',
+       'next_in', 'next_ok', 'notice', 'pot_total', 'pots', 'ranking', 'registration_open', 'results', 'sb_seat', 'seats', 'seq', 'spectators', 'street',
        'table', 'to_act', 'token', 'turn', 'waitlist'}
 ME = {'advice', 'ahead', 'ahead_done', 'ahead_dropped', 'ahead_options', 'attachable', 'call', 'can_check', 'can_clock',
       'can_raise', 'can_rebuy', 'can_show', 'can_sit', 'can_skip', 'can_wait', 'discard', 'hole', 'made', 'max_to', 'min_to',
@@ -499,6 +499,7 @@ def test_view_matches_the_contract_keys(clock):
     games.join(g, gid(5), "Spect")
     s = g["poker"]
     v = poker.view(g, s["to_act"])
+    assert v["registration_open"] is True
     assert set(v) == TOP and set(v["me"]) == ME and set(v["table"]) == TABLE
     assert set(v["turn"]) == {'bank_left', 'clock', 'limit', 'seat', 'secs'}
     assert all(set(x) == SEAT for x in v["seats"] if "pid" in x)

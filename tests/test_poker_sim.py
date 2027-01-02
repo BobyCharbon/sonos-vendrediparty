@@ -66,7 +66,8 @@ def event(g, rng, out, online):
             except poker.PokerError:
                 pass
     elif r < .8 and s["to_act"]:
-        cand = [x for x in poker._active(s) if x != s["to_act"]]
+        # Un joueur qui a quitté la table attend la fin de sa main en spectateur.
+        cand = [x for x in poker._active(s) if x != s["to_act"] and not s["people"][x]["leaving"]]
         if cand:
             p = rng.choice(cand)
             opts = poker.view(g, p)["me"]["ahead_options"]
@@ -112,7 +113,15 @@ def run(seed, hands_wanted, monkeypatch):
         if g["phase"] == "end":
             games.restart(g)
             payers = set()
-            poker.start(g) if len([x for x in g["poker"]["seats"] if x["gid"]]) >= 2 else None
+            # Une revanche ne commence pas tant que deux joueurs ne sont pas revenus.
+            seated = [x["gid"] for x in g["poker"]["seats"] if x["gid"]]
+            if len(seated) >= 2:
+                if sum(not games.is_away(g, p) for p in seated) < 2:
+                    with pytest.raises(poker.PokerError, match="2 joueurs"):
+                        poker.start(g)
+                    for p in seated:
+                        games.set_away(g, p, p, False)
+                poker.start(g)
             continue
         before = s["hand_no"]
         if s["street"] in ("idle", "between") and rng.random() < .03:

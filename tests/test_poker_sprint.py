@@ -48,10 +48,29 @@ def test_the_preset_sets_a_three_seat_sprint(clock):
     assert v["table"]["level"]["n"] == 1 and v["table"]["level"]["secs_left"] == poker.LEVEL_SECS
 
 
-def test_two_people_play_heads_up_and_a_fourth_is_refused(clock):
-    g = sprint(2)
+@pytest.mark.parametrize("settings", [{"preset": "sprint"}, {"format": "sprint"}])
+def test_three_seats_required_even_from_a_two_seat_room(clock, settings):
+    g = make(2, size=2, start=False)
+    g["poker"]["room_size"] = 2
+    poker.configure(g, settings)
+    assert g["poker"]["size"] == 3
+    with pytest.raises(poker.PokerError, match="3 places"):
+        poker.configure(g, {"size": 2})
+    games.join(g, gid(2), "Spectateur")
+    lobby = poker.view(g, gid(0))["lobby"]
+    assert not lobby["can_start"] and "2/3" in lobby["why"]
+    with pytest.raises(games.GameError, match="3 joueurs"):
+        games.start(g)
+    assert g["phase"] == "lobby" and not g["poker"]["dealt"]
+    poker.sit(g, gid(2), 2)
+    assert poker.view(g, gid(0))["lobby"]["can_start"]
     games.start(g)
-    assert len(g["poker"]["dealt"]) == 2
+    assert len(g["poker"]["dealt"]) == 3
+    with pytest.raises(poker.PokerError):
+        poker.configure(g, {"size": 2})
+
+
+def test_a_fourth_is_refused(clock):
     g = make(4, start=False)
     for settings in ({"preset": "sprint"}, {"format": "sprint"}):
         with pytest.raises(poker.PokerError, match="3 joueurs au plus à cette table"):
@@ -104,13 +123,20 @@ def test_the_pause_stops_the_level_clock(clock):
 
 
 def test_no_late_arrival_no_rebuy_and_the_last_with_chips_wins(clock):
-    g = sprint(2)
+    g = sprint(3)
     s = g["poker"]
     games.start(g)
     games.join(g, gid(5), "Tard")
+    poker.stand(g, gid(2))
+    hand_to_end(g, clock)
+    next_hand(g, clock)
+    assert len(s["dealt"]) == 2  # un duel reste possible après le départ
     free = next(i for i, x in enumerate(s["seats"]) if not x["gid"])
     with pytest.raises(poker.PokerError, match="inscriptions sont fermées"):
         poker.sit(g, gid(5), free)
+    poker.finish(g)
+    poker.reset(g)
+    assert not poker.view(g, gid(0))["lobby"]["can_start"]
     g = sprint(3)
     s = g["poker"]
     games.start(g)

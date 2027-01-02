@@ -32,27 +32,13 @@ CLOSED = "Les inscriptions sont fermées : ajoute les bots avant de lancer la pa
 def refuse(view):
     """Vue spectateur : pas de bot qui resterait debout (table pleine, inscriptions fermées)."""
     p = view.get("poker") or {}
+    if p.get("registration_open") is False:
+        return CLOSED
     seated = {x.get("pid") for x in p.get("seats", []) if not x.get("empty")}
     standing = sum(1 for q in view.get("players", []) if q.get("bot") and q.get("pid") not in seated)
     if sum(1 for x in p.get("seats", []) if x.get("empty") and not x.get("offered")) <= standing:
         return FULL
-    t = p.get("table") or {}
-    if view.get("phase") == "play" and (t.get("format") == "eclair" or t.get("format") == "tournoi" and (
-            (t.get("level") or {}).get("n", 1) > (t.get("late_levels") or 0) or _someone_out(p, t))):
-        return CLOSED
     return None
-
-
-def _someone_out(p, t) -> bool:
-    """Tournoi : quelqu'un est déjà éliminé ou a abandonné (le moteur ferme alors les inscriptions). La vue ne le dit
-    pas : un assis est éliminé ou s'en va, ou les jetons sur la table diffèrent de ce qu'y ont apporté les assis
-    (départ + recharges) : plus, un éliminé levé a laissé les siens ; moins, un abandon a emporté les siens.
-    shortcut: déduit des jetons ; un abandon pile à son tapis de départ n'est pas vu (un champ `table.late_open` dans
-    la vue serait exact). Peut dire « fermé » une donne trop tôt (éliminé annoncé avant le moteur) : sans gravité."""
-    sat = [x for x in p.get("seats", []) if not x.get("empty")]
-    chips = sum(x.get("stack", 0) for x in sat) + (p.get("pot_total") or 0)
-    brought = t.get("start_stack", 0) * sum(1 + x.get("rebuys", 0) for x in sat)
-    return any(x.get("leaving") or x.get("status") == "busted" for x in sat) or chips != brought
 
 
 def pace(view):

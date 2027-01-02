@@ -553,24 +553,22 @@ window.Poker = (() => {
   }
   const S7 = { format: "libre", variant: "nlhe", structure: "nl", discard_at: "flop", blinds: "5/10", start_stack: 1000, speed: "normal", rebuy_max: 3 };
   const PRESETS = [
-    { id: "decouverte", sym: "♠", name: "Découverte", tag: "Pour débuter", txt: "Pour apprendre : les aides, toutes les mains montrées, prends ton temps.", s: { ...S7, think: 0, bank: 0, help: "all", open_showdown: true, random_seats: false } },
+    { id: "decouverte", sym: "♠", name: "Découverte", tag: "Pour débuter", txt: "Prends ton temps. Les aides sont actives et les mains encore en jeu sont montrées à l’abattage.", s: { ...S7, think: 0, bank: 0, help: "all", open_showdown: true, random_seats: false } },
     { id: "classique", sym: "♣", name: "Classique", tag: "Pour les habitués", txt: "1 000 jetons, 30 s pour jouer, sans conseil.", s: { ...S7, think: 30, bank: 60, help: "name", open_showdown: false, random_seats: false } },
     { id: "tournoi", sym: "♛", name: "Tournoi de la soirée", tag: "Pour les habitués", txt: "Les blindes montent, le dernier qui a des jetons gagne. Sans conseil.", s: { format: "tournoi", variant: "nlhe", structure: "nl", discard_at: "flop", start_stack: 1500, speed: "normal", rebuy_max: 1, think: 45, bank: 60, help: "name", open_showdown: false, random_seats: true } },
-    { id: "eclair", sym: "ϟ", name: "Éclair", tag: "Pour les habitués", txt: "Un petit tournoi à 500 jetons, les blindes montent à chaque tour de table. Sans conseil.", s: { format: "eclair", variant: "nlhe", structure: "nl", discard_at: "flop", start_stack: 500, speed: "fast", rebuy_max: 0, think: 30, bank: 30, help: "name", open_showdown: false, random_seats: true } },
-    { id: "sprint", sym: "➌", name: "Sprint à 3", tag: "Pour les habitués", txt: "À 3, 500 jetons, les blindes montent toutes les 2 minutes. 15 s pour jouer, le dernier qui a des jetons gagne.", s: { format: "sprint", variant: "nlhe", structure: "nl", discard_at: "flop", start_stack: 500, speed: "fast", rebuy_max: 0, think: 15, bank: 15, help: "name", open_showdown: false, random_seats: true } },
+    { id: "eclair", sym: "ϟ", name: "Éclair", tag: "Pour les habitués", txt: "De 2 à 6 joueurs, 500 jetons chacun. Les blindes montent à chaque tour de table.", s: { format: "eclair", variant: "nlhe", structure: "nl", discard_at: "flop", start_stack: 500, speed: "fast", rebuy_max: 0, think: 30, bank: 30, help: "name", open_showdown: false, random_seats: true } },
+    { id: "sprint", sym: "➌", name: "Sprint à 3", tag: "Pour les habitués", txt: "Exactement 3 joueurs au départ. 500 jetons chacun, 15 s par décision et des blindes qui montent toutes les 2 min.", s: { format: "sprint", variant: "nlhe", structure: "nl", discard_at: "flop", start_stack: 500, speed: "fast", rebuy_max: 0, think: 15, bank: 15, help: "name", open_showdown: false, random_seats: true } },
     { id: "omaha", sym: "♦", name: "Omaha", txt: "4 cartes en main, tu en joues exactement 2. Pour ceux qui connaissent le Hold'em.", s: { ...S7, variant: "plo", structure: "pl", think: 0, bank: 0, help: "all", open_showdown: true, random_seats: false } },
     { id: "pine", sym: "♥", name: "Crazy Pineapple", txt: "3 cartes en main, tu en jettes une après le flop.", s: { ...S7, variant: "pine", think: 0, bank: 0, help: "all", open_showdown: true, random_seats: false } },
     { id: "fl", sym: "≡", name: "Limite fixe", txt: "Les mises ont une taille fixe : pas de tapis d'un coup.", s: { ...S7, structure: "fl", think: 0, bank: 0, help: "all", open_showdown: true, random_seats: false } },
   ];
   const seatedCount = () => g.poker.seats.filter((x) => !x.empty).length;
-  function presetSend(P) {
-    const t = g.poker.table, room = Math.max(t.room_size ?? t.size, seatedCount());
-    return { ...P.s, entry: "post", confirm_allin: true, size: Math.min(room, CAP[P.s.format] || 9) };
-  }
+  // Le serveur calcule la taille et les valeurs effectives à partir des places occupées.
+  const presetSend = (P) => ({ preset: ({ pine: "crazy_pineapple", fl: "limite_fixe" })[P.id] || P.id });
   const tval = (t, k) => (k === "blinds" ? `${t.blinds.sb}/${t.blinds.bb}` : k === "discard_at" ? (t.variant === "pine" ? t.discard_at : "flop")
     : k === "speed" ? t.speed ?? "normal" : k === "help" ? t.help_next || t.help : t[k]);
   function checkedPreset(t) {
-    const exact = t.entry === "post" && t.confirm_allin && PRESETS.find((P) => Object.entries(P.s).every(([k, val]) => tval(t, k) === val));
+    const exact = t.entry === "post" && t.confirm_allin && t.burn && PRESETS.find((P) => Object.entries(P.s).every(([k, val]) => tval(t, k) === val));
     if (exact) return { P: exact, modified: false };
     const fam = PRESETS.filter((P) => ["format", "variant", "structure"].every((k) => tval(t, k) === P.s[k]) && (t.variant !== "pine" || tval(t, "discard_at") === P.s.discard_at));
     if (!fam.length) return { P: null, modified: true };
@@ -581,7 +579,7 @@ window.Poker = (() => {
     if (isFL(t)) out.push("limite fixe");
     out.push(t.format === "libre" ? `blindes ${t.blinds.sb}/${t.blinds.bb}` : `départ ${t.blinds.sb}/${t.blinds.bb}`);
     out.push(`${fmt(t.start_stack)} jetons`);
-    if (t.format === "libre") out.push(t.rebuy_max ? `${t.rebuy_max} recharge${t.rebuy_max > 1 ? "s" : ""}` : "sans recharge");
+    if (t.format === "libre") out.push(t.think ? `${t.think} s pour jouer` : "temps libre", t.rebuy_max ? `${t.rebuy_max} recharge${t.rebuy_max > 1 ? "s" : ""}` : "sans recharge");
     else out.push(t.think ? `${t.think} s pour jouer` : "temps libre");
     return out.join(" · ");
   }
@@ -599,7 +597,7 @@ window.Poker = (() => {
   const pendTag = (on) => (on ? `<em class="pk-next"><i aria-hidden="true"></i>à la prochaine main</em>` : "");
   function seg(k, label, opts, cur, note = "", pend = false) {
     return `<div class="pk-grow"><div class="pk-lab"><span>${label}</span>${pendTag(pend)}</div>
-      <div class="pk-seg" role="radiogroup" aria-label="${esc(label)}">${opts.map(([val, l, sub]) => `<button type="button" role="radio" data-pk="set" data-k="${k}" data-v="${val}" aria-checked="${String(cur) === String(val)}">${l}${sub ? `<small>${sub}</small>` : ""}</button>`).join("")}</div>
+      <div class="pk-seg" role="radiogroup" aria-label="${esc(label)}">${opts.map(([val, l, sub]) => `<button type="button" role="radio" data-pk="set" data-k="${k}" data-v="${val}" aria-checked="${String(cur) === String(val)}" ${k === "format" && seatedCount() > (CAP[val] || 9) ? "disabled" : ""}>${l}${sub ? `<small>${sub}</small>` : ""}</button>`).join("")}</div>
       ${errFor(k)}${note ? `<p class="pk-foot">${note}</p>` : ""}</div>`;
   }
   function toggle(k, label, cur, note = "", pend = false) {
@@ -607,6 +605,7 @@ window.Poker = (() => {
       <button type="button" class="pk-sw" role="switch" aria-checked="${!!cur}" aria-label="${esc(label)}" data-pk="set" data-k="${k}" data-v="${!cur}"></button></div>${errFor(k)}`;
   }
   function stepper(t, cur, pend) {
+    if (t.format === "sprint") return fixed("Places", "3", "Exactement 3 joueurs assis au départ. Après une élimination, les deux derniers continuent en duel.");
     const seated = seatedCount(), max = CAP[t.format] || 9, lo = Math.max(2, seated);
     const why = cur <= lo && seated >= 2 ? `${seated} joueurs assis` : cur >= max && CAP[t.format] ? `${max} places au plus en ${FORMATS[t.format]}` : "";
     return `<div class="pk-grow pk-line2"><span class="pk-lab"><span>Places</span>${pendTag(pend)}${why ? `<small>${why}</small>` : ""}</span>
@@ -619,10 +618,12 @@ window.Poker = (() => {
   const structTxt = (t) => `Chaque mise a une taille fixe : ${fmt(t.limit?.small ?? t.blinds.bb)} puis ${fmt(t.limit?.big ?? 2 * t.blinds.bb)}. 4 mises au plus par tour.`;
   function persoHtml(t) {
     const libre = t.format === "libre", pine = t.variant === "pine", mult = t.start_stack / t.blinds.bb;
-    const jeu = seg("format", "Format", [["libre", "Partie libre"], ["tournoi", "Tournoi"], ["eclair", "Éclair"], ["sprint", "Sprint à 3"]], t.format, "Changer de format remet les blindes, le tapis, les recharges et le temps aux valeurs du format.")
+    const blocked = seatedCount() > 6 ? "Éclair accepte jusqu’à 6 joueurs. Sprint se joue à 3." : seatedCount() > 3 ? "Sprint indisponible au-delà de 3 joueurs." : "";
+    const jeu = seg("format", "Format", [["libre", "Partie libre"], ["tournoi", "Tournoi"], ["eclair", "Éclair"], ["sprint", "Sprint à 3"]], t.format, blocked || "Changer de format réinitialise les blindes, le tapis, les recharges, le temps, les règles d’entrée et le tirage des places.")
       + seg("variant", "Variante", [["nlhe", "Hold'em"], ["plo", "Omaha"], ["pine", "Pineapple"]], t.variant)
       + (pine ? seg("discard_at", "Jeter la 3e carte", [["preflop", "Avant le flop"], ["flop", "Après le flop"]], t.discard_at, "Après le flop, c'est le Crazy Pineapple.") : "")
-      + (t.variant === "plo" ? fixed("Mises", "limite du pot") : seg("structure", "Mises", [["nl", "Sans limite"], ["fl", "Limite fixe"]], isFL(t) ? "fl" : "nl", isFL(t) ? structTxt(t) : ""))
+      + (t.variant === "plo" && t.structure === "pl" ? fixed("Mises", "Limite du pot", "La relance maximale dépend du montant du pot.")
+        : seg("structure", "Mises", [["nl", "Sans limite"], ...(t.structure === "pl" || t.variant === "plo" ? [["pl", "Limite du pot"]] : []), ...(t.variant === "plo" ? [] : [["fl", "Limite fixe"]])], t.structure, isFL(t) ? structTxt(t) : ""))
       + stepper(t, t.size) + toggle("random_seats", "Places tirées au hasard", t.random_seats, "Au lancement, Party mélange les places.");
     const stackOpts = libre ? [50, 100, 200].map((m) => [m * t.blinds.bb, `${m} GB`, fmt(m * t.blinds.bb)]) : [[1000, "1 000"], [1500, "1 500"], [2000, "2 000"]];
     const jetons = (libre ? seg("blinds", "Blindes", [["5/10", "5/10"], ["10/20", "10/20"], ["25/50", "25/50"]], `${t.blinds.sb}/${t.blinds.bb}`) : fixed("Blindes", `${t.blinds.sb}/${t.blinds.bb} au départ`, "Elles montent."))
@@ -638,21 +639,21 @@ window.Poker = (() => {
   }
   function aidesHtml(t, next) {
     const help = next.help ?? t.help_next ?? t.help, os = next.open_showdown ?? t.open_showdown, ca = next.confirm_allin ?? t.confirm_allin;
-    return seg("help", "Aides affichées", [["all", "Toutes"], ["name", "Le nom de la main"], ["serious", "Partie sérieuse"]], help, "Les aides sont les mêmes pour tout le monde. Elles ne regardent que tes cartes et le tableau, jamais celles des autres.", "help" in next || !!t.help_next)
-      + toggle("open_showdown", "Montrer toutes les mains à la fin", os, "Pratique pour apprendre : on voit ce que chacun avait.", "open_showdown" in next)
+    return seg("help", "Aides affichées", [["all", "Toutes"], ["name", "Le nom de la main"], ["serious", "Partie sérieuse"]], help, "Les aides se basent sur tes cartes et le tableau." + (g.phase === "lobby" ? " Ici, choisir « Toutes » active aussi l’affichage des mains à l’abattage. Les autres choix le désactivent." : ""), "help" in next || !!t.help_next)
+      + toggle("open_showdown", "Montrer les mains à l’abattage", os, "Seules les cartes des joueurs encore en jeu sont concernées.", "open_showdown" in next)
       + toggle("confirm_allin", "Confirmer avant un tapis", ca, "Un 2e toucher évite un tapis par erreur.", "confirm_allin" in next);
   }
   function inPlayHtml(t) {
     const next = t.next || {}, libre = t.format === "libre", val = (k) => (k in next ? next[k] : t[k]);
     const think = val("think"), bl = next.blinds ?? `${t.blinds.sb}/${t.blinds.bb}`;
     const now = (libre ? seg("blinds", "Blindes", [["5/10", "5/10"], ["10/20", "10/20"], ["25/50", "25/50"]], bl, "", "blinds" in next) : "")
-      + stepper(t, val("size"), "size" in next)
+      + (CAP[t.format] ? "" : stepper(t, val("size"), "size" in next))
       + seg("think", "Temps pour jouer", thinkOpts(t), think, "", "think" in next)
       + (think ? seg("bank", "Réserve de temps", bankOpts(t), val("bank"), "", "bank" in next) : "")
       + (libre ? seg("entry", "Qui arrive en cours", [["post", "Joue tout de suite"], ["wait", "Attend la grosse blinde"]], val("entry"), "", "entry" in next) : "")
       + aidesHtml(t, next);
     const rb = libre ? (t.rebuy_max ? `${t.rebuy_max}` : "Aucune") : t.format === "tournoi" ? (t.rebuy_max ? "1 fois" : "Non") : "Aucune";
-    const fixedPart = fixed("Variante", vshort(t)) + fixed("Format", FORMATS[t.format]) + fixed("Mises", t.variant === "plo" ? "limite du pot" : isFL(t) ? "limite fixe" : "sans limite")
+    const fixedPart = (CAP[t.format] ? fixed("Places", t.size, "Inscriptions fermées après le lancement.") : "") + fixed("Variante", vshort(t)) + fixed("Format", FORMATS[t.format]) + fixed("Mises", t.structure === "pl" ? "limite du pot" : isFL(t) ? "limite fixe" : "sans limite")
       + fixed("Tapis de départ", `${fmt(t.start_stack)} jetons`) + fixed("Recharges", rb) + (!libre ? fixed("Montée des blindes", t.format === "sprint" ? "Toutes les 2 min" : { fast: "Vive", normal: "Normale", long: "Douce" }[t.speed || "normal"]) : "");
     return group("Pour la prochaine main", now) + `<section class="pk-group pk-locked"><h4>Fixé au départ</h4><div class="pk-gbox">${fixedPart}</div><p class="pk-foot">Ça se choisit avant de lancer la table.</p></section>`;
   }
@@ -661,20 +662,25 @@ window.Poker = (() => {
     const out = [];
     out.push(t.variant === "plo" ? "<b>Omaha</b> : 4 cartes en main, tu en joues exactement 2 avec 3 du milieu." : t.variant === "pine"
       ? `<b>${vshort(t)}</b> : 3 cartes en main, tu en jettes une ${t.discard_at === "preflop" ? "avant" : "après"} le flop.` : "<b>Texas Hold'em</b> : 2 cartes en main, 5 au milieu.");
+    if (t.structure === "pl") out.push("<b>Limite du pot</b> · La relance maximale dépend du pot après avoir suivi.");
     if (isFL(t)) out.push(`<b>Limite fixe</b> : chaque mise a une taille fixe, ${fmt(t.limit?.small ?? t.blinds.bb)} puis ${fmt(t.limit?.big ?? 2 * t.blinds.bb)}. 4 mises au plus par tour, même à deux.`);
     out.push({ libre: "<b>Partie libre</b> : tu t'assois et tu te lèves quand tu veux.", tournoi: "<b>Tournoi</b> : tout le monde part pareil, le dernier qui a des jetons gagne.", eclair: "<b>Éclair</b> : un petit tournoi à 500 jetons.", sprint: "<b>Sprint à 3</b> : un tournoi éclair à 3 joueurs, 500 jetons chacun, sans recharge. Le dernier qui a des jetons gagne." }[t.format]);
     out.push(t.format === "libre" ? `Blindes ${t.blinds.sb} et ${t.blinds.bb}. Tapis de départ : ${fmt(t.start_stack)} jetons.` : `Blindes ${t.blinds.sb} et ${t.blinds.bb}${g.phase === "lobby" ? " au départ" : " en ce moment"}. Tapis de départ : ${fmt(t.start_stack)} jetons. ${speedTxt(t)}`);
     if (t.level?.secs_left != null && g.phase === "play") out.push(`Niveau ${t.level.n} : les blindes montent ${lvlIn(t, g.paused)}, à la main qui suit.`);
+    out.push(playersFact(t));
+    out.push(t.format === "libre" ? (t.entry === "wait" ? "En arrivant, tu attends la grosse blinde." : "En arrivant, tu peux jouer tout de suite en payant une grosse blinde.")
+      : t.format === "tournoi" ? (g.poker.registration_open === false ? "Inscriptions fermées." : "Inscription possible pendant les 3 premiers niveaux, avant la première élimination.") : "Inscriptions fermées dès la première main.");
     out.push(rebuyFact(t));
     out.push(timeFact(t));
     out.push({ all: "Toutes les aides : le nom de ta main et un conseil.", name: "Le nom de ta main s'affiche, sans conseil.", serious: "Partie sérieuse : ni nom de main ni conseil. L'ordre des mains reste sous « ? »." }[t.help] || "");
-    out.push(t.open_showdown ? "À la fin, toutes les mains sont montrées." : "À la fin, on peut garder ses cartes cachées.");
+    out.push(t.open_showdown ? "À l’abattage, on voit toutes les mains encore en jeu." : "À l’abattage, une main battue peut rester cachée.");
     return out.filter(Boolean);
   }
   const rebuyFact = (t) => (t.format === "libre" ? (t.rebuy_max ? `Tu peux recharger ${t.rebuy_max === 1 ? "une fois" : `${t.rebuy_max} fois`}, quand il te reste moins de ${fmt(t.rebuy_below ?? t.start_stack / 2)}.` : "Pas de recharge.")
     : t.format === "tournoi" && t.rebuy_max ? "Éliminé pendant les 3 premiers niveaux ? Tu peux revenir une fois." : "Pas de recharge.");
   const timeFact = (t) => (t.think ? `${t.think} s pour jouer${t.bank ? `, plus une réserve de ${bankTxt(t.bank)}` : ""}.` : "Pas de limite de temps pour jouer.");
   const legal = `<p class="pk-legal">Jetons fictifs, sans valeur. Aucun argent, aucun lot. · 18 ans et plus</p>`;
+  const playersFact = (t) => t.format === "sprint" ? "Exactement 3 joueurs au départ." : t.size === 2 ? "Duel à 2 joueurs." : `De 2 à ${t.size} joueurs au départ.`;
   function tablesHtml(t) {
     const { P: cur, modified } = checkedPreset(t), seated = seatedCount();
     const cardOf = (P, on, custom) => {
@@ -682,7 +688,7 @@ window.Poker = (() => {
       const name = custom ? "Personnalisée" : P.name;
       return `<button type="button" class="pk-pc" role="radio" aria-checked="${on}" ${off ? 'aria-disabled="true" disabled' : ""} data-pk="table" data-id="${custom ? "" : P.id}">
         <span class="pk-sym" aria-hidden="true">${custom ? "✎" : P.sym}</span><span class="pk-pcb"><b>${name}${P?.tag && !custom ? ` <em class="pk-tag2">${P.tag}</em>` : ""}${on && modified && !custom ? ` <em class="pk-tag2 pk-mod">Modifiée</em>` : ""}</b>
-        <span class="pk-pct">${off ? `${CAP[P.s.format]} joueurs au plus à cette table : vous êtes ${seated} assis.` : custom ? "Tes propres réglages." : P.txt}</span>${on ? `<span class="pk-nums">${digits(t)}</span>` : ""}</span></button>${errFor("table:" + (P?.id || ""))}`;
+        <span class="pk-pct">${off ? `${CAP[P.s.format]} joueurs au plus à cette table : vous êtes ${seated} assis.` : on && modified ? playersFact(t) : P.txt}</span>${on ? `<span class="pk-nums">${digits(t)}</span>` : ""}</span></button>${errFor("table:" + (P?.id || ""))}`;
     };
     return `<h3 id="pkShT">Choisis ta table</h3><p class="pk-sub">Tu pourras changer le temps et les aides en cours de partie.</p>
       <button type="button" class="pk-linkb" data-pk="decor"><b>Décor</b><span>${decor.name} ›</span></button>
@@ -738,8 +744,8 @@ window.Poker = (() => {
       // Découverte et Classique ont le même résumé : le nom de la table les distingue (les autres se lisent déjà).
       const host = g.is_host, cp = checkedPreset(t), sum = (cp.P && !cp.modified && ["decouverte", "classique"].includes(cp.P.id) ? cp.P.name + " · " : "") + summary(t);
       const r1 = btn("pk-sum", host ? "tables" : "info", `${esc(sum)} <span class="pk-chev" aria-hidden="true">›</span>`, "", `aria-label="${esc(host ? `Choisis ta table : ${sum}` : `Cette table : ${sum}`)}"`);
-      const r2 = host ? btn("pk-go", "start", "Lancer la table", p.lobby?.can_start ? `${seatedCount()} assis${me.seat != null ? ` · toi place ${me.seat + 1}` : ""}` : esc(p.lobby?.why || "Il faut 2 personnes assises"), p.lobby?.can_start ? "" : "disabled")
-        : me.seat == null && me.can_sit ? btn("pk-call", "sitany", "S'asseoir", "la place libre la plus proche") : state(me.seat != null ? `Tu es assis · place ${me.seat + 1} · en attente du lancement` : "En attente que la table soit lancée");
+      const r2 = host ? btn("pk-go", "start", "Lancer la table", p.lobby?.can_start ? `${p.seats.filter((x) => !x.empty && !x.away).length} présents${me.seat != null ? ` · toi place ${me.seat + 1}` : ""}` : esc(p.lobby?.why || "Il faut 2 personnes assises"), p.lobby?.can_start ? "" : "disabled")
+        : me.seat == null && me.can_sit ? btn("pk-call", "sitany", "S'asseoir", "la place libre la plus proche") : state(me.seat != null ? (!p.lobby?.can_start && p.lobby?.why ? esc(p.lobby.why) : `Tu es assis · place ${me.seat + 1} · en attente du lancement`) : "En attente que la table soit lancée");
       return [r1, r2, "lobby"];
     }
     if (g.phase === "end") return [state("Partie terminée"), btn("pk-pre", "rank", "Voir le classement"), "end"];
@@ -1041,6 +1047,7 @@ window.Poker = (() => {
     if (a === "tutonext") return tutoStep(1);
     if (a === "tutoskip") return closeTuto();
     if (a === "set") {
+      if (b.getAttribute("role") === "radio" && b.getAttribute("aria-checked") === "true") return;
       const k = b.dataset.k, raw = b.dataset.v, t = p.table;
       const val = /^\d+$/.test(raw) && k !== "blinds" ? +raw : raw === "true" ? true : raw === "false" ? false : raw;
       const s = { [k]: val };
@@ -1145,7 +1152,7 @@ window.Poker = (() => {
   }
 
   // 🤖 L'animateur peut asseoir un bot sur une place libre (addbot + amount = la place ; bouton [data-botadd] de games.js).
-  function botSeat() { return !!(g.is_host && g.bots_ok && g.players.filter((q) => q.bot).length < (g.bots_max || 5)); }
+  function botSeat() { return !!(g.is_host && g.bots_ok && g.poker.registration_open !== false && g.players.filter((q) => q.bot).length < (g.bots_max || 5)); }
   // ── Feuilles maison ──────────────────────────────────────────────────────────────────────────────────────
   function openSheet(kind, arg) {
     const p = g.poker, me = p.me || {}, sh = document.querySelector(".pk-sheet");
@@ -1155,7 +1162,9 @@ window.Poker = (() => {
     if (kind === "decor") { h = decorHtml(); }
     else if (kind === "sit") {
       const j = p.seats[arg]?.joins || { post: "next", wait: 0 };
-      const txt = j.post === "bb" ? `La grosse blinde arrive sur cette place dans ${j.wait} donne${j.wait > 1 ? "s" : ""} : tu attends gratuitement.`
+      const txt = p.table.format !== "libre" ? "Tu rejoins le tournoi sans payer de blinde d’entrée."
+        : p.table.entry === "wait" ? "Tu attends ta grosse blinde sans payer de blinde d’entrée."
+        : j.post === "bb" ? `La grosse blinde arrive sur cette place dans ${j.wait} donne${j.wait > 1 ? "s" : ""} : tu attends gratuitement.`
         : j.post === "button" ? "Tu attends le passage du bouton, puis tu joues."
         : "Tu joues dès la prochaine donne en posant une grosse blinde (ou gratuitement si la table reprend).";
       const move = me.seat != null, lobby = g.phase === "lobby";

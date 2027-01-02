@@ -756,3 +756,88 @@ def test_decor_is_local_and_survives_reload(phone, browser, server):
     finally:
         guest.close()
     assert not phone.errors
+
+
+def test_sprint_from_two_seats_requires_a_third_before_the_first_hand(gpu_browser, server):
+    phone = Phone(gpu_browser, server, "Lea")
+    phone.ctx.add_init_script(TUTO_SEEN)
+    try:
+        t = Table(server, phone, 2, size=2)
+        page = phone.page
+        phone.join(t.code)
+        sprint = page.locator('.pk-pc[data-id="sprint"]')
+        sprint.click()
+        expect(sprint).to_have_attribute("aria-checked", "true")
+        page.locator(".pk-perso").click()
+        expect(page.locator(".pk-sheet")).to_contain_text("Exactement 3 joueurs assis")
+        expect(page.locator('.pk-sheet [data-k="size"]')).to_have_count(0)
+        page.locator(".pk-sheet-x").click()
+        launch = page.locator('.pk-actions [data-pk="start"]')
+        expect(launch).to_be_disabled()
+        expect(launch).to_contain_text("2/3")
+        assert t.api(phone.gid, "start").status_code != 200
+        third = f"third-guest-{t.code}"
+        assert t.api(third, "join", name="Ines").status_code == 200
+        expect(launch).to_be_disabled()
+        assert t.api(third, "pksit", amount=2).status_code == 200
+        expect(launch).to_be_enabled(timeout=10000)
+        launch.click()
+        expect(page.locator(".pk-hole [data-card]")).to_have_count(2, timeout=10000)
+        assert not phone.errors
+    finally:
+        phone.close()
+
+
+def test_custom_table_only_offers_compatible_settings(gpu_browser, server):
+    phone = Phone(gpu_browser, server, "Lea")
+    phone.ctx.add_init_script(TUTO_SEEN)
+    try:
+        table = Table(server, phone, 3, size=5)
+        phone.join(table.code)
+        page = phone.page
+        page.locator(".pk-perso").click()
+
+        def choose(key, value):
+            option = page.locator(f'.pk-seg [data-k="{key}"][data-v="{value}"]')
+            option.click()
+            expect(option).to_have_attribute("aria-checked", "true")
+            expect(page.locator(".pk-err")).to_have_count(0)
+
+        def absent(*keys):
+            for key in keys:
+                expect(page.locator(f'.pk-sheet [data-k="{key}"]')).to_have_count(0)
+
+        choose("start_stack", 2000)
+        choose("blinds", "25/50")
+        assert table.view()["poker"]["table"]["start_stack"] == 10000
+        choose("entry", "wait")
+        choose("think", 30)
+        choose("bank", 60)
+        choose("think", 0)
+        absent("bank")
+        choose("variant", "pine")
+        choose("discard_at", "preflop")
+        choose("structure", "fl")
+        choose("variant", "plo")
+        absent("discard_at", "structure")
+        assert table.view()["poker"]["table"]["structure"] == "pl"
+        choose("variant", "nlhe")
+        choose("format", "tournoi")
+        absent("blinds", "entry")
+        assert table.view()["poker"]["table"]["start_stack"] == 1500
+        choose("rebuy_max", 0)
+        choose("speed", "long")
+        choose("format", "eclair")
+        absent("start_stack", "rebuy_max", "blinds", "entry")
+        choose("format", "sprint")
+        absent("size", "start_stack", "rebuy_max", "blinds", "entry", "speed")
+        choose("think", 45)
+        choose("format", "sprint")
+        assert table.view()["poker"]["table"]["think"] == 45
+        page.locator(".pk-back").click()
+        current = page.locator('.pk-pc[data-id="sprint"]')
+        expect(current).to_contain_text("45 s")
+        expect(current).not_to_contain_text("15 s par décision")
+        assert not phone.errors
+    finally:
+        phone.close()

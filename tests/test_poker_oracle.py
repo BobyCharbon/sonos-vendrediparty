@@ -833,7 +833,7 @@ def play_game(seed, monkeypatch, hands_wanted, probe_every=3):
     fmt, variant, structure, discard_at = CONFIGS[seed % len(CONFIGS)]
     clock = Clock(monkeypatch)
     top = poker.CAP.get(fmt, 9)
-    n = rng.randint(2, top)
+    n = rng.randint(poker.min_players(fmt), top)
     g = games.new_game("poker", host=gid(0), name="P0")
     poker.RNG = rigged_rng(seed, g, rng, share=.15)
     for i in range(1, n):
